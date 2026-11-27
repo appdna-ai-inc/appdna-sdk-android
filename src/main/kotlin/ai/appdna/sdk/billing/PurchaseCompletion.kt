@@ -166,6 +166,9 @@ internal class PurchaseCompletion(
     /** How many drain delegate calls ran past the 30 s timeout (counted delivered). Observed by tests. */
     internal val delegateTimeouts = AtomicInteger(0)
 
+    /** which identities' owned purchases this session already sent to the server. */
+    internal val claimGate = ExistingPurchaseClaimGate()
+
     /** An empty OK owned list marks the refresh to re-run at the next ON_START. */
     @Volatile var refreshRerunPending: Boolean = false
 
@@ -271,9 +274,15 @@ internal class PurchaseCompletion(
         if (entry == Entry.ITEM_ALREADY_OWNED) result.itemOutcome = itemOutcome(client, result, filter)
 
         // -- restore / refresh (and a pending refresh re-run at ON_START), still inside the lock -------
+        // the first ON_START of an identity in this session claims its owned purchases on the server (the
+        // silent restore `identify` runs); `identify` records its identity, so the same user is not claimed twice.
+        val claimUser = mgr.currentUserId()
+        val claimDue = result.queryOk && (entry == Entry.ON_START || entry == Entry.IDENTIFY_REFRESH) &&
+            claimGate.begin(claimUser)
         val refresh = entry == Entry.RESTORE || entry == Entry.IDENTIFY_REFRESH ||
-            (entry == Entry.ON_START && refreshRerunPending)
+            (entry == Entry.ON_START && (refreshRerunPending || claimDue))
         if (refresh) restoreAndMerge(result, unfiltered, anonymousToFirstUser)
+        if (claimDue && result.restoreError != null) claimGate.forget(claimUser)
         return result
     }
 

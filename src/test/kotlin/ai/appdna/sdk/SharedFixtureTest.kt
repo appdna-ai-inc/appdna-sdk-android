@@ -487,6 +487,7 @@ class SharedFixtureTest(
             "delivery_queue" -> runDeliveryQueue(action, spy)
             "decode_verify_reply" -> runDecodeVerifyReply(action, spy)
             "derive_app_account_token" -> runDeriveAppAccountToken(action, spy)
+            "existing_purchase_claim" -> runExistingPurchaseClaim(action, spy)
             "entitlement_snapshot_merge" -> runEntitlementSnapshotMerge(action, spy)
             "trial_price" -> runTrialPrice(action, spy)
             "subscription_snapshot_diff" -> runSubscriptionSnapshotDiff(action, spy)
@@ -5953,6 +5954,28 @@ class SharedFixtureTest(
     }
 
     /** The account-token derivation, through the production resolver. */
+    /**
+     * REAL: [ai.appdna.sdk.billing.ExistingPurchaseClaimGate.begin], the gate `PurchaseCompletion` asks on
+     * ON_START (launch / foreground) and IDENTIFY_REFRESH. `new_session` = a new configure (a fresh gate).
+     */
+    private fun runExistingPurchaseClaim(action: JSONObject, spy: Spy) {
+        val triggers = action.optJSONArray("triggers") ?: unsupported("existing_purchase_claim without triggers")
+        var gate = ai.appdna.sdk.billing.ExistingPurchaseClaimGate()
+        val passes = ArrayList<Boolean>()
+        for (i in 0 until triggers.length()) {
+            val t = triggers.getJSONObject(i)
+            val userId = if (t.isNull("user_id")) null else t.optString("user_id")
+            if (t.getString("trigger") == "new_session") {
+                gate = ai.appdna.sdk.billing.ExistingPurchaseClaimGate()
+                passes += false
+                continue
+            }
+            passes += gate.begin(userId)
+        }
+        spy.state["passes"] = passes
+        spy.state["claimed"] = gate.claimed().sorted()
+    }
+
     private fun runDeriveAppAccountToken(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("derive_app_account_token without cases")
         spy.state["tokens"] = (0 until cases.length()).map { i ->
