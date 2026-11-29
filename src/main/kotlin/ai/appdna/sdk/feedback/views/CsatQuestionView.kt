@@ -53,7 +53,7 @@ fun CsatQuestionView(
                     Box(
                         modifier = Modifier
                             .size(ai.appdna.sdk.generated.RenderDefaults.surveyEmojiTarget.dp)
-                            .alpha(if (selectedRating == rating) 1f else ai.appdna.sdk.generated.RenderDefaults.surveyEmojiUnselectedOpacityPct / 100f)
+                            .alpha(if (selectedRating == 0 || selectedRating == rating) 1f else ai.appdna.sdk.generated.RenderDefaults.surveyEmojiUnselectedOpacityPct / 100f)
                             .clickable {
                                 onAnswer(SurveyAnswer(question.id, rating))
                             }

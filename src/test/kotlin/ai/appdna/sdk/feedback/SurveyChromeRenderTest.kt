@@ -230,4 +230,12 @@ class SurveyChromeRenderTest {
         assertTrue("a caption row was drawn with no labels set",
             compose.onAllNodesWithText("Poorly").fetchSemanticsNodes().isEmpty())
     }
+
+    @Test
+    fun beforeAnyChoiceEveryEmojiFaceIsOpaqueAsOnIos() {
+        // Unselected-face dimming starts only once a face is chosen; before that every face is full strength.
+        assertEquals(1f, ai.appdna.sdk.feedback.views.emojiAlpha(null, "😐"), 0f)
+        assertEquals(1f, ai.appdna.sdk.feedback.views.emojiAlpha("😊", "😊"), 0f)
+        assertEquals(0.45f, ai.appdna.sdk.feedback.views.emojiAlpha("😊", "😐"), 0.001f)
+    }
 }

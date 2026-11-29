@@ -97,9 +97,9 @@ internal const val EMOJI_TAG = "appdna_survey_emoji"
 internal const val EMOJI_SELECTED_TAG = "appdna_survey_emoji_selected"
 
 /**
- * every face that is not the selected one draws at `surveyEmojiUnselectedOpacityPct` (45%),
- * full colour; the selected face is opaque.
+ * Before any face is chosen every face is opaque (as on iOS); once one is chosen, the others draw at
+ * `surveyEmojiUnselectedOpacityPct` (45%), full colour.
  */
 internal fun emojiAlpha(selected: String?, emoji: String): Float =
-    if (selected == emoji) 1f
+    if (selected == null || selected == emoji) 1f
     else ai.appdna.sdk.generated.RenderDefaults.surveyEmojiUnselectedOpacityPct / 100f
