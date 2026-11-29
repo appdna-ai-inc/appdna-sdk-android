@@ -113,8 +113,9 @@ fun SurveyQuestionTitle(question: SurveyQuestion, style: TextStyle, bottomPaddin
     ) {
         val dot = question.required && chrome.requiredMarker == "dot"
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
+            ai.appdna.sdk.core.RichText(
                 text = question.text,
+                linkColor = chrome.accent,
                 style = resolved,
                 // The survey's ink unless the question style authored a colour. Material's default content
                 // colour is black, which drew every question black on a dark survey.
@@ -134,8 +135,9 @@ fun SurveyQuestionTitle(question: SurveyQuestion, style: TextStyle, bottomPaddin
         }
         val subtitle = question.displaySubtitle
         if (subtitle != null) {
-            Text(
+            ai.appdna.sdk.core.RichText(
                 text = subtitle,
+                linkColor = chrome.accent,
                 fontSize = chrome.subtitleFontSize.sp,
                 fontFamily = chrome.subtitleFontFamily,
                 color = chrome.subtitleColor ?: chrome.ink2,

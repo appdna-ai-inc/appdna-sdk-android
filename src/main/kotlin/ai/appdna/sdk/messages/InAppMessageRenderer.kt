@@ -225,7 +225,7 @@ private fun BannerMessageView(
                         // Text content
                         Column(modifier = Modifier.weight(1f)) {
                             content.title?.let {
-                                Text(
+                                ai.appdna.sdk.core.RichText(
                                     text = it,
                                     // 11 M-35
                                     // — apply title_font_size + font_family
@@ -245,7 +245,7 @@ private fun BannerMessageView(
                                 )
                             }
                             content.body?.let {
-                                Text(
+                                ai.appdna.sdk.core.RichText(
                                     text = it,
                                     fontSize = (content.body_font_size ?: 12.0).sp,
                                     // A line height that scales with the size: the theme's default is shorter than a large title, so wrapped lines overlapped.
@@ -483,7 +483,7 @@ private fun ModalMessageView(
                     // With no hero the ✕ (44dp, 6dp in from the corner) reaches 26dp into the 24dp padding,
                     // so the title keeps 28dp clear on both sides (symmetric: it stays centred).
                     Box(Modifier.padding(horizontal = if (modalHero == null) 28.dp else 0.dp)) {
-                    Text(
+                    ai.appdna.sdk.core.RichText(
                         text = it,
                         fontSize = titleSize.sp,
                         // A line height that scales with the size: the theme's default is shorter than a large title, so wrapped lines overlapped.
@@ -503,7 +503,7 @@ private fun ModalMessageView(
                 // Body
                 content.body?.let {
                     val bodySize = content.body_font_size ?: ai.appdna.sdk.generated.RenderDefaults.messageBodyFontSize.toDouble()
-                    Text(
+                    ai.appdna.sdk.core.RichText(
                         text = it,
                         fontSize = bodySize.sp,
                         lineHeight = (bodySize * 1.3).sp,
@@ -695,7 +695,7 @@ private fun FullscreenMessageView(
 
             // Title
             content.title?.let {
-                Text(
+                ai.appdna.sdk.core.RichText(
                     text = it,
                     // 11 M-35
                     // Fullscreen title 34sp matches iOS FullscreenView
@@ -718,7 +718,7 @@ private fun FullscreenMessageView(
 
             // Body
             content.body?.let {
-                Text(
+                ai.appdna.sdk.core.RichText(
                     text = it,
                     // Fullscreen body 17sp matches iOS FullscreenView
                     // .swift:73 `.body` font (.body = 17pt). Was 16.
@@ -880,7 +880,7 @@ private fun TooltipMessageView(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(
+                            ai.appdna.sdk.core.RichText(
                                 text = it,
                                 // Tooltip title default 15sp matches
                                 // iOS TooltipView.swift:44 `.subheadline.bold`
@@ -931,7 +931,7 @@ private fun TooltipMessageView(
                     // multilineTextAlignment → leading); centering the
                     // tooltip body diverged from iOS card.
                     content.body?.let {
-                        Text(
+                        ai.appdna.sdk.core.RichText(
                             text = it,
                             fontSize = (content.body_font_size ?: 12.0).sp,
                             // A line height that scales with the size: the theme's default is shorter than a large title, so wrapped lines overlapped.

@@ -396,6 +396,7 @@ class SharedFixtureTest(
             "resolve_survey_choice_options" -> runSurveyChoiceOptions(action, spy)
             "resolve_survey_emoji_labels" -> runSurveyEmojiLabels(action, spy)
             "resolve_survey_question_subtitle" -> runSurveyQuestionSubtitle(action, spy)
+            "resolve_inline_rich_text" -> runInlineRichText(action, spy)
             "resolve_button_label_colour" -> runButtonLabelColour(action, spy)
             "resolve_surface_column" -> runSurfaceColumn(action, spy)
             "resolve_surface_layout" -> runSurfaceLayout(action, spy)
@@ -2802,6 +2803,14 @@ class SharedFixtureTest(
      * and `SurveyAppearance.fromMap` theme parse, and the `displaySubtitle` / `resolvedSubtitleFontSize`
      * the renderer draws from. Each case resolves to `subtitle|size|colour`.
      */
+    private fun runInlineRichText(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_inline_rich_text without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val s = cases.getJSONObject(i).optString("value")
+            "${ai.appdna.sdk.core.InlineRichText.has(s)}|${ai.appdna.sdk.core.InlineRichText.plain(s)}"
+        }
+    }
+
     private fun runSurveyQuestionSubtitle(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_survey_question_subtitle without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->

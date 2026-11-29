@@ -2158,7 +2158,7 @@ internal fun PaywallSectionView(
                         TextStyle(color = PaywallTextDefaults.readable(config.pageBackgroundHex()), fontWeight = FontWeight.Bold, fontSize = 28.sp, textAlign = TextAlign.Center),
                         section.data.title_style ?: section.style?.elements?.get("title")?.text_style
                     )
-                    Text(
+                    ai.appdna.sdk.core.RichText(
                         text = loc("section-header.title", it),
                         style = titleStyle,
                         // Paywall hero/header title is the
@@ -2183,7 +2183,7 @@ internal fun PaywallSectionView(
                         TextStyle(color = Color(0xFF6B7280), fontSize = 16.sp, textAlign = TextAlign.Center),
                         section.data.subtitle_style ?: section.style?.elements?.get("subtitle")?.text_style
                     )
-                    Text(
+                    ai.appdna.sdk.core.RichText(
                         text = loc("section-header.subtitle", it),
                         style = subtitleStyle,
                         // The subtitle's authored container, as the title has.
@@ -2281,7 +2281,7 @@ internal fun PaywallSectionView(
                                 modifier = featureIconModifier,
                             )
                             Spacer(Modifier.width(12.dp))
-                            Text(
+                            ai.appdna.sdk.core.RichText(
                                 text = loc("feature.$index", feature),
                                 style = featureItemStyle,
                                 modifier = featureItemModifier,
@@ -2376,14 +2376,14 @@ internal fun PaywallSectionView(
                             }
                             Spacer(Modifier.width(12.dp))
                             Column {
-                                Text(
+                                ai.appdna.sdk.core.RichText(
                                     text = loc("${'$'}{section.id}.items.$index", item.text ?: item.title ?: item.label ?: ""),
                                     style = featureItemStyle,
                                     modifier = featureItemModifier,
                                 )
                                 // The second line, when the author wrote one.
                                 item.subtitle?.takeIf { it.isNotBlank() }?.let { sub ->
-                                    Text(
+                                    ai.appdna.sdk.core.RichText(
                                         text = loc("${'$'}{section.id}.items.$index.subtitle", sub),
                                         fontSize = subtitleSize,
                                         color = subtitleColor,
