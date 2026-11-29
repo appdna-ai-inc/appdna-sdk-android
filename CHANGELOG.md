@@ -6,6 +6,29 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- **Surveys and in-app messages take their chrome from their own colours** (SPEC-551). Option borders, the selected
+  state, captions, the progress track and the close button are derived from the surface's background, text and accent
+  colours, instead of fixed greys, near-white strokes or a red marker. Existing surveys and messages pick this up with
+  no change to their configuration. See [Surveys](https://docs.appdna.ai/sdks/android/surveys) and
+  [In-app messages](https://docs.appdna.ai/sdks/android/in-app-messages).
+  - Surveys: choices, and NPS, likert and yes/no cells, are 56dp cards with a quiet stroke and a surface fill; the
+    selected one has an accent stroke, a tinted fill and a check. The progress bar is 4dp. Questions default to 22sp
+    semibold, start-aligned, when no size or weight is set, and follow `text_align` (they were always centred). The
+    Next / Submit button is 52dp tall and draws at 40% until a required question is answered. The free-text field is
+    at least 120dp tall. Emoji faces have 56dp targets and the unchosen ones dim to 45%. "Not now" is a quiet link.
+  - New survey theme keys: `option_stroke_color`, `option_stroke_width`, `option_selected_color`,
+    `progress_track_color`, `progress_fill_color`, `required_marker` (`none`, `label`, `dot`) and `cta_height`.
+  - In-app messages: the primary button is 52dp tall and honours `button_corner_radius` (default 14). The secondary
+    and dismiss text are quiet links. The ✕ is a 44dp target on a small disc; on a modal it sits over the hero's top
+    corner, with the hero edge to edge and no empty band above the title. A modal is padded 24dp, and its title and
+    body default to 22 and 17sp. A fullscreen message keeps its button above the navigation bar.
+  - New message content keys: `cta_height` and `close_button_style` (`disc`, `plain`).
+
+### Fixed
+- A survey question on a dark survey is drawn in the survey's text colour. It used to be drawn in the default black,
+  so it could not be read.
+
 ## [1.0.65] — 2026-11-27
 
 ### Added
