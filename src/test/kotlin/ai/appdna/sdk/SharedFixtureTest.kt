@@ -398,6 +398,7 @@ class SharedFixtureTest(
             "resolve_survey_question_subtitle" -> runSurveyQuestionSubtitle(action, spy)
             "resolve_inline_rich_text" -> runInlineRichText(action, spy)
             "resolve_surface_presentation" -> runSurfacePresentation(action, spy)
+            "resolve_message_content_blocks" -> runMessageContentBlocks(action, spy)
             "resolve_button_label_colour" -> runButtonLabelColour(action, spy)
             "resolve_surface_column" -> runSurfaceColumn(action, spy)
             "resolve_surface_layout" -> runSurfaceLayout(action, spy)
@@ -2804,6 +2805,19 @@ class SharedFixtureTest(
      * and `SurveyAppearance.fromMap` theme parse, and the `displaySubtitle` / `resolvedSubtitleFontSize`
      * the renderer draws from. Each case resolves to `subtitle|size|colour`.
      */
+    private fun runMessageContentBlocks(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_message_content_blocks without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            if (c.has("action")) return@map ai.appdna.sdk.messages.MessageBlockAction.resolve(c.getString("action")).value
+            val msg = ai.appdna.sdk.messages.MessageConfigParser.parseSingleMessage(
+                mapOf("name" to "fixture", "message_type" to "modal", "content" to jsonToMap(c.getJSONObject("content")),
+                    "trigger_rules" to mapOf("event" to "e")),
+            ) ?: error("message did not parse")
+            msg.content.content_blocks.joinToString(",") { it.id }
+        }
+    }
+
     private fun runSurfacePresentation(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_surface_presentation without cases")
         fun num(d: Double) = if (d == Math.rint(d)) d.toInt().toString() else d.toString()

@@ -532,6 +532,12 @@ private fun ModalMessageView(
                     )
                 }
 
+                // Content blocks: feature rows, badges, images, side-by-side buttons, a legal line.
+                if (content.content_blocks.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    MessageBlocksView(content.content_blocks, onCTATap, onDismiss)
+                }
+
                 // CTA button with optional icon
                 content.cta_text?.let { ctaText ->
                     Spacer(modifier = Modifier.height(24.dp))
@@ -748,6 +754,12 @@ private fun FullscreenMessageView(
                         textColor.copy(alpha = 0.75f)
                     else ai.appdna.sdk.core.SurfaceChrome.color(chrome.ink2),
                 )
+            }
+
+            // Content blocks: feature rows, badges, images, side-by-side buttons, a legal line.
+            if (content.content_blocks.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Box(Modifier.padding(horizontal = 24.dp)) { MessageBlocksView(content.content_blocks, onCTATap, onDismiss) }
             }
 
             Spacer(modifier = Modifier.weight(1f))
@@ -1025,5 +1037,46 @@ private fun TooltipMessageView(
             )
         }
         } // AnimatedVisibility — entry transition
+    }
+}
+
+
+/**
+ * A message's `content_blocks`, drawn by the same block renderer onboarding steps and screens use. A block button's
+ * action maps onto the message ([MessageBlockAction]): `next` / `continue` runs the message's primary action,
+ * `dismiss` / `skip` / `close` closes it; a `link` is opened by the block renderer itself and keeps the message open.
+ */
+@Composable
+internal fun MessageBlocksView(blocks: List<ai.appdna.sdk.onboarding.ContentBlock>, onCTATap: () -> Unit, onDismiss: () -> Unit) {
+    val toggleValues = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+    val inputValues = remember { androidx.compose.runtime.mutableStateMapOf<String, Any>() }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+        for (block in blocks) {
+            ai.appdna.sdk.onboarding.RenderBlock(
+                block = block,
+                onAction = { action ->
+                    when (MessageBlockAction.resolve(action)) {
+                        MessageBlockAction.PRIMARY -> onCTATap()
+                        MessageBlockAction.DISMISS -> onDismiss()
+                        MessageBlockAction.LINK, MessageBlockAction.IGNORED -> Unit
+                    }
+                },
+                toggleValues = toggleValues,
+                inputValues = inputValues,
+            )
+        }
+    }
+}
+
+/** How a block action resolves inside a message. Mirror of iOS `MessageBlockAction`; pinned by `message_content_blocks`. */
+enum class MessageBlockAction(val value: String) {
+    PRIMARY("primary"), DISMISS("dismiss"), LINK("link"), IGNORED("ignored");
+    companion object {
+        fun resolve(action: String): MessageBlockAction = when (action) {
+            "next", "continue" -> PRIMARY
+            "dismiss", "skip", "close" -> DISMISS
+            "link", "open_url" -> LINK
+            else -> IGNORED
+        }
     }
 }

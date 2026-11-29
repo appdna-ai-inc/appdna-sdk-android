@@ -130,6 +130,8 @@ data class MessageContent(
     val dark: MessageContentDark? = null,
     /** A modal drawn as a centred card (the default) or a bottom sheet, with its backdrop. */
     val presentation: ai.appdna.sdk.core.SurfacePresentationConfig? = null,
+    /** Content blocks (the onboarding block system) drawn under the title / body of a modal or fullscreen message. */
+    val content_blocks: List<ai.appdna.sdk.onboarding.ContentBlock> = emptyList(),
 ) {
     /** `plain` drops the disc; anything else draws it. */
     val resolvedCloseButtonStyle: String get() = if (close_button_style == "plain") "plain" else "disc"
@@ -405,6 +407,13 @@ internal object MessageConfigParser {
             cta_height = (contentMap["cta_height"] as? Number)?.toDouble(),
             close_button_style = (contentMap["close_button_style"] as? String)?.let { if (it == "plain") "plain" else "disc" },
             presentation = ai.appdna.sdk.core.SurfacePresentationConfig.fromMap(contentMap["presentation"]),
+            // One bad block costs that block, not the message.
+            content_blocks = (contentMap["content_blocks"] as? List<*>).orEmpty().mapNotNull { raw ->
+                @Suppress("UNCHECKED_CAST")
+                // A block whose `type` is not a string is dropped, as iOS's decoder throws on it.
+                (raw as? Map<String, Any?>)?.takeIf { it["type"] is String }
+                    ?.let { runCatching { ai.appdna.sdk.onboarding.OnboardingConfigParser.decodeRawBlock(it) }.getOrNull() }
+            },
             text_color = contentMap["text_color"] as? String,
             button_color = contentMap["button_color"] as? String,
             //
