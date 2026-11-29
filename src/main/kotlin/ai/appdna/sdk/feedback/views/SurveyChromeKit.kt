@@ -1,0 +1,198 @@
+package ai.appdna.sdk.feedback.views
+
+import ai.appdna.sdk.core.SurfaceChrome
+import ai.appdna.sdk.core.SurfaceChromeTokens
+import ai.appdna.sdk.feedback.SurveyQuestion
+import ai.appdna.sdk.generated.RenderDefaults
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/**
+ * SPEC-551 (#2415) — the survey's resolved chrome, provided once by `SurveyScreen` and read by every
+ * question view. Colours come from [SurfaceChrome.resolve] (derived from the survey's own background,
+ * ink and accent); nothing here is a hard-coded grey, white or red.
+ */
+@Immutable
+data class SurveyChrome(
+    val tokens: SurfaceChromeTokens,
+    /** The resolved ink (`text_color`, or the surface-ink fallback). */
+    val ink: Color,
+    val accent: Color,
+    /** "none" | "label" | "dot". */
+    val requiredMarker: String = "none",
+) {
+    val surface: Color get() = SurfaceChrome.color(tokens.surface)
+    val stroke: Color get() = SurfaceChrome.color(tokens.stroke)
+    val selectedStroke: Color get() = SurfaceChrome.color(tokens.selectedStroke)
+    val selectedFill: Color get() = SurfaceChrome.color(tokens.selectedFill)
+    val ink2: Color get() = SurfaceChrome.color(tokens.ink2)
+    val progressTrack: Color get() = SurfaceChrome.color(tokens.progressTrack)
+    val progressFill: Color get() = SurfaceChrome.color(tokens.progressFill)
+
+    companion object {
+        /** A light survey with nothing authored — the default for callers outside `SurveyScreen`. */
+        val Default: SurveyChrome = run {
+            val t = SurfaceChrome.resolve()
+            SurveyChrome(t, ink = Color(0xFF111827), accent = Color(0xFF6366F1))
+        }
+    }
+}
+
+val LocalSurveyChrome = staticCompositionLocalOf { SurveyChrome.Default }
+
+/** Test tags the render tests read. */
+object SurveyChromeTags {
+    const val OPTION = "appdna_survey_option"
+    const val OPTION_SELECTED = "appdna_survey_option_selected"
+    const val CELL = "appdna_survey_cell"
+    const val REQUIRED_LABEL = "appdna_survey_required_label"
+    const val REQUIRED_DOT = "appdna_survey_required_dot"
+    const val QUESTION = "appdna_survey_question"
+}
+
+/**
+ * The question heading. Its style (size / weight / alignment) is resolved by `SurveyScreen` — the default
+ * is 22sp semibold start-aligned and an authored `question_font_size` / `font_weight` / `text_align` wins.
+ * Draws the required marker per SPEC-551 §2: `none` nothing, `label` a 13sp INK-2 "Required" caption,
+ * `dot` a 6dp accent dot. Never red.
+ */
+@Composable
+fun SurveyQuestionTitle(question: SurveyQuestion, style: TextStyle, bottomPadding: Int = 16) {
+    val chrome = LocalSurveyChrome.current
+    val resolved = if (style == TextStyle.Default) MaterialTheme.typography.titleMedium.copy(
+        fontSize = RenderDefaults.surveyQuestionFontSize.sp,
+        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+        textAlign = TextAlign.Start,
+    ) else style
+    val align = resolved.textAlign
+    val horizontal = when (align) {
+        TextAlign.Center -> Alignment.CenterHorizontally
+        TextAlign.End, TextAlign.Right -> Alignment.End
+        else -> Alignment.Start
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(bottom = bottomPadding.dp),
+        horizontalAlignment = horizontal,
+    ) {
+        val dot = question.required && chrome.requiredMarker == "dot"
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = question.text,
+                style = resolved,
+                modifier = Modifier.weight(1f, fill = false).testTag(SurveyChromeTags.QUESTION),
+            )
+            if (dot) {
+                Spacer(Modifier.width(6.dp))
+                Box(
+                    Modifier
+                        .size(RenderDefaults.surveyRequiredDot.dp)
+                        .clip(CircleShape)
+                        .background(chrome.tokens.selectedStroke.let(SurfaceChrome::color))
+                        .testTag(SurveyChromeTags.REQUIRED_DOT),
+                )
+            }
+        }
+        if (question.required && chrome.requiredMarker == "label") {
+            Text(
+                text = "Required",
+                fontSize = RenderDefaults.surveyCaptionFontSize.sp,
+                color = chrome.ink2,
+                modifier = Modifier.padding(top = 4.dp).testTag(SurveyChromeTags.REQUIRED_LABEL),
+            )
+        }
+    }
+}
+
+/**
+ * One choice card: `surface` fill + `stroke`; selected = `selectedStroke` at `selectedStrokeWidth` +
+ * `selectedFill` + a trailing check. ≥ 56dp tall, 16dp radius. The caller supplies the click semantics
+ * (selectable / toggleable) on [modifier] so each card stays one TalkBack focus stop.
+ */
+@Composable
+fun SurveyOptionCard(
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val chrome = LocalSurveyChrome.current
+    val t = chrome.tokens
+    val shape = RoundedCornerShape(RenderDefaults.surveyOptionRadius.dp)
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = RenderDefaults.surveyOptionMinHeight.dp)
+            .testTag(if (selected) SurveyChromeTags.OPTION_SELECTED else SurveyChromeTags.OPTION),
+        shape = shape,
+        color = if (selected) chrome.selectedFill else chrome.surface,
+        contentColor = chrome.ink,
+        border = if (selected) BorderStroke(t.selectedStrokeWidth.dp, chrome.selectedStroke)
+            else if (t.strokeWidth > 0) BorderStroke(t.strokeWidth.dp, chrome.stroke) else null,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            content()
+            Spacer(Modifier.weight(1f))
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = chrome.selectedStroke,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+/** The gap between choice cards. */
+val SurveyOptionSpacing: Arrangement.Vertical
+    get() = Arrangement.spacedBy(RenderDefaults.surveyOptionGap.dp)
+
+/** A scale cell (NPS / likert / yes-no): `surface` + `stroke`; selected `selectedFill` + `selectedStroke`. */
+fun Modifier.surveyCell(chrome: SurveyChrome, selected: Boolean, radius: Int = 12): Modifier {
+    val shape = RoundedCornerShape(radius.dp)
+    val t = chrome.tokens
+    return this
+        .clip(shape)
+        .background(if (selected) chrome.selectedFill else chrome.surface)
+        .border(
+            if (selected) t.selectedStrokeWidth.dp else t.strokeWidth.dp,
+            if (selected) chrome.selectedStroke else chrome.stroke,
+            shape,
+        )
+        .testTag(if (selected) SurveyChromeTags.OPTION_SELECTED else SurveyChromeTags.CELL)
+}

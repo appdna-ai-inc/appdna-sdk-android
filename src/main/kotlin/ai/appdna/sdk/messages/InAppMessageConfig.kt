@@ -122,9 +122,16 @@ data class MessageContent(
     // once (the behaviour before these were read). Read through [MessageDismissPolicy], never directly.
     val dismiss_allowed: Boolean? = null,
     val dismiss_delay: Double? = null,
+    // SPEC-551 (#2415): primary CTA height (clamped 44…72 by SurfaceChrome; unset → 52) and the ✕
+    // style ("disc" | "plain"; unknown / unset → disc).
+    val cta_height: Double? = null,
+    val close_button_style: String? = null,
     // Sparse dark-mode overrides
     val dark: MessageContentDark? = null,
-)
+) {
+    /** SPEC-551: `plain` drops the disc; anything else draws it. */
+    val resolvedCloseButtonStyle: String get() = if (close_button_style == "plain") "plain" else "disc"
+}
 
 /**
  * WHEN the user may dismiss an in-app message: the close control (the ✕ and `dismiss_text`), a
@@ -393,6 +400,8 @@ internal object MessageConfigParser {
             // wrong type → null → the default, as iOS's `@LenientScalar` reads it.
             dismiss_allowed = contentMap["dismiss_allowed"] as? Boolean,
             dismiss_delay = (contentMap["dismiss_delay"] as? Number)?.toDouble(),
+            cta_height = (contentMap["cta_height"] as? Number)?.toDouble(),
+            close_button_style = (contentMap["close_button_style"] as? String)?.let { if (it == "plain") "plain" else "disc" },
             text_color = contentMap["text_color"] as? String,
             button_color = contentMap["button_color"] as? String,
             //

@@ -8,6 +8,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import ai.appdna.sdk.feedback.SurveyAnswer
 import ai.appdna.sdk.feedback.SurveyQuestion
 import androidx.compose.ui.text.TextStyle
@@ -28,35 +32,32 @@ fun YesNoView(
 ) {
     val selected = answer?.answer as? String
 
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = question.text,
-            style = questionTextStyle.takeIf { it != TextStyle.Default } ?: MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = 24.dp)
-        )
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        SurveyQuestionTitle(question, questionTextStyle, bottomPadding = 24)
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = Arrangement.spacedBy(ai.appdna.sdk.generated.RenderDefaults.surveyOptionGap.dp)
         ) {
-            Button(
-                onClick = { onAnswer(SurveyAnswer(question.id, "yes")) },
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (selected == "yes") accentColor else Color.Gray.copy(alpha = 0.1f),
-                    contentColor = if (selected == "yes") buttonTextColor else textColor
-                )
-            ) { Text("Yes") }
-
-            Button(
-                onClick = { onAnswer(SurveyAnswer(question.id, "no")) },
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (selected == "no") accentColor else Color.Gray.copy(alpha = 0.1f),
-                    contentColor = if (selected == "no") buttonTextColor else textColor
-                )
-            ) { Text("No") }
+            // SPEC-551 (#2415): two option cards in the survey's derived chrome (was Color.Gray@10% buttons).
+            for ((value, label) in listOf("yes" to "Yes", "no" to "No")) {
+                val isSelected = selected == value
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = ai.appdna.sdk.generated.RenderDefaults.surveyOptionMinHeight.dp)
+                        .surveyCell(LocalSurveyChrome.current, isSelected, radius = ai.appdna.sdk.generated.RenderDefaults.surveyOptionRadius)
+                        .selectable(selected = isSelected, role = Role.RadioButton) { onAnswer(SurveyAnswer(question.id, value)) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label,
+                        color = if (textColor == Color.Unspecified) LocalSurveyChrome.current.ink else textColor,
+                        fontSize = 17.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    )
+                }
+            }
         }
     }
 }

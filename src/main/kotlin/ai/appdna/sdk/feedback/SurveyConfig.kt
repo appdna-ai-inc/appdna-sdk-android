@@ -578,6 +578,15 @@ data class SurveyAppearance(
                     blurBackdrop = tBlur,
                     haptic = tHaptic,
                     thankYouText = tThankYouText,
+                    optionStrokeColor = raw["option_stroke_color"] as? String,
+                    optionStrokeWidth = (raw["option_stroke_width"] as? Number)?.toDouble(),
+                    optionSelectedColor = raw["option_selected_color"] as? String,
+                    progressTrackColor = raw["progress_track_color"] as? String,
+                    progressFillColor = raw["progress_fill_color"] as? String,
+                    requiredMarker = (raw["required_marker"] as? String)?.let {
+                        if (it == "none" || it == "label" || it == "dot") it else "none"
+                    },
+                    ctaHeight = (raw["cta_height"] as? Number)?.toDouble(),
                 )
             }
 
@@ -719,7 +728,20 @@ data class SurveyTheme(
     val haptic: ai.appdna.sdk.core.HapticConfig? = null,
     // Configurable thank-you text
     val thankYouText: String? = null,
+    // SPEC-551 (#2415) — surface chrome overrides. Unset → derived by SurfaceChrome.resolve.
+    val optionStrokeColor: String? = null,
+    val optionStrokeWidth: Double? = null,
+    val optionSelectedColor: String? = null,
+    val progressTrackColor: String? = null,
+    val progressFillColor: String? = null,
+    /** "none" | "label" | "dot"; null = unset (renders as none). */
+    val requiredMarker: String? = null,
+    val ctaHeight: Double? = null,
 ) : ai.appdna.sdk.core.SparseMergeable<SurveyTheme> {
+    /** SPEC-551 §2: unknown / unset → "none". Never a red asterisk. */
+    val resolvedRequiredMarker: String
+        get() = when (requiredMarker) { "label", "dot" -> requiredMarker; else -> "none" }
+
     /**
      * Sparse-merge self (overrides) onto baseline.
      * Any field set on self wins; otherwise fall back to the baseline value.
@@ -743,6 +765,13 @@ data class SurveyTheme(
         blurBackdrop = blurBackdrop ?: baseline.blurBackdrop,
         haptic = haptic ?: baseline.haptic,
         thankYouText = thankYouText ?: baseline.thankYouText,
+        optionStrokeColor = optionStrokeColor ?: baseline.optionStrokeColor,
+        optionStrokeWidth = optionStrokeWidth ?: baseline.optionStrokeWidth,
+        optionSelectedColor = optionSelectedColor ?: baseline.optionSelectedColor,
+        progressTrackColor = progressTrackColor ?: baseline.progressTrackColor,
+        progressFillColor = progressFillColor ?: baseline.progressFillColor,
+        requiredMarker = requiredMarker ?: baseline.requiredMarker,
+        ctaHeight = ctaHeight ?: baseline.ctaHeight,
     )
 }
 

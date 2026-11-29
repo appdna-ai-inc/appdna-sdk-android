@@ -32,6 +32,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -334,6 +335,32 @@ fun SurveyScreen(
     // selected state of yes/no + NPS (avoids white-on-white when accent is white).
     val buttonTextColor = theme?.buttonTextColor?.let { parseColor(it) } ?: Color.White
     val fontFamily = theme?.fontFamily?.let { FontResolver.resolve(it) }
+    // SPEC-551 (#2415): every chrome colour (option strokes, the selected state, captions, the progress
+    // track, the CTA height) derived from the survey's own background / ink / accent unless authored.
+    // A gradient passes its FIRST stop; an unauthored ink passes the surface-ink fallback it resolved to.
+    val chrome = remember(theme, isDark, textColor) {
+        val bgHex = theme?.gradient?.stops?.takeIf { it.size >= 2 }?.firstOrNull()?.color
+            ?: theme?.backgroundColor
+            ?: if (isDark) "#1A1A1A" else "#FFFFFF"
+        val inkHex = theme?.textColor ?: if (textColor == Color.White) "#FFFFFF" else "#1A1A1A"
+        val tokens = ai.appdna.sdk.core.SurfaceChrome.resolve(
+            background = bgHex,
+            text = inkHex,
+            accent = theme?.accentColor,
+            optionStrokeColor = theme?.optionStrokeColor,
+            optionStrokeWidth = theme?.optionStrokeWidth,
+            optionSelectedColor = theme?.optionSelectedColor,
+            progressTrackColor = theme?.progressTrackColor,
+            progressFillColor = theme?.progressFillColor,
+            ctaHeight = theme?.ctaHeight,
+        )
+        ai.appdna.sdk.feedback.views.SurveyChrome(
+            tokens = tokens,
+            ink = textColor,
+            accent = accentColor,
+            requiredMarker = theme?.resolvedRequiredMarker ?: "none",
+        )
+    }
     val containerRadius = (config.appearance.cornerRadius ?: 0).dp
     // Gradient + button_gradient. Mirrors
     // iOS SurveyRenderer.swift:84-100 StyleEngine.linearGradient. Two
@@ -376,11 +403,12 @@ fun SurveyScreen(
         "left", "leading", "start" -> TextAlign.Start
         "right", "trailing", "end" -> TextAlign.End
         "center" -> TextAlign.Center
-        else -> TextAlign.Center
+        // SPEC-551 (#2415): the default question is start-aligned (was centred).
+        else -> TextAlign.Start
     }
-    // theme.questionFontSize.
+    // theme.questionFontSize. SPEC-551 default: 22sp semibold (was 18sp).
     val themeQuestionFontSize: androidx.compose.ui.unit.TextUnit =
-        theme?.questionFontSize?.sp ?: 18.sp
+        theme?.questionFontSize?.sp ?: ai.appdna.sdk.generated.RenderDefaults.surveyQuestionFontSize.sp
     // theme.fontWeight string → FontWeight.
     val themeFontWeight: FontWeight = when (theme?.fontWeight?.lowercase()) {
         "regular", "normal" -> FontWeight.Normal
@@ -414,6 +442,7 @@ fun SurveyScreen(
     } ?: MaterialTheme.typography
 
     MaterialTheme(colorScheme = customColors, typography = customTypography) {
+    androidx.compose.runtime.CompositionLocalProvider(ai.appdna.sdk.feedback.views.LocalSurveyChrome provides chrome) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -483,10 +512,18 @@ fun SurveyScreen(
                 animationSpec = androidx.compose.animation.core.tween(durationMillis = 300),
                 label = "survey_progress",
             )
+            // SPEC-551 (#2415): 4dp, track = mix(ink, bg, 0.88), fill = accent (or the authored
+            // progress_track_color / progress_fill_color). Was Material's default near-white track.
             LinearProgressIndicator(
                 progress = animatedProgress,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                color = accentColor,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 20.dp)
+                    .height(ai.appdna.sdk.generated.RenderDefaults.surveyProgressHeight.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .testTag(SURVEY_PROGRESS_TAG),
+                color = chrome.progressFill,
+                trackColor = chrome.progressTrack,
             )
         }
 
@@ -610,7 +647,7 @@ fun SurveyScreen(
         if (!showCompletion) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             if (currentIndex > 0) {
                 val backCd = stringResource(R.string.appdna_a11y_survey_back)
@@ -620,52 +657,14 @@ fun SurveyScreen(
                     // announces "Previous question" instead of just "Back".
                     modifier = Modifier.semantics { contentDescription = backCd },
                 ) {
-                    Text("Back", color = accentColor)
+                    Text("Back", color = accentColor, fontSize = 17.sp)
                 }
-            } else {
-                Spacer(Modifier.width(1.dp))
             }
 
-            if (currentIndex < visibleQuestions.size - 1) {
-                val nextCd = stringResource(R.string.appdna_a11y_survey_next)
-                // Apply buttonBrush via Box
-                // wrapper when theme.button_gradient is set; fall back to
-                // solid containerColor otherwise. Mirrors iOS
-                // SurveyRenderer.swift:94-100.
-                if (buttonBrush != null && canAdvance) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(buttonBrush)
-                            // Fire on_step_advance haptic like iOS SurveyRenderer + Android
-                            // onboarding; the survey Next button fired no haptic on either variant.
-                            .clickable {
-                                HapticEngine.triggerIfEnabled(currentView, config.appearance.haptic?.triggers?.on_step_advance, config.appearance.haptic)
-                                trackLeaving()
-                                currentIndex++
-                            }
-                            .padding(horizontal = 24.dp, vertical = 10.dp)
-                            .semantics { contentDescription = nextCd },
-                        contentAlignment = Alignment.Center,
-                    ) { Text("Next", color = buttonTextColor, fontWeight = FontWeight.SemiBold) }
-                } else {
-                    Button(
-                        onClick = {
-                            HapticEngine.triggerIfEnabled(currentView, config.appearance.haptic?.triggers?.on_step_advance, config.appearance.haptic)
-                            trackLeaving()
-                            currentIndex++
-                        },
-                        enabled = canAdvance,
-                        // `button_text_color` is the label, as on iOS (`.foregroundColor(buttonTextColor)`); Material's
-                        // default onPrimary drew white whatever the theme said.
-                        colors = ButtonDefaults.buttonColors(containerColor = buttonColor, contentColor = buttonTextColor),
-                        modifier = Modifier.semantics { contentDescription = nextCd },
-                    ) { Text("Next") }
-                }
-            } else {
-                val submitCd = stringResource(R.string.appdna_a11y_survey_submit)
-                // buttonBrush gradient on
-                // Submit when configured.
+            // SPEC-551 (#2415): ONE primary CTA filling the row — `ctaHeight` tall (52dp default,
+            // `cta_height` 44…72), 14dp radius, 17sp semibold, and 40% opacity while disabled (the CTA
+            // is disabled until a required question is answered, which is why no marker is needed).
+            val isLast = currentIndex >= visibleQuestions.size - 1
                 val submitOnClick: () -> Unit = {
                         trackLeaving()
                         // Haptic on submit
@@ -704,24 +703,34 @@ fun SurveyScreen(
                             onComplete(allAnswers)
                         }
                 }
-                if (buttonBrush != null && canAdvance) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(buttonBrush)
-                            .clickable { submitOnClick() }
-                            .padding(horizontal = 24.dp, vertical = 10.dp)
-                            .semantics { contentDescription = submitCd },
-                        contentAlignment = Alignment.Center,
-                    ) { Text("Submit", color = buttonTextColor, fontWeight = FontWeight.SemiBold) }
-                } else {
-                Button(
-                    onClick = submitOnClick,
-                    enabled = canAdvance,
-                    colors = ButtonDefaults.buttonColors(containerColor = buttonColor, contentColor = buttonTextColor),
-                    modifier = Modifier.semantics { contentDescription = submitCd },
-                ) { Text("Submit") }
-                }
+            val nextOnClick: () -> Unit = {
+                HapticEngine.triggerIfEnabled(currentView, config.appearance.haptic?.triggers?.on_step_advance, config.appearance.haptic)
+                trackLeaving()
+                currentIndex++
+            }
+            val ctaCd = stringResource(if (isLast) R.string.appdna_a11y_survey_submit else R.string.appdna_a11y_survey_next)
+            val ctaShape = RoundedCornerShape(ai.appdna.sdk.generated.RenderDefaults.surfaceCtaRadius.dp)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = if (currentIndex > 0) 8.dp else 0.dp)
+                    .height(chrome.tokens.ctaHeight.dp)
+                    .alpha(if (canAdvance) 1f else ai.appdna.sdk.generated.RenderDefaults.surfaceDisabledOpacityPct / 100f)
+                    .clip(ctaShape)
+                    .let { m -> val brush = buttonBrush; if (brush != null) m.background(brush) else m.background(buttonColor) }
+                    .clickable(enabled = canAdvance, role = androidx.compose.ui.semantics.Role.Button) {
+                        if (isLast) submitOnClick() else nextOnClick()
+                    }
+                    .semantics { contentDescription = ctaCd }
+                    .testTag(SURVEY_CTA_TAG),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (isLast) "Submit" else "Next",
+                    color = buttonTextColor,
+                    fontSize = ai.appdna.sdk.generated.RenderDefaults.surfaceCtaFontSize.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         }
         } // end if (!showCompletion) — hide the nav Row during the thank-you celebration
@@ -737,7 +746,8 @@ fun SurveyScreen(
                     // the a11y label disambiguates as "Dismiss survey".
                     .semantics { contentDescription = dismissCd },
             ) {
-                Text("Not now", color = Color.Gray)
+                // SPEC-551: a quiet INK-2 text link under the CTA (was Color.Gray).
+                Text("Not now", color = chrome.ink2, fontSize = 15.sp, modifier = Modifier.testTag(SURVEY_NOT_NOW_TAG))
             }
         }
 
@@ -793,6 +803,7 @@ fun SurveyScreen(
             )
         }
     }
+    } // LocalSurveyChrome
     } // MaterialTheme
 }
 
@@ -803,6 +814,10 @@ fun SurveyScreen(
  * question: the paywall copy said black, the core engine says transparent, iOS says transparent.
  */
 private fun parseColor(hex: String): Color = StyleEngine.parseColor(hex)
+
+internal const val SURVEY_CTA_TAG = "appdna_survey_cta"
+internal const val SURVEY_PROGRESS_TAG = "appdna_survey_progress"
+internal const val SURVEY_NOT_NOW_TAG = "appdna_survey_not_now"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

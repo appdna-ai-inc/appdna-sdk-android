@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ai.appdna.sdk.feedback.SurveyAnswer
 import ai.appdna.sdk.feedback.SurveyQuestion
 import ai.appdna.sdk.core.ElementStyleConfig
@@ -32,14 +33,10 @@ fun MultiChoiceView(
     @Suppress("UNCHECKED_CAST")
     val selectedIds = (answer?.answer as? List<String>) ?: emptyList()
 
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = question.text,
-            style = questionTextStyle.takeIf { it != TextStyle.Default } ?: MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = 16.dp)
-        )
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        SurveyQuestionTitle(question, questionTextStyle, bottomPadding = 16)
 
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = SurveyOptionSpacing) {
         question.options?.forEach { option ->
             val isSelected = option.id in selectedIds
             // Single click target via
@@ -80,39 +77,24 @@ fun MultiChoiceView(
                     }
                 }
             } else {
-                // Default: original border-only card style
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .toggleable(
-                            value = isSelected,
-                            role = Role.Checkbox,
-                            onValueChange = { checked ->
-                                val updated = if (checked) selectedIds + option.id else selectedIds - option.id
-                                onAnswer(SurveyAnswer(question.id, updated))
-                            },
-                        ),
-                    shape = RoundedCornerShape(8.dp),
-                    // Honor the survey theme's resolved accent_color for the selected
-                    // border (console parity). `MaterialTheme.colorScheme.primary` is seeded
-                    // from SurveyTheme.accent_color (SurveyActivity.kt:152), matching the
-                    // Checkbox tick (also primary) instead of the global brand accent.
-                    border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else Color.Gray.copy(alpha = 0.3f))
+                // SPEC-551 (#2415): the survey's derived chrome (see SurveyOptionCard).
+                val chrome = LocalSurveyChrome.current
+                SurveyOptionCard(
+                    selected = isSelected,
+                    modifier = Modifier.toggleable(
+                        value = isSelected,
+                        role = Role.Checkbox,
+                        onValueChange = { checked ->
+                            val updated = if (checked) selectedIds + option.id else selectedIds - option.id
+                            onAnswer(SurveyAnswer(question.id, updated))
+                        },
+                    ),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(
-                            checked = isSelected,
-                            onCheckedChange = null,
-                        )
-                        option.resolvedIcon?.let { IconView(it, modifier = Modifier.padding(end = 8.dp), defaultSize = 20f) }
-                        Text(option.text)
-                    }
+                    option.resolvedIcon?.let { IconView(it, modifier = Modifier.padding(end = 12.dp), defaultSize = 20f) }
+                    Text(option.text, color = chrome.ink, fontSize = 16.sp)
                 }
             }
+        }
         }
     }
 }

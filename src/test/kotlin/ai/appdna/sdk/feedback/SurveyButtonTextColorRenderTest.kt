@@ -50,13 +50,13 @@ class SurveyButtonTextColorRenderTest {
         fun isButton(c: Int) = kotlin.math.abs(android.graphics.Color.red(c) - 0xE4) < 12 &&
             kotlin.math.abs(android.graphics.Color.green(c) - 0x57) < 12 && kotlin.math.abs(android.graphics.Color.blue(c) - 0x2E) < 12
         var minX = Int.MAX_VALUE; var minY = Int.MAX_VALUE; var maxX = -1; var maxY = -1; var button = 0
-        // The right half only: the Back link on the left is drawn in the accent (the same coral) and would stretch the box
-        // over the page's white background.
-        for (y in 0 until bmp.height) for (x in bmp.width / 2 until bmp.width) if (isButton(bmp.getPixel(x, y))) {
+        // The whole width: since SPEC-551 (#2415) the CTA fills the row and its label sits in the centre. These surveys
+        // are read on their FIRST question, which has no Back link (the accent-coloured text that used to stretch the box).
+        for (y in 0 until bmp.height) for (x in 0 until bmp.width) if (isButton(bmp.getPixel(x, y))) {
             button++; minX = minOf(minX, x); minY = minOf(minY, y); maxX = maxOf(maxX, x); maxY = maxOf(maxY, y)
         }
         var dark = 0; var white = 0
-        // Inset by half the height: a pill's rounded ends leave the page's white in the box's corners.
+        // Inset by half the height: the CTA's rounded ends leave the page's white in the box's corners.
         val inset = (maxY - minY) / 2
         if (maxX >= 0) for (y in minY..maxY) for (x in (minX + inset)..(maxX - inset)) {
             val c = bmp.getPixel(x, y)

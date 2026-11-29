@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.alpha
 import ai.appdna.sdk.R
 import ai.appdna.sdk.feedback.SurveyAnswer
 import ai.appdna.sdk.feedback.SurveyQuestion
@@ -39,13 +40,8 @@ fun CsatQuestionView(
     val style = question.csatConfig?.style ?: "star"
     val selectedRating = answer?.answer as? Int ?: 0
 
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = question.text,
-            style = questionTextStyle.takeIf { it != TextStyle.Default } ?: MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = 16.dp)
-        )
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        SurveyQuestionTitle(question, questionTextStyle, bottomPadding = 16)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (rating in 1..maxRating) {
@@ -53,16 +49,26 @@ fun CsatQuestionView(
                 // CSATQuestionView.swift accessibilityLabel formatter.
                 val ratingCd = stringResource(R.string.appdna_a11y_rating_n_of_m, rating, maxRating)
                 if (style == "emoji") {
-                    Text(
-                        text = emojiForRating(rating, maxRating),
-                        fontSize = 32.sp,
+                    // SPEC-551 (#2415): a 56dp target, unselected faces at 45% opacity (as EmojiScaleView).
+                    Box(
                         modifier = Modifier
+                            .size(ai.appdna.sdk.generated.RenderDefaults.surveyEmojiTarget.dp)
+                            .alpha(if (selectedRating == rating) 1f else ai.appdna.sdk.generated.RenderDefaults.surveyEmojiUnselectedOpacityPct / 100f)
                             .clickable {
                                 onAnswer(SurveyAnswer(question.id, rating))
                             }
                             .semantics { contentDescription = ratingCd },
-                    )
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(text = emojiForRating(rating, maxRating), fontSize = 32.sp)
+                    }
                 } else {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clickable { onAnswer(SurveyAnswer(question.id, rating)) },
+                        contentAlignment = Alignment.Center,
+                    ) {
                     Icon(
                         imageVector = if (selectedRating >= rating) Icons.Filled.Star else Icons.Outlined.Star,
                         // Replace bare "Rating $rating" with
@@ -72,11 +78,12 @@ fun CsatQuestionView(
                         // Match iOS
                         // CSATQuestionView.swift:35-37 — amber-400 (#FBBF24)
                         // filled / gray-300 (#D1D5DB) empty / 28dp size.
-                        tint = if (selectedRating >= rating) Color(0xFFFBBF24) else Color(0xFFD1D5DB),
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clickable { onAnswer(SurveyAnswer(question.id, rating)) }
+                        // SPEC-551: the empty star is the survey's derived stroke, not a fixed light grey
+                        // that vanished on a light card and glared on a dark one.
+                        tint = if (selectedRating >= rating) Color(0xFFFBBF24) else LocalSurveyChrome.current.stroke,
+                        modifier = Modifier.size(28.dp)
                     )
+                    }
                 }
             }
         }

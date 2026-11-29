@@ -57,13 +57,8 @@ fun RatingQuestionView(
         "thumb" -> Icons.Outlined.ThumbUp
         else -> Icons.Outlined.Star
     }
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = question.text,
-            style = questionTextStyle.takeIf { it != TextStyle.Default } ?: MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = 16.dp)
-        )
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        SurveyQuestionTitle(question, questionTextStyle, bottomPadding = 16)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (rating in 1..maxRating) {
@@ -72,7 +67,7 @@ fun RatingQuestionView(
                 Icon(
                     imageVector = if (selectedRating >= rating) filledIcon else outlinedIcon,
                     contentDescription = ratingCd,
-                    tint = if (selectedRating >= rating) accentColor else Color.Gray.copy(alpha = 0.3f),
+                    tint = if (selectedRating >= rating) accentColor else LocalSurveyChrome.current.stroke,
                     modifier = Modifier
                         .size(36.dp)
                         .clickable { onAnswer(SurveyAnswer(question.id, rating)) }

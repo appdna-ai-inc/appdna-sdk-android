@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,32 +64,22 @@ fun LikertQuestionView(
     val safeMax = b.hi
     val selectedScore = answer?.answer as? Int
 
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = question.text,
-            style = questionTextStyle.takeIf { it != TextStyle.Default }
-                ?: MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = 16.dp),
-        )
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        SurveyQuestionTitle(question, questionTextStyle, bottomPadding = 16)
 
+        // SPEC-551 (#2415): cells in the survey's derived chrome (was Color.Gray@10%, brand-indigo selected).
+        val chrome = LocalSurveyChrome.current
         Row(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             for (score in safeMin..safeMax) {
                 val isSelected = selectedScore == score
                 Box(
                     modifier = Modifier
-                        .size(width = 40.dp, height = 44.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(
-                            // Match iOS Likert/NPS hardcoded #6366F1
-                            // brand color for selected background. Material3
-                            // primary defaults to purple (#6750A4), visibly
-                            // off-brand vs iOS at default theme.
-                            if (isSelected) ai.appdna.sdk.AppDNA.brandAccentColor()
-                            else Color.Gray.copy(alpha = 0.1f)
-                        )
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .surveyCell(chrome, isSelected)
                         .clickable { onAnswer(SurveyAnswer(question.id, score)) }
                         .semantics {
                             role = Role.RadioButton
@@ -99,9 +90,9 @@ fun LikertQuestionView(
                 ) {
                     Text(
                         text = "$score",
-                        color = if (isSelected) Color.White else Color.Unspecified,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
+                        color = chrome.ink,
+                        fontSize = 15.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                     )
                 }
             }
@@ -121,13 +112,13 @@ fun LikertQuestionView(
             ) {
                 Text(
                     text = low ?: "",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.Gray,
+                    fontSize = ai.appdna.sdk.generated.RenderDefaults.surveyCaptionFontSize.sp,
+                    color = chrome.ink2,
                 )
                 Text(
                     text = high ?: "",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.Gray,
+                    fontSize = ai.appdna.sdk.generated.RenderDefaults.surveyCaptionFontSize.sp,
+                    color = chrome.ink2,
                 )
             }
         }

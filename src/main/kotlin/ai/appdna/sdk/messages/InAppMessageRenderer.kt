@@ -303,16 +303,18 @@ private fun BannerMessageView(
                             // \u2014 close X uses Material Close
                             // icon (was Text glyph); mirrors iOS SF Symbol
                             // `xmark`. a11y label attached for TalkBack.
+                            // SPEC-551 (#2415): a 44dp target (was 24dp), the glyph in the ink at 60%.
                             modifier = Modifier
-                                .size(24.dp)
+                                .size(ai.appdna.sdk.generated.RenderDefaults.surfaceCloseTarget.dp)
                                 .messageDismissControl(dismissUnlocked)
-                                .semantics { contentDescription = dismissCd },
+                                .semantics { contentDescription = dismissCd }
+                                .testTag(MessageChromeTags.CLOSE),
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Close,
                                 contentDescription = null,
-                                tint = Color.Gray,
-                                modifier = Modifier.size(12.dp),
+                                tint = if (textColor != Color.Unspecified) textColor.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                modifier = Modifier.size(ai.appdna.sdk.generated.RenderDefaults.surfaceCloseGlyph.dp),
                             )
                         }
                     }
@@ -410,54 +412,34 @@ private fun ModalMessageView(
             shape = RoundedCornerShape(cornerRadius.dp),
             colors = CardDefaults.cardColors(containerColor = bgColor),
         ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                // Dismiss button
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    val modalDismissCd = stringResource(R.string.appdna_a11y_message_close)
-                    IconButton(
-                        onClick = onDismiss,
-                        enabled = dismissUnlocked,
-                        // \u2014 modal close X uses Material
-                        // Close icon (mirrors iOS SF Symbol `xmark`).
-                        modifier = Modifier
-                            .size(32.dp)
-                            .messageDismissControl(dismissUnlocked)
-                            .semantics { contentDescription = modalDismissCd },
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = null,
-                            tint = Color.Gray,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                }
-
+            // SPEC-551 (#2415): the hero is edge-to-edge at the top of the card (clipped by the card's
+            // corner radius); the ✕ overlays the card's top-end corner — over the hero when there is one —
+            // so there is no empty band above the title; 24dp inner padding; title 22 / body 17 defaults.
+            val chrome = messageChrome(content)
+            val modalHero = MessageHeroMedia.of(content)
+            val pad = ai.appdna.sdk.generated.RenderDefaults.messageModalPadding
+            Box {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 // Hero: a Lottie, then a Rive, then a video, then the image (MessageHeroMedia); a blank URL is no hero.
-                val modalHero = MessageHeroMedia.of(content)
-                if (modalHero != null) when (modalHero.kind) {
+                if (modalHero != null) Box(Modifier.fillMaxWidth().testTag(MessageChromeTags.HERO)) {
+                    when (modalHero.kind) {
                     "lottie" -> {
                         LottieBlockView(
                             block = LottieBlock(
                                 lottie_url = modalHero.url,
                                 autoplay = true,
                                 loop = true,
-                                height = 160f,
+                                height = 180f,
                             )
                         )
-                        Spacer(modifier = Modifier.height(16.dp))
                     }
                     "rive" -> {
                         RiveBlockView(
                             block = RiveBlock(
                                 rive_url = modalHero.url,
-                                height = 160f,
+                                height = 180f,
                             )
                         )
-                        Spacer(modifier = Modifier.height(16.dp))
                     }
                     "video" -> {
                         // Muted and looping with no controls, as iOS draws it.
@@ -465,43 +447,47 @@ private fun ModalMessageView(
                             block = CoreVideoBlock(
                                 video_url = modalHero.url,
                                 video_thumbnail_url = content.video_thumbnail_url ?: content.image_url,
-                                video_height = 160f,
-                                video_corner_radius = 8f,
+                                video_height = 180f,
+                                video_corner_radius = 0f,
                                 autoplay = true,
                                 loop = true,
                                 muted = true,
                                 controls = false,
                             )
                         )
-                        Spacer(modifier = Modifier.height(16.dp))
                     }
                     "image" -> {
                         NetworkImage(
                             url = modalHero.url,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(160.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .height(180.dp)
                                 // No description can be authored for this image, so it is decorative: TalkBack skips it (AuthoredImageAccessibility).
                                 .authoredImageSemantics(null),
-                            // Mirror iOS ModalView.swift `.scaledToFit()` so
-                            // portrait posters render fully (Crop was cutting
-                            // top/bottom on tall images).
-                            contentScale = ContentScale.Fit,
+                            // Edge-to-edge (SPEC-551): the hero fills the card's top band.
+                            contentScale = ContentScale.Crop,
                         )
-                        Spacer(modifier = Modifier.height(16.dp))
+                    }
                     }
                 }
 
-                // Title
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(pad.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                // Title — with no hero the ✕ sits in the corner beside it, so the title keeps clear of it.
                 content.title?.let {
+                    val titleSize = content.title_font_size ?: ai.appdna.sdk.generated.RenderDefaults.messageTitleFontSize.toDouble()
+                    // With no hero the ✕ (44dp, 6dp in from the corner) reaches 26dp into the 24dp padding,
+                    // so the title keeps 28dp clear on both sides (symmetric: it stays centred).
+                    Box(Modifier.padding(horizontal = if (modalHero == null) 28.dp else 0.dp)) {
                     Text(
                         text = it,
-                        // 11 M-35 — apply
-                        // title_font_size + font_family.
-                        fontSize = (content.title_font_size ?: 20.0).sp,
+                        fontSize = titleSize.sp,
                         // A line height that scales with the size: the theme's default is shorter than a large title, so wrapped lines overlapped.
-                        lineHeight = ((content.title_font_size ?: 20.0) * 1.2).sp,
+                        lineHeight = (titleSize * 1.2).sp,
                         fontFamily = FontResolver.resolve(content.font_family),
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
@@ -510,82 +496,65 @@ private fun ModalMessageView(
                         // heading for accessibility.
                         modifier = Modifier.semantics { heading() },
                     )
+                    }
                     Spacer(modifier = Modifier.height(8.dp))
                 }
 
                 // Body
                 content.body?.let {
+                    val bodySize = content.body_font_size ?: ai.appdna.sdk.generated.RenderDefaults.messageBodyFontSize.toDouble()
                     Text(
                         text = it,
-                        // Modal body default 17sp matches iOS
-                        // ModalView.swift:84 `.body` font (.body = 17pt).
-                        // Was 16sp.
-                        fontSize = (content.body_font_size ?: 17.0).sp,
-                        // A line height that scales with the size: the theme's default is shorter than a large title, so wrapped lines overlapped.
-                        lineHeight = ((content.body_font_size ?: 17.0) * 1.2).sp,
+                        fontSize = bodySize.sp,
+                        lineHeight = (bodySize * 1.3).sp,
                         fontFamily = FontResolver.resolve(content.font_family),
                         textAlign = TextAlign.Center,
                         color = if (textColor != Color.Unspecified)
-                            textColor.copy(alpha = 0.7f)
-                        else Color.Gray,
+                            textColor.copy(alpha = 0.75f)
+                        else ai.appdna.sdk.core.SurfaceChrome.color(chrome.ink2),
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
                 }
 
                 // CTA button with optional icon
                 content.cta_text?.let { ctaText ->
-                    Button(
-                        onClick = {
-                            // Haptic on CTA tap
-                            HapticEngine.triggerIfEnabled(currentView, content.haptic?.triggers?.on_button_tap, content.haptic)
-                            onCTATap()
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = buttonColor),
-                        // CTA shape uses
-                        // `content.button_corner_radius ?? 8` matching iOS
-                        // ModalView.swift:107. Was reusing modal card
-                        // corner_radius default 12 — dropped every
-                        // console-set button_corner_radius.
-                        shape = RoundedCornerShape((content.button_corner_radius ?: 8).dp),
-                    ) {
-                        // CTA icon
-                        val ctaIcon = resolveIcon(content.cta_icon)
-                        if (ctaIcon != null) {
-                            IconView(ref = ctaIcon, defaultSize = 18f)
-                            Spacer(modifier = Modifier.width(8.dp))
-                        }
-                        Text(ctaText, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    }
+                    Spacer(modifier = Modifier.height(24.dp))
+                    MessagePrimaryCta(content, chrome, ctaText, buttonColor, onClick = {
+                        // Haptic on CTA tap
+                        HapticEngine.triggerIfEnabled(currentView, content.haptic?.triggers?.on_button_tap, content.haptic)
+                        onCTATap()
+                    })
                 }
 
-                // Secondary CTA with optional icon (Gap #18)
+                // Secondary CTA: a quiet text link, not a second button (Gap #18 icon kept).
                 content.secondary_cta_text?.let { secondaryText ->
-                    TextButton(onClick = { onDismiss() }) {
-                        val secondaryIcon = resolveIcon(content.secondary_cta_icon)
-                        if (secondaryIcon != null) {
-                            IconView(ref = secondaryIcon, defaultSize = 14f)
-                            Spacer(modifier = Modifier.width(6.dp))
-                        }
-                        Text(
-                            text = secondaryText,
-                            color = if (textColor != Color.Unspecified)
-                                textColor.copy(alpha = 0.6f)
-                            else Color(0xFF1A1A1A).copy(alpha = 0.6f),
-                            fontSize = 13.sp,
-                        )
-                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    MessageQuietLink(secondaryText, chrome, onClick = { onDismiss() }, tag = MessageChromeTags.SECONDARY, icon = content.secondary_cta_icon)
                 }
 
                 // Dismiss text
                 content.dismiss_text?.let { dismissText ->
-                    Spacer(modifier = Modifier.height(8.dp))
-                    TextButton(onClick = onDismiss, enabled = dismissUnlocked, modifier = Modifier.messageDismissControl(dismissUnlocked)) {
-                        Text(dismissText, fontSize = 14.sp, color = Color.Gray)
-                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    MessageQuietLink(
+                        dismissText, chrome, onClick = onDismiss, tag = MessageChromeTags.DISMISS_TEXT,
+                        enabled = dismissUnlocked,
+                        modifier = Modifier.messageDismissControl(dismissUnlocked),
+                    )
                 }
+                }
+            }
+            val modalDismissCd = stringResource(R.string.appdna_a11y_message_close)
+            MessageCloseButton(
+                content = content,
+                tokens = chrome,
+                overHero = modalHero != null,
+                contentDescription = modalDismissCd,
+                onClick = onDismiss,
+                enabled = dismissUnlocked,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .messageDismissControl(dismissUnlocked),
+            )
             }
         }
 
@@ -699,6 +668,7 @@ private fun FullscreenMessageView(
          * shared with iOS and the console (`surface_layout` fixture).
          */
         val hasHero = MessageHeroMedia.of(content) != null
+        val chrome = messageChrome(content)
         val hasCopy = content.title != null || content.body != null || content.cta_text != null
         ai.appdna.sdk.core.SurfaceMeasure(modifier = Modifier.fillMaxSize()) { _ ->
         ai.appdna.sdk.core.SurfacePanes(
@@ -731,9 +701,10 @@ private fun FullscreenMessageView(
                     // Fullscreen title 34sp matches iOS FullscreenView
                     // .swift:64 `.largeTitle.bold` (.largeTitle = 34pt).
                     // Was 32.
-                    fontSize = (content.title_font_size ?: 34.0).sp,
+                    // SPEC-551 (#2415): 22sp default (`messageTitleFontSize`); an authored size wins.
+                    fontSize = (content.title_font_size ?: ai.appdna.sdk.generated.RenderDefaults.messageTitleFontSize.toDouble()).sp,
                     // A line height that scales with the size: the theme's default is shorter than a large title, so wrapped lines overlapped.
-                    lineHeight = ((content.title_font_size ?: 34.0) * 1.2).sp,
+                    lineHeight = ((content.title_font_size ?: ai.appdna.sdk.generated.RenderDefaults.messageTitleFontSize.toDouble()) * 1.2).sp,
                     fontFamily = FontResolver.resolve(content.font_family),
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
@@ -751,100 +722,64 @@ private fun FullscreenMessageView(
                     text = it,
                     // Fullscreen body 17sp matches iOS FullscreenView
                     // .swift:73 `.body` font (.body = 17pt). Was 16.
-                    fontSize = (content.body_font_size ?: 17.0).sp,
+                    fontSize = (content.body_font_size ?: ai.appdna.sdk.generated.RenderDefaults.messageBodyFontSize.toDouble()).sp,
                     // A line height that scales with the size: the theme's default is shorter than a large title, so wrapped lines overlapped.
-                    lineHeight = ((content.body_font_size ?: 17.0) * 1.2).sp,
+                    lineHeight = ((content.body_font_size ?: ai.appdna.sdk.generated.RenderDefaults.messageBodyFontSize.toDouble()) * 1.3).sp,
                     fontFamily = FontResolver.resolve(content.font_family),
                     textAlign = TextAlign.Center,
                     color = if (textColor != Color.Unspecified)
-                        textColor.copy(alpha = 0.7f)
-                    else Color.Gray,
+                        textColor.copy(alpha = 0.75f)
+                    else ai.appdna.sdk.core.SurfaceChrome.color(chrome.ink2),
                 )
             }
 
             Spacer(modifier = Modifier.weight(1f))
 
-            // CTA button with optional icon
+            // SPEC-551 (#2415): the CTA is anchored to the bottom (above the navigation bar inset),
+            // `ctaHeight` tall, `button_corner_radius` (default 14), 17sp semibold; secondary / dismiss are
+            // quiet text links under it.
             content.cta_text?.let { ctaText ->
-                Button(
-                    onClick = {
-                        HapticEngine.triggerIfEnabled(currentView, content.haptic?.triggers?.on_button_tap, content.haptic)
-                        onCTATap()
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = buttonColor),
-                    // CTA shape uses
-                    // `content.button_corner_radius ?? 8` matching iOS
-                    // FullscreenView.swift:99. Was reusing fullscreen card
-                    // corner_radius — dropped console-set button radius.
-                    shape = RoundedCornerShape((content.button_corner_radius ?: 8).dp),
-                ) {
-                    val ctaIcon = resolveIcon(content.cta_icon)
-                    if (ctaIcon != null) {
-                        IconView(ref = ctaIcon, defaultSize = 18f)
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
-                    Text(ctaText, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                }
+                MessagePrimaryCta(content, chrome, ctaText, buttonColor, onClick = {
+                    HapticEngine.triggerIfEnabled(currentView, content.haptic?.triggers?.on_button_tap, content.haptic)
+                    onCTATap()
+                })
             }
 
-            // Secondary CTA with optional icon (Gap #18)
             content.secondary_cta_text?.let { secondaryText ->
-                TextButton(onClick = { onDismiss() }) {
-                    val secondaryIcon = resolveIcon(content.secondary_cta_icon)
-                    if (secondaryIcon != null) {
-                        IconView(ref = secondaryIcon, defaultSize = 14f)
-                        Spacer(modifier = Modifier.width(6.dp))
-                    }
-                    Text(
-                        text = secondaryText,
-                        color = if (textColor != Color.Unspecified)
-                            textColor.copy(alpha = 0.6f)
-                        else Color(0xFF1A1A1A).copy(alpha = 0.6f),
-                        fontSize = 13.sp,
-                    )
-                }
+                Spacer(modifier = Modifier.height(4.dp))
+                MessageQuietLink(secondaryText, chrome, onClick = { onDismiss() }, tag = MessageChromeTags.SECONDARY, icon = content.secondary_cta_icon)
             }
 
-            // Dismiss text
             content.dismiss_text?.let { dismissText ->
-                Spacer(modifier = Modifier.height(8.dp))
-                TextButton(onClick = onDismiss, enabled = dismissUnlocked, modifier = Modifier.messageDismissControl(dismissUnlocked)) {
-                    Text(dismissText, fontSize = 14.sp, color = Color.Gray)
-                }
+                Spacer(modifier = Modifier.height(4.dp))
+                MessageQuietLink(
+                    dismissText, chrome, onClick = onDismiss, tag = MessageChromeTags.DISMISS_TEXT,
+                    enabled = dismissUnlocked,
+                    modifier = Modifier.messageDismissControl(dismissUnlocked),
+                )
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.navigationBarsPadding().height(24.dp))
         }
         } // end SurfacePanes main pane
         } // end SurfaceMeasure
 
         // Close button
         val fullscreenCloseCd = stringResource(R.string.appdna_a11y_message_close)
-        IconButton(
+        // SPEC-551: a 44dp target with a 30dp `closeDisc` (plain → no disc), below the status bar.
+        MessageCloseButton(
+            content = content,
+            tokens = chrome,
+            overHero = false,
+            contentDescription = fullscreenCloseCd,
             onClick = onDismiss,
             enabled = dismissUnlocked,
-            // \u2014 fullscreen close X (Text glyph).
-            // \u2014 no background fill,
-            // matches iOS FullscreenView.swift:129-135 which renders just the
-            // xmark glyph inside a clipShape(Circle()) with no .background.
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(16.dp)
-                .size(36.dp)
-                .messageDismissControl(dismissUnlocked)
-                .semantics { contentDescription = fullscreenCloseCd },
-        ) {
-            // Mirror iOS SF Symbol `xmark` (was Text glyph).
-            Icon(
-                imageVector = Icons.Filled.Close,
-                contentDescription = null,
-                tint = Color.DarkGray,
-                modifier = Modifier.size(18.dp),
-            )
-        }
+                .statusBarsPadding()
+                .padding(8.dp)
+                .messageDismissControl(dismissUnlocked),
+        )
 
         // Confetti overlay
         if (showConfetti && content.particle_effect != null) {
@@ -974,14 +909,18 @@ private fun TooltipMessageView(
                                     delay(300L)
                                     onDismiss()
                                 }
-                            }, enabled = dismissUnlocked, modifier = Modifier.size(24.dp).messageDismissControl(dismissUnlocked)) {
+                            }, enabled = dismissUnlocked, modifier = Modifier
+                                // SPEC-551 (#2415): a 44dp target (was 24dp).
+                                .size(ai.appdna.sdk.generated.RenderDefaults.surfaceCloseTarget.dp)
+                                .messageDismissControl(dismissUnlocked)
+                                .testTag(MessageChromeTags.CLOSE)) {
                                 androidx.compose.material3.Icon(
                                     imageVector = Icons.Filled.Close,
                                     contentDescription = "Close",
                                     tint = if (textColor != Color.Unspecified)
                                         textColor.copy(alpha = 0.6f)
-                                    else Color.Gray,
-                                    modifier = Modifier.size(16.dp),
+                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                    modifier = Modifier.size(ai.appdna.sdk.generated.RenderDefaults.surfaceCloseGlyph.dp),
                                 )
                             }
                         }

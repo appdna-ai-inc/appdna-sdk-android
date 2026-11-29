@@ -12,6 +12,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,15 +35,15 @@ fun EmojiScaleView(
         ?: listOf("\uD83D\uDE21", "\uD83D\uDE15", "\uD83D\uDE10", "\uD83D\uDE0A", "\uD83D\uDE0D")
     val selectedEmoji = answer?.answer as? String
 
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = question.text,
-            style = questionTextStyle.takeIf { it != TextStyle.Default } ?: MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = 16.dp)
-        )
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        SurveyQuestionTitle(question, questionTextStyle, bottomPadding = 16)
 
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        // SPEC-551 (#2415): each face is a 56dp target; unselected faces keep full colour at 45% opacity
+        // (they were near-invisible on a dark background), the selected one is opaque and scaled.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
             emojis.forEach { emoji ->
                 // `Spring.StiffnessHigh` (~10000)
                 // approximates iOS `.spring(response: 0.3)` (≈ stiffness 438
@@ -54,14 +58,31 @@ fun EmojiScaleView(
                     label = "emojiScale"
                 )
 
-                Text(
-                    text = emoji,
-                    fontSize = 36.sp,
+                val isSelected = selectedEmoji == emoji
+                Box(
                     modifier = Modifier
-                        .scale(scale)
-                        .clickable { onAnswer(SurveyAnswer(question.id, emoji)) }
-                )
+                        .size(ai.appdna.sdk.generated.RenderDefaults.surveyEmojiTarget.dp)
+                        .alpha(emojiAlpha(selectedEmoji, emoji))
+                        .selectable(selected = isSelected, role = Role.RadioButton) {
+                            onAnswer(SurveyAnswer(question.id, emoji))
+                        }
+                        .testTag(if (isSelected) EMOJI_SELECTED_TAG else EMOJI_TAG),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(text = emoji, fontSize = 34.sp, modifier = Modifier.scale(scale))
+                }
             }
         }
     }
 }
+
+internal const val EMOJI_TAG = "appdna_survey_emoji"
+internal const val EMOJI_SELECTED_TAG = "appdna_survey_emoji_selected"
+
+/**
+ * SPEC-551 §3: every face that is not the selected one draws at `surveyEmojiUnselectedOpacityPct` (45%),
+ * full colour; the selected face is opaque.
+ */
+internal fun emojiAlpha(selected: String?, emoji: String): Float =
+    if (selected == emoji) 1f
+    else ai.appdna.sdk.generated.RenderDefaults.surveyEmojiUnselectedOpacityPct / 100f

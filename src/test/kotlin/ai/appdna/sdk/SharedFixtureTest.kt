@@ -360,6 +360,8 @@ class SharedFixtureTest(
             "measure_badge_placement" -> runBadgePlacement(action, spy)
             "resolve_text_input_border" -> runTextInputBorder(action, spy)
             "resolve_element_size" -> runElementSize(action, spy)
+            // SPEC-551 (#2415): the REAL SurfaceChrome.resolve every survey + message view draws with.
+            "resolve_surface_chrome" -> runSurfaceChrome(action, spy)
             // Keys whose type depends on the element they sit on, through the real block and paywall decoders.
             "decode_shared_type_keys" -> runSharedTypeKeys(action, spy)
             // Live validation through the host (RemoteValidationFixtureDriver.kt).
@@ -5974,6 +5976,26 @@ class SharedFixtureTest(
         }
         spy.state["passes"] = passes
         spy.state["claimed"] = gate.claimed().sorted()
+    }
+
+    private fun runSurfaceChrome(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_surface_chrome without cases")
+        spy.state["tokens"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            fun str(k: String): String? = if (c.has(k) && !c.isNull(k)) c.opt(k) as? String else null
+            fun num(k: String): Double? = if (c.has(k) && !c.isNull(k)) (c.opt(k) as? Number)?.toDouble() else null
+            ai.appdna.sdk.core.SurfaceChrome.resolve(
+                background = str("background"),
+                text = str("text"),
+                accent = str("accent"),
+                optionStrokeColor = str("option_stroke_color"),
+                optionStrokeWidth = num("option_stroke_width"),
+                optionSelectedColor = str("option_selected_color"),
+                progressTrackColor = str("progress_track_color"),
+                progressFillColor = str("progress_fill_color"),
+                ctaHeight = num("cta_height"),
+            ).toMap()
+        }
     }
 
     private fun runDeriveAppAccountToken(action: JSONObject, spy: Spy) {

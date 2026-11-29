@@ -38,15 +38,13 @@ fun NpsQuestionView(
 ) {
     val selectedScore = answer?.answer as? Int
 
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = question.text,
-            style = questionTextStyle.takeIf { it != TextStyle.Default } ?: MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = 16.dp)
-        )
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        SurveyQuestionTitle(question, questionTextStyle, bottomPadding = 16)
 
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        // SPEC-551 (#2415): the 11 cells share the row (min 44dp tall) in the survey's derived chrome:
+        // `surface` + `stroke`, selected `selectedFill` + `selectedStroke`. Was Color.Gray@10% with no stroke.
+        val chrome = LocalSurveyChrome.current
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (score in 0..10) {
                 val isSelected = selectedScore == score
                 // NPS score 0..10 announced as
@@ -54,22 +52,18 @@ fun NpsQuestionView(
                 val scoreCd = stringResource(R.string.appdna_a11y_nps_score, score)
                 Box(
                     modifier = Modifier
-                        .size(width = 30.dp, height = 40.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        // Selected score fill honors the survey theme's resolved
-                        // accent_color (threaded from SurveyActivity). Was hardcoded
-                        // brandAccentColor() ("match iOS #6366F1"), which ignored
-                        // SurveyTheme.accent_color.
-                        .background(if (isSelected) accentColor else Color.Gray.copy(alpha = 0.1f))
+                        .weight(1f)
+                        .heightIn(min = 44.dp)
+                        .surveyCell(chrome, isSelected, radius = 10)
                         .clickable { onAnswer(SurveyAnswer(question.id, score)) }
                         .semantics { contentDescription = scoreCd },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         "$score",
-                        color = if (isSelected) buttonTextColor else textColor,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
+                        color = if (textColor == Color.Unspecified) chrome.ink else textColor,
+                        fontSize = 15.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                     )
                 }
             }
@@ -79,8 +73,8 @@ fun NpsQuestionView(
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(question.npsConfig?.lowLabel ?: "Not likely", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
-            Text(question.npsConfig?.highLabel ?: "Extremely likely", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+            Text(question.npsConfig?.lowLabel ?: "Not likely", fontSize = ai.appdna.sdk.generated.RenderDefaults.surveyCaptionFontSize.sp, color = chrome.ink2)
+            Text(question.npsConfig?.highLabel ?: "Extremely likely", fontSize = ai.appdna.sdk.generated.RenderDefaults.surveyCaptionFontSize.sp, color = chrome.ink2)
         }
     }
 }
