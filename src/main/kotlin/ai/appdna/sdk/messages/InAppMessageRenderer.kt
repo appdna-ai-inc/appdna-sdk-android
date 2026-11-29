@@ -136,7 +136,6 @@ fun InAppMessageView(
             when (config.message_type) {
                 MessageType.BANNER -> BannerMessageView(content, onCTATap, onDismiss, dismissUnlocked)
                 MessageType.MODAL -> ModalMessageView(content, onCTATap, onDismiss, dismissUnlocked)
-                }
                 MessageType.FULLSCREEN -> FullscreenMessageView(content, onCTATap, onDismiss, dismissUnlocked)
                 MessageType.TOOLTIP -> TooltipMessageView(content, onCTATap, onDismiss, dismissUnlocked)
             }
