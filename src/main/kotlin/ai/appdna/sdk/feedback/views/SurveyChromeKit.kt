@@ -52,6 +52,10 @@ data class SurveyChrome(
     val accent: Color,
     /** "none" | "label" | "dot". */
     val requiredMarker: String = "none",
+    /** The question subtitle: 15sp regular in the derived INK-2 unless authored. */
+    val subtitleFontSize: Double = 15.0,
+    val subtitleColor: Color? = null,
+    val subtitleFontFamily: androidx.compose.ui.text.font.FontFamily? = null,
 ) {
     val surface: Color get() = SurfaceChrome.color(tokens.surface)
     val stroke: Color get() = SurfaceChrome.color(tokens.stroke)
@@ -80,6 +84,7 @@ object SurveyChromeTags {
     const val REQUIRED_LABEL = "appdna_survey_required_label"
     const val REQUIRED_DOT = "appdna_survey_required_dot"
     const val QUESTION = "appdna_survey_question"
+    const val QUESTION_SUBTITLE = "appdna_survey_question_subtitle"
 }
 
 /**
@@ -126,6 +131,17 @@ fun SurveyQuestionTitle(question: SurveyQuestion, style: TextStyle, bottomPaddin
                         .testTag(SurveyChromeTags.REQUIRED_DOT),
                 )
             }
+        }
+        val subtitle = question.displaySubtitle
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                fontSize = chrome.subtitleFontSize.sp,
+                fontFamily = chrome.subtitleFontFamily,
+                color = chrome.subtitleColor ?: chrome.ink2,
+                textAlign = align,
+                modifier = Modifier.padding(top = 4.dp).testTag(SurveyChromeTags.QUESTION_SUBTITLE),
+            )
         }
         if (question.required && chrome.requiredMarker == "label") {
             Text(

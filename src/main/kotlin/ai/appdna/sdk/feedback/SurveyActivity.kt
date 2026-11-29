@@ -359,6 +359,9 @@ fun SurveyScreen(
             ink = textColor,
             accent = accentColor,
             requiredMarker = theme?.resolvedRequiredMarker ?: "none",
+            subtitleFontSize = theme?.resolvedSubtitleFontSize ?: 15.0,
+            subtitleColor = theme?.subtitleColor?.let { parseColor(it) },
+            subtitleFontFamily = fontFamily,
         )
     }
     val containerRadius = (config.appearance.cornerRadius ?: 0).dp
@@ -602,6 +605,7 @@ fun SurveyScreen(
             val te = ai.appdna.sdk.core.TemplateEngine
             val q = question.copy(
                 text = te.interpolate(question.text, tCtx),
+                subtitle = question.subtitle?.let { te.interpolate(it, tCtx) },
                 npsConfig = question.npsConfig?.copy(
                     lowLabel = question.npsConfig.lowLabel?.let { te.interpolate(it, tCtx) },
                     highLabel = question.npsConfig.highLabel?.let { te.interpolate(it, tCtx) }

@@ -113,7 +113,12 @@ data class SurveyQuestion(
      * above the question text. Mirrors iOS `SurveyQuestion.image_url`.
      */
     val imageUrl: String? = null,
+    /** Optional helper line drawn under the question ("Select all that apply"). Mirrors iOS `subtitle`. */
+    val subtitle: String? = null,
 ) {
+    /** The subtitle to draw: trimmed, and null when absent, null or blank (nothing is drawn). */
+    val displaySubtitle: String? get() = subtitle?.trim()?.takeIf { it.isNotEmpty() }
+
     companion object {
         fun fromMap(data: Map<String, Any>): SurveyQuestion {
             @Suppress("UNCHECKED_CAST")
@@ -210,6 +215,7 @@ data class SurveyQuestion(
                 },
                 // Question-level hero image
                 imageUrl = data["image_url"] as? String,
+                subtitle = (data["subtitle"] as? String)?.takeIf { it.isNotBlank() },
             )
         }
     }
@@ -596,6 +602,8 @@ data class SurveyAppearance(
                         if (it == "none" || it == "label" || it == "dot") it else "none"
                     },
                     ctaHeight = (raw["cta_height"] as? Number)?.toDouble(),
+                    subtitleFontSize = (raw["subtitle_font_size"] as? Number)?.toDouble(),
+                    subtitleColor = raw["subtitle_color"] as? String,
                 )
             }
 
@@ -746,7 +754,14 @@ data class SurveyTheme(
     /** "none" | "label" | "dot"; null = unset (renders as none). */
     val requiredMarker: String? = null,
     val ctaHeight: Double? = null,
+    /** The question subtitle's size (default 15sp) and colour (default the derived INK-2). */
+    val subtitleFontSize: Double? = null,
+    val subtitleColor: String? = null,
 ) : ai.appdna.sdk.core.SparseMergeable<SurveyTheme> {
+    /** The question subtitle's size: the authored size clamped to 10..24, else 15. */
+    val resolvedSubtitleFontSize: Double
+        get() = subtitleFontSize?.takeIf { it.isFinite() }?.coerceIn(10.0, 24.0) ?: 15.0
+
     /** unknown / unset → "none". Never a red asterisk. */
     val resolvedRequiredMarker: String
         get() = when (requiredMarker) { "label", "dot" -> requiredMarker; else -> "none" }
@@ -781,6 +796,8 @@ data class SurveyTheme(
         progressFillColor = progressFillColor ?: baseline.progressFillColor,
         requiredMarker = requiredMarker ?: baseline.requiredMarker,
         ctaHeight = ctaHeight ?: baseline.ctaHeight,
+        subtitleFontSize = subtitleFontSize ?: baseline.subtitleFontSize,
+        subtitleColor = subtitleColor ?: baseline.subtitleColor,
     )
 }
 

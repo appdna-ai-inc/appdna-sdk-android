@@ -395,6 +395,7 @@ class SharedFixtureTest(
             "parse_blocks_leniently" -> runLenientBlocks(action, spy)
             "resolve_survey_choice_options" -> runSurveyChoiceOptions(action, spy)
             "resolve_survey_emoji_labels" -> runSurveyEmojiLabels(action, spy)
+            "resolve_survey_question_subtitle" -> runSurveyQuestionSubtitle(action, spy)
             "resolve_button_label_colour" -> runButtonLabelColour(action, spy)
             "resolve_surface_column" -> runSurfaceColumn(action, spy)
             "resolve_surface_layout" -> runSurfaceLayout(action, spy)
@@ -2793,6 +2794,24 @@ class SharedFixtureTest(
             )
             val cfg = question.emojiConfig
             "${cfg?.lowLabel ?: "-"}|${cfg?.highLabel ?: "-"}"
+        }
+    }
+
+    /**
+     * A survey question's subtitle and its survey-wide style, through the REAL `SurveyQuestion.fromMap`
+     * and `SurveyAppearance.fromMap` theme parse, and the `displaySubtitle` / `resolvedSubtitleFontSize`
+     * the renderer draws from. Each case resolves to `subtitle|size|colour`.
+     */
+    private fun runSurveyQuestionSubtitle(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_survey_question_subtitle without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val question = ai.appdna.sdk.feedback.SurveyQuestion.fromMap(jsonToMap(c.getJSONObject("question")))
+            val appearance = ai.appdna.sdk.feedback.SurveyAppearance.fromMap(mapOf("theme" to jsonToMap(c.getJSONObject("theme"))))
+            val theme = appearance.theme ?: ai.appdna.sdk.feedback.SurveyTheme()
+            val size = theme.resolvedSubtitleFontSize
+            val sizeText = if (size == Math.rint(size)) size.toInt().toString() else size.toString()
+            "${question.displaySubtitle ?: ""}|$sizeText|${theme.subtitleColor ?: ""}"
         }
     }
 
