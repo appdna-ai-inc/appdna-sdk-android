@@ -128,6 +128,22 @@ class SurveyChromeRenderTest {
     }
 
     @Test
+    fun theQuestionIsDrawnInTheSurveyInkOnADarkSurvey() {
+        render()
+        val q = compose.onNodeWithText("Pick one option", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val f = frame()
+        var ink = 0; var black = 0
+        for (y in q.top.toInt() until q.bottom.toInt()) for (x in q.left.toInt() until q.right.toInt()) {
+            val c = f.getPixel(x, y)
+            if (close(c, this.ink, 24)) ink++
+            if (android.graphics.Color.red(c) < 40 && android.graphics.Color.green(c) < 40 && android.graphics.Color.blue(c) < 40) black++
+        }
+        // CONTROL: the question box is on the frame and holds glyphs at all (ink or black).
+        assertTrue("control: no glyph pixels in the question box at all ($ink ink, $black black)", ink + black > 50)
+        assertTrue("the question is not drawn in the survey ink $ink on $bg: $ink ink px, $black black px", ink > 50 && black < 10)
+    }
+
+    @Test
     fun ctaIsTheTokenHeightAndDisabledAtFortyPercentUntilAnswered() {
         render()
         val cta = bounds("Next")

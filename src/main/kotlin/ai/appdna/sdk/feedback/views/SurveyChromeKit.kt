@@ -111,6 +111,9 @@ fun SurveyQuestionTitle(question: SurveyQuestion, style: TextStyle, bottomPaddin
             Text(
                 text = question.text,
                 style = resolved,
+                // The survey's ink unless the question style authored a colour. Material's default content
+                // colour is black, which drew every question black on a dark survey.
+                color = if (resolved.color == Color.Unspecified) chrome.ink else resolved.color,
                 modifier = Modifier.weight(1f, fill = false).testTag(SurveyChromeTags.QUESTION),
             )
             if (dot) {
