@@ -298,6 +298,22 @@ class PaywallActivity : ComponentActivity() {
                 androidx.compose.runtime.CompositionLocalProvider(
                     LocalPaywallAction provides { action -> onActionCb?.invoke(action) },
                 ) {
+                // A paywall authored as a bottom sheet or a centred card draws over the app (this activity is
+                // translucent) on its own backdrop; a backdrop tap or a swipe down closes it like the close button.
+                val presentation = ai.appdna.sdk.core.ResolvedSurfacePresentation.resolve(
+                    config.layout.presentation, dismissible = config.dismiss?.allowed ?: true)
+                ai.appdna.sdk.core.PresentedSurface(
+                    presentation = presentation,
+                    greedy = true,
+                    fill = config.layout.background?.color?.let { StyleEngine.parseColor(it) } ?: Color.White,
+                    onDismiss = {
+                        if (!dispatchedDismiss) {
+                            dispatchedDismiss = true
+                            onDismiss?.invoke(DismissReason.TAPPED_OUTSIDE)
+                            cleanup()
+                        }
+                    },
+                ) {
                 PaywallScreen(
                     config = config,
                     onPlanSelected = { plan, metadata ->
@@ -316,6 +332,7 @@ class PaywallActivity : ComponentActivity() {
                     onPromoCodeSubmit = onPromoCodeSubmit,
                     isDark = isDark,
                 )
+                }
                 }
             }
         }

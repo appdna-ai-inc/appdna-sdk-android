@@ -136,6 +136,7 @@ fun InAppMessageView(
             when (config.message_type) {
                 MessageType.BANNER -> BannerMessageView(content, onCTATap, onDismiss, dismissUnlocked)
                 MessageType.MODAL -> ModalMessageView(content, onCTATap, onDismiss, dismissUnlocked)
+                }
                 MessageType.FULLSCREEN -> FullscreenMessageView(content, onCTATap, onDismiss, dismissUnlocked)
                 MessageType.TOOLTIP -> TooltipMessageView(content, onCTATap, onDismiss, dismissUnlocked)
             }
@@ -348,7 +349,23 @@ private fun ModalMessageView(
     onCTATap: () -> Unit,
     onDismiss: () -> Unit,
     dismissUnlocked: Boolean = true,
+    /** Inside `PresentedSurface`: no backdrop of its own, and the card fills the sheet / card it is drawn in. */
+    bare: Boolean = false,
 ) {
+    // A modal authored as a bottom sheet or a card on its own backdrop draws inside PresentedSurface.
+    if (!bare) {
+        val presented = content.presentation?.style?.let {
+            ai.appdna.sdk.core.ResolvedSurfacePresentation.resolve(content.presentation, dismissible = MessageDismissPolicy.of(content).allowed)
+        }?.takeIf { !it.isFullscreen }
+        if (presented != null) {
+            ai.appdna.sdk.core.PresentedSurface(
+                presentation = presented,
+                onDismiss = { if (dismissUnlocked) onDismiss() },
+                fill = content.background_color?.let { StyleEngine.parseColor(it) } ?: Color.White,
+            ) { ModalMessageView(content, onCTATap, onDismiss, dismissUnlocked, bare = true) }
+            return
+        }
+    }
     val textColor = content.text_color?.let { StyleEngine.parseColor(it) } ?: Color.Unspecified
     val buttonColor = content.button_color?.let { StyleEngine.parseColor(it) } ?: Color(0xFF6366F1)
     // Fall back to MaterialTheme.surface so dark
@@ -373,7 +390,7 @@ private fun ModalMessageView(
     // Backdrop
     val backdropInteractionSource = remember { MutableInteractionSource() }
     Box(
-        modifier = Modifier
+        modifier = if (bare) Modifier.fillMaxWidth() else Modifier
             .fillMaxSize()
             .then(
                 // Blur backdrop for glassmorphism
@@ -402,14 +419,14 @@ private fun ModalMessageView(
     ) {
         // Modal card
         Card(
-            modifier = Modifier
+            modifier = if (bare) Modifier.fillMaxWidth() else Modifier
                 // The card is at most the surface column (560dp) wide, centred, so it does
                 // not stretch across a tablet or an unfolded foldable.
                 .widthIn(max = (SurfaceColumn.MAX_WIDTH + 64f).dp)
                 .fillMaxWidth()
                 .padding(horizontal = 32.dp)
                 .clickable(enabled = false, onClick = {}), // Prevent click-through
-            shape = RoundedCornerShape(cornerRadius.dp),
+            shape = RoundedCornerShape(if (bare) 0.dp else cornerRadius.dp),
             colors = CardDefaults.cardColors(containerColor = bgColor),
         ) {
             // the hero is edge-to-edge at the top of the card (clipped by the card's

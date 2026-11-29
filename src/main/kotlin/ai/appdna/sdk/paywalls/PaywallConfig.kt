@@ -94,6 +94,8 @@ data class PaywallLayout(
     // layout root (`PaywallConfig.swift:255`). Stored raw; consumers may
     // read individual keys for cross-section style tokens.
     val global_style: Map<String, Any>? = null,
+    /** Full screen (default), a bottom sheet or a centred card over the app, with its backdrop. */
+    val presentation: ai.appdna.sdk.core.SurfacePresentationConfig? = null,
 )
 
 /**
@@ -1179,6 +1181,7 @@ internal object PaywallConfigParser {
             // background built below — re-assigned via copy() after we have it
             background = null,
             global_style = layoutMap.objMap(SURFACE, docPath, "global_style"),
+            presentation = ai.appdna.sdk.core.SurfacePresentationConfig.fromMap(layoutMap?.get("presentation")),
         )
 
         val dismissMap = map.objMap(SURFACE, docPath, "dismiss")

@@ -128,6 +128,8 @@ data class MessageContent(
     val close_button_style: String? = null,
     // Sparse dark-mode overrides
     val dark: MessageContentDark? = null,
+    /** A modal drawn as a centred card (the default) or a bottom sheet, with its backdrop. */
+    val presentation: ai.appdna.sdk.core.SurfacePresentationConfig? = null,
 ) {
     /** `plain` drops the disc; anything else draws it. */
     val resolvedCloseButtonStyle: String get() = if (close_button_style == "plain") "plain" else "disc"
@@ -402,6 +404,7 @@ internal object MessageConfigParser {
             dismiss_delay = (contentMap["dismiss_delay"] as? Number)?.toDouble(),
             cta_height = (contentMap["cta_height"] as? Number)?.toDouble(),
             close_button_style = (contentMap["close_button_style"] as? String)?.let { if (it == "plain") "plain" else "disc" },
+            presentation = ai.appdna.sdk.core.SurfacePresentationConfig.fromMap(contentMap["presentation"]),
             text_color = contentMap["text_color"] as? String,
             button_color = contentMap["button_color"] as? String,
             //
