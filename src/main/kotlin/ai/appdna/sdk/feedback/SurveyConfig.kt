@@ -187,7 +187,11 @@ data class SurveyQuestion(
                 }?.toImmutableList(),
                 emojiConfig = emojiData?.let {
                     @Suppress("UNCHECKED_CAST")
-                    EmojiConfig((it["emojis"] as? List<String>) ?: listOf("\uD83D\uDE21", "\uD83D\uDE15", "\uD83D\uDE10", "\uD83D\uDE0A", "\uD83D\uDE0D"))
+                    EmojiConfig(
+                        (it["emojis"] as? List<String>) ?: listOf("\uD83D\uDE21", "\uD83D\uDE15", "\uD83D\uDE10", "\uD83D\uDE0A", "\uD83D\uDE0D"),
+                        lowLabel = (it["low_label"] as? String)?.trim()?.takeIf { l -> l.isNotEmpty() },
+                        highLabel = (it["high_label"] as? String)?.trim()?.takeIf { l -> l.isNotEmpty() },
+                    )
                 },
                 freeTextConfig = freeTextData?.let { FreeTextConfig(it["placeholder"] as? String, (it["max_length"] as? Number)?.toInt() ?: 500) },
                 // Likert scale config (numeric scale +
@@ -301,7 +305,12 @@ data class QuestionOption(
         get() = icon ?: emoji?.let { IconReference(library = "emoji", name = it) }
 }
 @Stable
-data class EmojiConfig(val emojis: List<String> = listOf("\uD83D\uDE21", "\uD83D\uDE15", "\uD83D\uDE10", "\uD83D\uDE0A", "\uD83D\uDE0D"))
+data class EmojiConfig(
+    val emojis: List<String> = listOf("\uD83D\uDE21", "\uD83D\uDE15", "\uD83D\uDE10", "\uD83D\uDE0A", "\uD83D\uDE0D"),
+    /** Captions under the first and the last face; null draws no caption row. */
+    val lowLabel: String? = null,
+    val highLabel: String? = null,
+)
 @Immutable
 data class FreeTextConfig(val placeholder: String?, val maxLength: Int = 500)
 

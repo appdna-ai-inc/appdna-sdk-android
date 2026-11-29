@@ -394,6 +394,7 @@ class SharedFixtureTest(
             "resolve_plan_savings" -> runPlanSavings(action, spy)
             "parse_blocks_leniently" -> runLenientBlocks(action, spy)
             "resolve_survey_choice_options" -> runSurveyChoiceOptions(action, spy)
+            "resolve_survey_emoji_labels" -> runSurveyEmojiLabels(action, spy)
             "resolve_button_label_colour" -> runButtonLabelColour(action, spy)
             "resolve_surface_column" -> runSurfaceColumn(action, spy)
             "resolve_surface_layout" -> runSurfaceLayout(action, spy)
@@ -2782,6 +2783,19 @@ class SharedFixtureTest(
      * choice. Android's own half read `as? String`, got null and drew nothing. An option with no
      * icon resolves to `id|`, so a dropped option can never be read as an icon-less one.
      */
+    /** An emoji scale's end captions through the REAL `SurveyQuestion.fromMap`; `-` = no caption. */
+    private fun runSurveyEmojiLabels(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_survey_emoji_labels without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val raw = cases.getJSONObject(i).optJSONObject("value") ?: JSONObject()
+            val question = ai.appdna.sdk.feedback.SurveyQuestion.fromMap(
+                mapOf("id" to "fixture_q", "type" to "emoji_scale", "text" to "How was it?", "emoji_config" to jsonToMap(raw)),
+            )
+            val cfg = question.emojiConfig
+            "${cfg?.lowLabel ?: "-"}|${cfg?.highLabel ?: "-"}"
+        }
+    }
+
     private fun runSurveyChoiceOptions(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_survey_choice_options without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->

@@ -43,7 +43,7 @@ class SurveyChromeRenderTest {
     private val accent = "#22D3EE"
     private val tokens = SurfaceChrome.resolve(background = bg, text = ink, accent = accent)
 
-    private fun config(marker: String? = null): SurveyConfig = SurveyConfig.fromMap(
+    private fun config(marker: String? = null, emojiLabels: Boolean = false): SurveyConfig = SurveyConfig.fromMap(
         mapOf(
             "name" to "Probe", "survey_type" to "custom",
             "questions" to listOf(
@@ -55,7 +55,8 @@ class SurveyChromeRenderTest {
                         mapOf("id" to "c", "text" to "Option C"),
                     ),
                 ),
-                mapOf("id" to "q2", "type" to "emoji_scale", "text" to "How does it feel", "required" to false),
+                mapOf("id" to "q2", "type" to "emoji_scale", "text" to "How does it feel", "required" to false) +
+                    (if (emojiLabels) mapOf("emoji_config" to mapOf("low_label" to "Poorly", "high_label" to "Great")) else emptyMap()),
                 mapOf("id" to "q3", "type" to "free_text", "text" to "Anything else", "required" to false),
             ),
             "trigger_rules" to mapOf("event" to "app_open", "frequency" to "once"),
@@ -69,8 +70,8 @@ class SurveyChromeRenderTest {
         ),
     )!!
 
-    private fun render(marker: String? = null) {
-        val cfg = config(marker)
+    private fun render(marker: String? = null, emojiLabels: Boolean = false) {
+        val cfg = config(marker, emojiLabels)
         compose.setContent { SurveyScreen(config = cfg, onComplete = {}, onDismiss = {}, isDark = false) }
         compose.mainClock.advanceTimeBy(3000)
         compose.waitForIdle()
@@ -202,5 +203,31 @@ class SurveyChromeRenderTest {
         compose.waitForIdle()
         val face = compose.onAllNodesWithText("😐").fetchSemanticsNodes().first().boundsInRoot
         assertTrue("emoji target under 56dp: ${face.width / px(1f)}x${face.height / px(1f)}dp", face.width >= px(56f) - 1 && face.height >= px(56f) - 1)
+    }
+
+    @Test
+    fun emojiEndLabelsDrawUnderTheFirstAndLastFaceOnlyWhenSet() {
+        render(emojiLabels = true)
+        compose.onNodeWithText("Option A").performClick()
+        compose.onNodeWithText("Next").performClick()
+        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
+        val faces = compose.onAllNodesWithText("😐").fetchSemanticsNodes()
+        val face = faces.first().boundsInRoot
+        val low = bounds("Poorly")
+        val high = bounds("Great")
+        assertTrue("the low caption is not under the faces", low.top >= face.bottom - 1)
+        assertTrue("the captions are not at the two ends", low.right < high.left)
+    }
+
+    @Test
+    fun noEmojiCaptionRowWhenUnset() {
+        render()
+        compose.onNodeWithText("Option A").performClick()
+        compose.onNodeWithText("Next").performClick()
+        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
+        assertTrue("a caption row was drawn with no labels set",
+            compose.onAllNodesWithText("Poorly").fetchSemanticsNodes().isEmpty())
     }
 }

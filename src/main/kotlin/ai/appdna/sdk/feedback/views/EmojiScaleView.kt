@@ -73,8 +73,25 @@ fun EmojiScaleView(
                 }
             }
         }
+
+        // The scale's end captions, in the survey's INK-2, only when the author set one.
+        val low = question.emojiConfig?.lowLabel
+        val high = question.emojiConfig?.highLabel
+        if (low != null || high != null) {
+            val chrome = LocalSurveyChrome.current
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(low ?: "", fontSize = ai.appdna.sdk.generated.RenderDefaults.surveyCaptionFontSize.sp, color = chrome.ink2, modifier = Modifier.testTag(EMOJI_LOW_LABEL_TAG))
+                Text(high ?: "", fontSize = ai.appdna.sdk.generated.RenderDefaults.surveyCaptionFontSize.sp, color = chrome.ink2, modifier = Modifier.testTag(EMOJI_HIGH_LABEL_TAG))
+            }
+        }
     }
 }
+
+internal const val EMOJI_LOW_LABEL_TAG = "appdna_survey_emoji_low_label"
+internal const val EMOJI_HIGH_LABEL_TAG = "appdna_survey_emoji_high_label"
 
 internal const val EMOJI_TAG = "appdna_survey_emoji"
 internal const val EMOJI_SELECTED_TAG = "appdna_survey_emoji_selected"
