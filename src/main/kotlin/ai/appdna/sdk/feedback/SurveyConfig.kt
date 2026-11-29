@@ -728,7 +728,7 @@ data class SurveyTheme(
     val haptic: ai.appdna.sdk.core.HapticConfig? = null,
     // Configurable thank-you text
     val thankYouText: String? = null,
-    // SPEC-551 (#2415) — surface chrome overrides. Unset → derived by SurfaceChrome.resolve.
+    // surface chrome overrides. Unset → derived by SurfaceChrome.resolve.
     val optionStrokeColor: String? = null,
     val optionStrokeWidth: Double? = null,
     val optionSelectedColor: String? = null,
@@ -738,7 +738,7 @@ data class SurveyTheme(
     val requiredMarker: String? = null,
     val ctaHeight: Double? = null,
 ) : ai.appdna.sdk.core.SparseMergeable<SurveyTheme> {
-    /** SPEC-551 §2: unknown / unset → "none". Never a red asterisk. */
+    /** unknown / unset → "none". Never a red asterisk. */
     val resolvedRequiredMarker: String
         get() = when (requiredMarker) { "label", "dot" -> requiredMarker; else -> "none" }
 

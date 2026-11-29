@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** SPEC-551 (#2415): the new survey-theme and message-content fields parse; old configs parse unchanged. */
+/** the new survey-theme and message-content fields parse; old configs parse unchanged. */
 class SurfaceChromeParsingTest {
     private fun survey(theme: Map<String, Any>?): SurveyConfig = SurveyConfig.fromMap(
         mapOf(

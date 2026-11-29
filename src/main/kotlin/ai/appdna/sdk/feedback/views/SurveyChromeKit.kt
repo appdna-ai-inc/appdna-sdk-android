@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * SPEC-551 (#2415) — the survey's resolved chrome, provided once by `SurveyScreen` and read by every
+ * the survey's resolved chrome, provided once by `SurveyScreen` and read by every
  * question view. Colours come from [SurfaceChrome.resolve] (derived from the survey's own background,
  * ink and accent); nothing here is a hard-coded grey, white or red.
  */
@@ -85,7 +85,7 @@ object SurveyChromeTags {
 /**
  * The question heading. Its style (size / weight / alignment) is resolved by `SurveyScreen` — the default
  * is 22sp semibold start-aligned and an authored `question_font_size` / `font_weight` / `text_align` wins.
- * Draws the required marker per SPEC-551 §2: `none` nothing, `label` a 13sp INK-2 "Required" caption,
+ * Draws the required marker : `none` nothing, `label` a 13sp INK-2 "Required" caption,
  * `dot` a 6dp accent dot. Never red.
  */
 @Composable

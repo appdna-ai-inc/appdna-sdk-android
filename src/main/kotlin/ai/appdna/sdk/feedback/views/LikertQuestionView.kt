@@ -67,7 +67,7 @@ fun LikertQuestionView(
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         SurveyQuestionTitle(question, questionTextStyle, bottomPadding = 16)
 
-        // SPEC-551 (#2415): cells in the survey's derived chrome (was Color.Gray@10%, brand-indigo selected).
+        // cells in the survey's derived chrome (was Color.Gray@10%, brand-indigo selected).
         val chrome = LocalSurveyChrome.current
         Row(
             modifier = Modifier.fillMaxWidth(),

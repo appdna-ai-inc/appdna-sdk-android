@@ -36,7 +36,7 @@ fun FreeTextView(
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         SurveyQuestionTitle(question, questionTextStyle, bottomPadding = 16)
 
-        // SPEC-551 (#2415): `surface` fill + 1dp quiet `stroke` (accent when focused), 16dp padding,
+        // `surface` fill + 1dp quiet `stroke` (accent when focused), 16dp padding,
         // INK-2 15sp placeholder, ≥ 120dp tall, no resize handle. Was Material's default outlined field.
         val chrome = LocalSurveyChrome.current
         val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)

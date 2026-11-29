@@ -335,7 +335,7 @@ fun SurveyScreen(
     // selected state of yes/no + NPS (avoids white-on-white when accent is white).
     val buttonTextColor = theme?.buttonTextColor?.let { parseColor(it) } ?: Color.White
     val fontFamily = theme?.fontFamily?.let { FontResolver.resolve(it) }
-    // SPEC-551 (#2415): every chrome colour (option strokes, the selected state, captions, the progress
+    // every chrome colour (option strokes, the selected state, captions, the progress
     // track, the CTA height) derived from the survey's own background / ink / accent unless authored.
     // A gradient passes its FIRST stop; an unauthored ink passes the surface-ink fallback it resolved to.
     val chrome = remember(theme, isDark, textColor) {
@@ -403,10 +403,10 @@ fun SurveyScreen(
         "left", "leading", "start" -> TextAlign.Start
         "right", "trailing", "end" -> TextAlign.End
         "center" -> TextAlign.Center
-        // SPEC-551 (#2415): the default question is start-aligned (was centred).
+        // the default question is start-aligned (was centred).
         else -> TextAlign.Start
     }
-    // theme.questionFontSize. SPEC-551 default: 22sp semibold (was 18sp).
+    // theme.questionFontSize. Default: 22sp semibold (was 18sp).
     val themeQuestionFontSize: androidx.compose.ui.unit.TextUnit =
         theme?.questionFontSize?.sp ?: ai.appdna.sdk.generated.RenderDefaults.surveyQuestionFontSize.sp
     // theme.fontWeight string → FontWeight.
@@ -512,7 +512,7 @@ fun SurveyScreen(
                 animationSpec = androidx.compose.animation.core.tween(durationMillis = 300),
                 label = "survey_progress",
             )
-            // SPEC-551 (#2415): 4dp, track = mix(ink, bg, 0.88), fill = accent (or the authored
+            // 4dp, track = mix(ink, bg, 0.88), fill = accent (or the authored
             // progress_track_color / progress_fill_color). Was Material's default near-white track.
             LinearProgressIndicator(
                 progress = animatedProgress,
@@ -661,7 +661,7 @@ fun SurveyScreen(
                 }
             }
 
-            // SPEC-551 (#2415): ONE primary CTA filling the row — `ctaHeight` tall (52dp default,
+            // ONE primary CTA filling the row — `ctaHeight` tall (52dp default,
             // `cta_height` 44…72), 14dp radius, 17sp semibold, and 40% opacity while disabled (the CTA
             // is disabled until a required question is answered, which is why no marker is needed).
             val isLast = currentIndex >= visibleQuestions.size - 1
@@ -746,7 +746,7 @@ fun SurveyScreen(
                     // the a11y label disambiguates as "Dismiss survey".
                     .semantics { contentDescription = dismissCd },
             ) {
-                // SPEC-551: a quiet INK-2 text link under the CTA (was Color.Gray).
+                // a quiet INK-2 text link under the CTA (was Color.Gray).
                 Text("Not now", color = chrome.ink2, fontSize = 15.sp, modifier = Modifier.testTag(SURVEY_NOT_NOW_TAG))
             }
         }

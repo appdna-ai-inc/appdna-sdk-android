@@ -38,7 +38,7 @@ fun EmojiScaleView(
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         SurveyQuestionTitle(question, questionTextStyle, bottomPadding = 16)
 
-        // SPEC-551 (#2415): each face is a 56dp target; unselected faces keep full colour at 45% opacity
+        // each face is a 56dp target; unselected faces keep full colour at 45% opacity
         // (they were near-invisible on a dark background), the selected one is opaque and scaled.
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -80,7 +80,7 @@ internal const val EMOJI_TAG = "appdna_survey_emoji"
 internal const val EMOJI_SELECTED_TAG = "appdna_survey_emoji_selected"
 
 /**
- * SPEC-551 §3: every face that is not the selected one draws at `surveyEmojiUnselectedOpacityPct` (45%),
+ * every face that is not the selected one draws at `surveyEmojiUnselectedOpacityPct` (45%),
  * full colour; the selected face is opaque.
  */
 internal fun emojiAlpha(selected: String?, emoji: String): Float =

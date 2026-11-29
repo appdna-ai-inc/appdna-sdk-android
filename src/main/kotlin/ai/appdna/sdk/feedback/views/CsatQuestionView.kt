@@ -49,7 +49,7 @@ fun CsatQuestionView(
                 // CSATQuestionView.swift accessibilityLabel formatter.
                 val ratingCd = stringResource(R.string.appdna_a11y_rating_n_of_m, rating, maxRating)
                 if (style == "emoji") {
-                    // SPEC-551 (#2415): a 56dp target, unselected faces at 45% opacity (as EmojiScaleView).
+                    // a 56dp target, unselected faces at 45% opacity (as EmojiScaleView).
                     Box(
                         modifier = Modifier
                             .size(ai.appdna.sdk.generated.RenderDefaults.surveyEmojiTarget.dp)
@@ -78,7 +78,7 @@ fun CsatQuestionView(
                         // Match iOS
                         // CSATQuestionView.swift:35-37 — amber-400 (#FBBF24)
                         // filled / gray-300 (#D1D5DB) empty / 28dp size.
-                        // SPEC-551: the empty star is the survey's derived stroke, not a fixed light grey
+                        // the empty star is the survey's derived stroke, not a fixed light grey
                         // that vanished on a light card and glared on a dark one.
                         tint = if (selectedRating >= rating) Color(0xFFFBBF24) else LocalSurveyChrome.current.stroke,
                         modifier = Modifier.size(28.dp)

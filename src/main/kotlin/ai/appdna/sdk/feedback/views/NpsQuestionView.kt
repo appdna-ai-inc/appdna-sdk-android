@@ -41,7 +41,7 @@ fun NpsQuestionView(
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         SurveyQuestionTitle(question, questionTextStyle, bottomPadding = 16)
 
-        // SPEC-551 (#2415): the 11 cells share the row (min 44dp tall) in the survey's derived chrome:
+        // the 11 cells share the row (min 44dp tall) in the survey's derived chrome:
         // `surface` + `stroke`, selected `selectedFill` + `selectedStroke`. Was Color.Gray@10% with no stroke.
         val chrome = LocalSurveyChrome.current
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -50,7 +50,7 @@ class SurveyButtonTextColorRenderTest {
         fun isButton(c: Int) = kotlin.math.abs(android.graphics.Color.red(c) - 0xE4) < 12 &&
             kotlin.math.abs(android.graphics.Color.green(c) - 0x57) < 12 && kotlin.math.abs(android.graphics.Color.blue(c) - 0x2E) < 12
         var minX = Int.MAX_VALUE; var minY = Int.MAX_VALUE; var maxX = -1; var maxY = -1; var button = 0
-        // The whole width: since SPEC-551 (#2415) the CTA fills the row and its label sits in the centre. These surveys
+        // The whole width: now the CTA fills the row and its label sits in the centre. These surveys
         // are read on their FIRST question, which has no Back link (the accent-coloured text that used to stretch the box).
         for (y in 0 until bmp.height) for (x in 0 until bmp.width) if (isButton(bmp.getPixel(x, y))) {
             button++; minX = minOf(minX, x); minY = minOf(minY, y); maxX = maxOf(maxX, x); maxY = maxOf(maxY, y)

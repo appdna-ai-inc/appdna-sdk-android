@@ -39,7 +39,7 @@ fun YesNoView(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(ai.appdna.sdk.generated.RenderDefaults.surveyOptionGap.dp)
         ) {
-            // SPEC-551 (#2415): two option cards in the survey's derived chrome (was Color.Gray@10% buttons).
+            // two option cards in the survey's derived chrome (was Color.Gray@10% buttons).
             for ((value, label) in listOf("yes" to "Yes", "no" to "No")) {
                 val isSelected = selected == value
                 Box(

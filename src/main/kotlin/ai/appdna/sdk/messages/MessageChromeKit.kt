@@ -56,7 +56,7 @@ internal fun Color.toRgbHex(): String {
 }
 
 /**
- * SPEC-551 (#2415): the message's chrome tokens from its own background / ink (authored, else the seeded
+ * the message's chrome tokens from its own background / ink (authored, else the seeded
  * MaterialTheme surface / onSurface the message actually draws on) and its button colour as the accent.
  */
 @Composable

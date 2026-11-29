@@ -360,7 +360,7 @@ class SharedFixtureTest(
             "measure_badge_placement" -> runBadgePlacement(action, spy)
             "resolve_text_input_border" -> runTextInputBorder(action, spy)
             "resolve_element_size" -> runElementSize(action, spy)
-            // SPEC-551 (#2415): the REAL SurfaceChrome.resolve every survey + message view draws with.
+            // the REAL SurfaceChrome.resolve every survey + message view draws with.
             "resolve_surface_chrome" -> runSurfaceChrome(action, spy)
             // Keys whose type depends on the element they sit on, through the real block and paywall decoders.
             "decode_shared_type_keys" -> runSharedTypeKeys(action, spy)

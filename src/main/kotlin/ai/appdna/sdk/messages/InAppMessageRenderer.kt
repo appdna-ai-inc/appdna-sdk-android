@@ -303,7 +303,7 @@ private fun BannerMessageView(
                             // \u2014 close X uses Material Close
                             // icon (was Text glyph); mirrors iOS SF Symbol
                             // `xmark`. a11y label attached for TalkBack.
-                            // SPEC-551 (#2415): a 44dp target (was 24dp), the glyph in the ink at 60%.
+                            // a 44dp target (was 24dp), the glyph in the ink at 60%.
                             modifier = Modifier
                                 .size(ai.appdna.sdk.generated.RenderDefaults.surfaceCloseTarget.dp)
                                 .messageDismissControl(dismissUnlocked)
@@ -412,7 +412,7 @@ private fun ModalMessageView(
             shape = RoundedCornerShape(cornerRadius.dp),
             colors = CardDefaults.cardColors(containerColor = bgColor),
         ) {
-            // SPEC-551 (#2415): the hero is edge-to-edge at the top of the card (clipped by the card's
+            // the hero is edge-to-edge at the top of the card (clipped by the card's
             // corner radius); the ✕ overlays the card's top-end corner — over the hero when there is one —
             // so there is no empty band above the title; 24dp inner padding; title 22 / body 17 defaults.
             val chrome = messageChrome(content)
@@ -464,7 +464,7 @@ private fun ModalMessageView(
                                 .height(180.dp)
                                 // No description can be authored for this image, so it is decorative: TalkBack skips it (AuthoredImageAccessibility).
                                 .authoredImageSemantics(null),
-                            // Edge-to-edge (SPEC-551): the hero fills the card's top band.
+                            // Edge-to-edge: the hero fills the card's top band.
                             contentScale = ContentScale.Crop,
                         )
                     }
@@ -701,7 +701,7 @@ private fun FullscreenMessageView(
                     // Fullscreen title 34sp matches iOS FullscreenView
                     // .swift:64 `.largeTitle.bold` (.largeTitle = 34pt).
                     // Was 32.
-                    // SPEC-551 (#2415): 22sp default (`messageTitleFontSize`); an authored size wins.
+                    // 22sp default (`messageTitleFontSize`); an authored size wins.
                     fontSize = (content.title_font_size ?: ai.appdna.sdk.generated.RenderDefaults.messageTitleFontSize.toDouble()).sp,
                     // A line height that scales with the size: the theme's default is shorter than a large title, so wrapped lines overlapped.
                     lineHeight = ((content.title_font_size ?: ai.appdna.sdk.generated.RenderDefaults.messageTitleFontSize.toDouble()) * 1.2).sp,
@@ -735,7 +735,7 @@ private fun FullscreenMessageView(
 
             Spacer(modifier = Modifier.weight(1f))
 
-            // SPEC-551 (#2415): the CTA is anchored to the bottom (above the navigation bar inset),
+            // the CTA is anchored to the bottom (above the navigation bar inset),
             // `ctaHeight` tall, `button_corner_radius` (default 14), 17sp semibold; secondary / dismiss are
             // quiet text links under it.
             content.cta_text?.let { ctaText ->
@@ -766,7 +766,7 @@ private fun FullscreenMessageView(
 
         // Close button
         val fullscreenCloseCd = stringResource(R.string.appdna_a11y_message_close)
-        // SPEC-551: a 44dp target with a 30dp `closeDisc` (plain → no disc), below the status bar.
+        // a 44dp target with a 30dp `closeDisc` (plain → no disc), below the status bar.
         MessageCloseButton(
             content = content,
             tokens = chrome,
@@ -910,7 +910,7 @@ private fun TooltipMessageView(
                                     onDismiss()
                                 }
                             }, enabled = dismissUnlocked, modifier = Modifier
-                                // SPEC-551 (#2415): a 44dp target (was 24dp).
+                                // a 44dp target (was 24dp).
                                 .size(ai.appdna.sdk.generated.RenderDefaults.surfaceCloseTarget.dp)
                                 .messageDismissControl(dismissUnlocked)
                                 .testTag(MessageChromeTags.CLOSE)) {

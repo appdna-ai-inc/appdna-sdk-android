@@ -30,12 +30,12 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * SPEC-551 (#2415) — RENDERED through the REAL [InAppMessageView]: the CTA is the token height, the ✕ is a
+ * RENDERED through the REAL [InAppMessageView]: the CTA is the token height, the ✕ is a
  * 44dp target with a visible disc, the modal ✕ overlays the card's corner (no empty band above the title),
  * and the secondary action is a quiet text link.
  *
  * Nodes are found by TEXT and content description only (no new test tag), so this file runs against the
- * pre-SPEC-551 renderer too — which is how each assertion was shown to go red.
+ * previous renderer too — which is how each assertion was shown to go red.
  *
  * THE CONTROL (Rule 25): `close_button_style: plain` draws NO disc, and the same sampler then reads the
  * card's own background — so the disc assertion cannot pass by sampling a glyph or the wrong place.

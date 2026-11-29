@@ -77,7 +77,7 @@ fun MultiChoiceView(
                     }
                 }
             } else {
-                // SPEC-551 (#2415): the survey's derived chrome (see SurveyOptionCard).
+                // the survey's derived chrome (see SurveyOptionCard).
                 val chrome = LocalSurveyChrome.current
                 SurveyOptionCard(
                     selected = isSelected,

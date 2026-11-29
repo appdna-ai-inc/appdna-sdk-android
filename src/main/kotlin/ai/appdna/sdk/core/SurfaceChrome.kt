@@ -4,7 +4,7 @@ import ai.appdna.sdk.generated.RenderDefaults
 import kotlin.math.floor
 
 /**
- * SPEC-551 (#2415) — the chrome tokens an in-app message and a survey draw, as `#RRGGBB` strings.
+ * the chrome tokens an in-app message and a survey draw, as `#RRGGBB` strings.
  * Field names match the console's `SurfaceChromeTokens` and iOS `SurfaceChromeTokens`.
  */
 data class SurfaceChromeTokens(
@@ -39,14 +39,14 @@ data class SurfaceChromeTokens(
 }
 
 /**
- * SPEC-551 (#2415) — every chrome colour a message or survey draws is DERIVED from the surface's own
+ * every chrome colour a message or survey draws is DERIVED from the surface's own
  * background, ink and accent unless an override is authored. Nothing is a hard-coded grey, white or red.
  *
  * Port of `src/lib/ui/surface-chrome.ts` (`resolveSurfaceChrome`), held identical by
  * `packages/sdk-shared-fixtures/dto_parsing/surface_chrome_tokens.fixture.json`. Change the arithmetic
  * in all three, and the fixture, together.
  *
- * Hex is CSS order: `#RGB`, `#RRGGBB`, `#RRGGBBAA` (alpha ignored), `#` optional — the repo's #885
+ * Hex is CSS order: `#RGB`, `#RRGGBB`, `#RRGGBBAA` (alpha ignored), `#` optional — the SDK's shared
  * convention, NOT Compose ARGB.
  */
 object SurfaceChrome {

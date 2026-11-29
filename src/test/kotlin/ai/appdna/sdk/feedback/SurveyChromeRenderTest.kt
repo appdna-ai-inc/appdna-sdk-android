@@ -21,11 +21,11 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * SPEC-551 (#2415) — RENDERED through the REAL [SurveyScreen]: the survey's chrome is derived from its own
+ * RENDERED through the REAL [SurveyScreen]: the survey's chrome is derived from its own
  * background / ink / accent ([SurfaceChrome.resolve]) and read back off the pixels and the layout.
  *
  * Nodes are found by their TEXT (never by a new test tag), so this file compiles and runs against the renderer
- * before SPEC-551 too — that is how each assertion was shown to go red against the old behaviour.
+ * before this change too — that is how each assertion was shown to go red against the old behaviour.
  *
  * THE CONTROL (Rule 25), inside the test: the sampler reads the page background where no chrome is drawn, so
  * a "not near-white" pass cannot come from sampling the wrong place. Synthetic survey.

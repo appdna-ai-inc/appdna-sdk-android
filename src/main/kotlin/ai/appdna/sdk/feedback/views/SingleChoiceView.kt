@@ -73,7 +73,7 @@ fun SingleChoiceView(
                     }
                 }
             } else {
-                // SPEC-551 (#2415): the survey's derived chrome — `surface` fill + `stroke`; selected =
+                // the survey's derived chrome — `surface` fill + `stroke`; selected =
                 // `selectedStroke` + `selectedFill` + a check. Was a 1dp Color.Gray@30% stroke on any background.
                 val chrome = LocalSurveyChrome.current
                 SurveyOptionCard(
