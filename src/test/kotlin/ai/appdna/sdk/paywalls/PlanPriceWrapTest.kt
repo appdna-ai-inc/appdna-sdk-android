@@ -19,7 +19,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2388 — A PRICE NEVER BREAKS INSIDE THE NUMBER, on Android too.
+ * A PRICE NEVER BREAKS INSIDE THE NUMBER, on Android too.
  *
  * iOS drew "$14.9 /month" with a stray "9" on the next line in a narrow side-by-side plan card:
  * its price and period sat in a bare HStack that compressed both. Android's renderer is different
