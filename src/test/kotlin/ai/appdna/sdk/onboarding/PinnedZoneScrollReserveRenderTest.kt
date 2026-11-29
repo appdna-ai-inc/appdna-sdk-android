@@ -25,7 +25,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * A step's body can always be scrolled clear of its pinned bottom zone (#2396, found on iOS).
+ * A step's body can always be scrolled clear of its pinned bottom zone (found on iOS).
  *
  * The iOS defect lived in one band: a body taller than the space above the pinned zone by LESS than
  * the zone's own height drew its last block under the CTA, with nothing left to scroll. This draws the
