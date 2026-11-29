@@ -65,6 +65,10 @@ object RenderDefaults {
     const val surfaceCloseDisc: Int = 30
     /** Close glyph size. */
     const val surfaceCloseGlyph: Int = 14
+    /** Close glyph colour when the close sits over a hero image (on a black 40% disc). */
+    const val surfaceCloseGlyphOverHero: String = "#FFFFFF"
+    /** Opacity (percent, of black) of the close disc over a hero image. */
+    const val surfaceCloseDiscOverHeroPct: Int = 40
     /** Disabled CTA opacity, percent (read /100). */
     const val surfaceDisabledOpacityPct: Int = 40
     /** Survey choice card minimum height. */
