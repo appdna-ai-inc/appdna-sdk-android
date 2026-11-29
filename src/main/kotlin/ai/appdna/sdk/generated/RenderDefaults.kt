@@ -49,4 +49,50 @@ object RenderDefaults {
     const val badgeDefaultBackground: String = "#22C55E"
     /** Badge text colour when not set per-option. */
     const val badgeDefaultText: String = "#FFFFFF"
+    /** Default primary CTA height (message + survey); `cta_height` overrides. */
+    const val surfaceCtaHeight: Int = 52
+    /** Lower clamp for an authored `cta_height`. */
+    const val surfaceCtaMinHeight: Int = 44
+    /** Upper clamp for an authored `cta_height`. */
+    const val surfaceCtaMaxHeight: Int = 72
+    /** Default CTA corner radius (a message honours `button_corner_radius`). */
+    const val surfaceCtaRadius: Int = 14
+    /** CTA label size (semibold). */
+    const val surfaceCtaFontSize: Int = 17
+    /** Close (X) hit target, both sides. */
+    const val surfaceCloseTarget: Int = 44
+    /** Diameter of the visible disc behind the close glyph (`close_button_style: disc`). */
+    const val surfaceCloseDisc: Int = 30
+    /** Close glyph size. */
+    const val surfaceCloseGlyph: Int = 14
+    /** Disabled CTA opacity, percent (read /100). */
+    const val surfaceDisabledOpacityPct: Int = 40
+    /** Survey choice card minimum height. */
+    const val surveyOptionMinHeight: Int = 56
+    /** Survey choice card corner radius. */
+    const val surveyOptionRadius: Int = 16
+    /** Gap between survey choice cards. */
+    const val surveyOptionGap: Int = 12
+    /** Survey progress bar height. */
+    const val surveyProgressHeight: Int = 4
+    /** Default survey question size (semibold) when `question_font_size` is unset. */
+    const val surveyQuestionFontSize: Int = 22
+    /** Free-text field minimum height. */
+    const val surveyFreeTextMinHeight: Int = 120
+    /** Free-text field inner padding. */
+    const val surveyFreeTextPadding: Int = 16
+    /** Caption size (scale end labels, the Required label). */
+    const val surveyCaptionFontSize: Int = 13
+    /** Emoji / rating face hit target, both sides. */
+    const val surveyEmojiTarget: Int = 56
+    /** Unselected emoji face opacity, percent (read /100). */
+    const val surveyEmojiUnselectedOpacityPct: Int = 45
+    /** Diameter of the accent dot when `required_marker: dot`. */
+    const val surveyRequiredDot: Int = 6
+    /** Modal message inner padding. */
+    const val messageModalPadding: Int = 24
+    /** Default modal/fullscreen message title size when `title_font_size` is unset. */
+    const val messageTitleFontSize: Int = 22
+    /** Default modal/fullscreen message body size when `body_font_size` is unset. */
+    const val messageBodyFontSize: Int = 17
 }
