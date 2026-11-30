@@ -2364,6 +2364,16 @@ private fun RenderBlockContent(
         "carousel" -> CarouselBlock(block, onAction, toggleValues, inputValues, loc, stepBlocks)
         "otp_input" -> OtpInputBlock(block, inputValues, onInteract)
         "warning_banner" -> WarningBannerBlock(block, loc)
+        // #2433 — the paywall's comparison table from the same keys under `field_config`, inked against the step's surface.
+        "comparison_table" -> {
+            val pageHex = ComparisonTableBlock.pageHex(LocalGoogleAttributionBackdrop.current, googleAttributionThemeIsDark())
+            androidx.compose.runtime.CompositionLocalProvider(ai.appdna.sdk.paywalls.LocalPaywallPageHex provides pageHex) {
+                ai.appdna.sdk.paywalls.PaywallComparisonTableSection(
+                    section = ai.appdna.sdk.paywalls.PaywallConfigParser.comparisonTableFromBlock(block.field_config),
+                    loc = { _, fallback -> fallback },
+                )
+            }
+        }
         "password_strength" -> PasswordStrengthBlock(block)
         "speech_bubble" -> SpeechBubbleBlock(block, loc)
         "feedback_panel" -> FeedbackPanelBlock(block, loc)
@@ -12886,6 +12896,25 @@ private fun FormInputSliderBlock(
     // matching iOS FormInputBlockViews.swift:954 (`block.field_config?
     // ["show_value"]?.value as? Bool ?? true`). Was always rendered on Android.
     val showValue = (block.field_config?.get("show_value") as? Boolean) ?: true
+
+    // #2433 — `field_config.slider_style: "ruler"`: a large value over a sliding tick ruler (RulerSlider.kt).
+    if (RulerSlider.isRuler(block)) {
+        val rulerHapticView = androidx.compose.ui.platform.LocalView.current
+        RulerSliderBody(
+            value = value.toDouble(),
+            onValue = { v ->
+                value = v.toFloat()
+                inputValues[fieldId] = v
+                ai.appdna.sdk.core.HapticEngine.trigger(rulerHapticView, ai.appdna.sdk.core.HapticType.SELECTION)
+            },
+            min = minVal.toDouble(), max = maxVal.toDouble(), step = (if (stepVal > 0f) stepVal else 1f).toDouble(), unit = unitStr,
+            accent = fillCol,
+            tickColor = StyleEngine.parseColor(block.field_style?.track_color ?: block.track_color ?: "#9CA3AF"),
+            label = { FormFieldLabel(block) },
+        )
+        LaunchedEffect(Unit) { inputValues[fieldId] = value.toDouble() }
+        return
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth(),

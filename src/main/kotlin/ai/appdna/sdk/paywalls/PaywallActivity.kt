@@ -29,6 +29,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -62,6 +63,7 @@ import ai.appdna.sdk.core.IconView
 import ai.appdna.sdk.core.IconReference
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
@@ -5270,6 +5272,10 @@ internal fun PaywallSectionView(
         "toggle" -> {
             PaywallToggleSection(section = section, loc = loc, toggleStates = toggleStates)
         }
+        "faq" -> {
+            // #2433 — question rows that expand to their answer.
+            PaywallFaqSection(section = section, loc = loc)
+        }
         "reviews_carousel" -> {
             PaywallReviewsCarouselSection(
                 section = section,
@@ -5910,7 +5916,7 @@ private fun PaywallIconGridSection(
 // MARK: - Comparison table section
 
 @Composable
-private fun PaywallComparisonTableSection(
+internal fun PaywallComparisonTableSection(
     section: PaywallSection,
     loc: (String, String) -> String,
 ) {
@@ -6126,6 +6132,57 @@ internal fun PaywallPromoInputSection(
 }
 
 // MARK: - Toggle section
+
+/** Test tags the #2433 FAQ render tests read. */
+internal object PaywallFaqTags {
+    const val QUESTION = "appdna_paywall_faq_question"
+    const val ANSWER = "appdna_paywall_faq_answer"
+}
+
+/**
+ * #2433 — the paywall `faq` section: an optional title over question rows that expand to their answer. A tap toggles a
+ * row; several can be open; `expand_first` opens the first. Questions in `question_color` (default: the page's readable
+ * ink), answers in `answer_color` (default: that ink at 70%), hairlines in `divider_color` (default: ink at 12%). iOS:
+ * PaywallFaqSection.swift; console: PaywallPreview `case 'faq'`; fixture `dto_parsing/paywall_faq_section`.
+ */
+@Composable
+private fun PaywallFaqSection(section: PaywallSection, loc: (String, String) -> String) {
+    val ink = PaywallTextDefaults.readable(LocalPaywallPageHex.current)
+    val q = section.data?.question_color?.let { parseHexColor(it) } ?: ink
+    val a = section.data?.answer_color?.let { parseHexColor(it) } ?: q.copy(alpha = 0.7f)
+    val div = section.data?.divider_color?.let { parseHexColor(it) } ?: q.copy(alpha = 0.12f)
+    val items = section.data?.faq_items.orEmpty()
+    val open = remember(items.size) { androidx.compose.runtime.mutableStateListOf<Int>().apply { if (section.data?.expand_first == true && items.isNotEmpty()) add(0) } }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        section.data?.title?.takeIf { it.isNotBlank() }?.let {
+            Text(loc("faq.title", it), color = q, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+        }
+        items.forEachIndexed { i, item ->
+            val isOpen = i in open
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(PaywallFaqTags.QUESTION)
+                    .clickable(onClickLabel = if (isOpen) "Collapse" else "Expand") { if (isOpen) open.remove(i) else open.add(i) }
+                    .padding(vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(loc("faq.$i.question", item.question), color = q, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                androidx.compose.material3.Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = q.copy(alpha = 0.6f),
+                    modifier = Modifier.size(20.dp).rotate(if (isOpen) 180f else 0f),
+                )
+            }
+            androidx.compose.animation.AnimatedVisibility(visible = isOpen && item.answer.isNotBlank()) {
+                Text(loc("faq.$i.answer", item.answer), color = a, fontSize = 15.sp,
+                    modifier = Modifier.padding(bottom = 14.dp).testTag(PaywallFaqTags.ANSWER))
+            }
+            if (i < items.size - 1) Box(Modifier.fillMaxWidth().height(1.dp).background(div))
+        }
+    }
+}
 
 @Composable
 private fun PaywallToggleSection(

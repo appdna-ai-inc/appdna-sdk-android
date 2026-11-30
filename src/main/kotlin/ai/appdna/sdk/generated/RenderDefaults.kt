@@ -77,6 +77,16 @@ object RenderDefaults {
     const val surveyOptionRadius: Int = 16
     /** Gap between survey choice cards. */
     const val surveyOptionGap: Int = 12
+    /** Survey chip minimum height (a capsule: radius = height / 2). */
+    const val surveyChipHeight: Int = 40
+    /** Survey chip horizontal padding. */
+    const val surveyChipPaddingHorizontal: Int = 16
+    /** Gap between survey chips, both axes. */
+    const val surveyChipGap: Int = 8
+    /** Survey chip label size (medium weight). */
+    const val surveyChipFontSize: Int = 15
+    /** Survey grid cell minimum height (icon above the label). */
+    const val surveyGridCellMinHeight: Int = 96
     /** Survey progress bar height. */
     const val surveyProgressHeight: Int = 4
     /** Default survey question size (semibold) when `question_font_size` is unset. */

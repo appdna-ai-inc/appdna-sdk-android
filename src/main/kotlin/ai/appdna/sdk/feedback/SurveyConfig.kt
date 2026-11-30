@@ -115,7 +115,12 @@ data class SurveyQuestion(
     val imageUrl: String? = null,
     /** Optional helper line drawn under the question ("Select all that apply"). Mirrors iOS `subtitle`. */
     val subtitle: String? = null,
+    /** #2434 — `choice_config.display_style` as authored (rows / chips / grid). Read it through [choiceDisplayStyle]. */
+    val displayStyle: String? = null,
 ) {
+    /** How this question's options are drawn (#2434): rows unless `choice_config.display_style` says chips / grid. */
+    val choiceDisplayStyle: SurveyChoiceDisplayStyle get() = SurveyChoiceDisplayStyle.resolve(displayStyle)
+
     /** The subtitle to draw: trimmed, and null when absent, null or blank (nothing is drawn). */
     val displaySubtitle: String? get() = subtitle?.trim()?.takeIf { it.isNotEmpty() }
 
@@ -216,7 +221,26 @@ data class SurveyQuestion(
                 // Question-level hero image
                 imageUrl = data["image_url"] as? String,
                 subtitle = (data["subtitle"] as? String)?.takeIf { it.isNotBlank() },
+                // Lenient: a non-string is ignored (rows), as iOS's LenientScalar ignores it.
+                displayStyle = choiceConfig?.get("display_style") as? String,
             )
+        }
+    }
+}
+
+/**
+ * How a choice question's options are drawn (#2434). Anything but `chips` / `grid` (trimmed, any case) is [ROWS], so an
+ * unknown value from a newer console draws the default rather than nothing. Fixture:
+ * `dto_parsing/survey_choice_display_style` (iOS `SurveyChoiceDisplayStyle.resolve`, console `SurveyPreview`).
+ */
+enum class SurveyChoiceDisplayStyle(val wire: String) {
+    ROWS("rows"), CHIPS("chips"), GRID("grid");
+
+    companion object {
+        fun resolve(raw: String?): SurveyChoiceDisplayStyle = when (raw?.trim()?.lowercase()) {
+            "chips" -> CHIPS
+            "grid" -> GRID
+            else -> ROWS
         }
     }
 }
