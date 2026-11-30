@@ -9,6 +9,11 @@ the project uses [Semantic Versioning](https://semver.org/).
 ### Fixed
 - A stacked select option with an `option_height` centres its label and radio vertically, as iOS and the console do; they sat at the top of the card.
 - An onboarding step that is animating out can no longer advance the flow. A loading step that both auto-advances (`auto_advance_seconds`) and carries an auto-advancing loading block advanced twice and skipped the screen after it; it now advances once, as on iOS.
+- A numeric `field_style.font_weight` (for example `600`) is read as its weight instead of being ignored.
+- A paywall plan whose product is not in Google Play says "This plan isn't available right now." with no retry
+  button, instead of "Payment failed. Please try again.".
+- A sheet or card authored with a Blur backdrop blurs the app behind it on Android 12+ when cross-window blur is on,
+  as on iOS; elsewhere it keeps the stronger dim.
 
 ### Added
 - **Inline rich text** in a paywall's header title / subtitle and feature rows, an in-app message's title and body

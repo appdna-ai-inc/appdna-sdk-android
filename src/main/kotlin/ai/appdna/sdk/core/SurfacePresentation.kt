@@ -35,6 +35,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalView
 import kotlin.math.roundToInt
 
 /**
@@ -136,13 +138,17 @@ fun PresentedSurface(
     val shown = remember { Animatable(0f) }
     LaunchedEffect(Unit) { shown.animateTo(1f, tween(280)) }
     val backdrop = StyleEngine.parseColor(presentation.backdropColor).copy(alpha = presentation.backdropOpacity.toFloat())
+    // #2463 — a Blur backdrop blurs the app behind the window where the platform can (Android 12+, cross-window blur
+    // on), as iOS's material does; then the colour stays at its authored opacity. Elsewhere: the stronger dim.
+    val windowBlurred = rememberWindowBlurBehind(presentation.blur)
+    val backdropAlpha = BlurBackdrop.alpha(presentation.blur, presentation.backdropOpacity, windowBlurred)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val maxH = maxHeight * (if (presentation.height == "medium") ResolvedSurfacePresentation.MEDIUM_FRACTION else ResolvedSurfacePresentation.LARGE_FRACTION)
         val fixed = presentation.height != "fit" || greedy
         Box(
             Modifier.fillMaxSize()
                 .graphicsLayer { alpha = shown.value }
-                .background(if (presentation.blur) backdrop.copy(alpha = (presentation.backdropOpacity.toFloat() + 0.25f).coerceAtMost(1f)) else backdrop)
+                .background(backdrop.copy(alpha = backdropAlpha))
                 .testTag(SurfacePresentationTags.BACKDROP)
                 .clickable(remember { MutableInteractionSource() }, indication = null) {
                     if (presentation.tapBackdropToDismiss) onDismiss()
@@ -192,4 +198,45 @@ fun PresentedSurface(
             ) { content() }
         }
     }
+}
+
+
+/**
+ * #2463 — the backdrop colour's alpha. A Blur backdrop on a window the platform really blurs keeps the authored opacity
+ * (the blur does the work, as on iOS); a Blur the platform cannot draw falls back to a stronger dim (+0.25), as before.
+ */
+object BlurBackdrop {
+    fun alpha(blur: Boolean, opacity: Double, windowBlurred: Boolean): Float =
+        if (blur && !windowBlurred) (opacity.toFloat() + 0.25f).coerceAtMost(1f) else opacity.toFloat()
+
+    /** Blur radius behind the window, in px, for a given density (iOS's ultra-thin material reads as about 20pt). */
+    fun radiusPx(density: Float): Int = (20f * density).toInt()
+}
+
+/**
+ * Sets FLAG_BLUR_BEHIND on the window this surface is drawn in (a paywall activity, a message dialog) when [enabled]
+ * and the device supports cross-window blur; clears it when the surface leaves. Returns whether the window is blurred.
+ */
+@Composable
+private fun rememberWindowBlurBehind(enabled: Boolean): Boolean {
+    val view = LocalView.current
+    val window: android.view.Window? = remember(view) {
+        (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+            ?: generateSequence(view.context) { (it as? android.content.ContextWrapper)?.baseContext }
+                .filterIsInstance<android.app.Activity>().firstOrNull()?.window
+    }
+    val supported = enabled && window != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
+        (view.context.getSystemService(android.content.Context.WINDOW_SERVICE) as? android.view.WindowManager)?.isCrossWindowBlurEnabled == true
+    DisposableEffect(supported, window) {
+        if (supported && window != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            window.attributes = window.attributes.apply { blurBehindRadius = BlurBackdrop.radiusPx(view.resources.displayMetrics.density) }
+        }
+        onDispose {
+            if (supported && window != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            }
+        }
+    }
+    return supported
 }

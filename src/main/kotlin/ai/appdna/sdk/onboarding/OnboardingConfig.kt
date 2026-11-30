@@ -2508,7 +2508,8 @@ internal object OnboardingConfigParser {
                     // Match iOS ContentBlockTypes.swift:291-312
                     // (3 fields missed). Renderer wiring follow-up.
                     height = fs.str(SURFACE, path, "height"),
-                    font_weight = fs.str(SURFACE, path, "font_weight"),
+                    // #2514 — a JSON number keeps its weight as digits (600 → "600", which fieldInputFontWeight maps), as iOS now does.
+                    font_weight = fs.sizeStr(SURFACE, path, "font_weight"),
                     focused_background_color = fs.str(SURFACE, path, "focused_background_color"),
                     // Select v2 (Device QA) — per-option styling extras.
                     option_font_family = fs.str(SURFACE, path, "option_font_family"),

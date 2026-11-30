@@ -2264,6 +2264,12 @@ class SharedFixtureTest(
                 spy.state["parsed_label_position"] = block.field_style?.label_position
                 spy.state["parsed_label_align"] = block.field_style?.label_align
                 spy.state["parsed_label_font_family"] = block.field_style?.label_font_family
+                // #2514 — a mistyped field_style key costs that key, not the block.
+                spy.state["parsed_field_option_count"] = block.field_options?.size ?: 0
+                spy.state["parsed_field_font_weight"] = block.field_style?.font_weight
+                spy.state["parsed_field_border_width"] = block.field_style?.border_width?.toDouble()
+                spy.state["parsed_field_corner_radius"] = block.field_style?.corner_radius?.toDouble()
+                spy.state["parsed_field_background_color"] = block.field_style?.background_color
                 // Per-provider label size. Two providers, one with and one
                 // without, so an omitted size must decode as null rather than 0.
                 val provs = block.providers.orEmpty()
@@ -4538,6 +4544,18 @@ class SharedFixtureTest(
                 )
             }
             ai.appdna.sdk.paywalls.PostPurchaseFailureConfig.effective(authored, c.optString("error_type"))?.action
+        }
+        // #2177 — and the message each case shows (null = the default / the authored one, unchanged).
+        spy.state["messages"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val authored = c.optJSONObject("authored")?.let { a ->
+                ai.appdna.sdk.paywalls.PostPurchaseFailureConfig(
+                    action = a.optString("action"),
+                    message = a.optString("message").takeIf { a.has("message") },
+                    retry_text = a.optString("retry_text").takeIf { a.has("retry_text") },
+                )
+            }
+            ai.appdna.sdk.paywalls.PostPurchaseFailureConfig.effective(authored, c.optString("error_type"))?.message
         }
     }
 
