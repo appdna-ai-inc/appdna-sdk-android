@@ -3913,6 +3913,14 @@ class SharedFixtureTest(
         }
     }
 
+    /** JSON as the Firestore decoder hands it over: arrays are Lists and objects Maps, all the way down (`jsonToMap` keeps arrays as JSONArray). */
+    private fun plainJson(x: Any?): Any? = when (x) {
+        is org.json.JSONArray -> (0 until x.length()).map { plainJson(x.get(it)) }
+        is JSONObject -> x.keys().asSequence().filter { x.get(it) != JSONObject.NULL }.associateWith { plainJson(x.get(it)) }
+        JSONObject.NULL -> null
+        else -> x
+    }
+
     /** #2429 — a chart block's type, readable points, highlight and scale, through the REAL block parse and ChartModel. */
     private fun runChart(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_chart without cases")
@@ -3923,7 +3931,7 @@ class SharedFixtureTest(
                     "id" to "fixture_step", "type" to "custom",
                     "config" to mapOf(
                         "content_blocks" to listOf(
-                            mapOf("id" to "chart", "type" to "chart", "field_config" to jsonToMap(c.getJSONObject("field_config"))),
+                            mapOf("id" to "chart", "type" to "chart", "field_config" to plainJson(c.getJSONObject("field_config"))),
                         ),
                     ),
                 ),

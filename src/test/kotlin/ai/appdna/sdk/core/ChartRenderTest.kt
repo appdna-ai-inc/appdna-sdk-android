@@ -110,9 +110,9 @@ class ChartRenderTest {
     @Test
     fun theFillShadesUnderTheLineOnly() {
         val f = render(block(line + mapOf("show_fill" to true)))
-        val under = rgb(f, 150, 80)
+        val under = rgb(f, 150, 40)
         val over = rgb(f, 50, 30)
-        assertTrue("under the line is tinted red: $under", under.first > 240 && under.second < 235)
+        assertTrue("under the line is tinted red: $under", under.first > 240 && under.second < 230)
         assertTrue("above the line is white: $over", isWhite(over))
     }
 
