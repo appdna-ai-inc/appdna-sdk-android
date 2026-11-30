@@ -2810,8 +2810,15 @@ class SharedFixtureTest(
         spy.state["results"] = (0 until cases.length()).map { i ->
             val c = cases.getJSONObject(i)
             if (c.has("action")) return@map ai.appdna.sdk.messages.MessageBlockAction.resolve(c.getString("action")).value
+            // Deep conversion: Firestore hands the parser plain lists and maps, never org.json arrays.
+            fun plain(x: Any?): Any? = when (x) {
+                is org.json.JSONArray -> (0 until x.length()).map { plain(x.get(it)) }
+                is JSONObject -> x.keys().asSequence().associateWith { plain(x.get(it)) }
+                JSONObject.NULL -> null
+                else -> x
+            }
             val msg = ai.appdna.sdk.messages.MessageConfigParser.parseSingleMessage(
-                mapOf("name" to "fixture", "message_type" to "modal", "content" to jsonToMap(c.getJSONObject("content")),
+                mapOf("name" to "fixture", "message_type" to "modal", "content" to plain(c.getJSONObject("content"))!!,
                     "trigger_rules" to mapOf("event" to "e")),
             ) ?: error("message did not parse")
             msg.content.content_blocks.joinToString(",") { it.id }
