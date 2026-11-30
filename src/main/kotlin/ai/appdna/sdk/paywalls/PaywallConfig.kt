@@ -244,6 +244,8 @@ data class PaywallSectionData(
     val testimonial: String? = null,
     val sub_type: String? = null,       // "app_rating", "countdown", "trial_badge"
     val countdown_seconds: Int? = null,
+    /** #2430 — award / stats / logos items, raw; [ai.appdna.sdk.core.SocialProofVariants.resolve] keeps what it can draw. */
+    val proof_items: List<Any?>? = null,
     val text: String? = null,
 
     // Guarantee
@@ -1489,6 +1491,7 @@ internal object PaywallConfigParser {
                 review_count = d.num(SURFACE, path, "review_count")?.toInt(),
                 testimonial = d.str(SURFACE, path, "testimonial"),
                 sub_type = d.str(SURFACE, path, "sub_type"),
+                proof_items = d["proof_items"] as? List<Any?>,
                 countdown_seconds = d.num(SURFACE, path, "countdown_seconds")?.toInt(),
                 text = d.str(SURFACE, path, "text"),
                 guarantee_text = d.str(SURFACE, path, "guarantee_text"),

@@ -390,6 +390,7 @@ class SharedFixtureTest(
             "resolve_block_bleed" -> runBlockBleed(action, spy)
             "resolve_auto_advance_indicator" -> runAutoAdvanceIndicator(action, spy)
             "resolve_animated_image" -> runAnimatedImage(action, spy)
+            "resolve_social_proof_variants" -> runSocialProofVariants(action, spy)
             "resolve_store_price" -> runStorePrice(action, spy)
             "resolve_plan_savings" -> runPlanSavings(action, spy)
             "parse_blocks_leniently" -> runLenientBlocks(action, spy)
@@ -3743,6 +3744,35 @@ class SharedFixtureTest(
                 edgeBottom = c.getDouble("edge_bottom"),
             )
             listOf(r.top, r.right, r.bottom, r.left)
+        }
+    }
+
+    /** #2430 — award / stats / logos items, through the REAL block parse or the REAL paywall parse, and the real resolver. */
+    private fun runSocialProofVariants(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_social_proof_variants without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            @Suppress("UNCHECKED_CAST")
+            val config = c.getJSONObject("config").asMap().filterValues { it != null } as Map<String, Any>
+            val resolved = if (c.optString("surface") == "paywall") {
+                @Suppress("UNCHECKED_CAST")
+                val paywall = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall(
+                    "pw_sp",
+                    mapOf("id" to "pw_sp", "layout" to mapOf("type" to "stack", "sections" to listOf(mapOf("id" to "s1", "type" to "social_proof", "config" to config)))),
+                ) ?: throw AssertionError("[resolve_social_proof_variants] the paywall did not parse")
+                val section = paywall.sections.firstOrNull { it.type == "social_proof" } ?: throw AssertionError("the section was dropped")
+                ai.appdna.sdk.core.SocialProofVariants.resolve(section.data?.sub_type, section.data?.proof_items)
+            } else {
+                val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                    mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf(
+                        "content_blocks" to listOf(mapOf("id" to "sp", "type" to "social_proof", "field_config" to config)),
+                    )),
+                ) ?: error("a step did not parse")
+                val block = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+                check(block.type == "social_proof") { "the block type must parse as social_proof" }
+                ai.appdna.sdk.core.SocialProofVariants.resolve(block.field_config?.get("sub_type"), block.field_config?.get("proof_items"))
+            }
+            listOf(resolved?.variant, (resolved?.items ?: emptyList()).map { listOf(it.title, it.subtitle, it.imageUrl) })
         }
     }
 
