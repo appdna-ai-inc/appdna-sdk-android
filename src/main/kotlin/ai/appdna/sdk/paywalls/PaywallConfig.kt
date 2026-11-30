@@ -701,7 +701,20 @@ data class PaywallPlan(
     val display_mode: String? = null,
     val text_only_font_size: Float? = null,
     val text_only_color: String? = null,
+    /** #2431 — a PACK (consumable / add-on): the count, drawn large, with [unit_label] under it ([PlanPack]). */
+    val quantity: Double? = null,
+    val unit_label: String? = null,
+    /** The authored per-unit figure, used only when the drawn price is authored too ([PlanPack.perUnitPrice]). */
+    val per_unit_price_display: String? = null,
+    /** Where the per-unit price goes: `{price}`, default "{price} each". */
+    val per_unit_format: String? = null,
 ) {
+    /** The pack's count when this plan is a pack (a whole number >= 1), else null: the card draws as before. */
+    val packQuantity: Int? get() = PlanPack.quantity(quantity)
+    /** The per-unit price, in the DRAWN price's own currency, or null to draw nothing. */
+    val perUnitPrice: String?
+        get() = PlanPack.perUnitPrice(displayPrice, priceSource, resolvedStoreAmount, packQuantity, per_unit_price_display)
+
     // Computed accessors mirroring iOS:
     // `displayName: label ?? name`, `displayPrice: price_display ?? price`,
     // `trialLabel: trial?.label ?? trial_duration`. Used by PlanCard so the
@@ -2018,6 +2031,11 @@ internal object PaywallConfigParser {
             display_mode = map.str(SURFACE, path, "display_mode"),
             text_only_font_size = looseFloat(map["text_only_font_size"]),
             text_only_color = map.str(SURFACE, path, "text_only_color"),
+            // #2431 — loose, as every scalar here: a malformed pack field costs the pack look, never the paywall.
+            quantity = looseFloat(map["quantity"])?.toDouble(),
+            unit_label = map.str(SURFACE, path, "unit_label"),
+            per_unit_price_display = map.looseStr(SURFACE, path, "per_unit_price_display"),
+            per_unit_format = map.str(SURFACE, path, "per_unit_format"),
         )
     }
 
