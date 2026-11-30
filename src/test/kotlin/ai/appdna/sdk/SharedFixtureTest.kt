@@ -396,6 +396,7 @@ class SharedFixtureTest(
             "resolve_survey_choice_options" -> runSurveyChoiceOptions(action, spy)
             "resolve_survey_emoji_labels" -> runSurveyEmojiLabels(action, spy)
             "resolve_survey_question_subtitle" -> runSurveyQuestionSubtitle(action, spy)
+            "resolve_survey_pages" -> runSurveyPages(action, spy)
             "resolve_inline_rich_text" -> runInlineRichText(action, spy)
             "resolve_surface_presentation" -> runSurfacePresentation(action, spy)
             "resolve_message_content_blocks" -> runMessageContentBlocks(action, spy)
@@ -2843,6 +2844,20 @@ class SharedFixtureTest(
         spy.state["results"] = (0 until cases.length()).map { i ->
             val s = cases.getJSONObject(i).optString("value")
             "${ai.appdna.sdk.core.InlineRichText.has(s)}|${ai.appdna.sdk.core.InlineRichText.plain(s)}"
+        }
+    }
+
+    /** Several questions on one screen, through the REAL question decode and the [ai.appdna.sdk.feedback.SurveyPages] the screen uses. */
+    private fun runSurveyPages(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_survey_pages without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val arr = cases.getJSONObject(i).getJSONArray("questions")
+            val questions = (0 until arr.length()).map { j -> ai.appdna.sdk.feedback.SurveyQuestion.fromMap(jsonToMap(arr.getJSONObject(j))) }
+            val screens = ai.appdna.sdk.feedback.SurveyPages.starts(questions).map { s ->
+                val e = ai.appdna.sdk.feedback.SurveyPages.end(questions, s) - 1
+                if (e == s) "$s" else "$s-$e"
+            }
+            screens.joinToString("|") + ";" + questions.joinToString(",") { it.page?.toString() ?: "" }
         }
     }
 

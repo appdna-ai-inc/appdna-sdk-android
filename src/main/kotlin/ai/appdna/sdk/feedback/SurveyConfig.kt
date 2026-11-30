@@ -115,11 +115,24 @@ data class SurveyQuestion(
     val imageUrl: String? = null,
     /** Optional helper line drawn under the question ("Select all that apply"). Mirrors iOS `subtitle`. */
     val subtitle: String? = null,
+    /**
+     * Several questions on one screen: consecutive visible questions with the same page share a screen, one
+     * Next / Submit and one required check ([SurveyPages]). Null: a screen of its own. A whole number of at least 1;
+     * anything else is ignored, as iOS ignores it.
+     */
+    val page: Int? = null,
 ) {
     /** The subtitle to draw: trimmed, and null when absent, null or blank (nothing is drawn). */
     val displaySubtitle: String? get() = subtitle?.trim()?.takeIf { it.isNotEmpty() }
 
     companion object {
+        /** A page number: a whole number of at least 1, else null (a string, a fraction, 0 or a negative is ignored). */
+        internal fun pageOf(raw: Any?): Int? {
+            val d = (raw as? Number)?.toDouble() ?: return null
+            if (d.isNaN() || d.isInfinite() || d < 1 || d != Math.rint(d) || d >= 1_000_000) return null
+            return d.toInt()
+        }
+
         fun fromMap(data: Map<String, Any>): SurveyQuestion {
             @Suppress("UNCHECKED_CAST")
             val showIfData = data["show_if"] as? Map<String, Any>
@@ -216,6 +229,7 @@ data class SurveyQuestion(
                 // Question-level hero image
                 imageUrl = data["image_url"] as? String,
                 subtitle = (data["subtitle"] as? String)?.takeIf { it.isNotBlank() },
+                page = pageOf(data["page"]),
             )
         }
     }
