@@ -28,6 +28,12 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A sheet closes on a swipe down from its top edge or grab handle; a drag on a scrolling paywall's content scrolls it.
 - Message content blocks are centred under the message's centred title and body, as on iOS.
 
+### Fixed
+- A **modal or fullscreen in-app message taller than the screen** (or than its bottom sheet or card) scrolls its
+  hero, title, body and content blocks, and keeps its buttons pinned and tappable at the foot. It used to grow past
+  the edge and push the CTA off screen with nothing to scroll. A message that fits is laid out as before. See
+  [In-app messages](https://docs.appdna.ai/sdks/android/in-app-messages#long-content).
+
 ## [1.0.66] — 2026-11-29
 
 ### Added

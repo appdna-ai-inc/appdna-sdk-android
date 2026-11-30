@@ -423,7 +423,9 @@ private fun ModalMessageView(
                 // not stretch across a tablet or an unfolded foldable.
                 .widthIn(max = (SurfaceColumn.MAX_WIDTH + 64f).dp)
                 .fillMaxWidth()
-                .padding(horizontal = 32.dp)
+                // 24dp clear of the screen's top and bottom once the card is as tall as the room (a card that
+                // fits is centred, so this moves nothing).
+                .padding(horizontal = 32.dp, vertical = 24.dp)
                 .clickable(enabled = false, onClick = {}), // Prevent click-through
             shape = RoundedCornerShape(if (bare) 0.dp else cornerRadius.dp),
             colors = CardDefaults.cardColors(containerColor = bgColor),
@@ -436,6 +438,19 @@ private fun ModalMessageView(
             val pad = ai.appdna.sdk.generated.RenderDefaults.messageModalPadding
             Box {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            /*
+             * The hero and copy SCROLL and the buttons stay pinned at the card's foot. The card used to be one column,
+             * so a message taller than the room (a long body, or content blocks) grew past the screen or the sheet and
+             * its CTA was cut off with nothing to scroll. `weight(1f, fill = false)` gives the copy only the height it
+             * needs while it fits (exactly the old card) and the rest of the room, scrolling, once it does not.
+             */
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .testTag(MessageChromeTags.COPY_AREA),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 // Hero: a Lottie, then a Rive, then a video, then the image (MessageHeroMedia); a blank URL is no hero.
                 if (modalHero != null) Box(Modifier.fillMaxWidth().testTag(MessageChromeTags.HERO)) {
                     when (modalHero.kind) {
@@ -490,7 +505,7 @@ private fun ModalMessageView(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(pad.dp),
+                        .padding(start = pad.dp, end = pad.dp, top = pad.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                 // Title — with no hero the ✕ sits in the corner beside it, so the title keeps clear of it.
@@ -536,7 +551,16 @@ private fun ModalMessageView(
                     Spacer(modifier = Modifier.height(16.dp))
                     MessageBlocksView(content.content_blocks, onCTATap, onDismiss)
                 }
+                } // end copy
+            } // end scrolling hero + copy
 
+                // The buttons, pinned under the copy: the same padding the one column had, split at the CTA.
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = pad.dp, end = pad.dp, bottom = pad.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                 // CTA button with optional icon
                 content.cta_text?.let { ctaText ->
                     Spacer(modifier = Modifier.height(24.dp))
@@ -711,8 +735,24 @@ private fun FullscreenMessageView(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Spacer(modifier = Modifier.weight(1f))
-
+            /*
+             * The copy SCROLLS and the CTA stays pinned at the foot. The copy used to sit between two `weight(1f)`
+             * spacers, so a message taller than the screen (a long body, or content blocks under it) pushed the CTA
+             * off the bottom with nothing to scroll: the message could not be acted on. The copy now takes the room
+             * the spacers took, is centred in it while it fits (exactly the old layout), and scrolls once it does not.
+             */
+            androidx.compose.foundation.layout.BoxWithConstraints(
+                modifier = Modifier.weight(1f).fillMaxWidth().testTag(MessageChromeTags.COPY_AREA),
+            ) {
+            val copyAreaMinHeight = maxHeight
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .heightIn(min = copyAreaMinHeight),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
             if (!split) FullscreenMessageHero(content)
 
             // Title
@@ -760,8 +800,8 @@ private fun FullscreenMessageView(
                 Spacer(modifier = Modifier.height(16.dp))
                 Box(Modifier.padding(horizontal = 24.dp)) { MessageBlocksView(content.content_blocks, onCTATap, onDismiss) }
             }
-
-            Spacer(modifier = Modifier.weight(1f))
+            } // end copy column
+            } // end copy area
 
             // the CTA is anchored to the bottom (above the navigation bar inset),
             // `ctaHeight` tall, `button_corner_radius` (default 14), 17sp semibold; secondary / dismiss are
