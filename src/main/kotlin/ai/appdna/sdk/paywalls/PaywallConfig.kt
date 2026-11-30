@@ -379,6 +379,12 @@ data class PaywallSectionData(
     // Comparison table section
     val table_columns: List<PaywallTableColumn>? = null,
     val rows: List<PaywallTableRow>? = null,
+    // #2433 — FAQ / accordion section: question rows that expand to their answer.
+    val faq_items: List<PaywallFaqItem>? = null,
+    val expand_first: Boolean? = null,
+    val question_color: String? = null,
+    val answer_color: String? = null,
+    val divider_color: String? = null,
     val check_color: String? = null,
     val cross_color: String? = null,
     val highlight_color: String? = null,
@@ -563,6 +569,9 @@ data class PaywallTableColumn(
     /** this column's header text and check marks (a "Premium" column in the brand colour). */
     val color: String? = null,
 )
+
+/** #2433 — one FAQ row: a question that expands to its answer. */
+data class PaywallFaqItem(val question: String, val answer: String)
 
 data class PaywallTableRow(
     val feature: String,
@@ -1418,6 +1427,10 @@ internal object PaywallConfigParser {
     }
 
     @Suppress("UNCHECKED_CAST")
+    /** #2433 — a `comparison_table` content block's `field_config`, read as the paywall section's data (same keys). */
+    internal fun comparisonTableFromBlock(fieldConfig: Map<String, Any>?): PaywallSection =
+        parseSectionFromMap(mapOf("id" to "block", "type" to "comparison_table", "config" to (fieldConfig ?: emptyMap<String, Any>())))
+
     private fun parseSectionFromMap(map: Map<String, Any>): PaywallSection {
         val type = map["type"] as? String ?: ""
         // These two are read BEFORE `path` exists, because `path` is built from the section id
@@ -1669,6 +1682,17 @@ internal object PaywallConfigParser {
                         )
                     }
                 },
+                // #2433 — a malformed item costs that item; an item with no question is dropped.
+                faq_items = (d.list(SURFACE, path, "faq_items"))?.mapNotNull { item ->
+                    (item as? Map<String, Any>)?.let { im ->
+                        val q = (im["question"] as? String)?.trim().orEmpty()
+                        if (q.isEmpty()) null else PaywallFaqItem(question = q, answer = (im["answer"] as? String).orEmpty())
+                    }
+                },
+                expand_first = d["expand_first"] as? Boolean,
+                question_color = d.str(SURFACE, path, "question_color"),
+                answer_color = d.str(SURFACE, path, "answer_color"),
+                divider_color = d.str(SURFACE, path, "divider_color"),
                 check_color = d.str(SURFACE, path, "check_color"),
                 cross_color = d.str(SURFACE, path, "cross_color"),
                 highlight_color = d.str(SURFACE, path, "highlight_color"),

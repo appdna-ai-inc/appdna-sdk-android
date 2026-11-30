@@ -35,6 +35,19 @@ fun SingleChoiceView(
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         SurveyQuestionTitle(question, questionTextStyle, bottomPadding = 16)
 
+        // #2434 — chips / a 2-column grid when `choice_config.display_style` asks for one; rows otherwise.
+        if (question.choiceDisplayStyle != ai.appdna.sdk.feedback.SurveyChoiceDisplayStyle.ROWS) {
+            SurveyChoiceStyledOptions(
+                options = question.options ?: emptyList(),
+                style = question.choiceDisplayStyle,
+                multi = false,
+                isSelected = { it == selectedId },
+                onTap = { id -> onAnswer(SurveyAnswer(question.id, id)) },
+                centered = questionTextStyle.textAlign == TextAlign.Center,
+            )
+            return@Column
+        }
+
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = SurveyOptionSpacing) {
         question.options?.forEach { option ->
             val isSelected = selectedId == option.id

@@ -36,6 +36,19 @@ fun MultiChoiceView(
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         SurveyQuestionTitle(question, questionTextStyle, bottomPadding = 16)
 
+        // #2434 — chips / a 2-column grid when `choice_config.display_style` asks for one; rows otherwise.
+        if (question.choiceDisplayStyle != ai.appdna.sdk.feedback.SurveyChoiceDisplayStyle.ROWS) {
+            SurveyChoiceStyledOptions(
+                options = question.options ?: emptyList(),
+                style = question.choiceDisplayStyle,
+                multi = true,
+                isSelected = { it in selectedIds },
+                onTap = { id -> onAnswer(SurveyAnswer(question.id, if (id in selectedIds) selectedIds - id else selectedIds + id)) },
+                centered = questionTextStyle.textAlign == TextAlign.Center,
+            )
+            return@Column
+        }
+
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = SurveyOptionSpacing) {
         question.options?.forEach { option ->
             val isSelected = option.id in selectedIds

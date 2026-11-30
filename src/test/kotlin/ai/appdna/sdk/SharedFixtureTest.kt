@@ -396,6 +396,10 @@ class SharedFixtureTest(
             "resolve_survey_choice_options" -> runSurveyChoiceOptions(action, spy)
             "resolve_survey_emoji_labels" -> runSurveyEmojiLabels(action, spy)
             "resolve_survey_question_subtitle" -> runSurveyQuestionSubtitle(action, spy)
+            "resolve_survey_choice_display_style" -> runSurveyChoiceDisplayStyle(action, spy)
+            "resolve_ruler_slider" -> runRulerSlider(action, spy)
+            "resolve_paywall_faq_section" -> runPaywallFaqSection(action, spy)
+            "resolve_comparison_table_block" -> runComparisonTableBlock(action, spy)
             "resolve_inline_rich_text" -> runInlineRichText(action, spy)
             "resolve_surface_presentation" -> runSurfacePresentation(action, spy)
             "resolve_message_content_blocks" -> runMessageContentBlocks(action, spy)
@@ -2856,6 +2860,63 @@ class SharedFixtureTest(
             val size = theme.resolvedSubtitleFontSize
             val sizeText = if (size == Math.rint(size)) size.toInt().toString() else size.toString()
             "${question.displaySubtitle ?: ""}|$sizeText|${theme.subtitleColor ?: ""}"
+        }
+    }
+
+    /**
+     * #2434 — a choice question's `choice_config.display_style` through the REAL `SurveyQuestion.fromMap` and the
+     * `choiceDisplayStyle` the choice views branch on. Each case resolves to `style|option count`.
+     */
+    private fun runSurveyChoiceDisplayStyle(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_survey_choice_display_style without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            // asMap: nested arrays become Lists, as Firestore hands them to fromMap (jsonToMap keeps JSONArray).
+            @Suppress("UNCHECKED_CAST")
+            val raw = cases.getJSONObject(i).getJSONObject("question").asMap().filterValues { it != null } as Map<String, Any>
+            val question = ai.appdna.sdk.feedback.SurveyQuestion.fromMap(raw)
+            "${question.choiceDisplayStyle.wire}|${question.options?.size ?: 0}"
+        }
+    }
+
+    /** #2433 — a `comparison_table` content block: its field_config through `comparisonTableFromBlock` and the shared `PaywallComparisonTableStyle`. */
+    private fun runComparisonTableBlock(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_comparison_table_block without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            @Suppress("UNCHECKED_CAST")
+            val fc = cases.getJSONObject(i).getJSONObject("field_config").asMap().filterValues { it != null } as Map<String, Any>
+            val data = ai.appdna.sdk.paywalls.PaywallConfigParser.comparisonTableFromBlock(fc).data
+            val t = ai.appdna.sdk.paywalls.PaywallComparisonTableStyle.resolve(data, "#FFFFFF")
+            val hl = t.columns.withIndex().filter { it.value.highlighted }.map { it.index.toString() }
+            "${t.columns.joinToString(",") { it.label }}|${hl.joinToString(",")}|${data?.rows?.size ?: 0}|${t.columns.firstOrNull()?.checkHex ?: ""}"
+        }
+    }
+
+    /** #2433 — the paywall `faq` section through the REAL `PaywallConfigParser.parseSinglePaywall`: the rows the renderer draws. */
+    private fun runPaywallFaqSection(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_faq_section without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            @Suppress("UNCHECKED_CAST")
+            val cfg = cases.getJSONObject(i).getJSONObject("config").asMap().filterValues { it != null } as Map<String, Any>
+            val doc = mapOf<String, Any>("id" to "p", "name" to "p", "layout" to mapOf("type" to "stack", "sections" to listOf(mapOf("id" to "f", "type" to "faq", "config" to cfg))))
+            val section = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("p", doc)?.sections?.firstOrNull()
+            val d = section?.data
+            val rows = d?.faq_items.orEmpty()
+            "${rows.joinToString(" / ") { it.question }}|${rows.joinToString(" / ") { it.answer }}|${d?.expand_first?.toString() ?: ""}|${d?.question_color ?: ""}|${d?.answer_color ?: ""}"
+        }
+    }
+
+    /** #2433 — the ruler-style `input_slider`: `slider_style` on a real ContentBlock, the drag → value map and the visible major ticks. */
+    private fun runRulerSlider(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_ruler_slider without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val fc = if (c.isNull("slider_style")) emptyMap<String, Any>() else mapOf<String, Any>("slider_style" to c.getString("slider_style"))
+            val block = ai.appdna.sdk.onboarding.ContentBlock(id = "r", type = "input_slider", field_config = fc)
+            val R = ai.appdna.sdk.onboarding.RulerSlider
+            val step = c.getDouble("step"); val s = if (step > 0) step else 1.0
+            val v = R.value(c.getDouble("start"), c.getDouble("dx"), c.getDouble("min"), c.getDouble("max"), step)
+            val ticks = R.majorTicks(v, c.getDouble("min"), c.getDouble("max"), step, c.getDouble("half_width"))
+            "${R.isRuler(block)}|${R.label(v, s)}|${ticks.joinToString(",") { R.label(it, s) }}"
         }
     }
 
