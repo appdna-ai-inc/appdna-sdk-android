@@ -4797,6 +4797,18 @@ internal fun PaywallSectionView(
                             onExpire = onDismiss,
                         )
                     }
+                    "award", "stats", "logos" -> {
+                        // #2430 — award laurels / big-number stats / press logos, ink off the page (iOS socialProofSection).
+                        ai.appdna.sdk.core.SocialProofVariants.resolve(subType, section.data?.proof_items)?.let { resolved ->
+                            ai.appdna.sdk.core.SocialProofVariantRow(
+                                resolved = resolved,
+                                caption = section.data?.text?.let { loc("social_proof.text", it) },
+                                ink = PaywallTextDefaults.readable(LocalPaywallPageHex.current),
+                                accentHex = section.data?.accent_color,
+                                textHex = section.data?.text_color,
+                            )
+                        }
+                    }
                     "trial_badge" -> {
                         // The authored badge colour, else the paywall's accent. iOS `trial_badge` is the same chain.
                         val badgeTint = PaywallAccent.trialBadgeHex(section.data, config)?.let { parseHexColor(it) } ?: ai.appdna.sdk.AppDNA.brandAccentColor()

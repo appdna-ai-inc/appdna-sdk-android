@@ -2360,6 +2360,16 @@ private fun RenderBlockContent(
         "image" -> ImageBlock(block)
         "media_gallery" -> MediaGalleryBlock(block)
         "animated_image" -> AnimatedImageBlock(block)
+        // #2430 — award laurels / big-number stats / a press-logo row; unset colours follow the backdrop ink.
+        "social_proof" -> ai.appdna.sdk.core.SocialProofVariants.resolve(block.field_config?.get("sub_type"), block.field_config?.get("proof_items"))?.let { resolved ->
+            ai.appdna.sdk.core.SocialProofVariantRow(
+                resolved = resolved,
+                caption = block.text?.let { loc?.invoke("block.${block.id}.text", it) ?: it },
+                ink = UnstyledInk.text(),
+                accentHex = block.field_config?.get("accent_color") as? String,
+                textHex = block.field_config?.get("text_color") as? String,
+            )
+        }
         "section_background" -> SectionBackgroundBlock(block, onAction, toggleValues, inputValues, loc, stepBlocks)
         "carousel" -> CarouselBlock(block, onAction, toggleValues, inputValues, loc, stepBlocks)
         "otp_input" -> OtpInputBlock(block, inputValues, onInteract)

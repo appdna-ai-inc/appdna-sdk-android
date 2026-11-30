@@ -1,0 +1,189 @@
+package ai.appdna.sdk.core
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+
+/**
+ * Award laurels, big-number stats and a press-logo row (#2430).
+ *
+ * One shape on every surface: the `social_proof` content block (onboarding, and a message's content blocks) carries
+ * `field_config.sub_type` + `field_config.proof_items`, and a paywall `social_proof` section the same keys in its
+ * config. Each item is `{ title, subtitle, image_url }`. Pinned on every platform by the shared fixture
+ * `dto_parsing/social_proof_variants` (iOS `SocialProofVariants`, console `social-proof-variants.ts`).
+ */
+object SocialProofVariants {
+    val VARIANTS = listOf("award", "stats", "logos")
+
+    data class Item(val title: String?, val subtitle: String?, val imageUrl: String?)
+    data class Resolved(val variant: String, val items: List<Item>)
+
+    fun maxItems(variant: String): Int = if (variant == "logos") 5 else 3
+
+    private fun text(v: Any?): String? = (v as? String)?.trim()?.takeIf { it.isNotEmpty() }
+
+    private fun imageUrl(v: Any?): String? = text(v)?.takeIf {
+        val l = it.lowercase()
+        l.startsWith("http://") || l.startsWith("https://")
+    }
+
+    /**
+     * The variant and the items to draw, or null when [subType] is not award / stats / logos. Object entries only;
+     * strings trimmed, blank = absent; an image URL must be http(s); award and stats keep an item with a title, logos
+     * one with an image or a title; the first [maxItems] kept items are drawn.
+     */
+    fun resolve(subType: Any?, proofItems: Any?): Resolved? {
+        val v = subType as? String ?: return null
+        if (v !in VARIANTS) return null
+        val raw = proofItems as? List<*> ?: emptyList<Any?>()
+        val items = mutableListOf<Item>()
+        for (entry in raw) {
+            val e = entry as? Map<*, *> ?: continue
+            val item = Item(text(e["title"]), text(e["subtitle"]), imageUrl(e["image_url"]))
+            val keep = if (v == "logos") item.imageUrl != null || item.title != null else item.title != null
+            if (keep) items.add(item)
+            if (items.size >= maxItems(v)) break
+        }
+        return Resolved(v, items)
+    }
+
+    data class Leaf(val cx: Double, val cy: Double, val rx: Double, val ry: Double, val rotate: Double)
+
+    /** The six leaves of a laurel branch in a 14 × 40 box (console `laurelLeaves`, iOS `LaurelBranch`). */
+    fun laurelLeaves(mirrored: Boolean): List<Leaf> = (0 until 6).map { i ->
+        val t = (i + 0.5) / 6
+        val x = 10 - 6 * Math.sin(Math.PI * t * 0.85)
+        val y = 38 - 34 * t
+        val r = -35 + 50 * t
+        Leaf(if (mirrored) 14 - x else x, y, 2.2, 4.4, if (mirrored) -r else r)
+    }
+}
+
+/** One laurel branch: six leaves along a curve that bulges outwards. */
+@Composable
+internal fun LaurelBranch(mirrored: Boolean, color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(14.dp, 40.dp)) {
+        val sx = size.width / 14f
+        val sy = size.height / 40f
+        for (l in SocialProofVariants.laurelLeaves(mirrored)) {
+            val c = Offset((l.cx * sx).toFloat(), (l.cy * sy).toFloat())
+            rotate(l.rotate.toFloat(), pivot = c) {
+                drawOval(
+                    color,
+                    topLeft = Offset(c.x - (l.rx * sx).toFloat(), c.y - (l.ry * sy).toFloat()),
+                    size = Size((l.rx * 2 * sx).toFloat(), (l.ry * 2 * sy).toFloat()),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The row a `social_proof` block or section draws for award / stats / logos. [ink] is the surface's unstyled text
+ * colour (Unspecified = the theme's content colour); [accentHex] colours the laurels / numbers / logos, [textHex] the
+ * words. Unset: both follow the ink.
+ */
+@Composable
+fun SocialProofVariantRow(
+    resolved: SocialProofVariants.Resolved,
+    caption: String?,
+    ink: Color,
+    accentHex: String?,
+    textHex: String?,
+    modifier: Modifier = Modifier,
+) {
+    if (resolved.items.isEmpty()) return
+    val base = ink.takeOrElse { LocalContentColor.current }
+    val fg = textHex?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: base
+    val strong = accentHex?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: fg
+    Column(
+        modifier = modifier.fillMaxWidth().testTag("social_proof.${resolved.variant}"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        caption?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            Text(it.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.6.sp,
+                color = fg.copy(alpha = 0.6f), textAlign = TextAlign.Center)
+        }
+        when (resolved.variant) {
+            "award" -> Row(horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                resolved.items.forEach { item ->
+                    val label = listOfNotNull(item.title, item.subtitle).joinToString(", ")
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.testTag("social_proof.award_item").clearAndSetSemantics { contentDescription = label },
+                    ) {
+                        LaurelBranch(false, strong)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(max = 96.dp)) {
+                            Text(item.title ?: "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = fg, textAlign = TextAlign.Center, maxLines = 2)
+                            item.subtitle?.let { Text(it, fontSize = 11.sp, color = fg.copy(alpha = 0.7f), textAlign = TextAlign.Center, maxLines = 2) }
+                        }
+                        LaurelBranch(true, strong)
+                    }
+                }
+            }
+            "stats" -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                resolved.items.forEachIndexed { i, item ->
+                    if (i > 0) Box(Modifier.width(1.dp).height(32.dp).background(fg.copy(alpha = 0.15f)))
+                    val label = listOfNotNull(item.title, item.subtitle).joinToString(" ")
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.weight(1f).testTag("social_proof.stat_item").clearAndSetSemantics { contentDescription = label },
+                    ) {
+                        Text(item.title ?: "", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = strong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        item.subtitle?.let { Text(it, fontSize = 13.sp, color = fg.copy(alpha = 0.7f), textAlign = TextAlign.Center, maxLines = 2) }
+                    }
+                }
+            }
+            else -> {
+                val tint = accentHex?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: fg.copy(alpha = 0.6f)
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                    resolved.items.forEach { item ->
+                        val m = Modifier.testTag("social_proof.logo_item").clearAndSetSemantics { contentDescription = item.title ?: "Logo" }
+                        if (item.imageUrl != null) {
+                            // Monochrome: the logo is drawn in one colour.
+                            AsyncImage(
+                                model = item.imageUrl, contentDescription = null, contentScale = ContentScale.Fit,
+                                colorFilter = ColorFilter.tint(tint),
+                                modifier = m.widthIn(max = 88.dp).height(22.dp),
+                            )
+                        } else {
+                            Text(item.title ?: "", fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = tint, maxLines = 1, modifier = m)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
