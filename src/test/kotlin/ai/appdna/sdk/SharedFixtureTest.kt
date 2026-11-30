@@ -390,6 +390,7 @@ class SharedFixtureTest(
             "resolve_block_bleed" -> runBlockBleed(action, spy)
             "resolve_auto_advance_indicator" -> runAutoAdvanceIndicator(action, spy)
             "resolve_animated_image" -> runAnimatedImage(action, spy)
+            "resolve_chart" -> runChart(action, spy)
             "resolve_store_price" -> runStorePrice(action, spy)
             "resolve_plan_savings" -> runPlanSavings(action, spy)
             "parse_blocks_leniently" -> runLenientBlocks(action, spy)
@@ -3769,6 +3770,28 @@ class SharedFixtureTest(
             val box = c.getJSONArray("block_size")
             val tile = m.tileLength(d, natural.getDouble(0), natural.getDouble(1), box.getDouble(0), box.getDouble(1))
             listOf(d, s, Math.round(tile * 1000).toDouble() / 1000, m.offset(d, s, tile, c.getDouble("elapsed_seconds")))
+        }
+    }
+
+    /** #2429 — a chart block's type, readable points, highlight and scale, through the REAL block parse and ChartModel. */
+    private fun runChart(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_chart without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf(
+                    "id" to "fixture_step", "type" to "custom",
+                    "config" to mapOf(
+                        "content_blocks" to listOf(
+                            mapOf("id" to "chart", "type" to "chart", "field_config" to jsonToMap(c.getJSONObject("field_config"))),
+                        ),
+                    ),
+                ),
+            ) ?: error("a step did not parse")
+            val block = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            check(block.type == "chart") { "the block type parses as chart" }
+            val m = ai.appdna.sdk.core.ChartModel.from(block.field_config, block.height)
+            if (m == null) listOf("none", 0, -1, emptyList<Double>()) else listOf(m.type, m.fractions.size, m.highlightIndex, m.fractions)
         }
     }
 

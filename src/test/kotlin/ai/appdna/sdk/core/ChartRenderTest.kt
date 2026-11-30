@@ -1,0 +1,169 @@
+package ai.appdna.sdk.core
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import ai.appdna.sdk.onboarding.ContentBlock
+import ai.appdna.sdk.onboarding.OnboardingConfigParser
+import ai.appdna.sdk.onboarding.RenderBlock
+import ai.appdna.sdk.paywalls.PaywallConfigParser
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * #2429 — RENDERED: the real chart, from a block parsed by the real step parser, drawn into pixels (mdpi: 1dp = 1px).
+ * A line from 0 to 10 in a 200×100 chart (no fill, no labels) has its plot from y=10 to y=94, so the smooth curve
+ * crosses x=100 at y=52: red there, white well above and below. Bars: the highlighted bar is full red, the others
+ * 35% red. A highlight label draws its bubble at the top right. THE CONTROLS: a chart with nothing to draw is white
+ * everywhere, and an unknown block type draws nothing through the same renderer — so "red at (100, 52)" cannot pass
+ * because the harness paints everything. The same assertions as iOS `ChartRenderTests`.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w400dp-h400dp-mdpi")
+class ChartRenderTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val line = mapOf(
+        "chart_type" to "line", "color" to "#FF0000", "show_fill" to false, "show_labels" to false, "animate" to false,
+        "points" to listOf(mapOf("label" to "a", "value" to 0), mapOf("label" to "b", "value" to 10)),
+    )
+
+    private fun block(fc: Map<String, Any>, type: String = "chart"): ContentBlock {
+        val step = OnboardingConfigParser.parseStepForTest(
+            mapOf("id" to "s", "type" to "custom", "config" to mapOf("content_blocks" to listOf(mapOf("id" to "c", "type" to type, "height" to 100, "field_config" to fc)))),
+        ) ?: error("step did not parse")
+        return step.config?.content_blocks?.firstOrNull() ?: error("block did not parse")
+    }
+
+    private var shot = 0
+    // setContent may run once per test: later renders swap the block through state.
+    private var shown: androidx.compose.runtime.MutableState<Pair<ContentBlock, Boolean>?>? = null
+    private fun render(b: ContentBlock, throughRenderer: Boolean = false): Bitmap {
+        val st = shown
+        if (st == null) {
+            val state = androidx.compose.runtime.mutableStateOf<Pair<ContentBlock, Boolean>?>(b to throughRenderer)
+            shown = state
+            compose.setContent {
+                val cur = state.value
+                Box(Modifier.size(200.dp, 100.dp).background(Color.White)) {
+                    if (cur != null) {
+                        androidx.compose.runtime.key(cur) {
+                            if (cur.second) {
+                                RenderBlock(cur.first, onAction = {}, toggleValues = mutableMapOf())
+                            } else {
+                                ChartModel.from(cur.first.field_config, cur.first.height)?.let { ChartView(it) }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            st.value = b to throughRenderer
+        }
+        compose.waitForIdle()
+        val path = "build/chart-render/${System.nanoTime()}-${shot++}.png"
+        java.io.File(path).parentFile?.mkdirs()
+        compose.onRoot().captureRoboImage(path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
+        return android.graphics.BitmapFactory.decodeFile(path) ?: error("no frame")
+    }
+
+    private fun rgb(b: Bitmap, x: Int, y: Int): Triple<Int, Int, Int> = b.getPixel(x, y).let { Triple((it shr 16) and 0xFF, (it shr 8) and 0xFF, it and 0xFF) }
+    private fun isRed(c: Triple<Int, Int, Int>) = c.first > 200 && c.second < 80 && c.third < 80
+    private fun isWhite(c: Triple<Int, Int, Int>) = c.first > 240 && c.second > 240 && c.third > 240
+    private fun redNear(b: Bitmap, x: Int, y: Int) = (-3..3).any { dx -> (-3..3).any { dy -> isRed(rgb(b, x + dx, y + dy)) } }
+    private fun redCount(b: Bitmap) = (0 until b.width).sumOf { x -> (0 until b.height).count { y -> isRed(rgb(b, x, y)) } }
+
+    @Test
+    fun controlNothingToDrawIsWhite() {
+        val f = render(block(mapOf("points" to listOf(mapOf("label" to "a", "value" to 1)), "color" to "#FF0000", "animate" to false)))
+        for ((x, y) in listOf(100 to 52, 8 to 94, 192 to 10, 160 to 4)) assertTrue("a one-point chart draws nothing at ($x, $y)", isWhite(rgb(f, x, y)))
+    }
+
+    @Test
+    fun theLineRunsFromTheLowestToTheHighestPoint() {
+        val f = render(block(line))
+        assertTrue("the smooth curve crosses the middle at y=52", redNear(f, 100, 52))
+        assertTrue("it starts at the bottom left", redNear(f, 10, 94))
+        assertTrue("it ends at the top right", redNear(f, 190, 10))
+        assertTrue("control: above the curve at the middle is white", isWhite(rgb(f, 100, 20)))
+        assertTrue("control: below the curve at the middle is white (no fill)", isWhite(rgb(f, 100, 85)))
+    }
+
+    @Test
+    fun theFillShadesUnderTheLineOnly() {
+        val f = render(block(line + mapOf("show_fill" to true)))
+        val under = rgb(f, 150, 80)
+        val over = rgb(f, 50, 30)
+        assertTrue("under the line is tinted red: $under", under.first > 240 && under.second < 235)
+        assertTrue("above the line is white: $over", isWhite(over))
+    }
+
+    @Test
+    fun theHighlightBubbleIsDrawnAtTheHighlightedPoint() {
+        val f = render(block(line + mapOf("highlight_index" to "last", "highlight_label" to "Goal")))
+        assertTrue("the bubble (48dp wide, clamped to the right edge) is filled red at its left end", isRed(rgb(f, 156, 4)))
+        assertTrue("control: no bubble at the left", isWhite(rgb(f, 20, 4)))
+        val plain = render(block(line))
+        assertTrue("control: without a highlight label there is no bubble", isWhite(rgb(plain, 156, 4)))
+    }
+
+    @Test
+    fun barsDimEveryBarButTheHighlightedOne() {
+        val f = render(block(mapOf(
+            "chart_type" to "bar", "color" to "#FF0000", "show_labels" to false, "animate" to false, "highlight_index" to 0,
+            "points" to listOf(mapOf("label" to "a", "value" to 10), mapOf("label" to "b", "value" to 5), mapOf("label" to "c", "value" to 10)),
+        )))
+        val first = rgb(f, 33, 80); val third = rgb(f, 167, 80); val gap = rgb(f, 66, 80); val halfBarTop = rgb(f, 100, 30)
+        assertTrue("the highlighted bar is full red: $first", isRed(first))
+        assertTrue("an other bar is 35% red: $third", third.first > 240 && third.second in 121..199)
+        assertTrue("control: between bars is white: $gap", isWhite(gap))
+        assertTrue("the half-height bar does not reach y=30: $halfBarTop", isWhite(halfBarTop))
+    }
+
+    @Test
+    fun theBlockRendererDrawsAChartBlock() {
+        assertTrue("a chart block draws its line through the block renderer", redCount(render(block(line), throughRenderer = true)) > 100)
+        assertEquals("control: an unknown block type draws nothing", 0, redCount(render(block(line, type = "chart_v9"), throughRenderer = true)))
+    }
+
+    @Test
+    fun aPaywallChartSectionKeepsItsConfigForTheChart() {
+        val pw = PaywallConfigParser.parsePaywalls(mapOf("p" to mapOf(
+            "id" to "p", "name" to "P", "layout" to mapOf("type" to "stack"),
+            "sections" to listOf(
+                mapOf("type" to "chart", "id" to "s", "config" to mapOf("chart_type" to "bar", "highlight_index" to "last",
+                    "points" to listOf(mapOf("label" to "a", "value" to 1), mapOf("label" to "b", "value" to "3")))),
+                mapOf("type" to "header", "config" to mapOf("title" to "x")),
+            ),
+        )))["p"]!!
+        val sections = pw.sections
+        val m = ChartModel.from(sections.first { it.type == "chart" }.config)
+        assertNotNull(m)
+        assertEquals("bar", m!!.type); assertEquals(listOf(0.333, 1.0), m.fractions); assertEquals(1, m.highlightIndex)
+        assertNull("control: only a chart section keeps a raw config", sections.first { it.type == "header" }.config)
+    }
+
+    @Test
+    fun talkBackReadsThePoints() {
+        val m = ChartModel.from(block(line + mapOf("highlight_index" to 1, "highlight_label" to "Goal")).field_config)!!
+        assertEquals("Chart: a 0, b 10. Goal: b.", m.accessibilityLabel)
+    }
+}

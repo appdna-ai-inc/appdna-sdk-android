@@ -191,6 +191,11 @@ data class PaywallSection(
      * Absent means "body", so every paywall written before this renders exactly as it did.
      */
     val zone: String? = null,
+    /**
+     * #2429 — a `chart` section's config, kept raw (only for a chart section): its points and settings are read by [ai.appdna.sdk.core.ChartModel]
+     * (the same keys as the chart content block's `field_config`), not by [PaywallSectionData].
+     */
+    val config: Map<String, Any?>? = null,
 )
 
 // @Stable rather than @Immutable: the legacy `style: Any?`
@@ -1833,6 +1838,7 @@ internal object PaywallConfigParser {
             id = map.str(SURFACE, sectionPath, "id"),
             collapse_on_scroll = map.bool(SURFACE, sectionPath, "collapse_on_scroll"),
             zone = map.str(SURFACE, sectionPath, "zone"),
+            config = if (type == "chart") dataMap else null,
         )
     }
 

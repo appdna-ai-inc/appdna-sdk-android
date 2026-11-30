@@ -5270,6 +5270,12 @@ internal fun PaywallSectionView(
         "toggle" -> {
             PaywallToggleSection(section = section, loc = loc, toggleStates = toggleStates)
         }
+        "chart" -> {
+            // #2429 — a line or bar graph; nothing to draw (fewer than 2 readable points) draws nothing.
+            ai.appdna.sdk.core.ChartModel.from(section.config)?.let {
+                ai.appdna.sdk.core.ChartView(it, Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+            }
+        }
         "reviews_carousel" -> {
             PaywallReviewsCarouselSection(
                 section = section,
