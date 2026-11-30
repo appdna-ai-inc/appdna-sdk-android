@@ -117,6 +117,12 @@ data class SurveyQuestion(
     val subtitle: String? = null,
     /** #2434 — `choice_config.display_style` as authored (rows / chips / grid). Read it through [choiceDisplayStyle]. */
     val displayStyle: String? = null,
+    /**
+     * Several questions on one screen: consecutive visible questions with the same page share a screen, one
+     * Next / Submit and one required check ([SurveyPages]). Null: a screen of its own. A whole number of at least 1;
+     * anything else is ignored, as iOS ignores it.
+     */
+    val page: Int? = null,
 ) {
     /** How this question's options are drawn (#2434): rows unless `choice_config.display_style` says chips / grid. */
     val choiceDisplayStyle: SurveyChoiceDisplayStyle get() = SurveyChoiceDisplayStyle.resolve(displayStyle)
@@ -125,6 +131,13 @@ data class SurveyQuestion(
     val displaySubtitle: String? get() = subtitle?.trim()?.takeIf { it.isNotEmpty() }
 
     companion object {
+        /** A page number: a whole number of at least 1, else null (a string, a fraction, 0 or a negative is ignored). */
+        internal fun pageOf(raw: Any?): Int? {
+            val d = (raw as? Number)?.toDouble() ?: return null
+            if (d.isNaN() || d.isInfinite() || d < 1 || d != Math.rint(d) || d >= 1_000_000) return null
+            return d.toInt()
+        }
+
         fun fromMap(data: Map<String, Any>): SurveyQuestion {
             @Suppress("UNCHECKED_CAST")
             val showIfData = data["show_if"] as? Map<String, Any>
@@ -223,6 +236,7 @@ data class SurveyQuestion(
                 subtitle = (data["subtitle"] as? String)?.takeIf { it.isNotBlank() },
                 // Lenient: a non-string is ignored (rows), as iOS's LenientScalar ignores it.
                 displayStyle = choiceConfig?.get("display_style") as? String,
+                page = pageOf(data["page"]),
             )
         }
     }

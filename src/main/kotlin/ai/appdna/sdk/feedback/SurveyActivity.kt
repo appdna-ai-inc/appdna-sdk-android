@@ -270,28 +270,6 @@ fun SurveyScreen(
         }
     }
 
-    // Register a back-handler so the Activity's
-    // OnBackPressedDispatcher can decrement question index instead of
-    // dismissing. Cleared on dispose so the handler doesn't survive
-    // SurveyScreen recompositions across surveys.
-    DisposableEffect(Unit) {
-        SurveyActivity.surveyBackHandler = {
-            if (currentIndex > 0) {
-                currentIndex--
-                true
-            } else {
-                false
-            }
-        }
-        // Expose live answered count so the
-        // Activity-level system-back dismiss callsite can pass the real
-        // count to SurveyResult.Dismissed instead of hardcoding 0.
-        SurveyActivity.surveyAnsweredCountProvider = { answers.size }
-        onDispose {
-            SurveyActivity.surveyBackHandler = null
-            SurveyActivity.surveyAnsweredCountProvider = null
-        }
-    }
     var showCompletion by remember { mutableStateOf(false) }
     val currentView = LocalView.current
     // 10 — coroutine scope for the
@@ -313,6 +291,38 @@ fun SurveyScreen(
             }
         }
     }
+
+    // Register a back-handler so the Activity's
+    // OnBackPressedDispatcher can decrement question index instead of
+    // dismissing. Cleared on dispose so the handler doesn't survive
+    // SurveyScreen recompositions across surveys.
+    DisposableEffect(Unit) {
+        SurveyActivity.surveyBackHandler = {
+            // Back to the first question of the previous screen (several questions can share one).
+            val first = SurveyPages.range(visibleQuestions, currentIndex).first
+            if (first > 0) {
+                currentIndex = SurveyPages.start(visibleQuestions, first - 1)
+                true
+            } else {
+                false
+            }
+        }
+        // Expose live answered count so the
+        // Activity-level system-back dismiss callsite can pass the real
+        // count to SurveyResult.Dismissed instead of hardcoding 0.
+        SurveyActivity.surveyAnsweredCountProvider = { answers.size }
+        onDispose {
+            SurveyActivity.surveyBackHandler = null
+            SurveyActivity.surveyAnsweredCountProvider = null
+        }
+    }
+    // The questions on this screen: `currentIndex` is a screen's first question, and consecutive visible questions
+    // with its page share the screen (SurveyPages). A question with no page is a screen of its own.
+    val pageRange: IntRange = if (currentIndex < visibleQuestions.size) SurveyPages.range(visibleQuestions, currentIndex)
+        else currentIndex until currentIndex
+    val pageStarts = SurveyPages.starts(visibleQuestions)
+    val pageNumber = (pageStarts.indexOfLast { it <= pageRange.first }.takeIf { it >= 0 } ?: 0) + 1
+    val pageCount = maxOf(1, pageStarts.size)
 
     // Resolve the theme for the current scheme.
     // In dark mode, fields set on `theme.dark` override the matching field
@@ -422,9 +432,9 @@ fun SurveyScreen(
         else -> FontWeight.SemiBold
     }
 
+    // Every required question on the screen is answered.
     val canAdvance = if (currentIndex < visibleQuestions.size) {
-        val q = visibleQuestions[currentIndex]
-        if (q.required) answers.containsKey(q.id) else true
+        pageRange.all { i -> val q = visibleQuestions[i]; !q.required || answers.containsKey(q.id) }
     } else false
 
     val customColors = MaterialTheme.colorScheme.copy(
@@ -509,7 +519,7 @@ fun SurveyScreen(
             // each recomposition — bar snapped instantly between segments
             // while iOS smoothly fills. Onboarding ProgressBar already
             // uses the same pattern at OnboardingActivity.kt:~1167.
-            val targetProgress = (currentIndex + 1).toFloat() / visibleQuestions.size
+            val targetProgress = pageNumber.toFloat() / pageCount
             val animatedProgress by androidx.compose.animation.core.animateFloatAsState(
                 targetValue = targetProgress,
                 animationSpec = androidx.compose.animation.core.tween(durationMillis = 300),
@@ -530,10 +540,12 @@ fun SurveyScreen(
             )
         }
 
-        // The question on screen, left forward (Next / Submit): its typed answer is tracked now, once.
+        // The questions on screen, left forward (Next / Submit): each typed answer is tracked now, once.
         fun trackLeaving() {
-            val leaving = visibleQuestions.getOrNull(currentIndex) ?: return
-            answerEvents.leaving(leaving.id)?.let { e -> onQuestionAnswered?.invoke(e.questionId, e.type, e.answer) }
+            for (i in pageRange) {
+                val leaving = visibleQuestions.getOrNull(i) ?: continue
+                answerEvents.leaving(leaving.id)?.let { e -> onQuestionAnswered?.invoke(e.questionId, e.type, e.answer) }
+            }
         }
 
         // The question SCROLLS, and the navigation below it stays pinned. The question used to sit between two
@@ -555,7 +567,11 @@ fun SurveyScreen(
         ) {
         // Current question
         if (currentIndex < visibleQuestions.size && !showCompletion) {
-            val question = visibleQuestions[currentIndex]
+        // Every question on the screen, in order, 28dp apart (one question: exactly the single-question layout).
+        for ((k, qi) in pageRange.withIndex()) {
+            val question = visibleQuestions[qi]
+            if (k > 0) Spacer(Modifier.height(28.dp))
+            androidx.compose.runtime.key(question.id) {
             val answer = answers[question.id]
 
             val onAnswer: (SurveyAnswer) -> Unit = { ans ->
@@ -643,6 +659,8 @@ fun SurveyScreen(
                 // render on newer SDKs.
                 "likert", "scale" -> LikertQuestionView(q, answer, onAnswer, questionTextStyle)
             }
+            } // end key
+        } // end the screen's questions
         }
         }
         }
@@ -653,10 +671,11 @@ fun SurveyScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (currentIndex > 0) {
+            if (pageRange.first > 0) {
                 val backCd = stringResource(R.string.appdna_a11y_survey_back)
                 TextButton(
-                    onClick = { currentIndex-- },
+                    // To the first question of the previous screen.
+                    onClick = { currentIndex = SurveyPages.start(visibleQuestions, pageRange.first - 1) },
                     // Explicit a11y label so TalkBack
                     // announces "Previous question" instead of just "Back".
                     modifier = Modifier.semantics { contentDescription = backCd },
@@ -668,7 +687,7 @@ fun SurveyScreen(
             // ONE primary CTA filling the row — `ctaHeight` tall (52dp default,
             // `cta_height` 44…72), 14dp radius, 17sp semibold, and 40% opacity while disabled (the CTA
             // is disabled until a required question is answered, which is why no marker is needed).
-            val isLast = currentIndex >= visibleQuestions.size - 1
+            val isLast = pageRange.last + 1 >= visibleQuestions.size
                 val submitOnClick: () -> Unit = {
                         trackLeaving()
                         // Haptic on submit
@@ -710,14 +729,15 @@ fun SurveyScreen(
             val nextOnClick: () -> Unit = {
                 HapticEngine.triggerIfEnabled(currentView, config.appearance.haptic?.triggers?.on_step_advance, config.appearance.haptic)
                 trackLeaving()
-                currentIndex++
+                // To the first question after this screen.
+                currentIndex = SurveyPages.end(visibleQuestions, pageRange.first)
             }
             val ctaCd = stringResource(if (isLast) R.string.appdna_a11y_survey_submit else R.string.appdna_a11y_survey_next)
             val ctaShape = RoundedCornerShape(ai.appdna.sdk.generated.RenderDefaults.surfaceCtaRadius.dp)
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = if (currentIndex > 0) 8.dp else 0.dp)
+                    .padding(start = if (pageRange.first > 0) 8.dp else 0.dp)
                     .height(chrome.tokens.ctaHeight.dp)
                     .alpha(if (canAdvance) 1f else ai.appdna.sdk.generated.RenderDefaults.surfaceDisabledOpacityPct / 100f)
                     .clip(ctaShape)
