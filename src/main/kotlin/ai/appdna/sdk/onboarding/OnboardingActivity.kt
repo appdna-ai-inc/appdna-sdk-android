@@ -2075,7 +2075,14 @@ internal fun OnboardingFlowHost(
                         @Suppress("UNCHECKED_CAST")
                         raw as Map<String, Any>
                     },
-                    onNext = { data ->
+                    onNext = advance@{ data ->
+                        // 🔴 AN OUTGOING STEP CANNOT ADVANCE THE FLOW. `AnimatedContent` keeps the previous step
+                        // composed while it animates out, so a timer inside it (an `animated_loading` block with
+                        // `auto_advance`, which ends on its own clock) can still call `onNext` after the step's
+                        // own `auto_advance_seconds` has already moved the flow on — and that second advance ran
+                        // against the NEW step and skipped it (a generated loading → result screen was never
+                        // shown on Android; iOS showed it). Only the step on screen may advance.
+                        if (!StepAdvanceGate.isCurrent(stepIdx, currentIndex)) return@advance
                         // 🔴 THE PASSWORD GOES TO THE HOST — AND NOWHERE ELSE.
                         //
                         // Both sinks below used to take the RAW field map, which on a `login` /

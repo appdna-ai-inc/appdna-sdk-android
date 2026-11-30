@@ -6,6 +6,9 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- An onboarding step that is animating out can no longer advance the flow. A loading step that both auto-advances (`auto_advance_seconds`) and carries an auto-advancing loading block advanced twice and skipped the screen after it; it now advances once, as on iOS.
+
 ### Added
 - **Inline rich text** in a paywall's header title / subtitle and feature rows, an in-app message's title and body
   (every message type), and a survey question and its subtitle: `**bold**`, `*italic*`, `++underline++`,
