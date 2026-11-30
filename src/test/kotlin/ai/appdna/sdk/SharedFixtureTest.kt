@@ -394,6 +394,7 @@ class SharedFixtureTest(
             "resolve_chart" -> runChart(action, spy)
             "resolve_store_price" -> runStorePrice(action, spy)
             "resolve_plan_savings" -> runPlanSavings(action, spy)
+            "resolve_plan_pack" -> runPlanPack(action, spy)
             "parse_blocks_leniently" -> runLenientBlocks(action, spy)
             "resolve_survey_choice_options" -> runSurveyChoiceOptions(action, spy)
             "resolve_survey_emoji_labels" -> runSurveyEmojiLabels(action, spy)
@@ -3662,6 +3663,39 @@ class SharedFixtureTest(
      * paywall keeps them. `store_*` keys are what Play answered and are stripped from the published plan.
      */
     @Suppress("UNCHECKED_CAST")
+    /**
+     * #2431 — a pack plan's per-unit line and a `{price}` CTA, through the real paywall PARSER (inside a `plans` section in
+     * `layout.sections`), the presenter's real store substitution, and the `perUnitPrice` / [ai.appdna.sdk.paywalls.PlanPack]
+     * the card and the CTA draw from. `store_*` keys are what the store answered and are stripped from the published plan.
+     */
+    private fun runPlanPack(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_plan_pack without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val v = cases.getJSONObject(i).getJSONObject("value")
+            val p = v.getJSONObject("plan")
+            val id = p.optString("product_id")
+            val facts = mutableMapOf<String, ai.appdna.sdk.billing.StorePriceLookup.StoreFacts>()
+            if (p.has("store_price") || p.has("store_amount")) {
+                facts[id] = ai.appdna.sdk.billing.StorePriceLookup.StoreFacts(
+                    price = if (p.has("store_price")) p.getString("store_price") else null,
+                    periodIso = null,
+                    amount = if (p.has("store_amount")) p.getDouble("store_amount") else null,
+                )
+            }
+            val published = jsonToMap(p).filterKeys { !it.startsWith("store_") }
+            val doc = mapOf<String, Any>(
+                "layout" to mapOf("type" to "stack", "sections" to listOf(mapOf("type" to "plans", "config" to mapOf("plans" to listOf(published))))),
+            )
+            val config = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("fixture_paywall", doc)
+                ?: error("the paywall did not parse")
+            val plan = config.applyingStoreFacts(facts).sections.firstOrNull { it.type == "plans" }?.data?.plans?.firstOrNull()
+                ?: error("no plan drawn")
+            val line = ai.appdna.sdk.paywalls.PlanPack.perUnitLine(plan.perUnitPrice, plan.per_unit_format)
+            val cta = if (v.has("cta_text")) ai.appdna.sdk.paywalls.PlanPack.fillCtaPrice(v.getString("cta_text"), plan.displayPrice) else null
+            listOf(line, cta)
+        }
+    }
+
     private fun runPlanSavings(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_plan_savings without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->

@@ -1704,13 +1704,18 @@ private fun appendPlanName(
     selectedPlanId: String?,
     loc: (String, String) -> String,
 ): String {
-    // The author can switch naming off for the whole paywall (it defaults on).
-    if (config.cta?.name_plan == false) return localised
     // Resolved here rather than passed in, because the caller's list is built inside a `run {}`
     // block whose scope the argument list cannot see. Same resolution as iOS `resolvedPlans` and
     // Android's own `effectivePlans()`: the "plans"-type section first, then top-level config.plans.
     val plans = (config.sections.firstOrNull { it.type == "plans" }?.data?.plans ?: config.plans)
         .orEmpty()
+    // #2431 — a label carrying `{price}` takes the selected plan's drawn price, and already says what it buys, so it
+    // is not also suffixed with the plan's name (iOS `CTAButton.displayText` parity).
+    if (PlanPack.hasToken(localised)) {
+        return PlanPack.fillCtaPrice(localised, plans.firstOrNull { it.id == selectedPlanId }?.displayPrice)
+    }
+    // The author can switch naming off for the whole paywall (it defaults on).
+    if (config.cta?.name_plan == false) return localised
     if (plans.size < 2) return localised
     val idx = plans.indexOfFirst { it.id == selectedPlanId }
     if (idx < 0) return localised
@@ -2886,14 +2891,24 @@ internal fun PaywallSectionView(
 
                             // PW-12 — `plan.displayName` mirrors iOS' computed
                             // `label ?? name` accessor; respect resolvedTextColor.
-                            Text(
-                                text = loc("plan.$planIdx.name", plan.displayName),
-                                style = planNameStyle,
-                                // The selected colour (when selected and set), else the Style tab's
-                                // plan-name colour, else the tile ink. `resolvedTextColor` alone beat the style.
-                                color = PlanTextInk.resolve(isSelected, selectedTextColor, planNameStyleColor, resolvedTextColor),
-                                modifier = planNameElementModifier,
-                            )
+                            // #2431 — a PACK leads with its count, large, and its unit.
+                            val packQty = plan.packQuantity
+                            if (packQty != null) {
+                                PlanPackHeader(
+                                    quantity = packQty,
+                                    unit = loc("plan.$planIdx.unit_label", plan.unit_label?.takeIf { it.isNotBlank() } ?: plan.displayName),
+                                    color = PlanTextInk.resolve(isSelected, selectedTextColor, planNameStyleColor, resolvedTextColor),
+                                )
+                            } else {
+                                Text(
+                                    text = loc("plan.$planIdx.name", plan.displayName),
+                                    style = planNameStyle,
+                                    // The selected colour (when selected and set), else the Style tab's
+                                    // plan-name colour, else the tile ink. `resolvedTextColor` alone beat the style.
+                                    color = PlanTextInk.resolve(isSelected, selectedTextColor, planNameStyleColor, resolvedTextColor),
+                                    modifier = planNameElementModifier,
+                                )
+                            }
 
                             // PW-9: subtitle above price if `subtitle_position == "above_price"`.
                             if (showPlanSubtitles && subtitlePosition == "above_price" && !plan.description.isNullOrBlank()) {
@@ -3057,6 +3072,10 @@ internal fun PaywallSectionView(
                                     }
                                 }
                             }
+                            // #2431 — the per-unit price, in the drawn price's own currency ("$0.67 each").
+                            PlanPack.perUnitLine(plan.perUnitPrice, loc("plan.$planIdx.per_unit_format", plan.per_unit_format ?: PlanPack.DEFAULT_PER_UNIT_FORMAT))?.let {
+                                PlanPerUnitLine(it, resolvedTextColor)
+                            }
                             /*
                              * 🔴 The standalone `plan.period` line is BACK, because all
                              * three reasons for dropping it have stopped being true.
@@ -3213,12 +3232,15 @@ internal fun PaywallSectionView(
                                 }
                             }
                         }
-                        Icon(
-                            imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
-                            contentDescription = null,
-                            tint = if (isSelected) (selectedTextColor ?: selectedBorderColor) else (unselectedBorder ?: Color.Gray.copy(alpha = 0.5f)),
-                            modifier = Modifier.padding(start = 12.dp).size(24.dp).testTag(PLAN_SELECTION_CIRCLE_TAG),
-                        )
+                        // #2431 — a pack card shows its selection by its border and tint alone (iOS parity).
+                        if (plan.packQuantity == null) {
+                            Icon(
+                                imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                                contentDescription = null,
+                                tint = if (isSelected) (selectedTextColor ?: selectedBorderColor) else (unselectedBorder ?: Color.Gray.copy(alpha = 0.5f)),
+                                modifier = Modifier.padding(start = 12.dp).size(24.dp).testTag(PLAN_SELECTION_CIRCLE_TAG),
+                            )
+                        }
                     }
                 }
                         // The badge straddles the card's top edge, half above and half on it. A sibling of
@@ -4122,12 +4144,22 @@ internal fun PaywallSectionView(
                                             // PlanCard's rule. The unselected tile ink is always set (the tile is composited
                                             // over the page), so falling back to the accent after it never reached the accent.
                                             val trialColor = if (isSelected) (planTextColor.takeIf { it != Color.Unspecified } ?: paywallAccent(config)) else paywallAccent(config)
-                                            Text(
-                                                text = loc("plan.$planIdx.name", plan.displayName),
-                                                style = planNameStyle,
-                                                color = PlanTextInk.resolve(isSelected, selectedTextColor, planNameStyleColor, planTextColor),
-                                                modifier = planNameElementModifier,
-                                            )
+                                            // #2431 — a PACK leads with its count, large, and its unit (iOS PlanCard parity).
+                                            val packQty = plan.packQuantity
+                                            if (packQty != null) {
+                                                PlanPackHeader(
+                                                    quantity = packQty,
+                                                    unit = loc("plan.$planIdx.unit_label", plan.unit_label?.takeIf { it.isNotBlank() } ?: plan.displayName),
+                                                    color = PlanTextInk.resolve(isSelected, selectedTextColor, planNameStyleColor, planTextColor),
+                                                )
+                                            } else {
+                                                Text(
+                                                    text = loc("plan.$planIdx.name", plan.displayName),
+                                                    style = planNameStyle,
+                                                    color = PlanTextInk.resolve(isSelected, selectedTextColor, planNameStyleColor, planTextColor),
+                                                    modifier = planNameElementModifier,
+                                                )
+                                            }
                                             Spacer(Modifier.height(2.dp))
                                             // Subtitle ABOVE price (iOS PlanCard.swift:105).
                                             if (showPlanSubtitles && subtitlePosition == "above_price" && !plan.description.isNullOrBlank()) {
@@ -4267,6 +4299,10 @@ internal fun PaywallSectionView(
                                                     }
                                                 }
                                             }
+                                            // #2431 — the per-unit price, in the drawn price's own currency ("$0.67 each").
+                                            PlanPack.perUnitLine(plan.perUnitPrice, loc("plan.$planIdx.per_unit_format", plan.per_unit_format ?: PlanPack.DEFAULT_PER_UNIT_FORMAT))?.let {
+                                                PlanPerUnitLine(it, planTextColor)
+                                            }
                                             // PARITY FIX: the default vertical_stack path
                                             // silently dropped trial/subtitle/savings/features that iOS
                                             // PlanCard.swift renders (free-trial + discount merchandising
@@ -4353,12 +4389,15 @@ internal fun PaywallSectionView(
                                             Spacer(Modifier.width(8.dp))
                                         }
                                         // iOS PlanCard.swift:182-184 — trailing radio indicator.
-                                        Icon(
-                                            imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
-                                            contentDescription = null,
-                                            tint = radioColor,
-                                            modifier = Modifier.padding(start = 12.dp).size(24.dp).testTag(PLAN_SELECTION_CIRCLE_TAG),
-                                        )
+                                        // #2431 — a pack card shows its selection by its border and tint alone.
+                                        if (plan.packQuantity == null) {
+                                            Icon(
+                                                imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                                                contentDescription = null,
+                                                tint = radioColor,
+                                                modifier = Modifier.padding(start = 12.dp).size(24.dp).testTag(PLAN_SELECTION_CIRCLE_TAG),
+                                            )
+                                        }
                                     }
                                     }
                                 }
