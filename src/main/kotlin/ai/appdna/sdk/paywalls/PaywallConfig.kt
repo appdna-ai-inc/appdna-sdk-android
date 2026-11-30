@@ -384,7 +384,7 @@ data class PaywallSectionData(
     val expand_first: Boolean? = null,
     val question_color: String? = null,
     val answer_color: String? = null,
-    val divider_color: String? = null,
+    // (the hairline colour is the section's existing `divider_color`, shared with the divider section)
     val check_color: String? = null,
     val cross_color: String? = null,
     val highlight_color: String? = null,
@@ -1692,7 +1692,6 @@ internal object PaywallConfigParser {
                 expand_first = d["expand_first"] as? Boolean,
                 question_color = d.str(SURFACE, path, "question_color"),
                 answer_color = d.str(SURFACE, path, "answer_color"),
-                divider_color = d.str(SURFACE, path, "divider_color"),
                 check_color = d.str(SURFACE, path, "check_color"),
                 cross_color = d.str(SURFACE, path, "cross_color"),
                 highlight_color = d.str(SURFACE, path, "highlight_color"),
