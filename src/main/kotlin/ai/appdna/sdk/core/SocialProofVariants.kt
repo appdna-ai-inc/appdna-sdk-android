@@ -78,22 +78,44 @@ object SocialProofVariants {
 
     data class Leaf(val cx: Double, val cy: Double, val rx: Double, val ry: Double, val rotate: Double)
 
-    /** The six leaves of a laurel branch in a 14 × 40 box (console `laurelLeaves`, iOS `LaurelBranch`). */
-    fun laurelLeaves(mirrored: Boolean): List<Leaf> = (0 until 6).map { i ->
-        val t = (i + 0.5) / 6
-        val x = 10 - 6 * Math.sin(Math.PI * t * 0.85)
-        val y = 38 - 34 * t
-        val r = -35 + 50 * t
-        Leaf(if (mirrored) 14 - x else x, y, 2.2, 4.4, if (mirrored) -r else r)
+    private fun stemAt(t: Double): Pair<Double, Double> = Pair(13 - 9 * Math.sin(Math.PI * t * 0.9), 42 - 38 * t)
+
+    /** The stem of a laurel branch in an 18 × 44 box, 12 points bottom to top (console `laurelStem`). */
+    fun laurelStem(mirrored: Boolean): List<Pair<Double, Double>> = (0 until 12).map { i ->
+        val (x, y) = stemAt(i / 11.0)
+        Pair(if (mirrored) 18 - x else x, y)
+    }
+
+    /** Seven outer and five inner leaves along the stem, each 40° off it (console `laurelLeaves`, iOS `LaurelBranch`). */
+    fun laurelLeaves(mirrored: Boolean): List<Leaf> {
+        val out = mutableListOf<Leaf>()
+        for (i in 0 until 7) {
+            val t = (i + 0.5) / 7
+            val (x, y) = stemAt(t)
+            val dx = -9 * 0.9 * Math.PI * Math.cos(Math.PI * t * 0.9)
+            val dy = -38.0
+            val len = Math.hypot(dx, dy)
+            val nx = dy / len
+            val ny = -dx / len
+            val phi = Math.toDegrees(Math.atan2(dx, -dy))
+            out.add(Leaf(x + 2.6 * nx, y + 2.6 * ny, 1.8, 4.6, phi - 40))
+            if (i in 1..5) out.add(Leaf(x - 2.2 * nx, y - 2.2 * ny, 1.5, 3.8, phi + 40))
+        }
+        return if (mirrored) out.map { it.copy(cx = 18 - it.cx, rotate = -it.rotate) } else out
     }
 }
 
-/** One laurel branch: six leaves along a curve that bulges outwards. */
+/** One laurel branch: a curved stem with seven outer and five inner leaves. */
 @Composable
 internal fun LaurelBranch(mirrored: Boolean, color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(14.dp, 40.dp)) {
-        val sx = size.width / 14f
-        val sy = size.height / 40f
+    Canvas(modifier.size(18.dp, 44.dp)) {
+        val sx = size.width / 18f
+        val sy = size.height / 44f
+        val stem = SocialProofVariants.laurelStem(mirrored)
+        for (k in 1 until stem.size) {
+            drawLine(color, Offset((stem[k - 1].first * sx).toFloat(), (stem[k - 1].second * sy).toFloat()),
+                Offset((stem[k].first * sx).toFloat(), (stem[k].second * sy).toFloat()), strokeWidth = sx, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        }
         for (l in SocialProofVariants.laurelLeaves(mirrored)) {
             val c = Offset((l.cx * sx).toFloat(), (l.cy * sy).toFloat())
             rotate(l.rotate.toFloat(), pivot = c) {
