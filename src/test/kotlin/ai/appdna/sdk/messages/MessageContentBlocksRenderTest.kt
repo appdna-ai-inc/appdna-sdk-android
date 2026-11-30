@@ -82,4 +82,13 @@ class MessageContentBlocksRenderTest {
         compose.onNodeWithText("Main action").performClick(); compose.waitForIdle()
         assertEquals(1, cta)
     }
+
+    /** A badge sits centred under the centred title, as on iOS (it drew against the card's leading edge). */
+    @Test fun aBadgeBlockIsCentredLikeTheTitle() {
+        draw("modal", listOf(mapOf("id" to "b", "type" to "badge", "badge_text" to "NEW")), {}, {})
+        val badge = compose.onNodeWithText("NEW").fetchSemanticsNode().boundsInRoot
+        val title = compose.onNodeWithText("A synthetic title").fetchSemanticsNode().boundsInRoot
+        val off = kotlin.math.abs(badge.center.x - title.center.x)
+        org.junit.Assert.assertTrue("badge centre ${badge.center.x} vs title centre ${title.center.x}", off < 8f)
+    }
 }

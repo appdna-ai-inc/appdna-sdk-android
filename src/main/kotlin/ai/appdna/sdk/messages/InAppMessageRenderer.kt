@@ -1049,7 +1049,13 @@ private fun TooltipMessageView(
 internal fun MessageBlocksView(blocks: List<ai.appdna.sdk.onboarding.ContentBlock>, onCTATap: () -> Unit, onDismiss: () -> Unit) {
     val toggleValues = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
     val inputValues = remember { androidx.compose.runtime.mutableStateMapOf<String, Any>() }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+    // Centred, as the message's title and body are and as iOS's VStack places them: a badge or a hugging block sits
+    // in the middle of the card, not against its leading edge (the release-2 walk showed the badge left on Android).
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         for (block in blocks) {
             ai.appdna.sdk.onboarding.RenderBlock(
                 block = block,
