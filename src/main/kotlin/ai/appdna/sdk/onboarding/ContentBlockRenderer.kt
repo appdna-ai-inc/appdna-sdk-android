@@ -12010,7 +12010,12 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
         ),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            // The Card's `option_height` is a MIN height, and a Card lays its content out from the top: without the
+            // same min height here the label and the radio sat at the top of a taller card (world-class proof,
+            // api34: "Love" top-left with an empty band below it) while iOS and the console centre them.
+            modifier = Modifier.fillMaxWidth()
+                .then(if (stackedMinHeight != null) Modifier.heightIn(min = stackedMinHeight.dp) else Modifier)
+                .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showRadio && radioOnLeft) {
