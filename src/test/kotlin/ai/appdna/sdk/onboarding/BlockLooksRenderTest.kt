@@ -67,7 +67,8 @@ class BlockLooksRenderTest {
         val label = compose.onNodeWithText("Continue", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val icon = compose.onNodeWithTag("appdna_button_icon_t", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue("trailing icon right of the label: icon ${icon.left} label ${label.right}", icon.left >= label.right)
-        assertEquals(20f, (icon.right - icon.left).value - 8f, 0.6f) // 20dp icon + the 8dp gap as padding
+        // The tag sits inside the gap padding (padding → testTag → size), so the node is the 20dp icon itself.
+        assertEquals(20f, (icon.right - icon.left).value, 0.6f)
     }
 
     @Test

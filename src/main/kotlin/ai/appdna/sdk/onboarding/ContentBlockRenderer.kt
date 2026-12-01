@@ -2412,7 +2412,9 @@ private fun RenderBlockContent(
         "button" -> ButtonBlock(block, onAction, loc, stepBlocks, inputValues, onInteract = onInteract)
         // Device QA (s20/s22) — CTA-style button that plays `audio_url` on tap.
         "sound_button" -> SoundButtonBlock(block, onAction, loc, stepBlocks, inputValues, onInteract = onInteract)
-        "spacer" -> Spacer(modifier = Modifier.height((block.spacer_height ?: 24.0).dp)) // Unset default 24 to match editor+preview (was 16)
+        // Unset default 24 to match editor+preview (was 16). As wide as it is offered, as iOS's flexible `Spacer()` is:
+        // a spacer with only a height was 0 wide, so one drawn as a pill (`container_bg_color`) in a row showed nothing.
+        "spacer" -> Spacer(modifier = Modifier.fillMaxWidth().height((block.spacer_height ?: 24.0).dp))
         "list" -> ListBlock(block, loc)
         "divider" -> DividerBlock(block)
         "badge" -> BadgeBlock(block, loc)
