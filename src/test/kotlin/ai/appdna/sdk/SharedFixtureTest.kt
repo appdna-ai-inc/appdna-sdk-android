@@ -403,6 +403,8 @@ class SharedFixtureTest(
             "resolve_survey_question_subtitle" -> runSurveyQuestionSubtitle(action, spy)
             "resolve_survey_choice_display_style" -> runSurveyChoiceDisplayStyle(action, spy)
             "resolve_survey_content_items" -> runSurveyContentItems(action, spy)
+            "resolve_survey_question_alignment" -> runSurveyQuestionAlignment(action, spy)
+            "resolve_survey_question_image_position" -> runSurveyQuestionImagePosition(action, spy)
             "resolve_ruler_slider" -> runRulerSlider(action, spy)
             "resolve_paywall_faq_section" -> runPaywallFaqSection(action, spy)
             "resolve_comparison_table_block" -> runComparisonTableBlock(action, spy)
@@ -2934,6 +2936,26 @@ class SharedFixtureTest(
                 for (t in 0 until taps.length()) picks = ai.appdna.sdk.feedback.SurveySelectionLimit.toggle(picks, taps.getString(t), q.maxSelections)
                 "${q.isInfo}|${q.maxSelections ?: "-"}|${picks.joinToString(",").ifEmpty { "-" }}|${q.selectionCaption ?: "-"}"
             }
+        }
+    }
+
+    /** where a fitting question sits, through the REAL appearance decode and `SurveyQuestionAlignment`. */
+    private fun runSurveyQuestionAlignment(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_survey_question_alignment without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            @Suppress("UNCHECKED_CAST")
+            val ap = ai.appdna.sdk.feedback.SurveyAppearance.fromMap(cases.getJSONObject(i).getJSONObject("appearance").asMap().filterValues { it != null } as Map<String, Any>)
+            ai.appdna.sdk.feedback.SurveyQuestionAlignment.resolve(ap.headerTitle, ap.showProgress).wire
+        }
+    }
+
+    /** where a question's image is drawn, through the REAL question decode (`imagePosition`). */
+    private fun runSurveyQuestionImagePosition(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_survey_question_image_position without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            @Suppress("UNCHECKED_CAST")
+            val q = ai.appdna.sdk.feedback.SurveyQuestion.fromMap(cases.getJSONObject(i).getJSONObject("question").asMap().filterValues { it != null } as Map<String, Any>)
+            "${q.imagePosition.wire}|${q.imageUrl ?: "-"}"
         }
     }
 

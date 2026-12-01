@@ -587,12 +587,16 @@ fun SurveyScreen(
             modifier = Modifier.weight(1f).fillMaxWidth().testTag("appdna_survey_question_area"),
         ) {
         val questionAreaMinHeight = maxHeight
+        // Under a header / progress bar a question that fits starts at the top; otherwise it is centred.
+        val questionAlignment = SurveyQuestionAlignment.resolve(config.appearance.headerTitle, config.appearance.showProgress)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .heightIn(min = questionAreaMinHeight),
-            verticalArrangement = Arrangement.Center,
+                .heightIn(min = questionAreaMinHeight)
+                .padding(top = if (questionAlignment == SurveyQuestionAlignment.TOP) 8.dp else 0.dp)
+                .testTag("appdna_survey_question_column_${questionAlignment.wire}"),
+            verticalArrangement = if (questionAlignment == SurveyQuestionAlignment.TOP) Arrangement.Top else Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
         // Current question
@@ -634,7 +638,9 @@ fun SurveyScreen(
 
             // Render question.imageUrl
             // (iOS SurveyRenderer.swift:193-197 MediaImageView maxHeight 140).
-            if (!question.imageUrl.isNullOrBlank()) {
+            // Above the question unless it is drawn beside the title (SurveyQuestionTitle) or the item is an info item,
+            // which draws its own image.
+            if (!question.imageUrl.isNullOrBlank() && question.imagePosition == SurveyQuestionImagePosition.TOP && !question.isInfo) {
                 NetworkImage(
                     url = question.imageUrl,
                     contentDescription = null,

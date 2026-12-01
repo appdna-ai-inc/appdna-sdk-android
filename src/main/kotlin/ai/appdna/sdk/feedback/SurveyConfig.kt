@@ -129,7 +129,12 @@ data class SurveyQuestion(
     val selectionCaption: String? = null,
     /** an `info` item's icon. */
     val icon: ai.appdna.sdk.core.IconReference? = null,
+    /** where [imageUrl] is drawn, as authored (`top` / `trailing`). Read it through [imagePosition]. */
+    val imagePositionRaw: String? = null,
 ) {
+    /** Where the question image is drawn ([SurveyQuestionImagePosition]). */
+    val imagePosition: SurveyQuestionImagePosition get() = SurveyQuestionImagePosition.resolve(imagePositionRaw)
+
     /** an `info` item: static content (heading = text, paragraph = subtitle); no answer, never required. */
     val isInfo: Boolean get() = type.trim().lowercase() == "info"
 
@@ -242,6 +247,8 @@ data class SurveyQuestion(
                 },
                 // Question-level hero image
                 imageUrl = data["image_url"] as? String,
+                // Lenient: a non-string is ignored (above the question), as iOS's LenientScalar ignores it.
+                imagePositionRaw = data["image_position"] as? String,
                 subtitle = (data["subtitle"] as? String)?.takeIf { it.isNotBlank() },
                 // Lenient: a non-string is ignored (rows), as iOS's LenientScalar ignores it.
                 displayStyle = choiceConfig?.get("display_style") as? String,
@@ -437,6 +444,37 @@ data class TriggerCondition(val field: String, val operator: String, val value: 
 // the legacy `theme` is mergeable so Compose can short-circuit re-emits when
 // the resolved theme is structurally equal.
 @Stable
+/**
+ * Where a survey question's image is drawn: `trailing` (trimmed, any case) puts it beside the question title as a small
+ * rounded thumbnail; anything else, absent included, draws it above the question. Shared fixture
+ * `dto_parsing/survey_question_image_position` (iOS `SurveyQuestionImagePosition`, console `survey-question-layout.ts`).
+ */
+enum class SurveyQuestionImagePosition(val wire: String) {
+    TOP("top"), TRAILING("trailing");
+
+    companion object {
+        /** The thumbnail's side, in dp. */
+        const val THUMBNAIL_DP = 56
+        fun resolve(raw: String?): SurveyQuestionImagePosition =
+            if (raw?.trim()?.lowercase() == "trailing") TRAILING else TOP
+    }
+}
+
+/**
+ * Where a question that FITS sits in the room above the navigation: at the TOP when a header bar or the progress bar is
+ * drawn (the quiz pattern: the question starts under the bar), else vertically CENTRED. A question taller than the room
+ * scrolls either way. Shared fixture `dto_parsing/survey_question_alignment` (iOS `SurveyQuestionAlignment`, console
+ * `survey-question-layout.ts`).
+ */
+enum class SurveyQuestionAlignment(val wire: String) {
+    TOP("top"), CENTER("center");
+
+    companion object {
+        fun resolve(headerTitle: String?, showProgress: Boolean): SurveyQuestionAlignment =
+            if (!headerTitle?.trim().isNullOrEmpty() || showProgress) TOP else CENTER
+    }
+}
+
 /**
  * a multi_choice selection limit: a whole number of at least 1, else none. Shared fixture
  * `dto_parsing/survey_content_items` (iOS `SurveySelectionLimit`, console `survey-content-items.ts`).
