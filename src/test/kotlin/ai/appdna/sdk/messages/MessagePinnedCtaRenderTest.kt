@@ -1,8 +1,10 @@
 package ai.appdna.sdk.messages
 
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -50,22 +52,28 @@ class MessagePinnedCtaRenderTest {
     }
 
     private fun rootHeight() = compose.onRoot().fetchSemanticsNode().boundsInRoot.height
-    private fun ctaBounds() = compose.onNodeWithText("Continue").fetchSemanticsNode().boundsInRoot
-    private fun titleTop() = compose.onNodeWithText("A synthetic title").fetchSemanticsNode().boundsInRoot.top
-    private fun scrollRange(): Float =
-        compose.onNodeWithTag(MessageChromeTags.COPY_AREA).fetchSemanticsNode().config
-            .getOrElse(SemanticsProperties.VerticalScrollAxisRange) { null }?.maxValue?.invoke() ?: 0f
+    private fun ctaBounds() = compose.onNodeWithText("Continue", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+    private fun titleTop() = compose.onNodeWithText("A synthetic title", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top
+    /** The copy area's scroll axis; null when there is no copy area at all (the renderer before the fix). */
+    private fun scrollAxis() =
+        compose.onAllNodesWithTag(MessageChromeTags.COPY_AREA, useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()?.config
+            ?.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
+    private fun scrollRange(): Float = scrollAxis()?.maxValue?.invoke() ?: 0f
+    /** How far the copy is scrolled (a node's boundsInRoot is CLIPPED to the viewport, so a text's position cannot say). */
+    private fun scrollOffset(): Float = scrollAxis()?.value?.invoke() ?: 0f
 
     /** A tall message: the CTA is on screen, the copy scrolls under it, and the CTA does not move while it does. */
     private fun assertPinnedAndScrolls() {
         val h = rootHeight()
         val before = ctaBounds()
-        assertTrue("the CTA is on screen (bottom ${before.bottom} of $h)", before.bottom <= h && before.top >= 0f)
+        // boundsInRoot is CLIPPED: a CTA cut off below the card or the screen still reads as inside it, with no height.
+        // So the CTA label must be drawn at its full height (a line of text, 48px at xhdpi; a clipped one reads 0), inside the screen.
+        assertTrue("the CTA is drawn in full on screen (bounds $before, screen $h)", before.height >= 40f && before.bottom <= h && before.top >= 0f)
         assertTrue("the copy has somewhere to scroll", scrollRange() > 0f)
-        val titleBefore = titleTop()
-        compose.onNodeWithTag(MessageChromeTags.COPY_AREA).performTouchInput { swipeUp() }
+        assertEquals("the copy starts at its top", 0f, scrollOffset(), 0.5f)
+        compose.onNodeWithTag(MessageChromeTags.COPY_AREA, useUnmergedTree = true).performTouchInput { swipeUp() }
         compose.mainClock.advanceTimeBy(1_000); compose.waitForIdle()
-        assertTrue("the copy scrolled up", titleTop() < titleBefore)
+        assertTrue("a swipe up scrolled the copy (offset ${scrollOffset()})", scrollOffset() > 0f)
         assertEquals("the CTA stayed where it was", before.top, ctaBounds().top, 0.5f)
         compose.onNodeWithText("Continue").performClick()
         compose.waitForIdle()

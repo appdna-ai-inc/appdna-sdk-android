@@ -742,12 +742,13 @@ private fun FullscreenMessageView(
              * the spacers took, is centred in it while it fits (exactly the old layout), and scrolls once it does not.
              */
             androidx.compose.foundation.layout.BoxWithConstraints(
-                modifier = Modifier.weight(1f).fillMaxWidth().testTag(MessageChromeTags.COPY_AREA),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
             val copyAreaMinHeight = maxHeight
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .testTag(MessageChromeTags.COPY_AREA)
                     .verticalScroll(rememberScrollState())
                     .heightIn(min = copyAreaMinHeight),
                 horizontalAlignment = Alignment.CenterHorizontally,
