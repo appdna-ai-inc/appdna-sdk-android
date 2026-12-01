@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -54,6 +55,12 @@ internal object PaywallPurchaseElements {
     const val TAG_CONSENT_TEXT = "appdna_paywall_consent_text"
     const val TAG_CTA_SUBTITLE = "appdna_paywall_cta_subtitle"
     const val TAG_TIMELINE_DISC = "appdna_paywall_timeline_disc"
+    const val TAG_PRICE_TRAILING = "appdna_paywall_plan_price_trailing"
+    const val TAG_BADGE_BOTTOM_BANNER = "appdna_paywall_plan_badge_bottom_banner"
+    const val TAG_FOOTER_NOTE = "appdna_paywall_footer_note"
+    const val TAG_RESTORE_TOP = "appdna_paywall_restore_top"
+    const val TAG_RESTORE_FOOTER = "appdna_paywall_restore_footer"
+    const val TAG_TEXT_LINK_DISMISS = "appdna_paywall_text_link_dismiss"
 
     private fun nonBlank(s: String?): String? = s?.trim()?.takeIf { it.isNotEmpty() }
 
@@ -70,6 +77,75 @@ internal object PaywallPurchaseElements {
     fun ctaSubtitleFontSize(cfg: PaywallSectionData?): Float = (cfg?.cta_subtitle_font_size ?: DEFAULT_SUBTITLE_FONT_SIZE).coerceIn(8f, 24f)
 
     fun consentFontSize(cfg: PaywallSectionData?): Float = (cfg?.consent_font_size ?: DEFAULT_CONSENT_FONT_SIZE).coerceIn(9f, 20f)
+
+    /**
+     * Where the CTA section's Restore link goes: `above` / `below` the CTA (today), `top_right` (the top corner, beside
+     * a top-right close) or `footer_row` (the right of the row under the CTA). Anything else is `below`.
+     */
+    fun restorePlacement(cfg: PaywallSectionData?): String =
+        when (cfg?.restore_position?.trim()?.lowercase()?.replace("-", "_")) {
+            "above" -> "above"
+            "top_right", "top" -> "top_right"
+            "footer_row", "footer" -> "footer_row"
+            else -> "below"
+        }
+
+    /** The top-corner Restore's distance from the end edge: beside a top-right close (16 + 2 x glyph + 8), else 16. */
+    fun topRestoreTrailingInset(closeOnRight: Boolean, glyphSize: Float): Float = if (closeOnRight) 16f + glyphSize * 2f + 8f else 16f
+
+    /** The footer note chip's text, or null for none. */
+    fun footerNoteText(cfg: PaywallSectionData?): String? = nonBlank(cfg?.footer_note_text)
+
+    /** Whether the row under the CTA draws: a note chip, or Restore placed there. */
+    fun hasFooterRow(cfg: PaywallSectionData?): Boolean =
+        footerNoteText(cfg) != null || (restorePlacement(cfg) == "footer_row" && cfg?.show_restore == true)
+
+    /** `price_layout: trailing_stacked` (plans section): the price at the row's trailing edge, its period beneath. */
+    fun isTrailingStackedPrice(layout: String?): Boolean = layout?.trim()?.lowercase()?.replace("-", "_") == "trailing_stacked"
+
+    /**
+     * A features section's rows for the selected plan. `plan_filter: included` keeps the rows whose text the plan's
+     * `features` names (trimmed, any case); `excluded` keeps the others and marks them excluded. No filter, or a plan
+     * with no `features` list, returns the rows as authored. Plain strings become excluded rich rows when excluded.
+     */
+    fun planFeatureRows(
+        features: List<String>,
+        items: List<PaywallGenericItem>?,
+        filter: String?,
+        planFeatures: List<String>?,
+    ): Pair<List<String>, List<PaywallGenericItem>?> {
+        val mode = filter?.trim()?.lowercase()
+        if ((mode != "included" && mode != "excluded") || planFeatures.isNullOrEmpty()) return features to items
+        fun key(s: String?) = (s ?: "").trim().lowercase()
+        val set = planFeatures.map { key(it) }.toSet()
+        val wantIn = mode == "included"
+        val strings = features.filter { set.contains(key(it)) == wantIn }
+        val kept = items.orEmpty().filter { set.contains(key(it.text ?: it.title ?: it.label)) == wantIn }
+        if (!wantIn) {
+            return emptyList<String>() to (strings.map { PaywallGenericItem(text = it, included = false) } + kept.map { it.copy(included = false) })
+        }
+        return strings to (if (items == null) null else kept)
+    }
+
+    /** The selected plan's `features` (the plans section's list, else the root list), for a plan-bound features section. */
+    fun selectedPlanFeatures(config: PaywallConfig, selectedPlanId: String?): List<String>? =
+        (config.sections.firstOrNull { it.type == "plans" }?.data?.plans?.takeIf { it.isNotEmpty() } ?: config.plans.orEmpty())
+            .firstOrNull { it.id == selectedPlanId }?.features
+
+    /** "start" / "end" for a left / right text alignment (the text is a full-width block at that edge), else null. iOS `PaywallBlockAlignment`. */
+    fun blockEdge(alignment: String?): String? = when (alignment?.trim()?.lowercase()) {
+        "left", "leading", "start" -> "start"
+        "right", "trailing", "end" -> "end"
+        else -> null
+    }
+
+    /**
+     * Whether the `text_link` dismiss ("No thanks") is drawn: the style is `text_link`, and no CTA section already offers
+     * a dismiss of its own (an extra button with `action: dismiss`) — one paywall, one "No thanks". iOS / console same.
+     */
+    fun drawsTextLinkDismiss(style: String?, config: PaywallConfig): Boolean =
+        style == "text_link" &&
+            config.sections.filter { it.type == "cta" }.none { s -> s.data?.extra_buttons.orEmpty().any { it.action == "dismiss" } }
 
     fun isIconDisc(cfg: PaywallSectionData?): Boolean = cfg?.marker_style?.trim()?.lowercase() == "icon_disc"
 
@@ -281,3 +357,78 @@ internal fun PaywallIconDiscTimeline(
  * its own state.
  */
 internal val LocalPaywallConsent = androidx.compose.runtime.compositionLocalOf<androidx.compose.runtime.MutableState<Boolean>?> { null }
+
+/** The trailing price: the price, its period on its own line beneath, end-aligned. iOS `PlanCard.trailingStackedPriceView`. */
+@Composable
+internal fun PaywallTrailingStackedPrice(
+    price: String,
+    period: String?,
+    struck: String?,
+    struckColor: Color,
+    priceStyle: TextStyle,
+    priceColor: Color,
+    periodColor: Color,
+) {
+    Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 8.dp).testTag(PaywallPurchaseElements.TAG_PRICE_TRAILING)) {
+        struck?.let {
+            Text(text = it, fontSize = 12.sp, color = struckColor,
+                textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)
+        }
+        Text(text = price, style = priceStyle, color = priceColor, maxLines = 1, softWrap = false)
+        period?.let { Text(text = it, fontSize = 12.sp, color = periodColor, textAlign = TextAlign.End) }
+    }
+}
+
+/** The bottom badge strip: a hairline, then the icon and text, centred across the card. iOS `PlanCard.bottomBanner`. */
+@Composable
+internal fun PaywallBottomBadgeBanner(
+    text: String,
+    icon: String?,
+    fontSize: Float,
+    textColor: Color,
+    fill: PaywallBadgeFill.Resolved?,
+    hairline: Color,
+) {
+    Column(modifier = Modifier.fillMaxWidth().testTag(PaywallPurchaseElements.TAG_BADGE_BOTTOM_BANNER)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(hairline))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (fill != null) PaywallBadgeFill.modifier(fill, androidx.compose.ui.graphics.RectangleShape) else Modifier)
+                .padding(vertical = 12.dp),
+        ) {
+            ai.appdna.sdk.core.NamedIcon.reference(icon, hexOf(textColor), fontSize + 4f)?.let {
+                ai.appdna.sdk.core.IconView(ref = it, defaultSize = fontSize + 4f)
+            }
+            Text(text = text, color = textColor, fontSize = fontSize.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+    }
+}
+
+/** The note chip on the left of the footer row. iOS `PaywallFooterNoteChip`. */
+@Composable
+internal fun PaywallFooterNoteChip(text: String, cfg: PaywallSectionData?, pageHex: String?, modifier: Modifier = Modifier) {
+    val ink = PaywallTextDefaults.readable(pageHex)
+    val textColor = cfg?.footer_note_text_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: ink.copy(alpha = 0.85f)
+    val bg = cfg?.footer_note_bg_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: ink.copy(alpha = 0.06f)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier
+            .testTag(PaywallPurchaseElements.TAG_FOOTER_NOTE)
+            .clip(RoundedCornerShape(6.dp))
+            .background(bg)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    ) {
+        ai.appdna.sdk.core.NamedIcon.reference(cfg?.footer_note_icon, hexOf(textColor), 16f)?.let {
+            ai.appdna.sdk.core.IconView(ref = it, defaultSize = 16f)
+        }
+        Text(text = text, color = textColor, fontSize = 14.sp, maxLines = 2)
+    }
+}
+
+/** `#RRGGBB` for a resolved colour (an icon reference carries its colour as hex); null for `Unspecified`. */
+private fun hexOf(c: Color): String? =
+    if (c == Color.Unspecified) null else String.format("#%06X", 0xFFFFFF and c.toArgb())

@@ -1461,6 +1461,25 @@ fun PaywallScreen(
                     loc = ::loc,
                 )
             }
+            // The `text_link` dismiss ("No thanks"), the LAST row of the pinned group: it was a floating overlay at
+            // the screen's bottom, drawn over the CTA zone; and a CTA section that already offers a dismiss button
+            // gets no second one (iOS + the console draw the same).
+            if (showDismiss && PaywallPurchaseElements.drawsTextLinkDismiss(config.dismiss?.style ?: config.dismiss?.type, config)) {
+                val dismissCd = stringResource(R.string.appdna_a11y_paywall_dismiss)
+                TextButton(
+                    onClick = { triggerDismiss() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(PaywallPurchaseElements.TAG_TEXT_LINK_DISMISS)
+                        .semantics { contentDescription = dismissCd },
+                ) {
+                    Text(
+                        text = loc("dismiss.text", config.dismiss?.text ?: "No thanks"),
+                        color = PaywallTextDefaults.readable(config.pageBackgroundHex()).copy(alpha = 0.6f),
+                        fontSize = 14.sp,
+                    )
+                }
+            }
             } // end pinned bottom group (footer_padding wrapper)
         }
         } // end SurfacePanes main pane
@@ -1645,6 +1664,33 @@ fun PaywallScreen(
             }
         }
 
+        // Restore as a small text link in the top corner (`restore_position: top_right`), beside a top-right close.
+        config.sections.firstOrNull { it.type == "cta" }?.data?.let { ctaData ->
+            if (PaywallPurchaseElements.restorePlacement(ctaData) == "top_right" && ctaData.show_restore == true) {
+                val dismissType = config.dismiss?.style ?: config.dismiss?.type ?: "x_button"
+                val glyph = config.dismiss?.size ?: 16f
+                val closeOnRight = showDismiss && (dismissType == "x_button" || dismissType == "back_button") &&
+                    (config.dismiss?.position ?: "top_right") != "top_left"
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .statusBarsPadding()
+                        .padding(top = 16.dp, end = PaywallPurchaseElements.topRestoreTrailingInset(closeOnRight, glyph).dp)
+                        .height((glyph * 2).dp)
+                        .testTag(PaywallPurchaseElements.TAG_RESTORE_TOP)
+                        .clickable { if (ctaData.restore_action == "dismiss") triggerDismiss() else onRestore() },
+                ) {
+                    Text(
+                        text = loc("cta.restore_text", ctaData.restore_text ?: "Restore"),
+                        color = ctaData.restore_text_color?.takeIf { it.isNotBlank() }?.let { parseHexColor(it) }
+                            ?: PaywallTextDefaults.readable(config.pageBackgroundHex()).copy(alpha = 0.6f),
+                        fontSize = (ctaData.restore_font_size ?: 15f).sp,
+                    )
+                }
+            }
+        }
+
         // Dismiss control
         if (showDismiss) {
             // Prefer `dismiss.style`
@@ -1654,24 +1700,7 @@ fun PaywallScreen(
             val dismissType = config.dismiss?.style ?: config.dismiss?.type ?: "x_button"
             when (dismissType) {
                 "text_link" -> {
-                    val dismissCd = stringResource(R.string.appdna_a11y_paywall_dismiss)
-                    TextButton(
-                        onClick = { triggerDismiss() },
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 24.dp)
-                            // Text-link dismiss has no icon
-                            // semantic so we attach an explicit a11y label.
-                            .semantics { contentDescription = dismissCd },
-                    ) {
-                        Text(
-                            text = loc("dismiss.text", config.dismiss?.text ?: "No thanks"),
-                            // "No thanks" is drawn on the page, not on a control.
-                            color = PaywallTextDefaults.readable(config.pageBackgroundHex())
-                                .copy(alpha = 0.6f),
-                            fontSize = 14.sp,
-                        )
-                    }
+                    // Drawn as the last row of the pinned bottom group (see there), not floated over the CTA zone.
                 }
                 "swipe_down" -> {
                     Box(
@@ -2248,7 +2277,9 @@ internal fun PaywallSectionView(
                         // `accessibilityAddTraits(.isHeader)`.
                         // And its authored container style, which the console has always
                         // offered and this platform ignored until the key was made to decode.
+                        // A left / right title is a block at that edge, not a centred block of left-aligned lines.
                         modifier = Modifier
+                            .then(if (PaywallPurchaseElements.blockEdge((section.data.title_style ?: section.style?.elements?.get("title")?.text_style)?.alignment) != null) Modifier.fillMaxWidth() else Modifier)
                             .semantics { heading() }
                             .run {
                                 with(StyleEngine) {
@@ -2269,7 +2300,9 @@ internal fun PaywallSectionView(
                         text = loc("section-header.subtitle", it),
                         style = subtitleStyle,
                         // The subtitle's authored container, as the title has.
-                        modifier = Modifier.run {
+                        modifier = Modifier
+                            .then(if (PaywallPurchaseElements.blockEdge((section.data.subtitle_style ?: section.style?.elements?.get("subtitle")?.text_style)?.alignment) != null) Modifier.fillMaxWidth() else Modifier)
+                            .run {
                             with(StyleEngine) {
                                 applyContainerStyle(section.style?.elements?.get("subtitle")?.elementContainer)
                             }
@@ -2345,8 +2378,15 @@ internal fun PaywallSectionView(
                 modifier = Modifier.fillMaxWidth().run { with(StyleEngine) { applyContainerStyle(section.style?.container) } },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                // `plan_filter`: the rows the SELECTED plan includes (or lacks), switching with the selection.
+                val planBound = PaywallPurchaseElements.planFeatureRows(
+                    features = section.data?.features.orEmpty(),
+                    items = section.data?.items,
+                    filter = section.data?.plan_filter,
+                    planFeatures = PaywallPurchaseElements.selectedPlanFeatures(config, selectedPlanId),
+                )
                 Column(modifier = Modifier.wrapContentWidth(Alignment.CenterHorizontally)) {
-                    section.data?.features?.forEachIndexed { index, feature ->
+                    planBound.first.forEachIndexed { index, feature ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             /*
@@ -2396,7 +2436,7 @@ internal fun PaywallSectionView(
                     // The legacy `features` loop above is KEPT rather than replaced. Both keys can
                     // be present on an older document, and rendering only one of them would trade
                     // this bug for its mirror image.
-                    val richItems = section.data?.items.orEmpty()
+                    val richItems = planBound.second.orEmpty()
                     // The subtitle takes the same readable ink as the line above it,
                     // at the 70% iOS uses, rather than a white that vanishes on a light page.
                     val subtitleColor = section.data?.item_subtitle_color?.takeIf { it.isNotBlank() }
@@ -2658,6 +2698,18 @@ internal fun PaywallSectionView(
             val badgeBorderWidth = section.data?.badge_border_width ?: 0f
             val badgeIcon = section.data?.badge_icon
             val badgeIconColorHex = section.data?.badge_text_color ?: "#FFFFFF"
+            /** the `bottom_banner` strip: a hairline, then the badge icon and text across the card's bottom. iOS `PlanCard.bottomBanner`. */
+            @Composable
+            fun BottomBadgeBanner(badgeText: String, ink: Color, hairline: Color) {
+                PaywallBottomBadgeBanner(
+                    text = badgeText,
+                    icon = badgeIcon,
+                    fontSize = section.data?.badge_font_size ?: 13f,
+                    textColor = section.data?.badge_text_color?.takeIf { it.isNotBlank() }?.let { parseHexColor(it) } ?: ink,
+                    fill = if (section.data?.badge_bg_color != null || (section.data?.badge_gradient?.stops?.size ?: 0) >= 2) badgeFill else null,
+                    hairline = hairline,
+                )
+            }
             val badgeShapeStr = section.data?.badge_shape ?: "pill"
             // Mirror iOS PlanCard.swift:314-323 — console emits "rectangle"
             // as the iOS-native naming; keep "square" alias for back-compat.
@@ -2693,7 +2745,9 @@ internal fun PaywallSectionView(
             // "top-left"/"top-center"/"top-right" route correctly and match iOS.
             val badgePosition = PaywallPlanBadge.cardPosition(section.data?.badge_position)
             // the badge as a full-width strip across the card's top: no straddle, no reserve above the card.
-            val badgeIsBanner = badgePosition == "top_banner"
+            val badgeIsBanner = badgePosition == "top_banner" || badgePosition == "bottom_banner"
+            /** `bottom_banner`: the badge as a strip across the card's bottom, under a hairline (iOS `PlanCard.bottomBanner`). */
+            val badgeIsBottomBanner = badgePosition == "bottom_banner"
 
             /** the `top_banner` badge: a strip the card's full width, in the badge's own fill and ink. The Card clips
              *  it to its shape, so it takes the card's top radius and keeps square bottom corners. iOS `PlanCard.topBanner`. */
@@ -2949,7 +3003,7 @@ internal fun PaywallSectionView(
                         containerColor = if (isSelected) selectedBg else unselectedBg,
                     ),
                 ) {
-                    if (badgeIsBanner) PaywallPlanBadge.text(plan.badge)?.let { BadgeBanner(loc("plan.$planIdx.badge", it)) }
+                    if (badgeIsBanner && !badgeIsBottomBanner) PaywallPlanBadge.text(plan.badge)?.let { BadgeBanner(loc("plan.$planIdx.badge", it)) }
                     // The content and, in its own trailing column, the selection circle: the name wraps
                     // before it reaches the circle, as on iOS and the vertical stack.
                     Row(
@@ -2994,14 +3048,18 @@ internal fun PaywallSectionView(
                                     color = PlanTextInk.resolve(isSelected, selectedTextColor, planNameStyleColor, resolvedTextColor),
                                 )
                             } else {
+                              // An `inline` badge sits BESIDE the name, as iOS `PlanCard` draws it (`HStack(name, badge)`).
+                              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
                                     text = loc("plan.$planIdx.name", plan.displayName),
                                     style = planNameStyle,
                                     // The selected colour (when selected and set), else the Style tab's
                                     // plan-name colour, else the tile ink. `resolvedTextColor` alone beat the style.
                                     color = PlanTextInk.resolve(isSelected, selectedTextColor, planNameStyleColor, resolvedTextColor),
-                                    modifier = planNameElementModifier,
+                                    modifier = planNameElementModifier.weight(1f, fill = false),
                                 )
+                                if (badgePosition == "inline") plan.badge?.let { BadgeView(loc("plan.$planIdx.badge", it)) }
+                              }
                             }
 
                             // PW-9: subtitle above price if `subtitle_position == "above_price"`.
@@ -3070,7 +3128,9 @@ internal fun PaywallSectionView(
                                 ?.let { StyleEngine.parseColor(it) }
                                 ?: PlanTextInk.resolve(isSelected, selectedTextColor, priceStyleColor, resolvedTextColor)
 
-                            if ((section.data?.price_layout ?: "inline") == "headline_stacked") {
+                            if (PaywallPurchaseElements.isTrailingStackedPrice(section.data?.price_layout)) {
+                                // `trailing_stacked`: drawn at the row's trailing edge, before the circle.
+                            } else if ((section.data?.price_layout ?: "inline") == "headline_stacked") {
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Row(verticalAlignment = Alignment.Bottom) {
                                         Text(
@@ -3319,12 +3379,18 @@ internal fun PaywallSectionView(
                                 }
                             }
 
-                            plan.badge?.let {
-                                if (badgePosition == "inline") {
-                                    Spacer(Modifier.height(8.dp))
-                                    BadgeView(loc("plan.$planIdx.badge", it))
-                                }
-                            }
+                        }
+                        if (PaywallPurchaseElements.isTrailingStackedPrice(section.data?.price_layout)) {
+                            PaywallTrailingStackedPrice(
+                                price = loc("plan.$planIdx.price", plan.displayPrice),
+                                period = plan.displayPeriod?.takeIf { it.isNotBlank() }?.let { loc("plan.$planIdx.period", it) },
+                                struck = plan.original_price_display?.takeIf { it.isNotBlank() },
+                                struckColor = section.data?.strikethrough_color?.let { parseHexColor(it) } ?: parseHexColor("#9CA3AF"),
+                                priceStyle = priceStyle,
+                                priceColor = plan.price_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) }
+                                    ?: PlanTextInk.resolve(isSelected, selectedTextColor, priceStyleColor, resolvedTextColor),
+                                periodColor = if (resolvedTextColor != Color.Unspecified) resolvedTextColor.copy(alpha = 0.7f) else Color.Unspecified,
+                            )
                         }
                         // a pack card shows its selection by its border and tint alone (iOS parity).
                         if (plan.packQuantity == null) {
@@ -3335,6 +3401,10 @@ internal fun PaywallSectionView(
                                 modifier = Modifier.padding(start = 12.dp).size(24.dp).testTag(PLAN_SELECTION_CIRCLE_TAG),
                             )
                         }
+                    }
+                    if (badgeIsBottomBanner) PaywallPlanBadge.text(plan.badge)?.let {
+                        BottomBadgeBanner(loc("plan.$planIdx.badge", it), resolvedTextColor,
+                            (if (isSelected) selectedBorderColor else (unselectedBorder ?: Color.Gray.copy(alpha = 0.3f))).copy(alpha = 0.6f))
                     }
                 }
                         // The badge straddles the card's top edge, half above and half on it. A sibling of
@@ -3822,6 +3892,7 @@ internal fun PaywallSectionView(
                             radius = cardRadius,
                             pad = cardPad,
                             badge = { BadgeView(it) },
+                            trailingStacked = PaywallPurchaseElements.isTrailingStackedPrice(section.data?.price_layout),
                         )
                     }
                     "grid" -> {
@@ -4235,7 +4306,7 @@ internal fun PaywallSectionView(
                                     )
                                 ) {
                                     Column(modifier = Modifier.fillMaxWidth()) {
-                                    if (badgeIsBanner) PaywallPlanBadge.text(plan.badge)?.let { BadgeBanner(loc("plan.$planIdx.badge", it)) }
+                                    if (badgeIsBanner && !badgeIsBottomBanner) PaywallPlanBadge.text(plan.badge)?.let { BadgeBanner(loc("plan.$planIdx.badge", it)) }
                                     // Plan image, full-width at the card top (iOS
                                     // PlanCard.swift:75). Dropped on the DEFAULT layout like
                                     // trial/savings/features were; Android's own fun PlanCard (:1618)
@@ -4269,12 +4340,16 @@ internal fun PaywallSectionView(
                                                     color = PlanTextInk.resolve(isSelected, selectedTextColor, planNameStyleColor, planTextColor),
                                                 )
                                             } else {
+                                              // An `inline` badge sits BESIDE the name, as iOS `PlanCard` draws it (`HStack(name, badge)`).
+                                              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 Text(
                                                     text = loc("plan.$planIdx.name", plan.displayName),
                                                     style = planNameStyle,
                                                     color = PlanTextInk.resolve(isSelected, selectedTextColor, planNameStyleColor, planTextColor),
-                                                    modifier = planNameElementModifier,
+                                                    modifier = planNameElementModifier.weight(1f, fill = false),
                                                 )
+                                                if (badgePosition == "inline") plan.badge?.takeIf { it.isNotBlank() }?.let { BadgeView(loc("plan.$planIdx.badge", it)) }
+                                              }
                                             }
                                             Spacer(Modifier.height(2.dp))
                                             // Subtitle ABOVE price (iOS PlanCard.swift:105).
@@ -4316,7 +4391,9 @@ internal fun PaywallSectionView(
                                             val vsStrikeGap = (section.data?.strikethrough_gap ?: 4f).dp
                                             val vsStruck = plan.original_price_display?.takeIf { it.isNotBlank() }
                                             val vsTotal = plan.price_total_display?.takeIf { it.isNotBlank() }
-                                            if ((section.data?.price_layout ?: "inline") == "headline_stacked") {
+                                            if (PaywallPurchaseElements.isTrailingStackedPrice(section.data?.price_layout)) {
+                                                // `trailing_stacked`: drawn at the row's trailing edge, before the circle.
+                                            } else if ((section.data?.price_layout ?: "inline") == "headline_stacked") {
                                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                     Row(verticalAlignment = Alignment.Bottom) {
                                                         Text(
@@ -4484,12 +4561,6 @@ internal fun PaywallSectionView(
                                                     Spacer(Modifier.height(2.dp))
                                                 }
                                             }
-                                            plan.badge?.takeIf { it.isNotBlank() }?.let {
-                                                if (badgePosition == "inline") {
-                                                    Spacer(Modifier.height(8.dp))
-                                                    BadgeView(loc("plan.$planIdx.badge", it))
-                                                }
-                                            }
                                         }
                                         // Plan icon, trailing before the radio (iOS
                                         // PlanCard.swift:178). Dropped on the DEFAULT layout; Android's
@@ -4504,6 +4575,17 @@ internal fun PaywallSectionView(
                                             )
                                             Spacer(Modifier.width(8.dp))
                                         }
+                                        if (PaywallPurchaseElements.isTrailingStackedPrice(section.data?.price_layout)) {
+                                            PaywallTrailingStackedPrice(
+                                                price = loc("plan.$planIdx.price", plan.displayPrice),
+                                                period = plan.displayPeriod?.takeIf { it.isNotBlank() }?.let { loc("plan.$planIdx.period", it) },
+                                                struck = plan.original_price_display?.takeIf { it.isNotBlank() },
+                                                struckColor = section.data?.strikethrough_color?.let { parseHexColor(it) } ?: parseHexColor("#9CA3AF"),
+                                                priceStyle = priceStyle,
+                                                priceColor = vsPriceColor,
+                                                periodColor = if (planTextColor != Color.Unspecified) planTextColor.copy(alpha = 0.7f) else Color.Unspecified,
+                                            )
+                                        }
                                         // iOS PlanCard.swift:182-184 — trailing radio indicator.
                                         // a pack card shows its selection by its border and tint alone.
                                         if (plan.packQuantity == null) {
@@ -4514,6 +4596,10 @@ internal fun PaywallSectionView(
                                                 modifier = Modifier.padding(start = 12.dp).size(24.dp).testTag(PLAN_SELECTION_CIRCLE_TAG),
                                             )
                                         }
+                                    }
+                                    if (badgeIsBottomBanner) PaywallPlanBadge.text(plan.badge)?.let {
+                                        BottomBadgeBanner(loc("plan.$planIdx.badge", it), planTextColor,
+                                            (if (isSelected) selBorder else unselBorder).copy(alpha = 0.6f))
                                     }
                                     }
                                 }
@@ -4644,8 +4730,10 @@ internal fun PaywallSectionView(
             }
 
             // PW-10 — restore link rendering helper.
-            val showRestoreLink = section.data?.show_restore == true
-            val restorePosition = section.data?.restore_position ?: "below"
+            // `top_right` and `footer_row` draw Restore elsewhere (the top corner, the footer row).
+            val restorePlacement = PaywallPurchaseElements.restorePlacement(section.data)
+            val showRestoreLink = section.data?.show_restore == true && (restorePlacement == "above" || restorePlacement == "below")
+            val restorePosition = restorePlacement
             val restoreText = section.data?.restore_text ?: "Restore Purchases"
             // The restore link's DEFAULT colour was `Color.White.copy(alpha = 0.6f)`, a
             // colour that assumes a dark paywall. On the light one this walk published it drew
@@ -4965,6 +5053,32 @@ internal fun PaywallSectionView(
                 if (showRestoreLink && restorePosition != "above") {
                     Spacer(Modifier.height(restoreGap))
                     RestoreLink()
+                }
+                // The row under the CTA: a note chip on the left, and Restore on the right with `footer_row`.
+                if (PaywallPurchaseElements.hasFooterRow(section.data)) {
+                    Spacer(Modifier.height(restoreGap))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    ) {
+                        PaywallPurchaseElements.footerNoteText(section.data)?.let { note ->
+                            PaywallFooterNoteChip(loc("cta.footer_note", note), section.data, config.pageBackgroundHex(), Modifier.weight(1f, fill = false))
+                        }
+                        Spacer(Modifier.weight(1f).widthIn(min = 8.dp))
+                        if (restorePlacement == "footer_row" && section.data?.show_restore == true) {
+                            Text(
+                                text = loc("cta.restore_text", section.data.restore_text ?: "Restore"),
+                                style = StyleEngine.applyTextStyle(
+                                    TextStyle(color = restoreColor, fontSize = restoreFontSize),
+                                    section.style?.elements?.get("restore_text")?.text_style,
+                                ),
+                                modifier = Modifier
+                                    .testTag(PaywallPurchaseElements.TAG_RESTORE_FOOTER)
+                                    .clickable { performButtonAction(section.data.restore_action, null, "restore") }
+                                    .padding(vertical = 8.dp),
+                            )
+                        }
+                    }
                 }
             }
         }

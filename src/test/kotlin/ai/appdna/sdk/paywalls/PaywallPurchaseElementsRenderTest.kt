@@ -163,4 +163,111 @@ class PaywallPurchaseElementsRenderTest {
         assertEquals("See the Terms and 5 * 3", annotated.text)
         assertEquals("terms", annotated.getStringAnnotations("URL", 0, annotated.length).single().item)
     }
+
+    // ── round 2: restore placement, footer row, trailing price, bottom badge strip, plan-bound features ──
+
+    private var restored = 0
+
+    private fun render2(plansData: Map<String, Any>, ctaConfig: Map<String, Any>, extra: List<Map<String, Any>> = emptyList(), dismiss: Map<String, Any>? = null) {
+        val doc = mutableMapOf<String, Any>(
+            "id" to "pw_r2", "name" to "Round two",
+            "background" to mapOf("type" to "color", "value" to "#FFFFFF"),
+            "sections" to listOf(mapOf("id" to "p", "type" to "plans", "data" to plansData)) + extra +
+                listOf(mapOf("id" to "c", "type" to "cta", "data" to ctaConfig)),
+            "cta" to mapOf("text" to "Start trial"),
+        )
+        dismiss?.let { doc["dismiss"] = it }
+        val cfg = PaywallConfigParser.parseSinglePaywall("pw_r2", doc) ?: error("paywall did not parse")
+        compose.setContent {
+            PaywallScreen(config = cfg, onPlanSelected = { plan, _ -> bought += plan.id }, onRestore = { restored++ }, onDismiss = {})
+        }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+    }
+
+    private fun weekPlans(extra: Map<String, Any> = emptyMap()) = mapOf<String, Any>("plans" to listOf(
+        mapOf("id" to "w", "product_id" to "app.synthetic.week", "label" to "Weekly", "price_display" to "\$6.98", "period" to "per week",
+            "use_store_price" to false, "is_default" to false, "description" to "\$6.98 per week",
+            "features" to listOf("Voice calls")),
+        mapOf("id" to "y", "product_id" to "app.synthetic.year", "label" to "Annually", "price_display" to "\$0.60", "period" to "per week",
+            "use_store_price" to false, "is_default" to true, "description" to "\$28.98 per year", "badge" to "15% DISCOUNT APPLIED",
+            "features" to listOf("Voice calls", "Daily gems")),
+    )) + extra
+
+    @Test fun `restore at the top right draws one Restore, in the corner, and it restores`() {
+        render2(weekPlans(), mapOf("show_restore" to true, "restore_text" to "Restore", "restore_position" to "top_right"),
+            dismiss = mapOf("allowed" to true, "position" to "top_right"))
+        compose.mainClock.advanceTimeBy(3_000); compose.waitForIdle()
+        snap("restore-top-right")
+        assertEquals(1, tagged(PaywallPurchaseElements.TAG_RESTORE_TOP).size)
+        assertEquals("Restore is drawn once, not also under the CTA", 1,
+            compose.onAllNodesWithText("Restore", useUnmergedTree = true).fetchSemanticsNodes().size)
+        compose.onNodeWithTag(PaywallPurchaseElements.TAG_RESTORE_TOP, useUnmergedTree = true).performClick(); settle()
+        assertEquals(1, restored)
+    }
+
+    @Test fun `CONTROL restore below keeps today's place and no corner link`() {
+        render2(weekPlans(), mapOf("show_restore" to true, "restore_text" to "Restore"))
+        assertEquals(0, tagged(PaywallPurchaseElements.TAG_RESTORE_TOP).size)
+        assertEquals(0, tagged(PaywallPurchaseElements.TAG_FOOTER_NOTE).size)
+        assertTrue(has("Restore"))
+    }
+
+    @Test fun `the footer row holds the note chip and Restore side by side`() {
+        render2(weekPlans(), mapOf("show_restore" to true, "restore_text" to "Restore purchase", "restore_position" to "footer_row",
+            "footer_note_text" to "Pay with a health account", "footer_note_icon" to "check-circle"))
+        snap("footer-row")
+        assertEquals(1, tagged(PaywallPurchaseElements.TAG_FOOTER_NOTE).size)
+        assertEquals(1, tagged(PaywallPurchaseElements.TAG_RESTORE_FOOTER).size)
+        val note = compose.onNodeWithTag(PaywallPurchaseElements.TAG_FOOTER_NOTE, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val restore = compose.onNodeWithTag(PaywallPurchaseElements.TAG_RESTORE_FOOTER, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("side by side: the same row", kotlin.math.abs(note.center.y - restore.center.y) < 12f)
+        assertTrue("the note on the left", note.right <= restore.left)
+        compose.onNodeWithTag(PaywallPurchaseElements.TAG_RESTORE_FOOTER, useUnmergedTree = true).performClick(); settle()
+        assertEquals(1, restored)
+    }
+
+    @Test fun `a trailing stacked price draws the price over its period at the row's end, in both stack and grouped list`() {
+        render2(weekPlans(mapOf("price_layout" to "trailing_stacked")), emptyMap())
+        snap("price-trailing-stack")
+        assertEquals(2, tagged(PaywallPurchaseElements.TAG_PRICE_TRAILING).size)
+        val price = compose.onNodeWithText("\$0.60", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val period = compose.onAllNodesWithText("per week", useUnmergedTree = true).fetchSemanticsNodes()
+            .map { it.boundsInRoot }.first { kotlin.math.abs(it.right - price.right) < 2f }
+        assertTrue("the period sits under the price", period.top >= price.bottom - 1f)
+        render2(weekPlans(mapOf("price_layout" to "trailing_stacked", "plan_display_style" to "grouped_list")), emptyMap())
+        snap("price-trailing-grouped")
+        assertTrue(has("per week"))
+    }
+
+    @Test fun `CONTROL the inline price has no trailing column`() {
+        render2(weekPlans(), emptyMap())
+        assertEquals(0, tagged(PaywallPurchaseElements.TAG_PRICE_TRAILING).size)
+    }
+
+    @Test fun `a bottom banner badge is a strip under the card, not a corner pill`() {
+        render2(weekPlans(mapOf("badge_position" to "bottom-banner", "badge_icon" to "fire")), emptyMap())
+        snap("badge-bottom-banner")
+        assertEquals(1, tagged(PaywallPurchaseElements.TAG_BADGE_BOTTOM_BANNER).size)
+        assertEquals("no corner pill", 0, tagged(PaywallPlanBadge.TEST_TAG).size)
+        assertTrue(has("15% DISCOUNT APPLIED"))
+    }
+
+    @Test fun `a plan-bound feature list follows the selected plan`() {
+        val items = listOf(mapOf("title" to "Voice calls"), mapOf("title" to "Daily gems"), mapOf("title" to "Video recognition"))
+        render2(weekPlans(), emptyMap(), listOf(
+            mapOf("id" to "fx", "type" to "features", "data" to mapOf("plan_filter" to "excluded", "items" to items)),
+            mapOf("id" to "fi", "type" to "features", "data" to mapOf("plan_filter" to "included", "items" to items)),
+        ))
+        snap("features-annual")
+        assertTrue("annual includes daily gems", has("Daily gems"))
+        assertEquals("video recognition once: in the not-included list", 1,
+            compose.onAllNodesWithText("Video recognition", useUnmergedTree = true).fetchSemanticsNodes().size)
+        compose.onNodeWithText("Weekly", useUnmergedTree = true).performClick(); settle()
+        snap("features-weekly")
+        assertEquals("daily gems moves to the not-included list, once", 1,
+            compose.onAllNodesWithText("Daily gems", useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals("voice calls stays included, once", 1,
+            compose.onAllNodesWithText("Voice calls", useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
 }

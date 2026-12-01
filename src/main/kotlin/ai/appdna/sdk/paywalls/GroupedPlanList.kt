@@ -60,6 +60,8 @@ fun GroupedPlanList(
     radius: Dp,
     pad: Dp,
     badge: @Composable (String) -> Unit,
+    /** `price_layout: trailing_stacked`: the period on its own line under the price. */
+    trailingStacked: Boolean = false,
 ) {
     val shape = RoundedCornerShape(radius)
     Column(
@@ -101,11 +103,18 @@ fun GroupedPlanList(
                 }
                 Spacer(Modifier.width(8.dp))
                 Column(horizontalAlignment = Alignment.End) {
+                    if (trailingStacked) {
+                        Text(loc("plan.$index.price", plan.displayPrice), color = ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        plan.displayPeriod?.takeIf { it.isNotBlank() }?.let {
+                            Text(loc("plan.$index.period", it), color = ink.copy(alpha = 0.65f), fontSize = 12.sp)
+                        }
+                    } else {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(loc("plan.$index.price", plan.displayPrice), color = ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         plan.displayPeriod?.takeIf { it.isNotBlank() }?.let {
                             Text(it, color = ink.copy(alpha = 0.65f), fontSize = 12.sp)
                         }
+                    }
                     }
                     PlanPack.perUnitLine(plan.perUnitPrice, plan.per_unit_format)?.let {
                         Text(it, color = ink.copy(alpha = 0.65f), fontSize = 12.sp)
