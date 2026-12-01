@@ -7,6 +7,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- A rich push the SDK draws (data-only, or in the foreground) shows its image as the collapsed thumbnail as well as
+  the expanded picture. The thumbnail was always lost: the SDK read it back as a `Bitmap` from a notification's extras,
+  where Android stores it as an `Icon`. An image that cannot be fetched leaves a plain text notification rather than
+  an empty picture frame.
 - A stacked select option with an `option_height` centres its label and radio vertically, as iOS and the console do; they sat at the top of the card.
 - An onboarding step that is animating out can no longer advance the flow. A loading step that both auto-advances (`auto_advance_seconds`) and carries an auto-advancing loading block advanced twice and skipped the screen after it; it now advances once, as on iOS.
 - A numeric `field_style.font_weight` (for example `600`) is read as its weight instead of being ignored.

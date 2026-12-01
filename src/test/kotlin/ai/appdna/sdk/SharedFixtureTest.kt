@@ -5489,8 +5489,19 @@ class SharedFixtureTest(
     private fun fcmData(payload: JSONObject): Map<String, String> = payload.keys().asSequence().associateWith { k ->
         when (val v = payload.get(k)) {
             is JSONObject, is JSONArray -> v.toString()
+            // `{{fixture_image_url}}`: a real PNG this runner writes, so the push's image download is exercised
+            // (a fixture cannot name a network URL the JVM can reach).
+            "{{fixture_image_url}}" -> fixtureImageUrl()
             else -> v.toString()
         }
+    }
+
+    private fun fixtureImageUrl(): String {
+        val bmp = android.graphics.Bitmap.createBitmap(64, 32, android.graphics.Bitmap.Config.ARGB_8888)
+        bmp.eraseColor(android.graphics.Color.MAGENTA)
+        val f = java.io.File.createTempFile("fixture-push", ".png")
+        f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        return f.toURI().toString()
     }
 
     /**
@@ -5626,6 +5637,9 @@ class SharedFixtureTest(
                 shadowOf(nm).allNotifications.lastOrNull()?.let { n ->
                     spy.state["posted_title"] = n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
                     spy.state["posted_body"] = n.extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
+                    // The rich image: the expanded big picture and the collapsed thumbnail.
+                    spy.state["posted_big_picture"] = n.extras.get(android.app.Notification.EXTRA_PICTURE) != null
+                    spy.state["posted_thumbnail"] = n.getLargeIcon() != null
                 }
             }
             null -> {
