@@ -2385,8 +2385,10 @@ internal fun PaywallSectionView(
                     filter = section.data?.plan_filter,
                     planFeatures = PaywallPurchaseElements.selectedPlanFeatures(config, selectedPlanId),
                 )
+                // A plan-bound list the selected plan leaves empty draws nothing at all, its heading included (iOS same).
+                val boundEmpty = section.data?.plan_filter != null && planBound.first.isEmpty() && planBound.second.isNullOrEmpty()
                 // A features section may carry a `title` above its rows; `layout_type: chips` draws the rows as pills.
-                PaywallPurchaseElements.featuresTitle(section.data)?.let { t ->
+                if (!boundEmpty) PaywallPurchaseElements.featuresTitle(section.data)?.let { t ->
                     PaywallFeaturesTitle(loc("features.title", t), section.data?.title_style, LocalPaywallPageHex.current)
                 }
                 if (PaywallPurchaseElements.isChipsLayout(section.data)) {
@@ -5081,6 +5083,8 @@ internal fun PaywallSectionView(
                         if (restorePlacement == "footer_row" && section.data?.show_restore == true) {
                             Text(
                                 text = loc("cta.restore_text", section.data.restore_text ?: "Restore"),
+                                maxLines = 1,
+                                softWrap = false,
                                 style = StyleEngine.applyTextStyle(
                                     TextStyle(color = restoreColor, fontSize = restoreFontSize),
                                     section.style?.elements?.get("restore_text")?.text_style,
