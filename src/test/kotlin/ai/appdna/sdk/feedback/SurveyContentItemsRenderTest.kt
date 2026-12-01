@@ -43,7 +43,7 @@ class SurveyContentItemsRenderTest {
                 "name" to "Probe", "survey_type" to "custom",
                 "questions" to listOf(
                     mapOf("id" to "q1", "type" to "multi_choice", "text" to "What stood out?", "required" to true, "page" to 1, "choice_config" to choice),
-                    mapOf("id" to "i1", "type" to "info", "text" to "Does the bike need repairs?", "subtitle" to "A synthetic paragraph.", "required" to true, "page" to 1),
+                    mapOf("id" to "i1", "type" to "info", "text" to "Does anything need fixing?", "subtitle" to "A synthetic paragraph.", "required" to true, "page" to 1),
                 ),
                 "trigger_rules" to mapOf("event" to "app_open", "frequency" to "once"),
                 "appearance" to appearance,
@@ -59,7 +59,7 @@ class SurveyContentItemsRenderTest {
 
     @Test fun anInfoItemAndALimitedChoiceShareAScreenAndTheThirdPickIsIgnored() {
         render(limit = 2, header = null)
-        assertTrue("the info heading is drawn", shown("Does the bike need repairs?"))
+        assertTrue("the info heading is drawn", shown("Does anything need fixing?"))
         assertTrue("the info paragraph is drawn", shown("A synthetic paragraph."))
         assertTrue("the counter caption is drawn", shown("Choose up to 2"))
         assertTrue("the counter starts at 0/2", shown("0/2"))
