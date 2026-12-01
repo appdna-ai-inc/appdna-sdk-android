@@ -13,7 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * #2516 — a stacked select option with an authored `option_height` centres its label in the card, as iOS and the
+ * a stacked select option with an authored `option_height` centres its label in the card, as iOS and the
  * console do. Before, the min-height sat on the Card only and the Row inside was as tall as its text, so the label and
  * radio hugged the card's TOP (every generated question on the api34 walk of 2026-11-30). Measured through the real
  * `ContentBlockRendererView`: the title's centre must sit on the card's centre. The control is an option with NO

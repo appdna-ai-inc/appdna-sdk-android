@@ -2264,7 +2264,7 @@ class SharedFixtureTest(
                 spy.state["parsed_label_position"] = block.field_style?.label_position
                 spy.state["parsed_label_align"] = block.field_style?.label_align
                 spy.state["parsed_label_font_family"] = block.field_style?.label_font_family
-                // #2514 — a mistyped field_style key costs that key, not the block.
+                // a mistyped field_style key costs that key, not the block.
                 spy.state["parsed_field_option_count"] = block.field_options?.size ?: 0
                 spy.state["parsed_field_font_weight"] = block.field_style?.font_weight
                 spy.state["parsed_field_border_width"] = block.field_style?.border_width?.toDouble()
@@ -4545,7 +4545,7 @@ class SharedFixtureTest(
             }
             ai.appdna.sdk.paywalls.PostPurchaseFailureConfig.effective(authored, c.optString("error_type"))?.action
         }
-        // #2177 — and the message each case shows (null = the default / the authored one, unchanged).
+        // and the message each case shows (null = the default / the authored one, unchanged).
         spy.state["messages"] = (0 until cases.length()).map { i ->
             val c = cases.getJSONObject(i)
             val authored = c.optJSONObject("authored")?.let { a ->

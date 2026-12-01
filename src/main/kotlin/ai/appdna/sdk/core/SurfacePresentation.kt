@@ -138,7 +138,7 @@ fun PresentedSurface(
     val shown = remember { Animatable(0f) }
     LaunchedEffect(Unit) { shown.animateTo(1f, tween(280)) }
     val backdrop = StyleEngine.parseColor(presentation.backdropColor).copy(alpha = presentation.backdropOpacity.toFloat())
-    // #2463 — a Blur backdrop blurs the app behind the window where the platform can (Android 12+, cross-window blur
+    // a Blur backdrop blurs the app behind the window where the platform can (Android 12+, cross-window blur
     // on), as iOS's material does; then the colour stays at its authored opacity. Elsewhere: the stronger dim.
     val windowBlurred = rememberWindowBlurBehind(presentation.blur)
     val backdropAlpha = BlurBackdrop.alpha(presentation.blur, presentation.backdropOpacity, windowBlurred)
@@ -202,7 +202,7 @@ fun PresentedSurface(
 
 
 /**
- * #2463 — the backdrop colour's alpha. A Blur backdrop on a window the platform really blurs keeps the authored opacity
+ * the backdrop colour's alpha. A Blur backdrop on a window the platform really blurs keeps the authored opacity
  * (the blur does the work, as on iOS); a Blur the platform cannot draw falls back to a stronger dim (+0.25), as before.
  */
 object BlurBackdrop {

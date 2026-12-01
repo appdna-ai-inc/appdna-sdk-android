@@ -981,7 +981,7 @@ data class PostPurchaseFailureConfig(
                 if (errorType == "userCancelled" || errorType == "pending" || errorType == "providerNotAvailable") return null
                 PostPurchaseFailureConfig(action = "show_error")
             }
-            // #2177 — the store has no such product: nothing was charged and a retry can never work, so the paywall says
+            // the store has no such product: nothing was charged and a retry can never work, so the paywall says
             // the plan is unavailable, with no retry button, whatever the authored message says. A "dismiss" stays.
             if (errorType == "productNotFound" && (base.action == "show_error" || base.action == "retry")) {
                 return PostPurchaseFailureConfig(action = "show_error", message = UNAVAILABLE_MESSAGE, allow_dismiss = base.allow_dismiss)
@@ -989,7 +989,7 @@ data class PostPurchaseFailureConfig(
             return base
         }
 
-        /** #2177 — what a paywall says when the plan's product is not in the store. Mirrors iOS. */
+        /** what a paywall says when the plan's product is not in the store. Mirrors iOS. */
         const val UNAVAILABLE_MESSAGE = "This plan isn't available right now."
     }
 }
