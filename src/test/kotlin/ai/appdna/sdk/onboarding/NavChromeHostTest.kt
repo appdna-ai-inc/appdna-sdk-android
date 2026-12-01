@@ -82,7 +82,7 @@ class NavChromeHostTest {
     @Test
     fun `a flow that authors no chrome keys draws no accessory, label or logo`() {
         val flow = flowOf(mapOf("show_progress" to true, "progress_style" to "continuous_bar"), step("a", "First screen"), step("b", "Second screen"))
-        assertEquals("top|4|-/-|-|-", NavChrome.resolve(flow.settings, flow.steps[0], 0, 2).summary)
+        assertEquals("top|4|-/-|-|-|-|ink:-,-", NavChrome.resolve(flow.settings, flow.steps[0], 0, 2).summary)
         host(flow)
         assertTrue(exists("First screen"))
         assertFalse(exists("Step 1 of 2"))
@@ -146,7 +146,7 @@ class NavChromeHostTest {
             mapOf("show_progress" to false, "dismiss_allowed" to false, "nav_logo_url" to "https://example.invalid/logo.png", "nav_logo_height" to 30),
             step("a", "First screen"),
         )
-        assertEquals("top|4|-/-|-|https://example.invalid/logo.png@30", NavChrome.resolve(flow.settings, flow.steps[0], 0, 1).summary)
+        assertEquals("top|4|-/-|-|https://example.invalid/logo.png@30|-|ink:-,-", NavChrome.resolve(flow.settings, flow.steps[0], 0, 1).summary)
         host(flow)
         assertTrue(exists("First screen"))
         shot("chrome-04-logo")
@@ -195,7 +195,7 @@ class NavChromeHostTest {
                 "page_sheet" to mapOf("backdrop_color" to "#F5A623", "top_inset" to 20, "corner_radius" to 16),
             ))),
         )
-        assertEquals("top|4|-/-|icon:\u22EF@18#ring=#111111>none|-|A plan@17/bold/c=#111111", NavChrome.resolve(flow.settings, flow.steps[0], 0, 2).summary)
+        assertEquals("top|4|-/-|icon:\u22EF@18#ring=#111111>none|-|A plan@17/bold/c=#111111|ink:-,-", NavChrome.resolve(flow.settings, flow.steps[0], 0, 2).summary)
         assertEquals("swipe:0|sheet:#F5A623@20/r16/peek:default|band:-", StepPresentation.resolve(flow.settings, flow.steps[1]).summary)
         host(flow)
         assertTrue(exists("A plan"))

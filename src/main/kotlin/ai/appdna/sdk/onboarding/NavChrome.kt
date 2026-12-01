@@ -42,6 +42,8 @@ internal data class NavChrome(
     val backLabel: String?,
     val backLabelColor: String?,
     val backLabelSize: Double,
+    /** The back glyph's authored colour (a step's own over the flow's); null = the host's ink for the step. */
+    val backIconColor: String? = null,
     val backDiscColor: String?,
     val backDiscSize: Double,
     val accessory: Accessory?,
@@ -77,7 +79,7 @@ internal data class NavChrome(
             } ?: "-"
             val logo = logoUrl?.let { "$it@${fmt(logoHeight)}" } ?: "-"
             val t = title?.let { "${it.text}@${fmt(it.fontSize)}/${it.fontWeight}${it.color?.let { c -> "/c=$c" } ?: ""}" } ?: "-"
-            return listOf(placement, fmt(progressHeight), back, acc, logo, t).joinToString("|")
+            return listOf(placement, fmt(progressHeight), back, acc, logo, t, "ink:${backIconColor ?: "-"},${backLabelColor ?: "-"}").joinToString("|")
         }
 
     companion object {
@@ -141,17 +143,28 @@ internal data class NavChrome(
 
         fun resolve(settings: OnboardingSettings, step: OnboardingStep?, stepIndex: Int, totalSteps: Int): NavChrome {
             val p = settings.progress_placement
-            val bbs = settings.back_button_style
+            // A step's own `back_button_style` overrides the flow's key by key.
+            val own = step?.back_button_style
+            val fb = settings.back_button_style
+            val bbs = BackButtonStyle(
+                icon_size = own?.icon_size ?: fb?.icon_size, icon_color = own?.icon_color ?: fb?.icon_color,
+                position = own?.position ?: fb?.position, icon = own?.icon ?: fb?.icon,
+                close_on_first = own?.close_on_first ?: fb?.close_on_first, label = own?.label ?: fb?.label,
+                label_color = own?.label_color ?: fb?.label_color, label_size = own?.label_size ?: fb?.label_size,
+                background_color = own?.background_color ?: fb?.background_color,
+                background_size = own?.background_size ?: fb?.background_size,
+            )
             return NavChrome(
                 placement = if (p == "nav_row" || p == "below_nav") p else "top",
                 progressHeight = positive(settings.progress_height, DEFAULT_PROGRESS_HEIGHT),
-                backLabel = nonBlank(bbs?.label)?.trim(),
-                backLabelColor = nonBlank(bbs?.label_color),
-                backLabelSize = positive(bbs?.label_size, DEFAULT_BACK_LABEL_SIZE),
-                backDiscColor = nonBlank(bbs?.background_color),
-                backDiscSize = positive(bbs?.background_size, DEFAULT_BACK_DISC_SIZE),
+                backLabel = nonBlank(bbs.label)?.trim(),
+                backLabelColor = nonBlank(bbs.label_color),
+                backLabelSize = positive(bbs.label_size, DEFAULT_BACK_LABEL_SIZE),
+                backIconColor = nonBlank(bbs.icon_color),
+                backDiscColor = nonBlank(bbs.background_color),
+                backDiscSize = positive(bbs.background_size, DEFAULT_BACK_DISC_SIZE),
                 accessory = resolveAccessory(step?.nav_accessory ?: settings.nav_accessory, stepIndex, totalSteps),
-                logoUrl = nonBlank(settings.nav_logo_url),
+                logoUrl = if (step?.hide_nav_logo == true) null else nonBlank(settings.nav_logo_url),
                 logoHeight = positive(settings.nav_logo_height, DEFAULT_LOGO_HEIGHT),
                 title = resolveTitle(step?.nav_title ?: settings.nav_title, stepIndex, totalSteps),
             )

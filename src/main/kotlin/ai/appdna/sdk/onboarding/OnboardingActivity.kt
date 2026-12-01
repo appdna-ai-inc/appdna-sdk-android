@@ -1925,7 +1925,8 @@ internal fun OnboardingFlowHost(
             val chromeOnDark = flow.steps.getOrNull(currentIndex)?.let { s ->
                 UnstyledInk.onDark(GoogleMapsAttribution.backdrop(ofStep = s.config, type = s.type))
             } ?: false
-            val backIconColor = flow.settings.back_button_style?.icon_color?.let { ai.appdna.sdk.core.StyleEngine.parseColor(it) }
+            // A step's own `back_button_style.icon_color` over the flow's (`NavChrome`).
+            val backIconColor = navChrome.backIconColor?.let { ai.appdna.sdk.core.StyleEngine.parseColor(it) }
                 ?: if (chromeOnDark) UnstyledInk.DARK_CHROME else ai.appdna.sdk.core.StyleEngine.parseColor("#6B7280")
             Row(
                 modifier = Modifier

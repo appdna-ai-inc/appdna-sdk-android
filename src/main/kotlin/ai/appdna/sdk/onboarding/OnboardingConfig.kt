@@ -346,6 +346,9 @@ data class OnboardingStep(
     val page_sheet: PageSheetStyle? = null,
     val header_band: HeaderBand? = null,
     val swipe_advances: Boolean? = null,
+    /** This step's own `back_button_style` (overrides the flow's key by key) and `hide_nav_logo`. Root → layout → config. */
+    val back_button_style: BackButtonStyle? = null,
+    val hide_nav_logo: Boolean? = null,
 ) {
     enum class StepType(val value: String) {
         WELCOME("welcome"),
@@ -1266,20 +1269,7 @@ internal object OnboardingConfigParser {
         }
         // Parse back_button_style + content_padding + block_spacing
         val backBtnMap = settingsMap.objMap(SURFACE, docPath, "back_button_style")
-        val backButtonStyle = backBtnMap?.let { b ->
-            BackButtonStyle(
-                icon_size = (b.num(SURFACE, "settings.back_button_style", "icon_size"))?.toDouble(),
-                icon_color = b.str(SURFACE, "settings.back_button_style", "icon_color"),
-                position = b.str(SURFACE, "settings.back_button_style", "position"),
-                icon = b.str(SURFACE, "settings.back_button_style", "icon"),
-                close_on_first = b.bool(SURFACE, "settings.back_button_style", "close_on_first"),
-                label = b.str(SURFACE, "settings.back_button_style", "label"),
-                label_color = b.str(SURFACE, "settings.back_button_style", "label_color"),
-                label_size = (b.num(SURFACE, "settings.back_button_style", "label_size"))?.toDouble(),
-                background_color = b.str(SURFACE, "settings.back_button_style", "background_color"),
-                background_size = (b.num(SURFACE, "settings.back_button_style", "background_size"))?.toDouble(),
-            )
-        }
+        val backButtonStyle = parseBackButtonStyle(backBtnMap)
 
         // The ✕'s own style, read the same way the back control's is.
         val dismissStyleMap = settingsMap.objMap(SURFACE, docPath, "dismiss_button_style")
@@ -1408,6 +1398,22 @@ internal object OnboardingConfigParser {
             border_color = a.str(SURFACE, path, "border_color"),
             action = a.str(SURFACE, path, "action"),
             action_value = a.str(SURFACE, path, "action_value"),
+        )
+    }
+
+    /** `back_button_style` (flow-wide, or a step's own override). Every field lenient. */
+    private fun parseBackButtonStyle(b: Map<String, Any>?, path: String = "settings.back_button_style"): BackButtonStyle? = b?.let {
+        BackButtonStyle(
+            icon_size = (b.num(SURFACE, path, "icon_size"))?.toDouble(),
+            icon_color = b.str(SURFACE, path, "icon_color"),
+            position = b.str(SURFACE, path, "position"),
+            icon = b.str(SURFACE, path, "icon"),
+            close_on_first = b.bool(SURFACE, path, "close_on_first"),
+            label = b.str(SURFACE, path, "label"),
+            label_color = b.str(SURFACE, path, "label_color"),
+            label_size = (b.num(SURFACE, path, "label_size"))?.toDouble(),
+            background_color = b.str(SURFACE, path, "background_color"),
+            background_size = (b.num(SURFACE, path, "background_size"))?.toDouble(),
         )
     }
 
@@ -1789,6 +1795,10 @@ internal object OnboardingConfigParser {
             nav_title = parseNavTitle(stepObj(map, path, "nav_title"), "$path.nav_title"),
             page_sheet = parsePageSheet(stepObj(map, path, "page_sheet"), "$path.page_sheet"),
             header_band = parseHeaderBand(stepObj(map, path, "header_band"), "$path.header_band"),
+            back_button_style = parseBackButtonStyle(stepObj(map, path, "back_button_style"), "$path.back_button_style"),
+            hide_nav_logo = map.bool(SURFACE, path, "hide_nav_logo")
+                ?: map.objMap(SURFACE, path, "layout")?.bool(SURFACE, "$path.layout", "hide_nav_logo")
+                ?: map.objMap(SURFACE, path, "config")?.bool(SURFACE, "$path.config", "hide_nav_logo"),
             swipe_advances = map.bool(SURFACE, path, "swipe_advances")
                 ?: map.objMap(SURFACE, path, "layout")?.bool(SURFACE, "$path.layout", "swipe_advances")
                 ?: map.objMap(SURFACE, path, "config")?.bool(SURFACE, "$path.config", "swipe_advances"),

@@ -120,7 +120,13 @@ class FlowsWalkRenderTest(private val key: String, private val step: Int) {
                     }
                     "onboarding" -> {
                         val flow = OnboardingConfigParser.parseFlowForTest(key, device)
-                        val vm = ai.appdna.sdk.onboarding.OnboardingViewModel().also { it.currentIndex.intValue = step }
+                        // Opened at step N as a user who walked there: the steps before it are the back history, so the back
+                        // control draws (iOS FlowsWalkTests seeds the same through `initialStepIndex`). Without it the
+                        // host correctly showed no back on any step after the first, because nothing was behind it.
+                        val vm = ai.appdna.sdk.onboarding.OnboardingViewModel().also { m ->
+                            m.currentIndex.intValue = step
+                            m.navigationHistory.addAll(flow.steps.take(step).map { it.id })
+                        }
                         OnboardingFlowHost(flow = flow, viewModel = vm, onStepViewed = { _, _ -> }, onStepCompleted = { _, _, _ -> },
                             onStepSkipped = { _, _ -> }, onFlowCompleted = {}, onFlowDismissed = { _, _ -> })
                     }
