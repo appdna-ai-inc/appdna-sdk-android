@@ -1170,6 +1170,8 @@ data class InputOption(
     val text_alignment: String? = null,
     /** Per-option badge straddling the row top border. */
     val badge: OptionBadge? = null,
+    /** An icon-library glyph for the option (`{ library, name, color? }`), drawn instead of the `icon` emoji. iOS parity. */
+    val icon_ref: ai.appdna.sdk.core.IconReference? = null,
     /**
      * The keys of this option whose drawn text took a Google location answer's content, each with that
      * text as the user typed it (every Google answer in it replaced by its `raw_query`), as the resolver
@@ -3380,8 +3382,16 @@ private fun ButtonBlock(
             else -> onAction(action)
         }
     }
+    // A Yes / No style button stores its answer first (`answer_field` + `answer_value`), so the advance it triggers
+    // carries it and next-step rules can route on it. iOS parity.
+    val buttonAnswer = ButtonAnswer.resolve(block.field_config)
     // Inactive until its dependencies hold: the tap is not an action.
-    val onClick: () -> Unit = { if (dependenciesMet) actOnClick() }
+    val onClick: () -> Unit = {
+        if (dependenciesMet) {
+            buttonAnswer?.let { (field, value) -> (inputValues as? MutableMap<String, Any>)?.put(field, value) }
+            actOnClick()
+        }
+    }
 
     // Pressed style — collect interaction source for scale/opacity
     val interactionSource = remember { MutableInteractionSource() }
@@ -3935,8 +3945,8 @@ private fun SpeechBubbleBlock(block: ContentBlock, loc: ((String, String) -> Str
         fontSize = look.fontSize.sp, fontWeight = FontWeight(look.fontWeight), color = textColor,
         fontFamily = bubbleFontFamily, lineHeight = (look.fontSize + 5).sp,
     )
-    // A `[word](color:HEX)` run colours that word, as in a heading; any other text draws exactly as before.
-    val annotated = if (ai.appdna.sdk.core.HeadingColorRuns.has(text)) parseMarkdownToAnnotatedString(text, style, textColor)
+    // A `[word](color:HEX)` run colours that word and a `**bold**` run bolds it (`BubbleRuns`); other text draws as before.
+    val annotated = if (BubbleRuns.has(text)) parseMarkdownToAnnotatedString(text, style, textColor)
         else androidx.compose.ui.text.AnnotatedString(text)
     val bubbleShape = RoundedCornerShape(16.dp)
     val bubble: @Composable (Modifier) -> Unit = { m ->
@@ -10499,10 +10509,12 @@ internal fun FormInputTextBlock(
         ) {
             androidx.compose.material3.OutlinedTextField(
                 value = text,
-                onValueChange = {
-                    text = it
-                    inputValues[fieldId] = it
-                    validationConfig?.let { c -> remoteValidation?.valueChanged(fieldId, it, c) }
+                onValueChange = { typed ->
+                    // `field_config.text_transform` (uppercase / lowercase) applies to what is shown and stored. iOS parity.
+                    val v = InputTextTransform.apply(typed, block.field_config?.get("text_transform"))
+                    text = v
+                    inputValues[fieldId] = v
+                    validationConfig?.let { c -> remoteValidation?.valueChanged(fieldId, v, c) }
                 },
                 trailingIcon = if (vstate != null) ({ RemoteValidationIndicator(vstate.phase, StyleEngine.parseColor(borderHex)) })
                     else if (trailingButton != null) ({
@@ -11337,6 +11349,57 @@ internal fun OptionMarkdownTitle(markdown: String, modifier: Modifier, style: Te
 //   "checkmark" → filled check-circle when selected, empty circle when not
 //   <emoji>     → the glyph when selected, "○" when not (SF Symbol names are
 //                 iOS-only and fall back to the default circle on Android)
+/** The stacked option's indicator: a checkbox box when `radio_shape` asks for one, else the radio as it was. iOS parity. */
+@Composable
+internal fun SelectOptionIndicator(
+    isSelected: Boolean,
+    isMulti: Boolean,
+    fillCol: Color,
+    radioFill: String,
+    look: OptionIndicatorLook.Resolved,
+) {
+    if (!look.box) {
+        SelectRadioIndicator(isSelected, isMulti, fillCol, radioFill)
+        return
+    }
+    val shape = RoundedCornerShape(look.boxRadius.dp)
+    Box(
+        modifier = Modifier
+            .size(22.dp)
+            .testTag(if (isSelected) "select_indicator_box_checked" else "select_indicator_box")
+            .background(if (isSelected) fillCol else Color.Transparent, shape)
+            .border(2.dp, if (isSelected) fillCol else StyleEngine.parseColor(look.boxBorder), shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (isSelected) {
+            Icon(imageVector = Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+/** An option's icon-library glyph (`OptionIconLook`), in its own colour or the title's, optionally in a tinted disc. */
+@Composable
+internal fun OptionLibraryIcon(look: OptionIconLook.Resolved, titleColor: Color, modifier: Modifier = Modifier) {
+    val ref = ai.appdna.sdk.core.IconReference(look.library, look.name, look.color ?: "#000000", look.size.toFloat())
+    val tint = look.color?.let { StyleEngine.parseColor(it) } ?: titleColor
+    val glyph: @Composable () -> Unit = {
+        val vector = ai.appdna.sdk.core.iconVector(ref)
+        if (vector != null) {
+            Icon(imageVector = vector, contentDescription = null, tint = tint, modifier = Modifier.size(look.size.dp))
+        } else {
+            ai.appdna.sdk.core.IconView(ref = ref, defaultSize = look.size.toFloat())
+        }
+    }
+    if (look.disc != null) {
+        Box(
+            modifier = modifier.size((look.size + 16).dp).background(StyleEngine.parseColor(look.disc), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { glyph() }
+    } else {
+        Box(modifier = modifier) { glyph() }
+    }
+}
+
 @Composable
 internal fun SelectRadioIndicator(
     isSelected: Boolean,
@@ -12163,6 +12226,8 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
     ) {
         // A trailing image flush with the card, and a trailing chevron (`OptionRowLook`). Absent: the row as it was.
         val rowLook = OptionRowLook.resolve(cfg)
+        // A checkbox box instead of a circle, and a trailing check on the selected row only (`OptionIndicatorLook`).
+        val indicatorLook = OptionIndicatorLook.resolve(cfg)
         val flushUrl = if (rowLook.trailingFlushImage) option.resolvedImageURL(isSelected)?.takeIf { it.isNotEmpty() } else null
         androidx.compose.foundation.layout.Box {
         Row(
@@ -12177,7 +12242,7 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showRadio && radioOnLeft) {
-                SelectRadioIndicator(isSelected = isSelected, isMulti = isMulti, fillCol = checkmarkCol, radioFill = radioFill)
+                SelectOptionIndicator(isSelected = isSelected, isMulti = isMulti, fillCol = checkmarkCol, radioFill = radioFill, look = indicatorLook)
                 Spacer(Modifier.width(8.dp))
             }
             // Per-option image (with optional selected/unselected variants).
@@ -12199,7 +12264,12 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
                 }
                 Spacer(Modifier.width(8.dp))
             }
-            option.icon?.takeIf { it.isNotEmpty() }?.let { icon ->
+            // An icon-library glyph (`icon_ref`, `OptionIconLook`) wins over the `icon` emoji. iOS parity.
+            val iconLook = OptionIconLook.resolve(option.icon_ref, cfg)
+            if (iconLook != null) {
+                OptionLibraryIcon(iconLook, optTitleColor, Modifier.testTag("option.$oi.icon"))
+                Spacer(Modifier.width(8.dp))
+            } else option.icon?.takeIf { it.isNotEmpty() }?.let { icon ->
                 Text(text = icon)
                 Spacer(Modifier.width(8.dp))
             }
@@ -12290,7 +12360,16 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
             }
             if (showRadio && !radioOnLeft) {
                 Spacer(Modifier.width(8.dp))
-                SelectRadioIndicator(isSelected = isSelected, isMulti = isMulti, fillCol = checkmarkCol, radioFill = radioFill)
+                SelectOptionIndicator(isSelected = isSelected, isMulti = isMulti, fillCol = checkmarkCol, radioFill = radioFill, look = indicatorLook)
+            }
+            if (indicatorLook.indicator == "check" && isSelected) {
+                Spacer(Modifier.width(8.dp))
+                androidx.compose.material3.Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = checkmarkCol,
+                    modifier = Modifier.size(22.dp).testTag("option.$oi.check"),
+                )
             }
             if (rowLook.chevron) {
                 Spacer(Modifier.width(8.dp))
@@ -12332,6 +12411,27 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
         val badgeOffsetX = when (badgePos) {
             "top_leading", "bottom_leading", "leading" -> 12.dp
             else -> (-12).dp
+        }
+        // A tab flush with the card's top-trailing corner (#2602): the card's radius on that corner. iOS parity.
+        if (option.badge?.position == "corner_tab") {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .testTag("option.$oi.badge")
+                    .background(
+                        option.badge?.bg_color?.let { StyleEngine.parseColor(it) } ?: Color(0xFF22C55E),
+                        RoundedCornerShape(topStart = 0.dp, topEnd = optionCornerR, bottomEnd = 0.dp, bottomStart = 8.dp),
+                    )
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = bt,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = option.badge?.text_color?.let { StyleEngine.parseColor(it) } ?: Color.White,
+                )
+            }
+            return@let
         }
         Box(
             modifier = Modifier

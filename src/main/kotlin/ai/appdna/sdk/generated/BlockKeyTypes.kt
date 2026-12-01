@@ -359,6 +359,7 @@ object BlockKeyTypes {
             "label_color" to "string",
             "label_font_family" to "string",
             "label_font_size" to "number",
+            "label_font_weight" to "string",
             "label_position" to "string",
             "option_corner_radius" to "number",
             "option_font_family" to "string",
@@ -386,6 +387,7 @@ object BlockKeyTypes {
             "category" to "string",
             "cell_alignment" to "string",
             "icon" to "string",
+            "icon_ref" to "object",
             "id" to "string",
             "image_overlay_color" to "string",
             "image_overlay_opacity" to "number",
@@ -514,6 +516,7 @@ object BlockKeyTypes {
         ),
         "InputOption" to mapOf(
             "badge" to "InputOption.OptionBadge",
+            "icon_ref" to "IconReference",
             "sheet_blocks" to "ContentBlock",
         ),
     )
@@ -522,6 +525,8 @@ object BlockKeyTypes {
     val fieldConfigKeyClasses: Map<String, Map<String, String>> = mapOf(
         "*" to mapOf(
             "agreement_text" to "string",
+            "answer_field" to "string",
+            "answer_value" to "string",
             "aspect_ratio" to "string",
             "audio_url" to "string",
             "background_extent" to "number",
@@ -638,6 +643,8 @@ object BlockKeyTypes {
             "min_value" to "number",
             "multi_select" to "bool",
             "option_accessory" to "string",
+            "option_icon_disc_color" to "string",
+            "option_icon_size" to "number",
             "option_image_position" to "string",
             "option_image_size" to "number",
             "option_set_version" to "number",
@@ -662,6 +669,8 @@ object BlockKeyTypes {
             "place_title" to "string",
             "preset_colors" to "any",
             "progress_label_color" to "string",
+            "radio_border_color" to "string",
+            "radio_shape" to "string",
             "route_casing_color" to "string",
             "route_color" to "string",
             "route_show" to "bool",
@@ -688,6 +697,7 @@ object BlockKeyTypes {
             "tail_width" to "number",
             "text_alignment" to "string",
             "text_color" to "string",
+            "text_transform" to "string",
             "time_format" to "string",
             "time_text_size" to "number",
             "timer_variant" to "string",

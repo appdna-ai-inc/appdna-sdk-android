@@ -193,3 +193,65 @@ internal object OptionRowLook {
         chevron = fc?.get("option_accessory") == "chevron",
     )
 }
+
+// ─── Round 2 (flows10) ─────────────────────────────────────────────────────
+
+/**
+ * How a stacked select option shows that it is selected (#2599, #2601): `selection_indicator` adds `check` (a trailing
+ * ✓ on the selected row only); `radio_shape` `square` / `rounded` draws a checkbox box (outlined in `radio_border_color`,
+ * default `#374151`; filled in the check-mark colour with a white ✓ when selected). Mirrors iOS `OptionIndicatorLook`.
+ */
+internal object OptionIndicatorLook {
+    data class Resolved(val indicator: String, val box: Boolean, val boxRadius: Double, val boxBorder: String)
+
+    fun resolve(fc: Map<String, Any?>?): Resolved {
+        val raw = fc?.get("selection_indicator") as? String ?: "radio"
+        val indicator = if (raw in setOf("radio", "border", "both", "none", "check")) raw else "radio"
+        val shape = fc?.get("radio_shape") as? String
+        return Resolved(
+            indicator = indicator,
+            box = shape == "square" || shape == "rounded",
+            boxRadius = if (shape == "rounded") 6.0 else 0.0,
+            boxBorder = BlockLooks.string(fc?.get("radio_border_color")) ?: "#374151",
+        )
+    }
+}
+
+/**
+ * An option's icon-library glyph (`option.icon_ref`), `option_icon_size` (default 20, 12–48), optionally in a tinted
+ * disc (`option_icon_disc_color`, diameter size + 16). Mirrors iOS `OptionIconLook`.
+ */
+internal object OptionIconLook {
+    data class Resolved(val library: String, val name: String, val color: String?, val size: Double, val disc: String?)
+
+    fun resolve(ref: ai.appdna.sdk.core.IconReference?, fc: Map<String, Any?>?): Resolved? {
+        ref ?: return null
+        if (ref.library !in ButtonIconLook.LIBRARIES || ref.name.isBlank()) return null
+        val size = BlockLooks.number(fc?.get("option_icon_size"))?.let { BlockLooks.clamp(it, 12.0, 48.0) } ?: 20.0
+        return Resolved(ref.library, ref.name, BlockLooks.string(ref.color), size, BlockLooks.string(fc?.get("option_icon_disc_color")))
+    }
+}
+
+/** A colour run or a `**bold**` run in a speech bubble's copy. Mirrors iOS `BubbleRuns`. */
+internal object BubbleRuns {
+    private val BOLD = Regex("""\*\*[^*\n]+\*\*""")
+    fun has(text: String): Boolean = ai.appdna.sdk.core.HeadingColorRuns.has(text) || BOLD.containsMatchIn(text)
+}
+
+/** A button that stores an answer (`answer_field` + `answer_value`) before its action. Mirrors iOS `ButtonAnswer`. */
+internal object ButtonAnswer {
+    fun resolve(fc: Map<String, Any?>?): Pair<String, String>? {
+        val field = BlockLooks.string(fc?.get("answer_field"))?.trim() ?: return null
+        val value = BlockLooks.string(fc?.get("answer_value")) ?: return null
+        return field to value
+    }
+}
+
+/** `field_config.text_transform` on a text input (`uppercase` / `lowercase`). Mirrors iOS `InputTextTransform`. */
+internal object InputTextTransform {
+    fun apply(text: String, mode: Any?): String = when (mode) {
+        "uppercase" -> text.uppercase()
+        "lowercase" -> text.lowercase()
+        else -> text
+    }
+}
