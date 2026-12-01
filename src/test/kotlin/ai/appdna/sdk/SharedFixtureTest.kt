@@ -466,6 +466,7 @@ class SharedFixtureTest(
             "resolve_nav_chrome" -> runNavChrome(action, spy)
             "resolve_calendar_month" -> runCalendarMonth(action, spy)
             "resolve_toggle_label_style" -> runToggleLabelStyle(action, spy)
+            "resolve_step_presentation" -> runStepPresentation(action, spy)
             "resolve_guarantee_icon" -> runGuaranteeIcon(action, spy)
             "resolve_icon_name" -> runIconName(action, spy)
             "resolve_warning_banner_chrome" -> runWarningBannerChrome(action, spy)
@@ -5608,6 +5609,26 @@ class SharedFixtureTest(
                     "${bg.type ?: "?"}:${colour ?: "?"}"
                 }
             }
+        }
+    }
+
+    /** flows10 round 2 — every step through the REAL flow parser and the REAL StepPresentation, plus its swipe decision. */
+    private fun runStepPresentation(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_step_presentation without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val flowJson = cases.getJSONObject(i).optJSONObject("flow") ?: unsupported("case without flow")
+            @Suppress("UNCHECKED_CAST")
+            val flow = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseFlowForTest(
+                flowJson.optString("id", "f"), flowJson.asMap().filterValues { it != null } as Map<String, Any>,
+            )
+            flow.steps.map { ai.appdna.sdk.onboarding.StepPresentation.resolve(flow.settings, it).summary }
+        }
+        val swipes = action.optJSONArray("swipe_cases") ?: unsupported("resolve_step_presentation without swipe_cases")
+        spy.state["swipe_results"] = (0 until swipes.length()).map { i ->
+            val c = swipes.getJSONObject(i)
+            ai.appdna.sdk.onboarding.StepPresentation.swipeDecision(
+                c.getDouble("dx"), c.getDouble("dy"), c.getBoolean("swipe"), c.getBoolean("can_go_back"),
+            ) ?: "none"
         }
     }
 

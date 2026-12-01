@@ -1,6 +1,7 @@
 package ai.appdna.sdk.onboarding
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -41,12 +42,18 @@ internal data class NavChrome(
     val backLabel: String?,
     val backLabelColor: String?,
     val backLabelSize: Double,
+    /** The back glyph's authored colour (a step's own over the flow's); null = the host's ink for the step. */
+    val backIconColor: String? = null,
     val backDiscColor: String?,
     val backDiscSize: Double,
     val accessory: Accessory?,
     val logoUrl: String?,
     val logoHeight: Double,
+    /** #2586 — a title centred in the nav row (it takes the logo's place when both are set). */
+    val title: Title? = null,
 ) {
+    data class Title(val text: String, val color: String?, val fontSize: Double, val fontWeight: String)
+
     data class Accessory(
         val type: String,               // step_counter | link | pill | skip
         val text: String,               // {current} / {total} substituted
@@ -54,7 +61,8 @@ internal data class NavChrome(
         val textColor: String?,
         val emphasisColor: String?,
         val fontSize: Double,
-        val backgroundColor: String?,   // a pill's fill
+        val backgroundColor: String?,   // a pill's fill, or an icon button's disc
+        val borderColor: String? = null, // #2586 — an icon button's ring
         val action: String,             // next | skip | link | go_to_step | dismiss | none
         val actionValue: String?,
     )
@@ -67,10 +75,11 @@ internal data class NavChrome(
             val back = "${backLabel?.let { "$it@${fmt(backLabelSize)}" } ?: "-"}/${backDiscColor?.let { "$it@${fmt(backDiscSize)}" } ?: "-"}"
             val acc = accessory?.let { a ->
                 "${a.type}:${a.text}${a.emphasis?.let { "+$it" } ?: ""}@${fmt(a.fontSize)}" +
-                    "${a.backgroundColor?.let { "#bg=$it" } ?: ""}>${a.action}${a.actionValue?.let { "=$it" } ?: ""}"
+                    "${a.backgroundColor?.let { "#bg=$it" } ?: ""}${a.borderColor?.let { "#ring=$it" } ?: ""}>${a.action}${a.actionValue?.let { "=$it" } ?: ""}"
             } ?: "-"
             val logo = logoUrl?.let { "$it@${fmt(logoHeight)}" } ?: "-"
-            return listOf(placement, fmt(progressHeight), back, acc, logo).joinToString("|")
+            val t = title?.let { "${it.text}@${fmt(it.fontSize)}/${it.fontWeight}${it.color?.let { c -> "/c=$c" } ?: ""}" } ?: "-"
+            return listOf(placement, fmt(progressHeight), back, acc, logo, t, "ink:${backIconColor ?: "-"},${backLabelColor ?: "-"}").joinToString("|")
         }
 
     companion object {
@@ -81,6 +90,10 @@ internal data class NavChrome(
         const val DEFAULT_LOGO_HEIGHT = 24.0
         const val DEFAULT_STEP_COUNTER_TEXT = "Step {current} of {total}"
         const val DEFAULT_PILL_BACKGROUND = "#F2F2F7"
+        const val DEFAULT_ICON_GLYPH = "\u22EF"
+        const val DEFAULT_ICON_SIZE = 18.0
+        const val DEFAULT_TITLE_SIZE = 17.0
+        const val DEFAULT_TITLE_WEIGHT = "semibold"
 
         private fun nonBlank(s: String?): String? = s?.takeIf { it.isNotBlank() }
         private fun positive(v: Double?, fallback: Double): Double = if (v != null && v.isFinite() && v > 0) v else fallback
@@ -88,10 +101,11 @@ internal data class NavChrome(
         fun resolveAccessory(raw: NavAccessory?, stepIndex: Int, totalSteps: Int): Accessory? {
             if (raw == null) return null
             val type = nonBlank(raw.type) ?: return null
-            if (type !in listOf("step_counter", "link", "pill", "skip")) return null
+            if (type !in listOf("step_counter", "link", "pill", "skip", "icon")) return null
             var text = when (type) {
                 "step_counter" -> nonBlank(raw.text) ?: DEFAULT_STEP_COUNTER_TEXT
                 "skip" -> nonBlank(raw.text) ?: "Skip"
+                "icon" -> nonBlank(raw.text) ?: DEFAULT_ICON_GLYPH
                 else -> raw.text ?: ""
             }
             text = text.replace("{current}", (stepIndex + 1).toString())
@@ -115,8 +129,13 @@ internal data class NavChrome(
                 emphasis = emphasis,
                 textColor = nonBlank(raw.text_color),
                 emphasisColor = nonBlank(raw.emphasis_color),
-                fontSize = positive(raw.font_size, DEFAULT_ACCESSORY_FONT_SIZE),
-                backgroundColor = if (type == "pill") nonBlank(raw.background_color) ?: DEFAULT_PILL_BACKGROUND else null,
+                fontSize = positive(raw.font_size, if (type == "icon") DEFAULT_ICON_SIZE else DEFAULT_ACCESSORY_FONT_SIZE),
+                backgroundColor = when (type) {
+                    "pill" -> nonBlank(raw.background_color) ?: DEFAULT_PILL_BACKGROUND
+                    "icon" -> nonBlank(raw.background_color)
+                    else -> null
+                },
+                borderColor = if (type == "icon") nonBlank(raw.border_color) else null,
                 action = action,
                 actionValue = if (action == "none") null else value,
             )
@@ -124,18 +143,42 @@ internal data class NavChrome(
 
         fun resolve(settings: OnboardingSettings, step: OnboardingStep?, stepIndex: Int, totalSteps: Int): NavChrome {
             val p = settings.progress_placement
-            val bbs = settings.back_button_style
+            // A step's own `back_button_style` overrides the flow's key by key.
+            val own = step?.back_button_style
+            val fb = settings.back_button_style
+            val bbs = BackButtonStyle(
+                icon_size = own?.icon_size ?: fb?.icon_size, icon_color = own?.icon_color ?: fb?.icon_color,
+                position = own?.position ?: fb?.position, icon = own?.icon ?: fb?.icon,
+                close_on_first = own?.close_on_first ?: fb?.close_on_first, label = own?.label ?: fb?.label,
+                label_color = own?.label_color ?: fb?.label_color, label_size = own?.label_size ?: fb?.label_size,
+                background_color = own?.background_color ?: fb?.background_color,
+                background_size = own?.background_size ?: fb?.background_size,
+            )
             return NavChrome(
                 placement = if (p == "nav_row" || p == "below_nav") p else "top",
                 progressHeight = positive(settings.progress_height, DEFAULT_PROGRESS_HEIGHT),
-                backLabel = nonBlank(bbs?.label)?.trim(),
-                backLabelColor = nonBlank(bbs?.label_color),
-                backLabelSize = positive(bbs?.label_size, DEFAULT_BACK_LABEL_SIZE),
-                backDiscColor = nonBlank(bbs?.background_color),
-                backDiscSize = positive(bbs?.background_size, DEFAULT_BACK_DISC_SIZE),
+                backLabel = nonBlank(bbs.label)?.trim(),
+                backLabelColor = nonBlank(bbs.label_color),
+                backLabelSize = positive(bbs.label_size, DEFAULT_BACK_LABEL_SIZE),
+                backIconColor = nonBlank(bbs.icon_color),
+                backDiscColor = nonBlank(bbs.background_color),
+                backDiscSize = positive(bbs.background_size, DEFAULT_BACK_DISC_SIZE),
                 accessory = resolveAccessory(step?.nav_accessory ?: settings.nav_accessory, stepIndex, totalSteps),
-                logoUrl = nonBlank(settings.nav_logo_url),
+                logoUrl = if (step?.hide_nav_logo == true) null else nonBlank(settings.nav_logo_url),
                 logoHeight = positive(settings.nav_logo_height, DEFAULT_LOGO_HEIGHT),
+                title = resolveTitle(step?.nav_title ?: settings.nav_title, stepIndex, totalSteps),
+            )
+        }
+
+        /** #2586 — a blank text draws no title, so a step can hide the flow's with `{ "text": "" }`. */
+        fun resolveTitle(raw: NavTitle?, stepIndex: Int, totalSteps: Int): Title? {
+            val text = nonBlank(raw?.text) ?: return null
+            val w = nonBlank(raw?.font_weight)?.takeIf { it in listOf("regular", "medium", "semibold", "bold") }
+            return Title(
+                text = text.replace("{current}", (stepIndex + 1).toString()).replace("{total}", maxOf(totalSteps, 1).toString()),
+                color = nonBlank(raw?.color),
+                fontSize = positive(raw?.font_size, DEFAULT_TITLE_SIZE),
+                fontWeight = w ?: DEFAULT_TITLE_WEIGHT,
             )
         }
     }
@@ -194,6 +237,17 @@ internal fun NavAccessoryFace(accessory: NavChrome.Accessory, plainInk: Color, a
                 .background(StyleEngine.parseColor(accessory.backgroundColor ?: NavChrome.DEFAULT_PILL_BACKGROUND))
                 .padding(horizontal = 12.dp, vertical = 6.dp),
         )
+        "icon" -> Box(
+            modifier = modifier
+                .padding(end = 8.dp)
+                .size(32.dp)
+                .clip(CircleShape)
+                .background(accessory.backgroundColor?.let { StyleEngine.parseColor(it) } ?: Color.Transparent)
+                .then(accessory.borderColor?.let { Modifier.border(1.5.dp, StyleEngine.parseColor(it), CircleShape) } ?: Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(accessory.text, fontSize = size, fontWeight = FontWeight.SemiBold, color = textColor ?: plainInk, maxLines = 1, softWrap = false)
+        }
         "skip" -> Text(
             text = accessory.text,
             fontSize = size,
@@ -228,4 +282,89 @@ internal fun NavLogo(url: String, height: Double, modifier: Modifier = Modifier)
         placeholderColor = Color.Transparent,
         contentDescription = null,
     )
+}
+
+/** #2586 — the title centred in the nav row. */
+@Composable
+internal fun NavTitleText(title: NavChrome.Title, fallbackColor: Color, modifier: Modifier = Modifier) {
+    Text(
+        text = title.text,
+        fontSize = title.fontSize.sp,
+        fontWeight = when (title.fontWeight) {
+            "regular" -> FontWeight.Normal
+            "medium" -> FontWeight.Medium
+            "bold" -> FontWeight.Bold
+            else -> FontWeight.SemiBold
+        },
+        color = title.color?.let { StyleEngine.parseColor(it) } ?: fallbackColor,
+        maxLines = 1,
+        softWrap = false,
+        modifier = modifier.widthIn(max = 240.dp),
+    )
+}
+
+/**
+ * flows10 round 2 — HOW THE HOST PRESENTS A STEP beyond its content: a horizontal-swipe pager (#2604), a page sheet
+ * (#2585) and a header band (#2584). Twin of iOS `StepPresentation` and the console's `resolveStepPresentation`
+ * (src/lib/onboarding/step-presentation.ts); shared fixture `dto_parsing/onboarding_step_presentation`. Every key
+ * unset presents the step as it shipped.
+ */
+internal data class StepPresentation(
+    val swipeAdvances: Boolean,
+    val pageSheet: Sheet?,
+    val headerBand: Band?,
+) {
+    data class Sheet(val backdropColor: String, val topInset: Double, val cornerRadius: Double, val peek: Boolean, val peekColor: String?)
+    data class Band(val color: String, val bottomPadding: Double)
+
+    val summary: String
+        get() {
+            fun fmt(n: Double): String = if (n == kotlin.math.floor(n)) n.toLong().toString() else n.toString()
+            val s = pageSheet?.let { "${it.backdropColor}@${fmt(it.topInset)}/r${fmt(it.cornerRadius)}/peek:${if (it.peek) it.peekColor ?: "default" else "off"}" } ?: "-"
+            val b = headerBand?.let { "${it.color}@${fmt(it.bottomPadding)}" } ?: "-"
+            return "swipe:${if (swipeAdvances) 1 else 0}|sheet:$s|band:$b"
+        }
+
+    companion object {
+        const val DEFAULT_BACKDROP = "#F2F2F7"
+        const val DEFAULT_TOP_INSET = 12.0
+        const val DEFAULT_CORNER_RADIUS = 12.0
+        const val DEFAULT_BAND_PADDING = 12.0
+        /** A swipe must travel this far (dp), mostly sideways, to count. */
+        const val SWIPE_MIN_DISTANCE = 60.0
+        const val SWIPE_DOMINANCE = 1.5
+
+        private fun nonBlank(s: String?): String? = s?.takeIf { it.isNotBlank() }
+        private fun nonNegative(v: Double?, fallback: Double): Double = if (v != null && v.isFinite() && v >= 0) v else fallback
+
+        fun resolve(settings: OnboardingSettings, step: OnboardingStep?): StepPresentation {
+            val sheet = step?.page_sheet
+            val band = step?.header_band ?: settings.header_band
+            val bandColor = if (band?.hidden == true) null else nonBlank(band?.color)
+            return StepPresentation(
+                swipeAdvances = step?.swipe_advances == true,
+                pageSheet = sheet?.let {
+                    Sheet(
+                        backdropColor = nonBlank(it.backdrop_color) ?: DEFAULT_BACKDROP,
+                        topInset = nonNegative(it.top_inset, DEFAULT_TOP_INSET),
+                        cornerRadius = nonNegative(it.corner_radius, DEFAULT_CORNER_RADIUS),
+                        peek = it.peek != false,
+                        peekColor = nonBlank(it.peek_color),
+                    )
+                },
+                headerBand = bandColor?.let { Band(it, nonNegative(band?.bottom_padding, DEFAULT_BAND_PADDING)) },
+            )
+        }
+
+        /**
+         * What a finished drag does on a swipe step: "next" (leading edge), "back" (trailing edge, when there is a
+         * step to go back to), else null. Mostly-vertical and short drags never count. dx/dy in dp.
+         */
+        fun swipeDecision(dx: Double, dy: Double, swipeAdvances: Boolean, canGoBack: Boolean): String? {
+            if (!swipeAdvances) return null
+            if (kotlin.math.abs(dx) < SWIPE_MIN_DISTANCE || kotlin.math.abs(dx) < SWIPE_DOMINANCE * kotlin.math.abs(dy)) return null
+            if (dx < 0) return "next"
+            return if (canGoBack) "back" else null
+        }
+    }
 }

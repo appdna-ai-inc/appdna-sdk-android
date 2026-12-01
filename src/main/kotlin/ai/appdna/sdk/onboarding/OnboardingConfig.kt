@@ -153,8 +153,40 @@ data class NavAccessory(
     val emphasis_color: String? = null,
     val font_size: Double? = null,
     val background_color: String? = null,
+    /** #2586 — an `icon` button's ring. */
+    val border_color: String? = null,
     val action: String? = null,
     val action_value: String? = null,
+)
+
+/** #2586 — a title centred in the nav row (flow-wide `settings.nav_title`, or a step's own; a blank text hides it). */
+@Immutable
+@androidx.annotation.Keep
+data class NavTitle(
+    val text: String? = null,
+    val color: String? = null,
+    val font_size: Double? = null,
+    val font_weight: String? = null,
+)
+
+/** #2585 — the step drawn on a rounded sheet over a backdrop ([StepPresentation]). */
+@Immutable
+@androidx.annotation.Keep
+data class PageSheetStyle(
+    val backdrop_color: String? = null,
+    val top_inset: Double? = null,
+    val corner_radius: Double? = null,
+    val peek: Boolean? = null,
+    val peek_color: String? = null,
+)
+
+/** #2584 — a colour band behind the status bar and the chrome rows ([StepPresentation]). */
+@Immutable
+@androidx.annotation.Keep
+data class HeaderBand(
+    val color: String? = null,
+    val bottom_padding: Double? = null,
+    val hidden: Boolean? = null,
 )
 
 @Immutable
@@ -206,6 +238,9 @@ data class OnboardingSettings(
     /** flows10 — a logo centred in the nav row on every step, and its height (24). */
     val nav_logo_url: String? = null,
     val nav_logo_height: Double? = null,
+    /** #2586 / #2584 — a centred nav-row title and a header band, for every step that does not author its own. */
+    val nav_title: NavTitle? = null,
+    val header_band: HeaderBand? = null,
 )
 
 /**
@@ -306,6 +341,14 @@ data class OnboardingStep(
     val rawContentBlocks: RawContentBlocks? = null,
     /** flows10 — this step's own nav-row accessory (root → layout → config); `type: "none"` hides the flow's here. */
     val nav_accessory: NavAccessory? = null,
+    /** flows10 round 2 — this step's own title (#2586), page sheet (#2585), header band (#2584) and swipe paging (#2604). */
+    val nav_title: NavTitle? = null,
+    val page_sheet: PageSheetStyle? = null,
+    val header_band: HeaderBand? = null,
+    val swipe_advances: Boolean? = null,
+    /** This step's own `back_button_style` (overrides the flow's key by key) and `hide_nav_logo`. Root → layout → config. */
+    val back_button_style: BackButtonStyle? = null,
+    val hide_nav_logo: Boolean? = null,
 ) {
     enum class StepType(val value: String) {
         WELCOME("welcome"),
@@ -1226,20 +1269,7 @@ internal object OnboardingConfigParser {
         }
         // Parse back_button_style + content_padding + block_spacing
         val backBtnMap = settingsMap.objMap(SURFACE, docPath, "back_button_style")
-        val backButtonStyle = backBtnMap?.let { b ->
-            BackButtonStyle(
-                icon_size = (b.num(SURFACE, "settings.back_button_style", "icon_size"))?.toDouble(),
-                icon_color = b.str(SURFACE, "settings.back_button_style", "icon_color"),
-                position = b.str(SURFACE, "settings.back_button_style", "position"),
-                icon = b.str(SURFACE, "settings.back_button_style", "icon"),
-                close_on_first = b.bool(SURFACE, "settings.back_button_style", "close_on_first"),
-                label = b.str(SURFACE, "settings.back_button_style", "label"),
-                label_color = b.str(SURFACE, "settings.back_button_style", "label_color"),
-                label_size = (b.num(SURFACE, "settings.back_button_style", "label_size"))?.toDouble(),
-                background_color = b.str(SURFACE, "settings.back_button_style", "background_color"),
-                background_size = (b.num(SURFACE, "settings.back_button_style", "background_size"))?.toDouble(),
-            )
-        }
+        val backButtonStyle = parseBackButtonStyle(backBtnMap)
 
         // The ✕'s own style, read the same way the back control's is.
         val dismissStyleMap = settingsMap.objMap(SURFACE, docPath, "dismiss_button_style")
@@ -1278,6 +1308,8 @@ internal object OnboardingConfigParser {
             nav_accessory = parseNavAccessory(settingsMap.objMap(SURFACE, docPath, "nav_accessory"), "settings.nav_accessory"),
             nav_logo_url = settingsMap.str(SURFACE, "settings", "nav_logo_url"),
             nav_logo_height = (settingsMap.num(SURFACE, "settings", "nav_logo_height"))?.toDouble(),
+            nav_title = parseNavTitle(settingsMap.objMap(SURFACE, docPath, "nav_title"), "settings.nav_title"),
+            header_band = parseHeaderBand(settingsMap.objMap(SURFACE, docPath, "header_band"), "settings.header_band"),
         )
 
         // Every step that authors no background draws the flow's. Shared fixture:
@@ -1364,8 +1396,58 @@ internal object OnboardingConfigParser {
             emphasis_color = a.str(SURFACE, path, "emphasis_color"),
             font_size = (a.num(SURFACE, path, "font_size"))?.toDouble(),
             background_color = a.str(SURFACE, path, "background_color"),
+            border_color = a.str(SURFACE, path, "border_color"),
             action = a.str(SURFACE, path, "action"),
             action_value = a.str(SURFACE, path, "action_value"),
+        )
+    }
+
+    /** `back_button_style` (flow-wide, or a step's own override). Every field lenient. */
+    private fun parseBackButtonStyle(b: Map<String, Any>?, path: String = "settings.back_button_style"): BackButtonStyle? = b?.let {
+        BackButtonStyle(
+            icon_size = (b.num(SURFACE, path, "icon_size"))?.toDouble(),
+            icon_color = b.str(SURFACE, path, "icon_color"),
+            position = b.str(SURFACE, path, "position"),
+            icon = b.str(SURFACE, path, "icon"),
+            close_on_first = b.bool(SURFACE, path, "close_on_first"),
+            label = b.str(SURFACE, path, "label"),
+            label_color = b.str(SURFACE, path, "label_color"),
+            label_size = (b.num(SURFACE, path, "label_size"))?.toDouble(),
+            background_color = b.str(SURFACE, path, "background_color"),
+            background_size = (b.num(SURFACE, path, "background_size"))?.toDouble(),
+        )
+    }
+
+    /** A step object key read root → layout → config. */
+    private fun stepObj(map: Map<String, Any>, path: String, key: String): Map<String, Any>? =
+        map.objMap(SURFACE, path, key)
+            ?: map.objMap(SURFACE, path, "layout")?.objMap(SURFACE, "$path.layout", key)
+            ?: map.objMap(SURFACE, path, "config")?.objMap(SURFACE, "$path.config", key)
+
+    private fun parseNavTitle(m: Map<String, Any>?, path: String): NavTitle? = m?.let { t ->
+        NavTitle(
+            text = t.str(SURFACE, path, "text"),
+            color = t.str(SURFACE, path, "color"),
+            font_size = (t.num(SURFACE, path, "font_size"))?.toDouble(),
+            font_weight = t.str(SURFACE, path, "font_weight"),
+        )
+    }
+
+    private fun parsePageSheet(m: Map<String, Any>?, path: String): PageSheetStyle? = m?.let { p ->
+        PageSheetStyle(
+            backdrop_color = p.str(SURFACE, path, "backdrop_color"),
+            top_inset = (p.num(SURFACE, path, "top_inset"))?.toDouble(),
+            corner_radius = (p.num(SURFACE, path, "corner_radius"))?.toDouble(),
+            peek = p.bool(SURFACE, path, "peek"),
+            peek_color = p.str(SURFACE, path, "peek_color"),
+        )
+    }
+
+    private fun parseHeaderBand(m: Map<String, Any>?, path: String): HeaderBand? = m?.let { b ->
+        HeaderBand(
+            color = b.str(SURFACE, path, "color"),
+            bottom_padding = (b.num(SURFACE, path, "bottom_padding"))?.toDouble(),
+            hidden = b.bool(SURFACE, path, "hidden"),
         )
     }
 
@@ -1710,6 +1792,17 @@ internal object OnboardingConfigParser {
                     ?: map.objMap(SURFACE, path, "config")?.objMap(SURFACE, "$path.config", "nav_accessory"),
                 "$path.nav_accessory",
             ),
+            // flows10 round 2 — the same root → layout → config ladder.
+            nav_title = parseNavTitle(stepObj(map, path, "nav_title"), "$path.nav_title"),
+            page_sheet = parsePageSheet(stepObj(map, path, "page_sheet"), "$path.page_sheet"),
+            header_band = parseHeaderBand(stepObj(map, path, "header_band"), "$path.header_band"),
+            back_button_style = parseBackButtonStyle(stepObj(map, path, "back_button_style"), "$path.back_button_style"),
+            hide_nav_logo = map.bool(SURFACE, path, "hide_nav_logo")
+                ?: map.objMap(SURFACE, path, "layout")?.bool(SURFACE, "$path.layout", "hide_nav_logo")
+                ?: map.objMap(SURFACE, path, "config")?.bool(SURFACE, "$path.config", "hide_nav_logo"),
+            swipe_advances = map.bool(SURFACE, path, "swipe_advances")
+                ?: map.objMap(SURFACE, path, "layout")?.bool(SURFACE, "$path.layout", "swipe_advances")
+                ?: map.objMap(SURFACE, path, "config")?.bool(SURFACE, "$path.config", "swipe_advances"),
             // Same root-then-layout ladder as the two flags above.
             request_store_review = map.bool(SURFACE, path, "request_store_review")
                 ?: configMap.bool(SURFACE, path, "request_store_review"),
