@@ -192,7 +192,7 @@ data class PaywallSection(
      */
     val zone: String? = null,
     /**
-     * #2429 — a `chart` section's config, kept raw (only for a chart section): its points and settings are read by [ai.appdna.sdk.core.ChartModel]
+     * a `chart` section's config, kept raw (only for a chart section): its points and settings are read by [ai.appdna.sdk.core.ChartModel]
      * (the same keys as the chart content block's `field_config`), not by [PaywallSectionData].
      */
     val config: Map<String, Any?>? = null,
@@ -249,7 +249,7 @@ data class PaywallSectionData(
     val testimonial: String? = null,
     val sub_type: String? = null,       // "app_rating", "countdown", "trial_badge"
     val countdown_seconds: Int? = null,
-    /** #2430 — award / stats / logos items, raw; [ai.appdna.sdk.core.SocialProofVariants.resolve] keeps what it can draw. */
+    /** award / stats / logos items, raw; [ai.appdna.sdk.core.SocialProofVariants.resolve] keeps what it can draw. */
     val proof_items: List<Any?>? = null,
     val text: String? = null,
 
@@ -386,7 +386,7 @@ data class PaywallSectionData(
     // Comparison table section
     val table_columns: List<PaywallTableColumn>? = null,
     val rows: List<PaywallTableRow>? = null,
-    // #2433 — FAQ / accordion section: question rows that expand to their answer.
+    // FAQ / accordion section: question rows that expand to their answer.
     val faq_items: List<PaywallFaqItem>? = null,
     val expand_first: Boolean? = null,
     val question_color: String? = null,
@@ -577,7 +577,7 @@ data class PaywallTableColumn(
     val color: String? = null,
 )
 
-/** #2433 — one FAQ row: a question that expands to its answer. */
+/** one FAQ row: a question that expands to its answer. */
 data class PaywallFaqItem(val question: String, val answer: String)
 
 data class PaywallTableRow(
@@ -717,7 +717,7 @@ data class PaywallPlan(
     val display_mode: String? = null,
     val text_only_font_size: Float? = null,
     val text_only_color: String? = null,
-    /** #2431 — a PACK (consumable / add-on): the count, drawn large, with [unit_label] under it ([PlanPack]). */
+    /** a PACK (consumable / add-on): the count, drawn large, with [unit_label] under it ([PlanPack]). */
     val quantity: Double? = null,
     val unit_label: String? = null,
     /** The authored per-unit figure, used only when the drawn price is authored too ([PlanPack.perUnitPrice]). */
@@ -1010,7 +1010,7 @@ data class PostPurchaseFailureConfig(
                 if (errorType == "userCancelled" || errorType == "pending" || errorType == "providerNotAvailable") return null
                 PostPurchaseFailureConfig(action = "show_error")
             }
-            // #2177 — the store has no such product: nothing was charged and a retry can never work, so the paywall says
+            // the store has no such product: nothing was charged and a retry can never work, so the paywall says
             // the plan is unavailable, with no retry button, whatever the authored message says. A "dismiss" stays.
             if (errorType == "productNotFound" && (base.action == "show_error" || base.action == "retry")) {
                 return PostPurchaseFailureConfig(action = "show_error", message = UNAVAILABLE_MESSAGE, allow_dismiss = base.allow_dismiss)
@@ -1018,7 +1018,7 @@ data class PostPurchaseFailureConfig(
             return base
         }
 
-        /** #2177 — what a paywall says when the plan's product is not in the store. Mirrors iOS. */
+        /** what a paywall says when the plan's product is not in the store. Mirrors iOS. */
         const val UNAVAILABLE_MESSAGE = "This plan isn't available right now."
     }
 }
@@ -1457,7 +1457,7 @@ internal object PaywallConfigParser {
     }
 
     @Suppress("UNCHECKED_CAST")
-    /** #2433 — a `comparison_table` content block's `field_config`, read as the paywall section's data (same keys). */
+    /** a `comparison_table` content block's `field_config`, read as the paywall section's data (same keys). */
     internal fun comparisonTableFromBlock(fieldConfig: Map<String, Any>?): PaywallSection =
         parseSectionFromMap(mapOf("id" to "block", "type" to "comparison_table", "config" to (fieldConfig ?: emptyMap<String, Any>())))
 
@@ -1713,7 +1713,7 @@ internal object PaywallConfigParser {
                         )
                     }
                 },
-                // #2433 — a malformed item costs that item; an item with no question is dropped.
+                // a malformed item costs that item; an item with no question is dropped.
                 faq_items = (d.list(SURFACE, path, "faq_items"))?.mapNotNull { item ->
                     (item as? Map<String, Any>)?.let { im ->
                         val q = (im["question"] as? String)?.trim().orEmpty()
@@ -2073,7 +2073,7 @@ internal object PaywallConfigParser {
             display_mode = map.str(SURFACE, path, "display_mode"),
             text_only_font_size = looseFloat(map["text_only_font_size"]),
             text_only_color = map.str(SURFACE, path, "text_only_color"),
-            // #2431 — loose, as every scalar here: a malformed pack field costs the pack look, never the paywall.
+            // loose, as every scalar here: a malformed pack field costs the pack look, never the paywall.
             quantity = looseFloat(map["quantity"])?.toDouble(),
             unit_label = map.str(SURFACE, path, "unit_label"),
             per_unit_price_display = map.looseStr(SURFACE, path, "per_unit_price_display"),

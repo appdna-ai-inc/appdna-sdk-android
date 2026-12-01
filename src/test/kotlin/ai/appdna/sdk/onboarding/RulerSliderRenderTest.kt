@@ -31,7 +31,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2433 — RENDERED through the real `ContentBlockRendererView`: an `input_slider` with `slider_style: "ruler"` draws a
+ * RENDERED through the real `ContentBlockRendererView`: an `input_slider` with `slider_style: "ruler"` draws a
  * large value over a tick ruler, and DRAGGING the ruler changes the value and the stored answer (left = more, as the
  * ruler slides under the marker). Control: the same block without the style draws the ordinary track, no ruler.
  * Frames under build/tmp/ruler-slider/.

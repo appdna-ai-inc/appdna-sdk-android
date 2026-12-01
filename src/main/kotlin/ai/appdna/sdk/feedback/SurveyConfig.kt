@@ -115,7 +115,7 @@ data class SurveyQuestion(
     val imageUrl: String? = null,
     /** Optional helper line drawn under the question ("Select all that apply"). Mirrors iOS `subtitle`. */
     val subtitle: String? = null,
-    /** #2434 — `choice_config.display_style` as authored (rows / chips / grid). Read it through [choiceDisplayStyle]. */
+    /** `choice_config.display_style` as authored (rows / chips / grid). Read it through [choiceDisplayStyle]. */
     val displayStyle: String? = null,
     /**
      * Several questions on one screen: consecutive visible questions with the same page share a screen, one
@@ -123,17 +123,17 @@ data class SurveyQuestion(
      * anything else is ignored, as iOS ignores it.
      */
     val page: Int? = null,
-    /** #2557 — multi_choice: at most this many picks ([SurveySelectionLimit]); null = no limit. */
+    /** multi_choice: at most this many picks ([SurveySelectionLimit]); null = no limit. */
     val maxSelections: Int? = null,
-    /** #2557 — a caption drawn before the "n/max" counter ("Choose up to 3"). */
+    /** a caption drawn before the "n/max" counter ("Choose up to 3"). */
     val selectionCaption: String? = null,
-    /** #2557 — an `info` item's icon. */
+    /** an `info` item's icon. */
     val icon: ai.appdna.sdk.core.IconReference? = null,
 ) {
-    /** #2557 — an `info` item: static content (heading = text, paragraph = subtitle); no answer, never required. */
+    /** an `info` item: static content (heading = text, paragraph = subtitle); no answer, never required. */
     val isInfo: Boolean get() = type.trim().lowercase() == "info"
 
-    /** How this question's options are drawn (#2434): rows unless `choice_config.display_style` says chips / grid. */
+    /** How this question's options are drawn: rows unless `choice_config.display_style` says chips / grid. */
     val choiceDisplayStyle: SurveyChoiceDisplayStyle get() = SurveyChoiceDisplayStyle.resolve(displayStyle)
 
     /** The subtitle to draw: trimmed, and null when absent, null or blank (nothing is drawn). */
@@ -255,7 +255,7 @@ data class SurveyQuestion(
 }
 
 /**
- * How a choice question's options are drawn (#2434). Anything but `chips` / `grid` (trimmed, any case) is [ROWS], so an
+ * How a choice question's options are drawn. Anything but `chips` / `grid` (trimmed, any case) is [ROWS], so an
  * unknown value from a newer console draws the default rather than nothing. Fixture:
  * `dto_parsing/survey_choice_display_style` (iOS `SurveyChoiceDisplayStyle.resolve`, console `SurveyPreview`).
  */
@@ -438,7 +438,7 @@ data class TriggerCondition(val field: String, val operator: String, val value: 
 // the resolved theme is structurally equal.
 @Stable
 /**
- * #2557 — a multi_choice selection limit: a whole number of at least 1, else none. Shared fixture
+ * a multi_choice selection limit: a whole number of at least 1, else none. Shared fixture
  * `dto_parsing/survey_content_items` (iOS `SurveySelectionLimit`, console `survey-content-items.ts`).
  */
 object SurveySelectionLimit {
@@ -483,9 +483,9 @@ data class SurveyAppearance(
      * light baseline) and `dark` overrides land here).
      */
     val themeDark: SurveyTheme? = null,
-    /** #2557 — the optional header bar's title; null = no header (the survey as before). */
+    /** the optional header bar's title; null = no header (the survey as before). */
     val headerTitle: String? = null,
-    /** #2557 — whether the header draws Back (default true). */
+    /** whether the header draws Back (default true). */
     val headerBack: Boolean = true,
 ) {
     /**

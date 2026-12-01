@@ -5,7 +5,7 @@ import kotlin.math.pow
 import kotlin.math.roundToLong
 
 /**
- * #2431 — a paywall plan that is a PACK (a consumable or add-on: "15 boosts"), not a subscription.
+ * a paywall plan that is a PACK (a consumable or add-on: "15 boosts"), not a subscription.
  *
  * Mirrors iOS `PlanPack.swift` and the console's `plan-pack.ts`; pinned on all three by the shared fixture
  * `billing/plan_pack_per_unit`.

@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 
 /**
- * #2557 — a survey `info` item: static content between questions, drawn as an optional icon or image, a heading
+ * a survey `info` item: static content between questions, drawn as an optional icon or image, a heading
  * (`text`) and a paragraph (`subtitle`) in the survey's chrome. No answer, never required (iOS `SurveyInfoItemView`).
  */
 @Composable

@@ -23,7 +23,7 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.math.abs
 
 /**
- * #2434 — RENDERED through the REAL [SurveyScreen]: `choice_config.display_style` draws a choice question's options as
+ * RENDERED through the REAL [SurveyScreen]: `choice_config.display_style` draws a choice question's options as
  * wrapping chips or a 2-column grid, and each one still selects (operated by tapping). Positions are read from the
  * options' TEXT, so this file runs against the previous renderer too, where every layout assertion fails (rows stack).
  * Each test carries its control. Synthetic survey; frames under build/tmp/survey-choice-display/.

@@ -24,7 +24,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * #2430 — RENDERED through the REAL [PaywallScreen] and the REAL [InAppMessageView]: a paywall social_proof section
+ * RENDERED through the REAL [PaywallScreen] and the REAL [InAppMessageView]: a paywall social_proof section
  * with sub_type award draws two awards, each between two laurel branches in the authored laurel colour (counted in
  * pixels); stats draw their numbers; a message's social_proof content block draws a press-logo row as wordmarks.
  * Controls: the same award paywall with a black laurel colour has no magenta pixels (the harness can tell), and an

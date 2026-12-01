@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2433 — RENDERED through the real [PaywallScreen]: a `faq` section draws its questions, `expand_first` opens the first
+ * RENDERED through the real [PaywallScreen]: a `faq` section draws its questions, `expand_first` opens the first
  * answer, and TAPPING a question toggles its answer (operated, Rule 24). Control: a paywall without the section draws
  * no question rows. Synthetic content; frames under build/tmp/paywall-faq/.
  */

@@ -28,7 +28,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2429 — RENDERED: the real chart, from a block parsed by the real step parser, drawn into pixels (mdpi: 1dp = 1px).
+ * RENDERED: the real chart, from a block parsed by the real step parser, drawn into pixels (mdpi: 1dp = 1px).
  * A line from 0 to 10 in a 200×100 chart (no fill, no labels) has its plot from y=10 to y=94, so the smooth curve
  * crosses x=100 at y=52: red there, white well above and below. Bars: the highlighted bar is full red, the others
  * 35% red. A highlight label draws its bubble at the top right. THE CONTROLS: a chart with nothing to draw is white

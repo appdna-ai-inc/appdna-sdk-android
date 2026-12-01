@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * #2429 — a line or bar graph of 2–12 labelled points: the `chart` content block (onboarding steps and in-app message
+ * a line or bar graph of 2–12 labelled points: the `chart` content block (onboarding steps and in-app message
  * content blocks; settings in `field_config`) and the `chart` paywall section (the same keys in its `config`).
  *
  * Mirrors `src/lib/chart/chart-model.ts` and iOS `ChartModel`, pinned on all three by the shared fixture
@@ -80,7 +80,7 @@ data class ChartModel(
         private fun flag(raw: Any?, fallback: Boolean): Boolean = (raw as? Boolean) ?: fallback
 
         /** Rounded half-up to 3 decimals, as the console (`Math.round`) and iOS do. */
-        fun round3(v: Double): Double {
+        fun roundTo3(v: Double): Double {
             val r = kotlin.math.floor(v * 1000 + 0.5) / 1000
             return if (r == 0.0) 0.0 else r
         }
@@ -109,7 +109,7 @@ data class ChartModel(
             val hi = values.max()
             val lo = if (type == "bar") minOf(0.0, values.min()) else values.min()
             if (hi - lo == 0.0) return values.map { if (type == "bar") (if (hi > 0) 1.0 else 0.0) else 0.5 }
-            return values.map { round3((it - lo) / (hi - lo)) }
+            return values.map { roundTo3((it - lo) / (hi - lo)) }
         }
 
         fun highlightIndex(raw: Any?, count: Int): Int {
