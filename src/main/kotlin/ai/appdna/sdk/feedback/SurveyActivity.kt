@@ -1,6 +1,11 @@
 package ai.appdna.sdk.feedback
 
 // Re-wrap interpolated options as ImmutableList for Compose stability.
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.IconButton
 import ai.appdna.sdk.core.authoredImageSemantics
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
@@ -434,7 +439,8 @@ fun SurveyScreen(
 
     // Every required question on the screen is answered.
     val canAdvance = if (currentIndex < visibleQuestions.size) {
-        pageRange.all { i -> val q = visibleQuestions[i]; !q.required || answers.containsKey(q.id) }
+        // #2557 — an info item is never required and never answered.
+        pageRange.all { i -> val q = visibleQuestions[i]; q.isInfo || !q.required || answers.containsKey(q.id) }
     } else false
 
     val customColors = MaterialTheme.colorScheme.copy(
@@ -505,6 +511,30 @@ fun SurveyScreen(
             )
             Spacer(Modifier.weight(1f))
             return@Column
+        }
+
+        // #2557 — the optional header bar: Back, the title, ✕ (iOS `surveyHeader`).
+        val headerTitle = config.appearance.headerTitle
+        val headerDrawsBack = headerTitle != null && config.appearance.headerBack
+        if (headerTitle != null && !showCompletion) {
+            Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(bottom = 8.dp).testTag("appdna_survey_header")) {
+                Text(
+                    headerTitle, color = textColor, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 48.dp).semantics { heading() },
+                )
+                if (headerDrawsBack && pageRange.first > 0) {
+                    IconButton(
+                        onClick = { currentIndex = SurveyPages.start(visibleQuestions, pageRange.first - 1) },
+                        modifier = Modifier.align(Alignment.CenterStart).testTag("appdna_survey_header_back"),
+                    ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = textColor) }
+                }
+                if (config.appearance.dismissAllowed) {
+                    IconButton(
+                        onClick = { onDismiss(answers.size) },
+                        modifier = Modifier.align(Alignment.CenterEnd).testTag("appdna_survey_header_close"),
+                    ) { Icon(Icons.Filled.Close, contentDescription = "Close", tint = textColor) }
+                }
+            }
         }
 
         // Progress
@@ -658,6 +688,8 @@ fun SurveyScreen(
                 // `scale` (legacy alias) so older console payloads still
                 // render on newer SDKs.
                 "likert", "scale" -> LikertQuestionView(q, answer, onAnswer, questionTextStyle)
+                // #2557 — static content on the screen: no answer.
+                "info" -> ai.appdna.sdk.feedback.views.SurveyInfoItemView(q)
             }
             } // end key
         } // end the screen's questions
@@ -671,7 +703,20 @@ fun SurveyScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (pageRange.first > 0) {
+            // #2557 — the selection counter beside the CTA ("Choose up to 3  2/3").
+            pageRange.map { visibleQuestions[it] }.firstOrNull { it.type == "multi_choice" && it.maxSelections != null }?.let { limited ->
+                val max = limited.maxSelections ?: 0
+                @Suppress("UNCHECKED_CAST")
+                val n = (answers[limited.id]?.answer as? List<*>)?.size ?: 0
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(end = 12.dp).testTag("appdna_survey_selection_counter"),
+                ) {
+                    limited.selectionCaption?.let { Text(it, color = chrome.ink2, fontSize = 13.sp, maxLines = 2, modifier = Modifier.padding(end = 6.dp)) }
+                    Text("$n/$max", color = if (n >= max) accentColor else textColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            if (pageRange.first > 0 && !headerDrawsBack) {
                 val backCd = stringResource(R.string.appdna_a11y_survey_back)
                 TextButton(
                     // To the first question of the previous screen.
@@ -760,7 +805,7 @@ fun SurveyScreen(
         } // end if (!showCompletion) — hide the nav Row during the thank-you celebration
 
         // Dismiss
-        if (config.appearance.dismissAllowed && !showCompletion) {
+        if (config.appearance.dismissAllowed && !showCompletion && headerTitle == null) {
             val dismissCd = stringResource(R.string.appdna_a11y_survey_dismiss)
             TextButton(
                 onClick = { onDismiss(answers.size) },

@@ -400,6 +400,7 @@ class SharedFixtureTest(
             "resolve_survey_emoji_labels" -> runSurveyEmojiLabels(action, spy)
             "resolve_survey_question_subtitle" -> runSurveyQuestionSubtitle(action, spy)
             "resolve_survey_choice_display_style" -> runSurveyChoiceDisplayStyle(action, spy)
+            "resolve_survey_content_items" -> runSurveyContentItems(action, spy)
             "resolve_ruler_slider" -> runRulerSlider(action, spy)
             "resolve_paywall_faq_section" -> runPaywallFaqSection(action, spy)
             "resolve_comparison_table_block" -> runComparisonTableBlock(action, spy)
@@ -2911,6 +2912,26 @@ class SharedFixtureTest(
             val content = cases.getJSONObject(i).getJSONObject("content").asMap().filterValues { it != null } as Map<String, Any>
             val cfg = ai.appdna.sdk.messages.MessageConfigParser.parseSingleMessage(mapOf("name" to "m", "message_type" to "modal", "content" to content, "trigger_rules" to mapOf("event" to "e")))
             if (cfg?.content?.closeButtonLeading == true) "leading" else "trailing"
+        }
+    }
+
+    /** #2557 — info items, the selection limit (through the real toggle) and the header bar, through the REAL decoders. */
+    private fun runSurveyContentItems(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_survey_content_items without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            if (c.has("appearance")) {
+                @Suppress("UNCHECKED_CAST")
+                val ap = ai.appdna.sdk.feedback.SurveyAppearance.fromMap(c.getJSONObject("appearance").asMap().filterValues { it != null } as Map<String, Any>)
+                "header:${ap.headerTitle ?: "-"}|${ap.headerBack}"
+            } else {
+                @Suppress("UNCHECKED_CAST")
+                val q = ai.appdna.sdk.feedback.SurveyQuestion.fromMap(c.getJSONObject("question").asMap().filterValues { it != null } as Map<String, Any>)
+                var picks = emptyList<String>()
+                val taps = c.optJSONArray("taps") ?: org.json.JSONArray()
+                for (t in 0 until taps.length()) picks = ai.appdna.sdk.feedback.SurveySelectionLimit.toggle(picks, taps.getString(t), q.maxSelections)
+                "${q.isInfo}|${q.maxSelections ?: "-"}|${picks.joinToString(",").ifEmpty { "-" }}|${q.selectionCaption ?: "-"}"
+            }
         }
     }
 
