@@ -597,7 +597,7 @@ private fun ModalMessageView(
                 onClick = onDismiss,
                 enabled = dismissUnlocked,
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
+                    .align(if (content.closeButtonLeading) Alignment.TopStart else Alignment.TopEnd)
                     .padding(6.dp)
                     .messageDismissControl(dismissUnlocked),
             )
@@ -844,7 +844,7 @@ private fun FullscreenMessageView(
             onClick = onDismiss,
             enabled = dismissUnlocked,
             modifier = Modifier
-                .align(Alignment.TopEnd)
+                .align(if (content.closeButtonLeading) Alignment.TopStart else Alignment.TopEnd)
                 .statusBarsPadding()
                 .padding(8.dp)
                 .messageDismissControl(dismissUnlocked),

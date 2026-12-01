@@ -403,6 +403,7 @@ class SharedFixtureTest(
             "resolve_ruler_slider" -> runRulerSlider(action, spy)
             "resolve_paywall_faq_section" -> runPaywallFaqSection(action, spy)
             "resolve_comparison_table_block" -> runComparisonTableBlock(action, spy)
+            "resolve_message_close_button_position" -> runMessageCloseButtonPosition(action, spy)
             "resolve_survey_pages" -> runSurveyPages(action, spy)
             "resolve_inline_rich_text" -> runInlineRichText(action, spy)
             "resolve_surface_presentation" -> runSurfacePresentation(action, spy)
@@ -2899,6 +2900,17 @@ class SharedFixtureTest(
             val raw = cases.getJSONObject(i).getJSONObject("question").asMap().filterValues { it != null } as Map<String, Any>
             val question = ai.appdna.sdk.feedback.SurveyQuestion.fromMap(raw)
             "${question.choiceDisplayStyle.wire}|${question.options?.size ?: 0}"
+        }
+    }
+
+    /** A message's close-control corner through the REAL `MessageConfigParser.parseSingleMessage` and `closeButtonLeading`. */
+    private fun runMessageCloseButtonPosition(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_message_close_button_position without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            @Suppress("UNCHECKED_CAST")
+            val content = cases.getJSONObject(i).getJSONObject("content").asMap().filterValues { it != null } as Map<String, Any>
+            val cfg = ai.appdna.sdk.messages.MessageConfigParser.parseSingleMessage(mapOf("name" to "m", "message_type" to "modal", "content" to content, "trigger_rules" to mapOf("event" to "e")))
+            if (cfg?.content?.closeButtonLeading == true) "leading" else "trailing"
         }
     }
 
