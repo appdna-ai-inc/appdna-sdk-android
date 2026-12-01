@@ -115,7 +115,7 @@ data class SurveyQuestion(
     val imageUrl: String? = null,
     /** Optional helper line drawn under the question ("Select all that apply"). Mirrors iOS `subtitle`. */
     val subtitle: String? = null,
-    /** #2434 — `choice_config.display_style` as authored (rows / chips / grid). Read it through [choiceDisplayStyle]. */
+    /** `choice_config.display_style` as authored (rows / chips / grid). Read it through [choiceDisplayStyle]. */
     val displayStyle: String? = null,
     /**
      * Several questions on one screen: consecutive visible questions with the same page share a screen, one
@@ -123,8 +123,17 @@ data class SurveyQuestion(
      * anything else is ignored, as iOS ignores it.
      */
     val page: Int? = null,
+    /** multi_choice: at most this many picks ([SurveySelectionLimit]); null = no limit. */
+    val maxSelections: Int? = null,
+    /** a caption drawn before the "n/max" counter ("Choose up to 3"). */
+    val selectionCaption: String? = null,
+    /** an `info` item's icon. */
+    val icon: ai.appdna.sdk.core.IconReference? = null,
 ) {
-    /** How this question's options are drawn (#2434): rows unless `choice_config.display_style` says chips / grid. */
+    /** an `info` item: static content (heading = text, paragraph = subtitle); no answer, never required. */
+    val isInfo: Boolean get() = type.trim().lowercase() == "info"
+
+    /** How this question's options are drawn: rows unless `choice_config.display_style` says chips / grid. */
     val choiceDisplayStyle: SurveyChoiceDisplayStyle get() = SurveyChoiceDisplayStyle.resolve(displayStyle)
 
     /** The subtitle to draw: trimmed, and null when absent, null or blank (nothing is drawn). */
@@ -237,13 +246,16 @@ data class SurveyQuestion(
                 // Lenient: a non-string is ignored (rows), as iOS's LenientScalar ignores it.
                 displayStyle = choiceConfig?.get("display_style") as? String,
                 page = pageOf(data["page"]),
+                maxSelections = SurveySelectionLimit.resolve(choiceConfig?.get("max_selections")),
+                selectionCaption = (choiceConfig?.get("selection_caption") as? String)?.trim()?.takeIf { it.isNotEmpty() },
+                icon = resolveIcon(data["icon"]),
             )
         }
     }
 }
 
 /**
- * How a choice question's options are drawn (#2434). Anything but `chips` / `grid` (trimmed, any case) is [ROWS], so an
+ * How a choice question's options are drawn. Anything but `chips` / `grid` (trimmed, any case) is [ROWS], so an
  * unknown value from a newer console draws the default rather than nothing. Fixture:
  * `dto_parsing/survey_choice_display_style` (iOS `SurveyChoiceDisplayStyle.resolve`, console `SurveyPreview`).
  */
@@ -425,6 +437,25 @@ data class TriggerCondition(val field: String, val operator: String, val value: 
 // the legacy `theme` is mergeable so Compose can short-circuit re-emits when
 // the resolved theme is structurally equal.
 @Stable
+/**
+ * a multi_choice selection limit: a whole number of at least 1, else none. Shared fixture
+ * `dto_parsing/survey_content_items` (iOS `SurveySelectionLimit`, console `survey-content-items.ts`).
+ */
+object SurveySelectionLimit {
+    fun resolve(raw: Any?): Int? {
+        val d = (raw as? Number)?.toDouble() ?: return null
+        if (d.isNaN() || d.isInfinite() || d < 1 || d != Math.rint(d) || d >= 1_000) return null
+        return d.toInt()
+    }
+
+    /** The selection after a tap on [id]: removed if selected; added unless [limit] is reached (the tap is ignored). */
+    fun toggle(current: List<String>, id: String, limit: Int?): List<String> = when {
+        id in current -> current - id
+        limit != null && current.size >= limit -> current
+        else -> current + id
+    }
+}
+
 data class SurveyAppearance(
     val presentation: String,
     val theme: SurveyTheme?,
@@ -452,6 +483,10 @@ data class SurveyAppearance(
      * light baseline) and `dark` overrides land here).
      */
     val themeDark: SurveyTheme? = null,
+    /** the optional header bar's title; null = no header (the survey as before). */
+    val headerTitle: String? = null,
+    /** whether the header draws Back (default true). */
+    val headerBack: Boolean = true,
 ) {
     /**
      * Render-time theme resolver. In dark mode,
@@ -650,6 +685,8 @@ data class SurveyAppearance(
                 theme = themeLightMap?.let { buildTheme(it, allowAppearanceFallback = true) },
                 themeDark = themeDarkMap?.let { buildTheme(it, allowAppearanceFallback = false) },
                 dismissAllowed = data["dismiss_allowed"] as? Boolean ?: true,
+                headerTitle = (data["header_title"] as? String)?.trim()?.takeIf { it.isNotEmpty() },
+                headerBack = data["header_back"] as? Boolean ?: true,
                 showProgress = data["show_progress"] as? Boolean ?: false,
                 cornerRadius = (data["corner_radius"] as? Number)?.toInt(),
                 questionTextStyle = qtsData?.let { parseTextStyleConfig(it) },

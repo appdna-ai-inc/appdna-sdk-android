@@ -44,7 +44,7 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /**
- * #2433 — the ruler-style value picker (`input_slider` with `field_config.slider_style: "ruler"`): a large selected value
+ * the ruler-style value picker (`input_slider` with `field_config.slider_style: "ruler"`): a large selected value
  * over a tick ruler that slides under a fixed centre marker. The arithmetic is iOS `RulerSlider` (RulerSlider.swift)
  * and the console's `src/lib/ui/ruler-slider.ts`, pinned by the fixture `dto_parsing/ruler_slider_model`.
  */

@@ -27,7 +27,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2433 — RENDERED through the real `ContentBlockRendererView`: a `comparison_table` block draws the paywall's table
+ * RENDERED through the real `ContentBlockRendererView`: a `comparison_table` block draws the paywall's table
  * from its `field_config` (headers, feature rows, cells in their columns). Control: with no columns nothing is drawn,
  * as for the paywall section. Synthetic content; frames under build/tmp/comparison-block/.
  */

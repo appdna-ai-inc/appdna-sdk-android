@@ -2360,7 +2360,7 @@ private fun RenderBlockContent(
         "image" -> ImageBlock(block)
         "media_gallery" -> MediaGalleryBlock(block)
         "animated_image" -> AnimatedImageBlock(block)
-        // #2430 — award laurels / big-number stats / a press-logo row; unset colours follow the backdrop ink.
+        // award laurels / big-number stats / a press-logo row; unset colours follow the backdrop ink.
         "social_proof" -> ai.appdna.sdk.core.SocialProofVariants.resolve(block.field_config?.get("sub_type"), block.field_config?.get("proof_items"))?.let { resolved ->
             ai.appdna.sdk.core.SocialProofVariantRow(
                 resolved = resolved,
@@ -2370,13 +2370,13 @@ private fun RenderBlockContent(
                 textHex = block.field_config?.get("text_color") as? String,
             )
         }
-        // #2429 — a line or bar graph; nothing to draw (fewer than 2 readable points) draws nothing.
+        // a line or bar graph; nothing to draw (fewer than 2 readable points) draws nothing.
         "chart" -> ai.appdna.sdk.core.ChartModel.from(block.field_config, block.height)?.let { ai.appdna.sdk.core.ChartView(it) }
         "section_background" -> SectionBackgroundBlock(block, onAction, toggleValues, inputValues, loc, stepBlocks)
         "carousel" -> CarouselBlock(block, onAction, toggleValues, inputValues, loc, stepBlocks)
         "otp_input" -> OtpInputBlock(block, inputValues, onInteract)
         "warning_banner" -> WarningBannerBlock(block, loc)
-        // #2433 — the paywall's comparison table from the same keys under `field_config`, inked against the step's surface.
+        // the paywall's comparison table from the same keys under `field_config`, inked against the step's surface.
         "comparison_table" -> {
             val pageHex = ComparisonTableBlock.pageHex(LocalGoogleAttributionBackdrop.current, googleAttributionThemeIsDark())
             androidx.compose.runtime.CompositionLocalProvider(ai.appdna.sdk.paywalls.LocalPaywallPageHex provides pageHex) {
@@ -12914,7 +12914,7 @@ private fun FormInputSliderBlock(
     // ["show_value"]?.value as? Bool ?? true`). Was always rendered on Android.
     val showValue = (block.field_config?.get("show_value") as? Boolean) ?: true
 
-    // #2433 — `field_config.slider_style: "ruler"`: a large value over a sliding tick ruler (RulerSlider.kt).
+    // `field_config.slider_style: "ruler"`: a large value over a sliding tick ruler (RulerSlider.kt).
     if (RulerSlider.isRuler(block)) {
         val rulerHapticView = androidx.compose.ui.platform.LocalView.current
         RulerSliderBody(

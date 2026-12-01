@@ -1722,7 +1722,7 @@ private fun appendPlanName(
     // Android's own `effectivePlans()`: the "plans"-type section first, then top-level config.plans.
     val plans = (config.sections.firstOrNull { it.type == "plans" }?.data?.plans ?: config.plans)
         .orEmpty()
-    // #2431 — a label carrying `{price}` takes the selected plan's drawn price, and already says what it buys, so it
+    // a label carrying `{price}` takes the selected plan's drawn price, and already says what it buys, so it
     // is not also suffixed with the plan's name (iOS `CTAButton.displayText` parity).
     if (PlanPack.hasToken(localised)) {
         return PlanPack.fillCtaPrice(localised, plans.firstOrNull { it.id == selectedPlanId }?.displayPrice)
@@ -2923,7 +2923,7 @@ internal fun PaywallSectionView(
 
                             // PW-12 — `plan.displayName` mirrors iOS' computed
                             // `label ?? name` accessor; respect resolvedTextColor.
-                            // #2431 — a PACK leads with its count, large, and its unit.
+                            // a PACK leads with its count, large, and its unit.
                             val packQty = plan.packQuantity
                             if (packQty != null) {
                                 PlanPackHeader(
@@ -3104,7 +3104,7 @@ internal fun PaywallSectionView(
                                     }
                                 }
                             }
-                            // #2431 — the per-unit price, in the drawn price's own currency ("$0.67 each").
+                            // the per-unit price, in the drawn price's own currency ("$0.67 each").
                             PlanPack.perUnitLine(plan.perUnitPrice, loc("plan.$planIdx.per_unit_format", plan.per_unit_format ?: PlanPack.DEFAULT_PER_UNIT_FORMAT))?.let {
                                 PlanPerUnitLine(it, resolvedTextColor)
                             }
@@ -3264,7 +3264,7 @@ internal fun PaywallSectionView(
                                 }
                             }
                         }
-                        // #2431 — a pack card shows its selection by its border and tint alone (iOS parity).
+                        // a pack card shows its selection by its border and tint alone (iOS parity).
                         if (plan.packQuantity == null) {
                             Icon(
                                 imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
@@ -4198,7 +4198,7 @@ internal fun PaywallSectionView(
                                             // PlanCard's rule. The unselected tile ink is always set (the tile is composited
                                             // over the page), so falling back to the accent after it never reached the accent.
                                             val trialColor = if (isSelected) (planTextColor.takeIf { it != Color.Unspecified } ?: paywallAccent(config)) else paywallAccent(config)
-                                            // #2431 — a PACK leads with its count, large, and its unit (iOS PlanCard parity).
+                                            // a PACK leads with its count, large, and its unit (iOS PlanCard parity).
                                             val packQty = plan.packQuantity
                                             if (packQty != null) {
                                                 PlanPackHeader(
@@ -4353,7 +4353,7 @@ internal fun PaywallSectionView(
                                                     }
                                                 }
                                             }
-                                            // #2431 — the per-unit price, in the drawn price's own currency ("$0.67 each").
+                                            // the per-unit price, in the drawn price's own currency ("$0.67 each").
                                             PlanPack.perUnitLine(plan.perUnitPrice, loc("plan.$planIdx.per_unit_format", plan.per_unit_format ?: PlanPack.DEFAULT_PER_UNIT_FORMAT))?.let {
                                                 PlanPerUnitLine(it, planTextColor)
                                             }
@@ -4443,7 +4443,7 @@ internal fun PaywallSectionView(
                                             Spacer(Modifier.width(8.dp))
                                         }
                                         // iOS PlanCard.swift:182-184 — trailing radio indicator.
-                                        // #2431 — a pack card shows its selection by its border and tint alone.
+                                        // a pack card shows its selection by its border and tint alone.
                                         if (plan.packQuantity == null) {
                                             Icon(
                                                 imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
@@ -4891,7 +4891,7 @@ internal fun PaywallSectionView(
                         )
                     }
                     "award", "stats", "logos" -> {
-                        // #2430 — award laurels / big-number stats / press logos, ink off the page (iOS socialProofSection).
+                        // award laurels / big-number stats / press logos, ink off the page (iOS socialProofSection).
                         ai.appdna.sdk.core.SocialProofVariants.resolve(subType, section.data?.proof_items)?.let { resolved ->
                             ai.appdna.sdk.core.SocialProofVariantRow(
                                 resolved = resolved,
@@ -5409,11 +5409,11 @@ internal fun PaywallSectionView(
             PaywallToggleSection(section = section, loc = loc, toggleStates = toggleStates)
         }
         "faq" -> {
-            // #2433 — question rows that expand to their answer.
+            // question rows that expand to their answer.
             PaywallFaqSection(section = section, loc = loc)
         }
         "chart" -> {
-            // #2429 — a line or bar graph; nothing to draw (fewer than 2 readable points) draws nothing.
+            // a line or bar graph; nothing to draw (fewer than 2 readable points) draws nothing.
             ai.appdna.sdk.core.ChartModel.from(section.config)?.let {
                 ai.appdna.sdk.core.ChartView(it, Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             }
@@ -6275,14 +6275,14 @@ internal fun PaywallPromoInputSection(
 
 // MARK: - Toggle section
 
-/** Test tags the #2433 FAQ render tests read. */
+/** Test tags the FAQ render tests read. */
 internal object PaywallFaqTags {
     const val QUESTION = "appdna_paywall_faq_question"
     const val ANSWER = "appdna_paywall_faq_answer"
 }
 
 /**
- * #2433 — the paywall `faq` section: an optional title over question rows that expand to their answer. A tap toggles a
+ * the paywall `faq` section: an optional title over question rows that expand to their answer. A tap toggles a
  * row; several can be open; `expand_first` opens the first. Questions in `question_color` (default: the page's readable
  * ink), answers in `answer_color` (default: that ink at 70%), hairlines in `divider_color` (default: ink at 12%). iOS:
  * PaywallFaqSection.swift; console: PaywallPreview `case 'faq'`; fixture `dto_parsing/paywall_faq_section`.

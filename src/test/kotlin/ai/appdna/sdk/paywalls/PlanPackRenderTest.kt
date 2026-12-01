@@ -21,7 +21,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * #2431 — RENDERED through the real `PaywallScreen` and OPERATED: plans sold as packs draw their count large over the
+ * RENDERED through the real `PaywallScreen` and OPERATED: plans sold as packs draw their count large over the
  * unit, a per-unit line in the drawn price's own spelling, and no selection circle; the CTA's `{price}` shows the
  * selected pack's total and changes when another pack is tapped. Found by text and tag, so this runs against the
  * previous renderer too, where every pack assertion fails. Each test carries its control. Synthetic products.
