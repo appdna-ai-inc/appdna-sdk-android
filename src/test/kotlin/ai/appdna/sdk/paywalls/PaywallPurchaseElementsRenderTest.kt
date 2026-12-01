@@ -1,0 +1,166 @@
+package ai.appdna.sdk.paywalls
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/**
+ * RENDERED through the real `PaywallScreen` and OPERATED: a consent checkbox gates the CTA (a tap before ticking
+ * buys nothing, after ticking buys the selected plan), header text names the selected plan's price and per-month
+ * figure and follows a plan tap, the CTA draws a second line, and a timeline draws icon discs. Each test carries its
+ * control. Synthetic products and copy.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
+class PaywallPurchaseElementsRenderTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Before fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
+
+    private val plans = listOf(
+        mapOf("id" to "y", "product_id" to "app.synthetic.annual", "label" to "Annual", "price_display" to "\$59.99", "period" to "year",
+            "use_store_price" to false, "is_default" to true, "trial" to mapOf("duration_days" to 14, "label" to "14 days free")),
+        mapOf("id" to "m", "product_id" to "app.synthetic.monthly", "label" to "Monthly", "price_display" to "\$9.99", "period" to "month",
+            "use_store_price" to false, "is_default" to false),
+    )
+
+    private val bought = mutableListOf<String>()
+
+    private fun render(ctaConfig: Map<String, Any>, extra: List<Map<String, Any>> = emptyList()) {
+        val cfg = PaywallConfigParser.parseSinglePaywall(
+            "pw_purchase",
+            mapOf(
+                "id" to "pw_purchase", "name" to "Purchase elements",
+                "background" to mapOf("type" to "color", "value" to "#FFFFFF"),
+                "sections" to listOf(
+                    mapOf("id" to "h", "type" to "header", "data" to mapOf(
+                        "title" to "Try it free",
+                        "subtitle" to "First {{plan.trial_days}} days free, then {{plan.price}} ({{plan.price_per_month}}/month)",
+                    )),
+                    mapOf("id" to "p", "type" to "plans", "data" to mapOf("plans" to plans)),
+                ) + extra + listOf(mapOf("id" to "c", "type" to "cta", "data" to ctaConfig)),
+                "cta" to mapOf("text" to "Start trial"),
+            ),
+        ) ?: error("paywall did not parse")
+        compose.setContent {
+            PaywallScreen(config = cfg, onPlanSelected = { plan, _ -> bought += plan.id }, onRestore = {}, onDismiss = {})
+        }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+    }
+
+    private fun settle() { compose.mainClock.advanceTimeBy(500); compose.waitForIdle() }
+    private fun snap(name: String) {
+        val path = "build/tmp/purchase-elements/$name.png"
+        File(path).parentFile?.mkdirs()
+        compose.onRoot().captureRoboImage(path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
+    }
+    private fun tagged(tag: String) = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes()
+    private fun has(text: String, substring: Boolean = false) =
+        compose.onAllNodesWithText(text, substring = substring, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    private fun tapCta() { compose.onNodeWithText("Start trial", substring = true, useUnmergedTree = true).performClick(); settle() }
+
+    @Test fun `the consent checkbox gates the CTA until it is ticked`() {
+        render(mapOf("consent_text" to "I agree to the renewal terms", "cta_subtitle" to "Cancel anytime"))
+        snap("consent-unticked")
+        assertEquals(1, tagged(PaywallPurchaseElements.TAG_CONSENT_BOX).size)
+        tapCta()
+        assertEquals("a tap before ticking buys nothing", emptyList<String>(), bought)
+        compose.onNodeWithTag(PaywallPurchaseElements.TAG_CONSENT_BOX, useUnmergedTree = true).performClick(); settle()
+        snap("consent-ticked")
+        tapCta()
+        assertEquals("after ticking, the CTA buys the selected plan", listOf("y"), bought)
+    }
+
+    @Test fun `tapping the consent words ticks the box when they hold no link`() {
+        render(mapOf("consent_text" to "I agree to the renewal terms"))
+        compose.onNodeWithText("I agree to the renewal terms", useUnmergedTree = true).performClick(); settle()
+        tapCta()
+        assertEquals(listOf("y"), bought)
+    }
+
+    @Test fun `CONTROL without consent_text the CTA buys at once and no box is drawn`() {
+        render(emptyMap())
+        assertEquals(0, tagged(PaywallPurchaseElements.TAG_CONSENT_BOX).size)
+        assertEquals(0, tagged(PaywallPurchaseElements.TAG_CTA_SUBTITLE).size)
+        tapCta()
+        assertEquals(listOf("y"), bought)
+    }
+
+    @Test fun `plan tokens name the selected plan and follow a plan tap`() {
+        render(mapOf("cta_subtitle" to "then {{plan.price}} per {{plan.period}}"))
+        assertTrue("annual header", has("First 14 days free, then \$59.99 (\$5.00/month)"))
+        assertTrue("annual subline", has("then \$59.99 per year"))
+        assertTrue("the literal token is never drawn", !has("{{plan.", substring = true))
+        compose.onNodeWithText("Monthly", useUnmergedTree = true).performClick(); settle()
+        snap("tokens-monthly")
+        assertTrue("monthly header: no trial, so the days go", has("First days free, then \$9.99 (\$9.99/month)"))
+        assertTrue("monthly subline", has("then \$9.99 per month"))
+    }
+
+    @Test fun `the CTA draws its second line`() {
+        render(mapOf("cta_subtitle" to "Cancel anytime", "cta_subtitle_color" to "#FFEEAA"))
+        assertEquals(1, tagged(PaywallPurchaseElements.TAG_CTA_SUBTITLE).size)
+        assertTrue(has("Cancel anytime"))
+    }
+
+    @Test fun `an icon_disc timeline draws one disc per item, the dot timeline none`() {
+        val items = listOf(
+            mapOf("title" to "Today", "subtitle" to "Full access", "icon" to "lock", "icon_bg_color" to "#F97316"),
+            mapOf("title" to "Day 12", "subtitle" to "A reminder", "icon" to "bell", "icon_bg_color" to "#FB923C"),
+            mapOf("title" to "Day 14", "subtitle" to "You are charged", "icon" to "star", "icon_bg_color" to "#8B5CF6"),
+        )
+        render(emptyMap(), listOf(mapOf("id" to "t", "type" to "timeline", "data" to mapOf(
+            "marker_style" to "icon_disc",
+            "connector_gradient" to mapOf("stops" to listOf(mapOf("color" to "#F97316", "position" to 0), mapOf("color" to "#8B5CF6", "position" to 100))),
+            "items" to items,
+        ))))
+        snap("timeline-icon-disc")
+        assertEquals(3, tagged(PaywallPurchaseElements.TAG_TIMELINE_DISC).size)
+        assertTrue(has("You are charged"))
+    }
+
+    @Test fun `CONTROL a timeline without marker_style draws no disc`() {
+        render(emptyMap(), listOf(mapOf("id" to "t", "type" to "timeline", "data" to mapOf(
+            "items" to listOf(mapOf("title" to "Today", "icon" to "lock")),
+        ))))
+        assertEquals(0, tagged(PaywallPurchaseElements.TAG_TIMELINE_DISC).size)
+        assertTrue(has("Today"))
+    }
+
+    @Test fun `legal text draws its bold as bold, not as asterisks, and keeps its link`() {
+        render(emptyMap(), listOf(mapOf("id" to "l", "type" to "legal", "data" to mapOf(
+            "text" to "**Auto-renews.** See the [Terms](https://example.com/terms)",
+        ))))
+        snap("legal-bold")
+        assertTrue("the words are drawn", has("Auto-renews. See the Terms"))
+        assertTrue("no literal markers", !has("**", substring = true))
+        val annotated = buildAnnotatedStringWithLinks("**Auto-renews.** See the [Terms](https://example.com/terms)", null)
+        assertTrue("the bold run", annotated.spanStyles.any { it.item.fontWeight == androidx.compose.ui.text.font.FontWeight.Bold })
+        assertEquals("the link", "https://example.com/terms", annotated.getStringAnnotations("URL", 0, annotated.length).single().item)
+    }
+
+    @Test fun `CONTROL legal text with a link alone is drawn by the legal parser as before`() {
+        val annotated = buildAnnotatedStringWithLinks("See the [Terms](terms) and 5 * 3", null)
+        assertEquals("See the Terms and 5 * 3", annotated.text)
+        assertEquals("terms", annotated.getStringAnnotations("URL", 0, annotated.length).single().item)
+    }
+}

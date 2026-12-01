@@ -410,6 +410,8 @@ class SharedFixtureTest(
             "resolve_survey_question_image_position" -> runSurveyQuestionImagePosition(action, spy)
             "resolve_ruler_slider" -> runRulerSlider(action, spy)
             "resolve_paywall_faq_section" -> runPaywallFaqSection(action, spy)
+            "resolve_paywall_plan_text" -> runPaywallPlanText(action, spy)
+            "resolve_paywall_purchase_elements" -> runPaywallPurchaseElements(action, spy)
             "resolve_comparison_table_block" -> runComparisonTableBlock(action, spy)
             "resolve_message_close_button_position" -> runMessageCloseButtonPosition(action, spy)
             "resolve_survey_pages" -> runSurveyPages(action, spy)
@@ -2975,6 +2977,67 @@ class SharedFixtureTest(
             val t = ai.appdna.sdk.paywalls.PaywallComparisonTableStyle.resolve(data, "#FFFFFF")
             val hl = t.columns.withIndex().filter { it.value.highlighted }.map { it.index.toString() }
             "${t.columns.joinToString(",") { it.label }}|${hl.joinToString(",")}|${data?.rows?.size ?: 0}|${t.columns.firstOrNull()?.checkHex ?: ""}"
+        }
+    }
+
+    /**
+     * `{{plan.*}}` text filled from one plan, through the real paywall PARSER (inside a `plans` section in
+     * `layout.sections`), the presenter's real store substitution and [ai.appdna.sdk.paywalls.PaywallPlanTokens.fill],
+     * the call the paywall's `loc` makes. `store_*` keys are what the store answered and are stripped.
+     */
+    private fun runPaywallPlanText(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_plan_text without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val v = cases.getJSONObject(i).getJSONObject("value")
+            val text = v.getString("text")
+            if (v.isNull("plan")) return@map ai.appdna.sdk.paywalls.PaywallPlanTokens.fill(text, null)
+            val p = v.getJSONObject("plan")
+            val id = p.optString("product_id")
+            val facts = mutableMapOf<String, ai.appdna.sdk.billing.StorePriceLookup.StoreFacts>()
+            if (p.has("store_price") || p.has("store_period") || p.has("store_trial") || p.has("store_amount")) {
+                facts[id] = ai.appdna.sdk.billing.StorePriceLookup.StoreFacts(
+                    price = if (p.has("store_price")) p.getString("store_price") else null,
+                    periodIso = if (p.has("store_period")) p.getString("store_period") else null,
+                    trialIso = if (p.has("store_trial")) p.getString("store_trial") else null,
+                    amount = if (p.has("store_amount")) p.getDouble("store_amount") else null,
+                )
+            }
+            val published = jsonToMap(p).filterKeys { !it.startsWith("store_") }
+            val doc = mapOf<String, Any>(
+                "layout" to mapOf("type" to "stack", "sections" to listOf(mapOf("type" to "plans", "config" to mapOf("plans" to listOf(published))))),
+            )
+            val config = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("fixture_paywall", doc)
+                ?: error("the paywall did not parse")
+            val plan = config.applyingStoreFacts(facts).sections.firstOrNull { it.type == "plans" }?.data?.plans?.firstOrNull()
+            ai.appdna.sdk.paywalls.PaywallPlanTokens.fill(text, plan)
+        }
+    }
+
+    /**
+     * the consent gate, the CTA subline and the timeline's icon discs, through the REAL
+     * `PaywallConfigParser.parseSinglePaywall` and [ai.appdna.sdk.paywalls.PaywallPurchaseElements], the rule the
+     * renderer's arms draw from.
+     */
+    private fun runPaywallPurchaseElements(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_purchase_elements without cases")
+        fun n(v: Number): String { val d = v.toDouble(); return if (d == Math.rint(d)) d.toLong().toString() else d.toString() }
+        val e = ai.appdna.sdk.paywalls.PaywallPurchaseElements
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val type = c.getString("type")
+            @Suppress("UNCHECKED_CAST")
+            val cfg = c.getJSONObject("config").asMap().filterValues { it != null } as Map<String, Any>
+            val doc = mapOf<String, Any>("id" to "p", "name" to "p", "layout" to mapOf("type" to "stack", "sections" to listOf(mapOf("id" to "s", "type" to type, "config" to cfg))))
+            val d = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("p", doc)?.sections?.firstOrNull()?.data
+            if (type == "cta") {
+                val consent = e.consentText(d)
+                val enabled = e.ctaEnabled(isPurchasing = false, hasPlan = true, consentRequired = consent != null, consentGiven = c.optBoolean("consent_checked", false))
+                "${consent ?: ""}|$enabled|${e.ctaSubtitle(d) ?: ""}|${n(e.ctaSubtitleFontSize(d))}"
+            } else {
+                val stops = e.connectorStops(d)?.joinToString(",") { "${it.first}@${n(it.second)}" } ?: ""
+                val items = d?.items.orEmpty().joinToString(",") { "${e.discFillHex(it, d)}:${e.discIconHex(it)}" }
+                "${e.isIconDisc(d)}|${n(e.discSize(d))}|${n(e.connectorWidth(d))}|$stops|${e.connectorHex(d) ?: ""}|$items"
+            }
         }
     }
 

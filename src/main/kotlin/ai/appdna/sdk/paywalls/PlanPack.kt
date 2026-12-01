@@ -67,7 +67,7 @@ object PlanPack {
         return NumberShape(m.range, decimal, group, fraction, value)
     }
 
-    private fun writeLike(s: NumberShape, value: Double): String {
+    fun writeLike(s: NumberShape, value: Double): String {
         val factor = 10.0.pow(s.fraction)
         val units = (value * factor + 1e-9).roundToLong()
         val intPart = (units / factor.toLong()).toString()

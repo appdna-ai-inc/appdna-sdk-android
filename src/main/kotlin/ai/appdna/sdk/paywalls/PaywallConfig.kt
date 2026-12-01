@@ -542,6 +542,31 @@ data class PaywallSectionData(
     // normal | medium | semibold | bold. iOS honors it via resolveCTAFontWeight;
     // Android dropped it (hardcoded SemiBold) before this.
     val cta_font_weight: String? = null,
+    /**
+     * A consent checkbox above the CTA (`cta` section): a non-blank `consent_text` draws the box unticked and the CTA
+     * stays disabled until it is ticked ([PaywallPurchaseElements]). The text may carry an inline markdown link.
+     */
+    val consent_text: String? = null,
+    val consent_checkbox_color: String? = null,
+    val consent_text_color: String? = null,
+    val consent_link_color: String? = null,
+    val consent_font_size: Float? = null,
+    /** A second, smaller line inside the CTA button under its label (`cta` and `sticky_footer` sections). */
+    val cta_subtitle: String? = null,
+    val cta_subtitle_color: String? = null,
+    val cta_subtitle_font_size: Float? = null,
+    /** Timeline: `icon_disc` draws icons in filled discs joined by a solid or gradient connector. Else today's dots. */
+    val marker_style: String? = null,
+    val disc_size: Float? = null,
+    /** The console's connector colour key; `line_color` wins when both are set. */
+    val connector_color: String? = null,
+    val connector_gradient: PaywallGradient? = null,
+    val connector_width: Float? = null,
+    /** The console's timeline title keys, honoured by the `icon_disc` look. */
+    val title_text_color: String? = null,
+    val title_font_size: Float? = null,
+    val title_font_weight: String? = null,
+    val subtitle_text_color: String? = null,
 )
 
 // Sub-types for new paywall sections
@@ -572,6 +597,9 @@ data class PaywallGenericItem(
     val included: Boolean? = null,
     val emoji: String? = null,
     val color: String? = null,
+    /** Timeline `icon_disc`: the glyph's colour (default white) and the disc's fill (default `color`, then the status). */
+    val icon_color: String? = null,
+    val icon_bg_color: String? = null,
 )
 
 data class PaywallTableColumn(
@@ -1668,6 +1696,8 @@ internal object PaywallConfigParser {
                             included = im.bool(SURFACE, "$path.items", "included"),
                             emoji = im.str(SURFACE, "$path.items", "emoji"),
                             color = im.str(SURFACE, "$path.items", "color"),
+                            icon_color = im.str(SURFACE, "$path.items", "icon_color"),
+                            icon_bg_color = im.str(SURFACE, "$path.items", "icon_bg_color"),
                         )
                     }
                 },
@@ -1878,6 +1908,37 @@ internal object PaywallConfigParser {
                 cta_height = d.num(SURFACE, path, "cta_height")?.toFloat(),
                 cta_font_size = d.num(SURFACE, path, "cta_font_size")?.toFloat(),
                 cta_font_weight = d.str(SURFACE, path, "cta_font_weight"),
+                consent_text = d.str(SURFACE, path, "consent_text"),
+                consent_checkbox_color = d.str(SURFACE, path, "consent_checkbox_color"),
+                consent_text_color = d.str(SURFACE, path, "consent_text_color"),
+                consent_link_color = d.str(SURFACE, path, "consent_link_color"),
+                consent_font_size = d.num(SURFACE, path, "consent_font_size")?.toFloat(),
+                cta_subtitle = d.str(SURFACE, path, "cta_subtitle"),
+                cta_subtitle_color = d.str(SURFACE, path, "cta_subtitle_color"),
+                cta_subtitle_font_size = d.num(SURFACE, path, "cta_subtitle_font_size")?.toFloat(),
+                marker_style = d.str(SURFACE, path, "marker_style"),
+                disc_size = d.num(SURFACE, path, "disc_size")?.toFloat(),
+                connector_color = d.str(SURFACE, path, "connector_color"),
+                connector_gradient = (d.objMap(SURFACE, path, "connector_gradient"))?.let { g ->
+                    @Suppress("UNCHECKED_CAST")
+                    val stopsList = (g.list(SURFACE, path, "stops"))?.mapNotNull { st ->
+                        val sm = (st as? Map<String, Any>) ?: return@mapNotNull null
+                        PaywallGradientStop(
+                            color = sm.str(SURFACE, "$path.connector_gradient.stops", "color"),
+                            position = (sm.num(SURFACE, "$path.connector_gradient.stops", "position"))?.toDouble(),
+                        )
+                    }
+                    PaywallGradient(
+                        type = g.str(SURFACE, "$path.connector_gradient", "type"),
+                        angle = (g.num(SURFACE, "$path.connector_gradient", "angle"))?.toDouble(),
+                        stops = stopsList,
+                    )
+                },
+                connector_width = d.num(SURFACE, path, "connector_width")?.toFloat(),
+                title_text_color = d.str(SURFACE, path, "title_text_color"),
+                title_font_size = d.num(SURFACE, path, "title_font_size")?.toFloat(),
+                title_font_weight = d.str(SURFACE, path, "title_font_weight"),
+                subtitle_text_color = d.str(SURFACE, path, "subtitle_text_color"),
             )
         }
 
