@@ -1203,22 +1203,34 @@ class NativeBillingManager internal constructor(
     internal var controllerSource: () -> AppDNAPurchaseController? = { PurchaseControllerRegistry.current }
 
     /** Read-only Play facts for a controller purchase (price, product type). Injectable for tests. */
-    internal var controllerStoreFacts: suspend (String) -> ControllerStoreFacts? = { productId -> readControllerStoreFacts(productId) }
+    internal var controllerStoreFacts: suspend (String, String?) -> ControllerStoreFacts? = { productId, token -> readControllerStoreFacts(productId, token) }
 
-    private suspend fun readControllerStoreFacts(productId: String): ControllerStoreFacts? = try {
+    /**
+     * Price and type from Play's product details; and, read-only, the order id of the owned purchase of the
+     * product ([purchaseToken]'s when the controller reported it, else the newest) — so a controller that
+     * returned no order id still yields the `transaction_id` the provider's webhook reports.
+     */
+    private suspend fun readControllerStoreFacts(productId: String, purchaseToken: String?): ControllerStoreFacts? = try {
         val client = withTimeoutOrNull(CONTROLLER_FACTS_WAIT_MS) { connectionManager.awaitConnectedClient() }
         if (client == null) null else {
             val resolved = queryProductDetails(client, productId, BillingClient.ProductType.SUBS)
                 ?: queryProductDetails(client, productId, BillingClient.ProductType.INAPP)
+            val type = resolved?.productType ?: BillingClient.ProductType.SUBS
+            val owned = withTimeoutOrNull(CONTROLLER_FACTS_WAIT_MS) {
+                client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(type).build())
+            }?.purchasesList.orEmpty().filter { productId in it.products }
+            val match = owned.firstOrNull { purchaseToken != null && it.purchaseToken == purchaseToken }
+                ?: owned.maxByOrNull { it.purchaseTime }
             resolved?.let { r ->
                 try { priceResolver.cacheFromPurchase(r.productDetails) } catch (_: Throwable) { /* best-effort */ }
-                val info = priceResolver.cachedPriceInfo(productId)
-                ControllerStoreFacts(
-                    priceMicros = info?.priceMicros,
-                    currency = info?.currencyCode,
-                    isSubscription = r.productType == BillingClient.ProductType.SUBS,
-                )
             }
+            val info = priceResolver.cachedPriceInfo(productId)
+            ControllerStoreFacts(
+                priceMicros = info?.priceMicros,
+                currency = info?.currencyCode,
+                isSubscription = type == BillingClient.ProductType.SUBS && resolved != null,
+                orderId = match?.orderId,
+            )
         }
     } catch (e: CancellationException) {
         throw e
@@ -1264,9 +1276,9 @@ class NativeBillingManager internal constructor(
             }
             return when (outcome) {
                 is AppDNAPurchaseOutcome.Purchased -> {
-                    val facts = controllerStoreFacts(productId)
+                    val facts = controllerStoreFacts(productId, outcome.purchaseToken)
                     val isSubscription = facts?.isSubscription ?: false
-                    val orderId = outcome.orderId?.takeIf { it.isNotBlank() }
+                    val orderId = outcome.orderId?.takeIf { it.isNotBlank() } ?: facts?.orderId?.takeIf { it.isNotBlank() }
                     trackPurchaseCompleted(
                         productId = productId,
                         isTrial = false,

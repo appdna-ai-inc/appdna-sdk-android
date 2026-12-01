@@ -87,6 +87,8 @@ internal data class ControllerStoreFacts(
     val priceMicros: Long?,
     val currency: String?,
     val isSubscription: Boolean,
+    /** The order id of the owned Play purchase of the product (when the controller reported none). */
+    val orderId: String? = null,
 )
 
 /** The `provider` value purchase events carry for a non-owning provider's wire name. */

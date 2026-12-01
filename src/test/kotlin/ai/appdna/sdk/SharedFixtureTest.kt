@@ -1650,7 +1650,7 @@ class SharedFixtureTest(
         val controller = FixturePurchaseController(spec, spy)
         mgr.controllerSource = { controller }
         val facts = spec.optJSONObject("store_facts")
-        mgr.controllerStoreFacts = { _ ->
+        mgr.controllerStoreFacts = { _, _ ->
             facts?.let {
                 ai.appdna.sdk.billing.ControllerStoreFacts(
                     priceMicros = if (it.has("price")) Math.round(it.getDouble("price") * 1_000_000) else null,
