@@ -7,6 +7,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -146,5 +150,73 @@ class NavChromeHostTest {
         host(flow)
         assertTrue(exists("First screen"))
         shot("chrome-04-logo")
+    }
+
+    @Test
+    fun `#2604 a swipe pages a swipe step forward and back, and a vertical drag does not`() {
+        val flow = flowOf(
+            mapOf("show_progress" to false, "dismiss_allowed" to false, "allow_back" to true),
+            step("a", "Page one", mapOf("layout" to mapOf("swipe_advances" to true))),
+            step("b", "Page two", mapOf("swipe_advances" to true)),
+            step("c", "After the pager"),
+        )
+        host(flow)
+        compose.onRoot().performTouchInput { swipeUp() }
+        settle()
+        assertTrue("a vertical drag is a scroll, not a page", exists("Page one"))
+        compose.onRoot().performTouchInput { swipeLeft() }
+        settle()
+        assertTrue("a leftward swipe advanced", exists("Page two"))
+        compose.onRoot().performTouchInput { swipeRight() }
+        settle()
+        assertTrue("a rightward swipe went back", exists("Page one"))
+        compose.onRoot().performTouchInput { swipeLeft() }
+        settle()
+        compose.onRoot().performTouchInput { swipeLeft() }
+        settle()
+        assertTrue("the last page swiped on to the next step", exists("After the pager"))
+        compose.onRoot().performTouchInput { swipeLeft() }
+        settle()
+        assertTrue("a step without swipe_advances ignores a swipe", exists("After the pager"))
+    }
+
+    @Test
+    fun `#2586 #2584 #2585 a centred title, an icon button, a header band and a page sheet draw`() {
+        val flow = flowOf(
+            mapOf(
+                "show_progress" to true, "progress_style" to "continuous_bar", "dismiss_allowed" to false,
+                "nav_title" to mapOf("text" to "A plan", "font_weight" to "bold", "color" to "#111111"),
+                "nav_accessory" to mapOf("type" to "icon", "border_color" to "#111111"),
+                "header_band" to mapOf("color" to "#E5E5E5", "bottom_padding" to 16),
+            ),
+            step("a", "Banded screen"),
+            step("b", "Sheet screen", mapOf("layout" to mapOf(
+                "header_band" to mapOf("hidden" to true), "nav_title" to mapOf("text" to ""),
+                "page_sheet" to mapOf("backdrop_color" to "#F5A623", "top_inset" to 20, "corner_radius" to 16),
+            ))),
+        )
+        assertEquals("top|4|-/-|icon:\u22EF@18#ring=#111111>none|-|A plan@17/bold/c=#111111", NavChrome.resolve(flow.settings, flow.steps[0], 0, 2).summary)
+        assertEquals("swipe:0|sheet:#F5A623@20/r16/peek:default|band:-", StepPresentation.resolve(flow.settings, flow.steps[1]).summary)
+        host(flow)
+        assertTrue(exists("A plan"))
+        assertTrue(exists("\u22EF"))
+        shot("chrome-05-title-icon-band")
+        compose.onRoot().performTouchInput { swipeLeft() }
+        settle()
+        assertTrue("not a swipe step: no page change", exists("Banded screen"))
+    }
+
+    @Test
+    fun `#2585 a page sheet step renders on its card`() {
+        val flow = flowOf(
+            mapOf("show_progress" to false, "dismiss_allowed" to false, "back_button_style" to mapOf("label" to "Back")),
+            step("b", "Sheet screen", mapOf("layout" to mapOf(
+                "page_sheet" to mapOf("backdrop_color" to "#F5A623", "top_inset" to 20, "corner_radius" to 16, "peek_color" to "#FFD27A"),
+                "background" to mapOf("type" to "color", "color" to "#FFFFFF"),
+            ))),
+        )
+        host(flow)
+        assertTrue(exists("Sheet screen"))
+        shot("chrome-06-page-sheet")
     }
 }

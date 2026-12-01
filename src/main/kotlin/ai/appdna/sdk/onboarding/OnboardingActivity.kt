@@ -1467,6 +1467,23 @@ internal fun OnboardingFlowHost(
      * not always the current one. A tap that reaches more than one call site still advances ONCE:
      * `advanceOrComplete()` moves the index, and the guard re-reads the NEW step's flag.
      */
+    /**
+     * #2604 — a finished drag on the step. A leading-edge swipe takes the same guarded advance a tap-anywhere step
+     * takes; a trailing-edge one goes back exactly as the back arrow does. Mirrors iOS `swipeEnded`.
+     */
+    fun swipeEnded(index: Int, dx: Double, dy: Double) {
+        val step = flow.steps.getOrNull(index) ?: return
+        if (isProcessing || index != currentIndex) return
+        val canGoBack = flow.settings.allow_back && navigationHistory.isNotEmpty()
+        when (StepPresentation.swipeDecision(dx, dy, step.swipe_advances == true, canGoBack)) {
+            "next" -> {
+                HapticEngine.triggerIfEnabled(hostView, hapticConfig?.triggers?.on_step_advance, hapticConfig)
+                advanceOrComplete()
+            }
+            "back" -> stepBack()
+        }
+    }
+
     fun tapAnywhereAdvance(index: Int) {
         val step = flow.steps.getOrNull(index) ?: return
         if (step.tap_anywhere_advances != true || isProcessing) return
@@ -1617,7 +1634,24 @@ internal fun OnboardingFlowHost(
         // button" QA report. With the background now full-bleed, the
         // step's gradient extends edge-to-edge and the grey back glyph
         // contrasts against it as it does on iOS.
-        StepFullScreenBackground(currentStep = currentStep)
+        // #2585 — a page-sheet step draws its background on a rounded card over the backdrop instead (`PageSheetLayer`).
+        val hostPresentation = StepPresentation.resolve(flow.settings, currentStep)
+        val pageSheet = hostPresentation.pageSheet
+        if (pageSheet == null) {
+            StepFullScreenBackground(currentStep = currentStep)
+        } else {
+            PageSheetLayer(sheet = pageSheet) { StepFullScreenBackground(currentStep = currentStep) }
+        }
+        // #2584 — the header band's strip behind the status bar; the chrome column below continues it.
+        hostPresentation.headerBand?.let { band ->
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .windowInsetsTopHeight(WindowInsets.safeDrawing)
+                    .background(ai.appdna.sdk.core.StyleEngine.parseColor(band.color)),
+            )
+        }
 
         // Top status-bar scrim, matching iOS. iOS darkens the status-bar region on
         // dark/photo/gradient steps for legibility; without a matching scrim, Android's full-bleed
@@ -1645,7 +1679,7 @@ internal fun OnboardingFlowHost(
             }
             else -> lumaOf(bgColorForStatusBar) < 0.5 // lottie/rive → neutral theme base
         }
-        if (showTopScrim) {
+        if (showTopScrim && pageSheet == null && hostPresentation.headerBand == null) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -1671,6 +1705,8 @@ internal fun OnboardingFlowHost(
                 .fillMaxSize()
                 .imePadding()
                 .safeDrawingPadding()
+                // #2585 — a page-sheet step's chrome and content start on the sheet, below the gap.
+                .padding(top = (pageSheet?.topInset ?: 0.0).dp)
         ) { surface ->
         Column(modifier = Modifier.fillMaxSize()) {
             // flows10 — the chrome for this step (`NavChrome`; shared fixture `onboarding_nav_chrome`): where the bar
@@ -1853,6 +1889,14 @@ internal fun OnboardingFlowHost(
                   }
                 } // end progress+skip Row
             }
+            // #2584 — the chrome rows sit on the header band when one is authored (the strip behind the status bar is
+            // painted in the full-bleed layer above); unset, this column is invisible.
+            val chromePresentation = StepPresentation.resolve(flow.settings, currentStep)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(chromePresentation.headerBand?.let { Modifier.background(ai.appdna.sdk.core.StyleEngine.parseColor(it.color)).padding(bottom = it.bottomPadding.dp) } ?: Modifier),
+            ) {
             if (showsProgressBar && navChrome.placement == "top") {
                 progressBarContent(Modifier.surfaceColumnCentred(surface.column))
             }
@@ -1871,13 +1915,18 @@ internal fun OnboardingFlowHost(
             // LEADING slot (leading-back pattern) instead of an empty spacer; the trailing X is then hidden.
             val leadingIsClose = !navBackVisible && navDismissAllowed &&
                 (flow.settings.back_button_style?.close_on_first == true)
-            if (navBackVisible || navDismissAllowed || navChrome.accessory != null || navChrome.logoUrl != null ||
+            if (navBackVisible || navDismissAllowed || navChrome.accessory != null || navChrome.logoUrl != null || navChrome.title != null ||
                 (showsProgressBar && navChrome.placement == "nav_row")) {
             // Navigation bar
             // "pushed as far as possible into the top-right corner, which makes it hard
             // to tap". 8 is what shipped; an author can now move it in. Shared with iOS.
             val dismissStyle = flow.settings.dismiss_button_style
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            val chromeOnDark = flow.steps.getOrNull(currentIndex)?.let { s ->
+                UnstyledInk.onDark(GoogleMapsAttribution.backdrop(ofStep = s.config, type = s.type))
+            } ?: false
+            val backIconColor = flow.settings.back_button_style?.icon_color?.let { ai.appdna.sdk.core.StyleEngine.parseColor(it) }
+                ?: if (chromeOnDark) UnstyledInk.DARK_CHROME else ai.appdna.sdk.core.StyleEngine.parseColor("#6B7280")
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1905,11 +1954,7 @@ internal fun OnboardingFlowHost(
                 // Mirrors iOS OnboardingRenderer.swift:253.
                 // The chrome sits on the current step's background: on a dark, gradient or image step an
                 // unstyled back and close are drawn light ([UnstyledInk]).
-                val chromeOnDark = flow.steps.getOrNull(currentIndex)?.let { s ->
-                    UnstyledInk.onDark(GoogleMapsAttribution.backdrop(ofStep = s.config, type = s.type))
-                } ?: false
-                val backIconColor = bbStyle?.icon_color?.let { ai.appdna.sdk.core.StyleEngine.parseColor(it) }
-                    ?: if (chromeOnDark) UnstyledInk.DARK_CHROME else ai.appdna.sdk.core.StyleEngine.parseColor("#6B7280")
+                // (chromeOnDark / backIconColor are computed above the row: the centred title reads them too.)
                 if (flow.settings.allow_back && navigationHistory.isNotEmpty() && currentStep?.hide_back != true) {
                     val backCd = stringResource(R.string.appdna_a11y_onboarding_back)
                     if (navChrome.backLabel != null || navChrome.backDiscColor != null) {
@@ -2016,13 +2061,17 @@ internal fun OnboardingFlowHost(
                 } // end dismissAllowed
             }
             // flows10 — a logo centred in the row, over it (it takes no taps).
-            navChrome.logoUrl?.let { NavLogo(it, navChrome.logoHeight) }
+            // #2586 — a centred title takes the logo's place when both are set.
+            val navTitle = navChrome.title
+            if (navTitle != null) NavTitleText(navTitle, backIconColor)
+            else navChrome.logoUrl?.let { NavLogo(it, navChrome.logoHeight) }
             } // end nav row Box
             } // end navBarVisible gate
 
             if (showsProgressBar && navChrome.placement == "below_nav") {
                 progressBarContent(Modifier.surfaceColumnCentred(surface.column))
             }
+            } // end header-band chrome column
 
             // Step content with animated transitions
             if (currentIndex < flow.steps.size) {
@@ -2083,16 +2132,24 @@ internal fun OnboardingFlowHost(
                                 )
                                 var takenByChild = false
                                 var travelled = false
+                                var lastPosition = down.position
                                 while (true) {
                                     val event = awaitPointerEvent(PointerEventPass.Final)
                                     val change = event.changes.firstOrNull { it.id == down.id }
                                     if (change != null) {
+                                        lastPosition = change.position
                                         if (change.isConsumed) takenByChild = true
                                         if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
                                             travelled = true
                                         }
                                     }
                                     if (event.changes.none { it.pressed }) break
+                                }
+                                // #2604 — a drag no child took may be a swipe on a swipe step (`StepPresentation.swipeDecision`).
+                                if (!takenByChild && travelled) {
+                                    val d = lastPosition - down.position
+                                    swipeEnded(currentIndex, d.x.toDp().value.toDouble(), d.y.toDp().value.toDouble())
+                                    return@awaitEachGesture
                                 }
                                 if (takenByChild || travelled) return@awaitEachGesture
                                 tapAnywhereAdvance(currentIndex)
@@ -2701,6 +2758,39 @@ internal fun fromJsonAny(value: Any?): Any? = when (value) {
  * already painted) and only fires for legacy non-block steps where the
  * root resolver doesn't catch the authored background.
  */
+/**
+ * #2585 — the page-sheet presentation's full-bleed layer: the backdrop colour, an optional narrower card peeking
+ * above the sheet, and the step's own background on a card with rounded top corners `topInset` below the status bar
+ * (reaching the bottom edge). Same geometry as iOS `PageSheetFrame` and the console's `PageSheetPreviewFrame`.
+ */
+@Composable
+private fun PageSheetLayer(sheet: StepPresentation.Sheet, background: @Composable () -> Unit) {
+    val r = sheet.cornerRadius.dp
+    Box(Modifier.fillMaxSize().background(ai.appdna.sdk.core.StyleEngine.parseColor(sheet.backdropColor))) {
+        Column(Modifier.fillMaxSize()) {
+            Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.safeDrawing))
+            Box(Modifier.fillMaxSize()) {
+                if (sheet.peek) {
+                    Box(
+                        Modifier
+                            .padding(top = maxOf(sheet.topInset - 8.0, 0.0).dp, start = 16.dp, end = 16.dp)
+                            .fillMaxWidth()
+                            .height(24.dp)
+                            .clip(RoundedCornerShape(r))
+                            .background(sheet.peekColor?.let { ai.appdna.sdk.core.StyleEngine.parseColor(it) } ?: Color.White.copy(alpha = 0.35f)),
+                    )
+                }
+                Box(
+                    Modifier
+                        .padding(top = sheet.topInset.dp)
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(topStart = r, topEnd = r)),
+                ) { background() }
+            }
+        }
+    }
+}
+
 @Composable
 private fun StepFullScreenBackground(currentStep: OnboardingStep?) {
     val bg = currentStep?.config?.background
