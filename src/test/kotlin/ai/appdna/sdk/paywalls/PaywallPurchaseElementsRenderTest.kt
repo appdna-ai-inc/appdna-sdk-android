@@ -7,6 +7,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.asAndroidBitmap
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -79,7 +81,7 @@ class PaywallPurchaseElementsRenderTest {
     private fun tapCta() { compose.onNodeWithText("Start trial", substring = true, useUnmergedTree = true).performClick(); settle() }
 
     @Test fun `the consent checkbox gates the CTA until it is ticked`() {
-        render(mapOf("consent_text" to "I agree to the renewal terms", "cta_subtitle" to "Cancel anytime"))
+        render(mapOf("consent_text" to "I agree to the terms of renewal", "cta_subtitle" to "Cancel anytime"))
         snap("consent-unticked")
         assertEquals(1, tagged(PaywallPurchaseElements.TAG_CONSENT_BOX).size)
         tapCta()
@@ -91,8 +93,8 @@ class PaywallPurchaseElementsRenderTest {
     }
 
     @Test fun `tapping the consent words ticks the box when they hold no link`() {
-        render(mapOf("consent_text" to "I agree to the renewal terms"))
-        compose.onNodeWithText("I agree to the renewal terms", useUnmergedTree = true).performClick(); settle()
+        render(mapOf("consent_text" to "I agree to the terms of renewal"))
+        compose.onNodeWithText("I agree to the terms of renewal", useUnmergedTree = true).performClick(); settle()
         tapCta()
         assertEquals(listOf("y"), bought)
     }
@@ -188,10 +190,10 @@ class PaywallPurchaseElementsRenderTest {
     private fun weekPlans(extra: Map<String, Any> = emptyMap()) = mapOf<String, Any>("plans" to listOf(
         mapOf("id" to "w", "product_id" to "app.synthetic.week", "label" to "Weekly", "price_display" to "\$6.98", "period" to "per week",
             "use_store_price" to false, "is_default" to false, "description" to "\$6.98 per week",
-            "features" to listOf("Voice calls")),
+            "features" to listOf("Offline mode")),
         mapOf("id" to "y", "product_id" to "app.synthetic.year", "label" to "Annually", "price_display" to "\$0.60", "period" to "per week",
-            "use_store_price" to false, "is_default" to true, "description" to "\$28.98 per year", "badge" to "15% DISCOUNT APPLIED",
-            "features" to listOf("Voice calls", "Daily gems")),
+            "use_store_price" to false, "is_default" to true, "description" to "\$28.98 per year", "badge" to "SPECIAL OFFER",
+            "features" to listOf("Offline mode", "Extra themes")),
     )) + extra
 
     @Test fun `restore at the top right draws one Restore, in the corner, and it restores`() {
@@ -215,7 +217,7 @@ class PaywallPurchaseElementsRenderTest {
 
     @Test fun `the footer row holds the note chip and Restore side by side`() {
         render2(weekPlans(), mapOf("show_restore" to true, "restore_text" to "Restore purchase", "restore_position" to "footer_row",
-            "footer_note_text" to "Pay with a health account", "footer_note_icon" to "check-circle"))
+            "footer_note_text" to "Pay with a benefits card", "footer_note_icon" to "check-circle"))
         snap("footer-row")
         assertEquals(1, tagged(PaywallPurchaseElements.TAG_FOOTER_NOTE).size)
         assertEquals(1, tagged(PaywallPurchaseElements.TAG_RESTORE_FOOTER).size)
@@ -258,24 +260,85 @@ class PaywallPurchaseElementsRenderTest {
         snap("badge-bottom-banner")
         assertEquals(1, tagged(PaywallPurchaseElements.TAG_BADGE_BOTTOM_BANNER).size)
         assertEquals("no corner pill", 0, tagged(PaywallPlanBadge.TEST_TAG).size)
-        assertTrue(has("15% DISCOUNT APPLIED"))
+        assertTrue(has("SPECIAL OFFER"))
     }
 
     @Test fun `a plan-bound feature list follows the selected plan`() {
-        val items = listOf(mapOf("title" to "Voice calls"), mapOf("title" to "Daily gems"), mapOf("title" to "Video recognition"))
+        val items = listOf(mapOf("title" to "Offline mode"), mapOf("title" to "Extra themes"), mapOf("title" to "Cloud sync"))
         render2(weekPlans(), emptyMap(), listOf(
             mapOf("id" to "fx", "type" to "features", "data" to mapOf("plan_filter" to "excluded", "items" to items)),
             mapOf("id" to "fi", "type" to "features", "data" to mapOf("plan_filter" to "included", "items" to items)),
         ))
         snap("features-annual")
-        assertTrue("annual includes daily gems", has("Daily gems"))
-        assertEquals("video recognition once: in the not-included list", 1,
-            compose.onAllNodesWithText("Video recognition", useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertTrue("annual includes extra themes", has("Extra themes"))
+        assertEquals("cloud sync once: in the not-included list", 1,
+            compose.onAllNodesWithText("Cloud sync", useUnmergedTree = true).fetchSemanticsNodes().size)
         compose.onNodeWithText("Weekly", useUnmergedTree = true).performClick(); settle()
         snap("features-weekly")
-        assertEquals("daily gems moves to the not-included list, once", 1,
-            compose.onAllNodesWithText("Daily gems", useUnmergedTree = true).fetchSemanticsNodes().size)
-        assertEquals("voice calls stays included, once", 1,
-            compose.onAllNodesWithText("Voice calls", useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals("extra themes moves to the not-included list, once", 1,
+            compose.onAllNodesWithText("Extra themes", useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals("offline mode stays included, once", 1,
+            compose.onAllNodesWithText("Offline mode", useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
+
+    // ── re-judge fixes: features heading + chips, the segmented price line, the card's console keys, one-line note ──
+
+    @Test fun `a features heading draws above pill chips`() {
+        render2(weekPlans(), emptyMap(), listOf(mapOf("id" to "f", "type" to "features", "data" to mapOf(
+            "title" to "What's included", "layout_type" to "chips", "item_text_color" to "#111111",
+            "items" to listOf(mapOf("text" to "First item"), mapOf("text" to "Second item"), mapOf("text" to "Third item")),
+        ))))
+        snap("features-chips")
+        val title = compose.onNodeWithTag(PaywallPurchaseElements.TAG_FEATURES_TITLE, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val chips = tagged(PaywallPurchaseElements.TAG_FEATURE_CHIP)
+        assertEquals(3, chips.size)
+        assertTrue("the heading is above the chips", chips.all { it.boundsInRoot.top >= title.bottom })
+        assertTrue("two chips share a row (pills, not a list)", kotlin.math.abs(chips[0].boundsInRoot.top - chips[1].boundsInRoot.top) < 2f)
+    }
+
+    @Test fun `CONTROL a features section without a heading or chips draws the list as before`() {
+        render2(weekPlans(), emptyMap(), listOf(mapOf("id" to "f", "type" to "features", "data" to mapOf(
+            "items" to listOf(mapOf("text" to "First item"), mapOf("text" to "Second item")),
+        ))))
+        assertEquals(0, tagged(PaywallPurchaseElements.TAG_FEATURES_TITLE).size)
+        assertEquals(0, tagged(PaywallPurchaseElements.TAG_FEATURE_CHIP).size)
+        assertTrue(has("First item"))
+    }
+
+    @Test fun `show_selected_price false hides the segmented toggle's price line`() {
+        render2(weekPlans(mapOf("plan_display_style" to "segmented_toggle", "show_selected_price" to false)), emptyMap())
+        snap("segmented-no-price")
+        assertTrue("no price line under the toggle", !has("\$0.60 / per week"))
+    }
+
+    @Test fun `CONTROL the segmented toggle draws its price line by default`() {
+        render2(weekPlans(mapOf("plan_display_style" to "segmented_toggle")), emptyMap())
+        assertTrue(has("\$0.60 / per week"))
+    }
+
+    @Test fun `a card section draws its console fill, text colour and body`() {
+        render2(weekPlans(), emptyMap(), listOf(mapOf("id" to "k", "type" to "card", "data" to mapOf(
+            "title" to "80%", "body" to "say it helped.", "card_bg_color" to "#2C3AA8", "card_text_color" to "#FFFFFF",
+        ))))
+        snap("card-console-keys")
+        assertTrue("the body draws", has("say it helped."))
+        val img = compose.onRoot().captureToImage().asAndroidBitmap()
+        val title = compose.onNodeWithText("80%", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val px = img.getPixel((title.left - 8f).toInt().coerceAtLeast(0), title.center.y.toInt())
+        val r = (px shr 16) and 0xFF; val g = (px shr 8) and 0xFF; val b = px and 0xFF
+        assertTrue("the authored card fill behind the title: #%06X".format(px and 0xFFFFFF),
+            kotlin.math.abs(r - 0x2C) < 6 && kotlin.math.abs(g - 0x3A) < 6 && kotlin.math.abs(b - 0xA8) < 6)
+    }
+
+    @Test fun `the footer note chip hugs its text on one line`() {
+        render2(weekPlans(), mapOf("show_restore" to true, "restore_text" to "Restore purchase", "restore_position" to "footer_row",
+            "footer_note_text" to "Use an eligible benefits card"))
+        snap("footer-note-one-line")
+        assertTrue("the whole note is drawn", has("Use an eligible benefits card"))
+        val node = compose.onNodeWithText("Use an eligible benefits card", useUnmergedTree = true).fetchSemanticsNode()
+        val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        assertEquals("one line", 1, results.first().lineCount)
+        assertTrue("not cut", !results.first().hasVisualOverflow)
     }
 }

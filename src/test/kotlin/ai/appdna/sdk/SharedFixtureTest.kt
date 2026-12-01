@@ -3038,6 +3038,8 @@ class SharedFixtureTest(
             val cfg = c.getJSONObject("config").asMap().filterValues { it != null } as Map<String, Any>
             val doc = mapOf<String, Any>("id" to "p", "name" to "p", "layout" to mapOf("type" to "stack", "sections" to listOf(mapOf("id" to "s", "type" to type, "config" to cfg))))
             val d = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("p", doc)?.sections?.firstOrNull()?.data
+            if (type == "features_look") return@map "${e.featuresTitle(d) ?: ""}|${e.isChipsLayout(d)}"
+            if (type == "segmented") return@map "${d?.show_selected_price != false}"
             if (type == "cta_restore") return@map "${e.restorePlacement(d)}|${e.hasFooterRow(d)}|${e.footerNoteText(d) ?: ""}"
             if (type == "plans") return@map "${ai.appdna.sdk.paywalls.PaywallPlanBadge.cardPosition(d?.badge_position)}|${e.isTrailingStackedPrice(d?.price_layout)}"
             if (type == "features") {

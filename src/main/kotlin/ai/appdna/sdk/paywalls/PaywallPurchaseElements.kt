@@ -61,6 +61,8 @@ internal object PaywallPurchaseElements {
     const val TAG_RESTORE_TOP = "appdna_paywall_restore_top"
     const val TAG_RESTORE_FOOTER = "appdna_paywall_restore_footer"
     const val TAG_TEXT_LINK_DISMISS = "appdna_paywall_text_link_dismiss"
+    const val TAG_FEATURES_TITLE = "appdna_paywall_features_title"
+    const val TAG_FEATURE_CHIP = "appdna_paywall_feature_chip"
 
     private fun nonBlank(s: String?): String? = s?.trim()?.takeIf { it.isNotEmpty() }
 
@@ -146,6 +148,12 @@ internal object PaywallPurchaseElements {
     fun drawsTextLinkDismiss(style: String?, config: PaywallConfig): Boolean =
         style == "text_link" &&
             config.sections.filter { it.type == "cta" }.none { s -> s.data?.extra_buttons.orEmpty().any { it.action == "dismiss" } }
+
+    /** A features section's heading ("What's included"), or null for none. */
+    fun featuresTitle(cfg: PaywallSectionData?): String? = nonBlank(cfg?.title)
+
+    /** `layout_type: chips`: the rows as wrapping pills. */
+    fun isChipsLayout(cfg: PaywallSectionData?): Boolean = cfg?.layout_type?.trim()?.lowercase() == "chips"
 
     fun isIconDisc(cfg: PaywallSectionData?): Boolean = cfg?.marker_style?.trim()?.lowercase() == "icon_disc"
 
@@ -425,10 +433,51 @@ internal fun PaywallFooterNoteChip(text: String, cfg: PaywallSectionData?, pageH
         ai.appdna.sdk.core.NamedIcon.reference(cfg?.footer_note_icon, hexOf(textColor), 16f)?.let {
             ai.appdna.sdk.core.IconView(ref = it, defaultSize = 16f)
         }
-        Text(text = text, color = textColor, fontSize = 14.sp, maxLines = 2)
+        // One line that hugs its text; it never wraps or truncates (the row's spacer gives way instead).
+        Text(text = text, color = textColor, fontSize = 14.sp, maxLines = 1, softWrap = false)
     }
 }
 
 /** `#RRGGBB` for a resolved colour (an icon reference carries its colour as hex); null for `Unspecified`. */
 private fun hexOf(c: Color): String? =
     if (c == Color.Unspecified) null else String.format("#%06X", 0xFFFFFF and c.toArgb())
+
+/** A features section's heading: 15 semibold in the page's ink at 70%, unless `title_style` says otherwise. iOS `PaywallFeaturesTitle`. */
+@Composable
+internal fun PaywallFeaturesTitle(text: String, style: ai.appdna.sdk.core.TextStyleConfig?, pageHex: String?) {
+    val ink = PaywallTextDefaults.readable(pageHex)
+    Text(
+        text = text,
+        style = StyleEngine.applyTextStyle(TextStyle(color = ink.copy(alpha = 0.7f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold), style),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp).testTag(PaywallPurchaseElements.TAG_FEATURES_TITLE),
+    )
+}
+
+/** `layout_type: chips`: every row as a pill that hugs its text, wrapping onto new lines. iOS `PaywallFeatureChips`. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun PaywallFeatureChips(chips: List<String>, cfg: PaywallSectionData?, pageHex: String?) {
+    val ink = PaywallTextDefaults.readable(pageHex)
+    val textColor = cfg?.item_text_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: ink
+    androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+    ) {
+        chips.forEach { chip ->
+            Text(
+                text = chip,
+                color = textColor,
+                fontSize = (cfg?.item_font_size ?: 14f).sp,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier
+                    .testTag(PaywallPurchaseElements.TAG_FEATURE_CHIP)
+                    .clip(RoundedCornerShape(50))
+                    .background(ink.copy(alpha = 0.06f))
+                    .border(1.dp, ink.copy(alpha = 0.25f), RoundedCornerShape(50))
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+        }
+    }
+}

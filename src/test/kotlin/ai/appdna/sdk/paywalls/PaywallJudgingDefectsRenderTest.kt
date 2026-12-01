@@ -71,7 +71,7 @@ class PaywallJudgingDefectsRenderTest {
         "badge_position" to badgePosition,
         "plans" to listOf(
             mapOf("id" to "y", "product_id" to "app.synthetic.year", "label" to "Yearly", "price_display" to "\$109.00", "period" to "/year",
-                "use_store_price" to false, "is_default" to true, "badge" to "SAVE 39%"),
+                "use_store_price" to false, "is_default" to true, "badge" to "SAVE 30%"),
             mapOf("id" to "m", "product_id" to "app.synthetic.month", "label" to "Monthly", "price_display" to "\$14.99",
                 "use_store_price" to false, "is_default" to false),
         ),
@@ -81,7 +81,7 @@ class PaywallJudgingDefectsRenderTest {
         render(listOf(plans("inline"), mapOf("id" to "c", "type" to "cta", "data" to emptyMap<String, Any>())))
         snap("badge-inline")
         val name = bounds("Yearly")
-        val badge = bounds("SAVE 39%")
+        val badge = bounds("SAVE 30%")
         val price = bounds("\$109.00")
         assertTrue("the badge is beside the name (same row), not under the price: badge=$badge name=$name", kotlin.math.abs(badge.center.y - name.center.y) < 8f)
         assertTrue("right of the name", badge.left >= name.right)
