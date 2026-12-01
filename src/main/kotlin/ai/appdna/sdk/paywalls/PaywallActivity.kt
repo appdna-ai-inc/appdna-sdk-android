@@ -2385,6 +2385,18 @@ internal fun PaywallSectionView(
                     filter = section.data?.plan_filter,
                     planFeatures = PaywallPurchaseElements.selectedPlanFeatures(config, selectedPlanId),
                 )
+                // A features section may carry a `title` above its rows; `layout_type: chips` draws the rows as pills.
+                PaywallPurchaseElements.featuresTitle(section.data)?.let { t ->
+                    PaywallFeaturesTitle(loc("features.title", t), section.data?.title_style, LocalPaywallPageHex.current)
+                }
+                if (PaywallPurchaseElements.isChipsLayout(section.data)) {
+                    PaywallFeatureChips(
+                        chips = (planBound.first + planBound.second.orEmpty().mapNotNull { it.text ?: it.title ?: it.label })
+                            .mapIndexed { idx, f -> loc("feature.$idx", f) },
+                        cfg = section.data,
+                        pageHex = LocalPaywallPageHex.current,
+                    )
+                } else
                 Column(modifier = Modifier.wrapContentWidth(Alignment.CenterHorizontally)) {
                     planBound.first.forEachIndexed { index, feature ->
                         Row(
@@ -3592,7 +3604,8 @@ internal fun PaywallSectionView(
                                 }
                             }
                         }
-                        selectedPlan?.let { sp ->
+                        // `show_selected_price: false` leaves the price to the page's own text (iOS same).
+                        selectedPlan?.takeIf { section.data?.show_selected_price != false }?.let { sp ->
                             Spacer(Modifier.height(12.dp))
                             Text(
                                 text = loc("plan.$selectedIdx.price", sp.displayPrice) +
@@ -5062,7 +5075,7 @@ internal fun PaywallSectionView(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     ) {
                         PaywallPurchaseElements.footerNoteText(section.data)?.let { note ->
-                            PaywallFooterNoteChip(loc("cta.footer_note", note), section.data, config.pageBackgroundHex(), Modifier.weight(1f, fill = false))
+                            PaywallFooterNoteChip(loc("cta.footer_note", note), section.data, config.pageBackgroundHex())
                         }
                         Spacer(Modifier.weight(1f).widthIn(min = 8.dp))
                         if (restorePlacement == "footer_row" && section.data?.show_restore == true) {
@@ -5956,9 +5969,12 @@ private fun PaywallCardSection(
 ) {
     // The readable colour FOR THIS PAGE. Every use below keeps the alpha it had, so a
     // dark paywall draws exactly the pixels it drew before and a light one becomes legible.
-    val ink = PaywallTextDefaults.readable(LocalPaywallPageHex.current)
-    val radius = section.data?.corner_radius ?: 16f
-    val bgColor = section.data?.background_color?.let { parseHexColor(it) } ?: ink.copy(alpha = 0.08f)
+    // The console's keys first (`card_text_color`, `card_bg_color`, `card_border_radius`, `card_padding`, `body`), which
+    // its controls wrote and no renderer read (iOS same).
+    val ink = section.data?.card_text_color?.takeIf { it.isNotBlank() }?.let { parseHexColor(it) }
+        ?: PaywallTextDefaults.readable(LocalPaywallPageHex.current)
+    val radius = section.data?.card_border_radius ?: section.data?.corner_radius ?: 16f
+    val bgColor = (section.data?.card_bg_color ?: section.data?.background_color)?.let { parseHexColor(it) } ?: ink.copy(alpha = 0.08f)
     val borderClr = section.data?.border_color?.let { parseHexColor(it) } ?: ink.copy(alpha = 0.15f)
 
     Card(
@@ -5969,7 +5985,7 @@ private fun PaywallCardSection(
             .border(1.dp, borderClr, RoundedCornerShape(radius.dp))
             .run { with(StyleEngine) { applyContainerStyle(section.style?.container) } },
     ) {
-        Column(modifier = Modifier.padding((section.data?.padding ?: 16f).dp)) {
+        Column(modifier = Modifier.padding((section.data?.card_padding ?: section.data?.padding ?: 16f).dp)) {
             section.data?.title?.let {
                 Text(
                     text = loc("card.title", it),
@@ -5987,7 +6003,7 @@ private fun PaywallCardSection(
                 )
                 Spacer(Modifier.height(8.dp))
             }
-            section.data?.text?.let {
+            (section.data?.text ?: section.data?.body)?.let {
                 Text(
                     text = loc("card.body", it),
                     fontSize = 14.sp,

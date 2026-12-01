@@ -558,6 +558,17 @@ data class PaywallSectionData(
     val footer_note_text_color: String? = null,
     /** A features section bound to the SELECTED plan's `features`: `included` / `excluded`. Absent = as authored. */
     val plan_filter: String? = null,
+    /** A features section's rows as pills (`chips`) instead of the check list; with their text colour and size. */
+    val layout_type: String? = null,
+    /** `segmented_toggle`: false hides the selected plan's price line under the toggle. */
+    val show_selected_price: Boolean? = null,
+    /** The `card` section's console keys: fill, text colour, radius and body (`text` stays the older spelling). */
+    val card_bg_color: String? = null,
+    val card_text_color: String? = null,
+    val card_border_radius: Float? = null,
+    val body: String? = null,
+    val item_text_color: String? = null,
+    val item_font_size: Float? = null,
     /** A second, smaller line inside the CTA button under its label (`cta` and `sticky_footer` sections). */
     val cta_subtitle: String? = null,
     val cta_subtitle_color: String? = null,
@@ -1925,6 +1936,14 @@ internal object PaywallConfigParser {
                 footer_note_bg_color = d.str(SURFACE, path, "footer_note_bg_color"),
                 footer_note_text_color = d.str(SURFACE, path, "footer_note_text_color"),
                 plan_filter = d.str(SURFACE, path, "plan_filter"),
+                layout_type = d.str(SURFACE, path, "layout_type"),
+                show_selected_price = d.bool(SURFACE, path, "show_selected_price"),
+                card_bg_color = d.str(SURFACE, path, "card_bg_color"),
+                card_text_color = d.str(SURFACE, path, "card_text_color"),
+                card_border_radius = d.num(SURFACE, path, "card_border_radius")?.toFloat(),
+                body = d.str(SURFACE, path, "body"),
+                item_text_color = d.str(SURFACE, path, "item_text_color"),
+                item_font_size = d.num(SURFACE, path, "item_font_size")?.toFloat(),
                 cta_subtitle = d.str(SURFACE, path, "cta_subtitle"),
                 cta_subtitle_color = d.str(SURFACE, path, "cta_subtitle_color"),
                 cta_subtitle_font_size = d.num(SURFACE, path, "cta_subtitle_font_size")?.toFloat(),
