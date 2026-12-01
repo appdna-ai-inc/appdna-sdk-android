@@ -492,6 +492,7 @@ class SharedFixtureTest(
             "bridge_step_advance_reply" -> runBridgeStepAdvanceReply(action, spy)
             // Billing — the REAL billing core, FakeBillingClient-driven.
             "billing_ownership" -> runBillingOwnership(action, spy)
+            "billing_setup_report" -> runBillingSetupReport(action, spy)
             "purchase_completion_plan" -> runPurchaseCompletionPlan(action, spy)
             "delivery_queue" -> runDeliveryQueue(action, spy)
             "decode_verify_reply" -> runDecodeVerifyReply(action, spy)
@@ -5999,6 +6000,38 @@ class SharedFixtureTest(
     }
 
     /** The ownership policy, straight from the production seam. */
+    /**
+     * SPEC-557 §7.3 — the purchase-setup report on session_start. REAL: the provider set exactly as `configure` sets it,
+     * the controller through the public `AppDNA.billing.setPurchaseController`, then a REAL `SessionManager` cold start.
+     */
+    private fun runBillingSetupReport(action: JSONObject, spy: Spy) {
+        val p = Pipeline(fixtureName).also { pipeline = it }
+        val provider = providerFrom(action.get("provider"))
+        val savedProvider = ai.appdna.sdk.billing.BillingSetupReport.requestedProvider
+        val savedController = AppDNA.billing.purchaseController
+        try {
+            ai.appdna.sdk.billing.BillingSetupReport.requestedProvider = provider.type
+            AppDNA.billing.setPurchaseController(
+                if (action.optBoolean("controller_set", false)) object : ai.appdna.sdk.billing.AppDNAPurchaseController {
+                    override suspend fun purchase(activity: android.app.Activity, productId: String, context: ai.appdna.sdk.billing.AppDNAPurchaseContext) =
+                        ai.appdna.sdk.billing.AppDNAPurchaseOutcome.Cancelled
+                    override suspend fun restorePurchases() = ai.appdna.sdk.billing.AppDNARestoreOutcome.Restored(emptyList())
+                } else null,
+            )
+            ai.appdna.sdk.core.SessionDataStore.initialize(ctx)
+            val store = ai.appdna.sdk.core.SessionDataStore.instance ?: unsupported("no SessionDataStore")
+            store.clearAll()
+            val sm = ai.appdna.sdk.core.SessionManager(ctx, p.tracker, store)
+            sm.start()
+            sm.stop()
+            idle()
+            spy.events += p.envelopes().map { it.toEventPair() }
+        } finally {
+            ai.appdna.sdk.billing.BillingSetupReport.requestedProvider = savedProvider
+            AppDNA.billing.setPurchaseController(savedController)
+        }
+    }
+
     private fun runBillingOwnership(action: JSONObject, spy: Spy) {
         val policy = ai.appdna.sdk.billing.BillingOwnership.policy(providerFrom(action.get("provider")))
         spy.state["policy"] = mapOf(

@@ -97,3 +97,20 @@ internal fun controllerEventProvider(providerName: String): String = when (provi
     "adapty" -> "adapty"
     else -> providerName
 }
+
+/**
+ * SPEC-557 §7.3 — what the SDK says about its purchase setup, on `sdk_initialized` and every `session_start`: the
+ * configured `billingProvider` wire name and whether a purchase controller is set. The console compares it with
+ * "Purchases handled by" and warns on a mismatch (e.g. RevenueCat chosen, no controller installed).
+ */
+internal object BillingSetupReport {
+    /** Set by `configure` from `AppDNAOptions.billingProvider` (before the first session starts). */
+    @Volatile
+    var requestedProvider: String? = null
+
+    /** The properties both events carry. Null before `configure` (nothing to report). */
+    fun properties(controllerSet: Boolean = PurchaseControllerRegistry.current != null): Map<String, Any>? {
+        val provider = requestedProvider ?: return null
+        return mapOf("billing_provider" to provider, "purchase_controller" to controllerSet)
+    }
+}

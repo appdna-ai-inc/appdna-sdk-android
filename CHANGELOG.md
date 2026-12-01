@@ -6,6 +6,14 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Keep RevenueCat or Adapty for purchases and let AppDNA run the paywall: `AppDNA.billing.setPurchaseController(...)`
+  takes an `AppDNAPurchaseController` (or `AppDNACallbackPurchaseController` for callback-style code). Under
+  `RevenueCat` / `Adapty`, a paywall plan tap and the restore button call it, and the paywall routes, dismisses and emits
+  `purchase_*` events as with AppDNA's own billing; `transaction_id` is the Play order id (read from the owned purchase
+  when the controller returns none). The SDK never acknowledges on this path. Without a controller nothing changes.
+- `sdk_initialized` and `session_start` carry `billing_provider` and `purchase_controller`.
+
 ### Fixed
 - A bottom-sheet survey takes the height the question on screen needs (up to 90% of the window, then the question
   scrolls) instead of a fixed 60%, which cut a five-option question with no sign that it scrolled.
