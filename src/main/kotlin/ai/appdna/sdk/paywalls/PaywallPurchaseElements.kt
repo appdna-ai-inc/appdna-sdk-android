@@ -481,3 +481,38 @@ internal fun PaywallFeatureChips(chips: List<String>, cfg: PaywallSectionData?, 
         }
     }
 }
+
+/**
+ * The `segmented_toggle` plan control's colours, as the segmented row below resolves them: the active segment is
+ * `selected_bg_color` (else the accent at 20%), its edge `selected_border_color` (else the accent), the inactive
+ * `unselected_bg_color` (else clear), and the active label `selected_text_color` (else read off the active tile).
+ * `custom` says whether any of the four is authored: iOS keeps its native picker when none is. Pinned by the shared
+ * fixture `dto_parsing/paywall_purchase_elements` (`segmented_look` cases) beside iOS `PaywallSegmentedLook`.
+ */
+internal object PaywallSegmentedLook {
+    data class Resolved(
+        val custom: Boolean,
+        val trackHex: String?,
+        val pillHex: String,
+        val pillAlpha: Double,
+        val selectedTextHex: String?,
+        val borderHex: String,
+    )
+
+    private fun nonBlank(s: String?) = s?.trim()?.takeIf { it.isNotEmpty() }
+
+    fun resolve(cfg: PaywallSectionData?, accent: String): Resolved {
+        val bg = nonBlank(cfg?.selected_bg_color)
+        val text = nonBlank(cfg?.selected_text_color)
+        val border = nonBlank(cfg?.selected_border_color)
+        val track = nonBlank(cfg?.unselected_bg_color)
+        return Resolved(
+            custom = bg != null || text != null || border != null || track != null,
+            trackHex = track,
+            pillHex = bg ?: accent,
+            pillAlpha = if (bg != null) 1.0 else 0.2,
+            selectedTextHex = text,
+            borderHex = border ?: accent,
+        )
+    }
+}
