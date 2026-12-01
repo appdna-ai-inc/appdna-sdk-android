@@ -5197,6 +5197,7 @@ internal fun PaywallSectionView(
              * Byte-identical on any dark page, where `readable` returns `#FFFFFF`.
              */
             val testimonialInk = PaywallTextDefaults.readable(config.pageBackgroundHex())
+            val testimonialCard = PaywallTextDefaults.testimonialCard(config.pageBackgroundHex())
             val quoteStyle = StyleEngine.applyTextStyle(
                 TextStyle(
                     color = testimonialInk.copy(alpha = 0.9f),
@@ -5228,8 +5229,9 @@ internal fun PaywallSectionView(
             }
             val cardModifier = if (testimonialLayout == "card") {
                 Modifier
-                    .background(Color(0xFFF9FAFB), RoundedCornerShape(12.dp))
-                    .border(1.dp, Color(0xFFE5E7EB), RoundedCornerShape(12.dp))
+                    // #2645 — the card follows the page its text is read off (`PaywallTextDefaults.testimonialCard`).
+                    .background(StyleEngine.parseColor(testimonialCard.fill).copy(alpha = testimonialCard.fillAlpha.toFloat()), RoundedCornerShape(12.dp))
+                    .border(1.dp, StyleEngine.parseColor(testimonialCard.border).copy(alpha = testimonialCard.borderAlpha.toFloat()), RoundedCornerShape(12.dp))
                     .padding(16.dp)
             } else Modifier
             Column(
