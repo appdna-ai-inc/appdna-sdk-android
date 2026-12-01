@@ -1170,6 +1170,8 @@ data class InputOption(
     val text_alignment: String? = null,
     /** Per-option badge straddling the row top border. */
     val badge: OptionBadge? = null,
+    /** An icon-library glyph for the option (`{ library, name, color? }`), drawn instead of the `icon` emoji. iOS parity. */
+    val icon_ref: ai.appdna.sdk.core.IconReference? = null,
     /**
      * The keys of this option whose drawn text took a Google location answer's content, each with that
      * text as the user typed it (every Google answer in it replaced by its `raw_query`), as the resolver
@@ -3380,8 +3382,16 @@ private fun ButtonBlock(
             else -> onAction(action)
         }
     }
+    // A Yes / No style button stores its answer first (`answer_field` + `answer_value`), so the advance it triggers
+    // carries it and next-step rules can route on it. iOS parity.
+    val buttonAnswer = ButtonAnswer.resolve(block.field_config)
     // Inactive until its dependencies hold: the tap is not an action.
-    val onClick: () -> Unit = { if (dependenciesMet) actOnClick() }
+    val onClick: () -> Unit = {
+        if (dependenciesMet) {
+            buttonAnswer?.let { (field, value) -> (inputValues as? MutableMap<String, Any>)?.put(field, value) }
+            actOnClick()
+        }
+    }
 
     // Pressed style — collect interaction source for scale/opacity
     val interactionSource = remember { MutableInteractionSource() }
@@ -3935,8 +3945,8 @@ private fun SpeechBubbleBlock(block: ContentBlock, loc: ((String, String) -> Str
         fontSize = look.fontSize.sp, fontWeight = FontWeight(look.fontWeight), color = textColor,
         fontFamily = bubbleFontFamily, lineHeight = (look.fontSize + 5).sp,
     )
-    // A `[word](color:HEX)` run colours that word, as in a heading; any other text draws exactly as before.
-    val annotated = if (ai.appdna.sdk.core.HeadingColorRuns.has(text)) parseMarkdownToAnnotatedString(text, style, textColor)
+    // A `[word](color:HEX)` run colours that word and a `**bold**` run bolds it (`BubbleRuns`); other text draws as before.
+    val annotated = if (BubbleRuns.has(text)) parseMarkdownToAnnotatedString(text, style, textColor)
         else androidx.compose.ui.text.AnnotatedString(text)
     val bubbleShape = RoundedCornerShape(16.dp)
     val bubble: @Composable (Modifier) -> Unit = { m ->
@@ -7819,7 +7829,16 @@ internal fun DateWheelPickerBlock(
     val dayListState = rememberLazyListState(initialFirstVisibleItemIndex = (seedDay - 1).coerceIn(0, 30))
     val monthListState = rememberLazyListState(initialFirstVisibleItemIndex = (seedMonth - 1).coerceIn(0, 11))
     val yearListState = rememberLazyListState(initialFirstVisibleItemIndex = years.indexOf(seedYear).coerceAtLeast(0))
-    val hourListState = rememberLazyListState(initialFirstVisibleItemIndex = seedHour.coerceIn(0, 23))
+    // 12 or 24 hours (#2614): `time_format` "24h" / "12h", else the device's 24-hour setting, as iOS follows the locale.
+    // Android folds the top-level `time_format` into field_config (OnboardingConfig, ContentBlock arg budget).
+    val is24Hour = DateWheelModel.is24Hour(
+        block.field_config?.get("time_format") as? String,
+        android.text.format.DateFormat.is24HourFormat(LocalContext.current),
+    )
+    val hourLabels = remember(is24Hour) { DateWheelModel.hourLabels(is24Hour) }
+    val meridiemLabels = remember(locale) { java.text.DateFormatSymbols.getInstance(locale).amPmStrings.take(2) }
+    val hourListState = rememberLazyListState(initialFirstVisibleItemIndex = DateWheelModel.hourIndex(seedHour, is24Hour))
+    val meridiemListState = rememberLazyListState(initialFirstVisibleItemIndex = if (seedHour >= 12) 1 else 0)
     val minuteListState = rememberLazyListState(initialFirstVisibleItemIndex = seedMinute.coerceIn(0, 59))
 
     // Viewport-center math instead of
@@ -7841,6 +7860,7 @@ internal fun DateWheelPickerBlock(
     val yearCentered by remember { derivedStateOf { centeredIndexOf(yearListState) } }
     val hourCentered by remember { derivedStateOf { centeredIndexOf(hourListState) } }
     val minuteCentered by remember { derivedStateOf { centeredIndexOf(minuteListState) } }
+    val meridiemCentered by remember { derivedStateOf { centeredIndexOf(meridiemListState) } }
 
     // SPEC — persist the centered value on SCROLL-settle, not just on tap. iOS's
     // native DatePicker(.wheel) and the sibling WheelPickerBlock both persist on
@@ -7876,17 +7896,27 @@ internal fun DateWheelPickerBlock(
     // the tapped row into the band, as iOS's `tapRow` does.
     LaunchedEffect(selectedYear, selectedMonth, selectedDay, selectedHour, selectedMinute, dayCount, clamps) {
         if (!hasUserInteracted || dayListState.isScrollInProgress || monthListState.isScrollInProgress || yearListState.isScrollInProgress ||
-            hourListState.isScrollInProgress || minuteListState.isScrollInProgress) return@LaunchedEffect
+            hourListState.isScrollInProgress || minuteListState.isScrollInProgress || meridiemListState.isScrollInProgress) return@LaunchedEffect
         if (dayCentered != selectedDay - 1) dayListState.animateScrollToItem(selectedDay - 1)
         if (monthCentered != selectedMonth - 1) monthListState.animateScrollToItem(selectedMonth - 1)
         years.indexOf(selectedYear).takeIf { it >= 0 && it != yearCentered }?.let { yearListState.animateScrollToItem(it) }
-        if (showTime && hourCentered != selectedHour) hourListState.animateScrollToItem(selectedHour.coerceIn(0, 23))
+        val hourIdx = DateWheelModel.hourIndex(selectedHour, is24Hour)
+        if (showTime && hourCentered != hourIdx) hourListState.animateScrollToItem(hourIdx)
+        val meridiemIdx = if (selectedHour >= 12) 1 else 0
+        if (showTime && !is24Hour && meridiemCentered != meridiemIdx) meridiemListState.animateScrollToItem(meridiemIdx)
         if (showTime && minuteCentered != selectedMinute) minuteListState.animateScrollToItem(selectedMinute.coerceIn(0, 59))
     }
     LaunchedEffect(hourCentered, hourListState.isScrollInProgress) {
         if (hourListState.isScrollInProgress) hasUserInteracted = true
-        else if (hasUserInteracted && showTime && hourCentered in 0..23 && hourCentered != selectedHour) {
-            selectedHour = hourCentered; emit()
+        else if (hasUserInteracted && showTime && hourCentered in hourLabels.indices &&
+            DateWheelModel.hourAt(hourCentered, selectedHour, is24Hour) != selectedHour) {
+            selectedHour = DateWheelModel.hourAt(hourCentered, selectedHour, is24Hour); emit()
+        }
+    }
+    LaunchedEffect(meridiemCentered, meridiemListState.isScrollInProgress) {
+        if (meridiemListState.isScrollInProgress) hasUserInteracted = true
+        else if (hasUserInteracted && showTime && !is24Hour && meridiemCentered in 0..1 && (meridiemCentered == 1) != (selectedHour >= 12)) {
+            selectedHour = DateWheelModel.withMeridiem(selectedHour, pm = meridiemCentered == 1); emit()
         }
     }
     LaunchedEffect(minuteCentered, minuteListState.isScrollInProgress) {
@@ -7907,65 +7937,9 @@ internal fun DateWheelPickerBlock(
             modifier = Modifier.padding(bottom = 8.dp),
         )
     }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(wheelHeightDp)
-            .then(if (wheelBg != null) Modifier.background(wheelBg, RoundedCornerShape(8.dp)) else Modifier)
-            // Authored outer picker border (parity with preview + iOS overlay).
-            .then(
-                if (lineColor != null && lineStroke > 0.dp) {
-                    Modifier.border(androidx.compose.foundation.BorderStroke(lineStroke, lineColor), RoundedCornerShape(8.dp))
-                } else Modifier
-            ),
-    ) {
-        // Visible center-strip overlay so
-        // users can see WHERE the selection actually lives. Sits behind
-        // the LazyColumn Row at viewport-center. Mirrors
-        // WheelPickerBlock highlight strip (line 4161-4166).
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(40.dp)
-                .align(Alignment.Center)
-                .background(highlightColor.copy(alpha = 0.1f), RoundedCornerShape(8.dp))
-                // Authored selection-line top/bottom rules (parity with preview's
-                // borderTop/borderBottom + iOS). Only when a line color is set.
-                .then(
-                    if (lineColor != null && lineStroke > 0.dp) {
-                        Modifier.drawBehind {
-                            val sw = lineStroke.toPx()
-                            drawLine(lineColor, Offset(0f, 0f), Offset(size.width, 0f), sw)
-                            drawLine(lineColor, Offset(0f, size.height), Offset(size.width, size.height), sw)
-                        }
-                    } else Modifier
-                ),
-        )
-    // Rows are clipped to the wheel while they move, and fade out over the last row at the top and bottom, as the
-    // system wheel's rows do (iOS `WheelWindowView`), so a row never slides past the wheel's edge as a hard-cut line.
-    // The band sits outside this Row, so the fade never touches it.
-    val fadeEdge = (40f / wheelHeightDp.value.coerceAtLeast(1f)).coerceAtMost(0.5f)
-    val rowFade = androidx.compose.ui.graphics.Brush.verticalGradient(
-        0f to Color.Black.copy(alpha = 0f),
-        fadeEdge / 2f to Color.Black.copy(alpha = 0.55f),
-        fadeEdge to Color.Black,
-        1f - fadeEdge to Color.Black,
-        1f - fadeEdge / 2f to Color.Black.copy(alpha = 0.55f),
-        1f to Color.Black.copy(alpha = 0f),
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(wheelHeightDp)
-            .clipToBounds()
-            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                drawRect(brush = rowFade, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-            },
-        horizontalArrangement = Arrangement.spacedBy(colSpacing),
-    ) {
-        // The columns in the order this locale writes a date; a year-only wheel has just the one.
+    // The columns. A date-and-time wheel draws the date wheel ABOVE the time wheel, as iOS stacks them (#2614);
+    // the other modes draw their columns in one wheel.
+    val dateColumns: @Composable RowScope.() -> Unit = {
         if (showDate) {
         val monthColumn: @Composable RowScope.() -> Unit = {
         Box(modifier = Modifier.weight(1f).testTag("date_wheel.month").semantics { stateDescription = months.getOrElse(monthCentered) { "" } }) {
@@ -8017,10 +7991,9 @@ internal fun DateWheelPickerBlock(
                     val day = index + 1
                     val isCenter = dayCentered == index
                     Text(
-                        // Locale.US so the
-                        // wheel doesn't show mixed-script digits (Persian /
-                        // Arabic-Indic) on fa-IR / ar locales.
-                        text = String.format(java.util.Locale.US, "%02d", day),
+                        // Locale.US digits so the wheel doesn't show mixed-script digits (Persian / Arabic-Indic) on fa-IR / ar
+                        // locales. Unpadded, as iOS `ThemedDateWheel` numbers its days (#2614).
+                        text = DateWheelModel.dayLabel(day),
                         fontSize = if (isCenter) 18.sp else 14.sp,
                         fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Normal,
                         // DateWheelPicker
@@ -8091,11 +8064,15 @@ internal fun DateWheelPickerBlock(
             }
         }
         } // Close if (showDate)
+    }
+    val timeColumns: @Composable RowScope.() -> Unit = {
 
         // Hour + minute columns for picker_mode datetime/time (was day/month/year only).
         if (showTime) {
-            // Hour column (00–23). Tagged and described like the date columns, so TalkBack reads the value in the band.
-            Box(modifier = Modifier.weight(1f).testTag("date_wheel.hour").semantics { stateDescription = String.format(java.util.Locale.US, "%02d", hourCentered) }) {
+            // Hour column: 00–23 for a 24-hour wheel; 12, 1 … 11 of the current half for a 12-hour one, with an AM/PM drum
+            // after the minutes, as iOS `ThemedDateWheel` draws it (#2614). Tagged and described like the date columns, so
+            // TalkBack reads the value in the band.
+            Box(modifier = Modifier.weight(1f).testTag("date_wheel.hour").semantics { stateDescription = hourLabels.getOrElse(hourCentered) { "" } }) {
                 LazyColumn(
                     state = hourListState,
                     modifier = Modifier.fillMaxSize(),
@@ -8103,10 +8080,10 @@ internal fun DateWheelPickerBlock(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     flingBehavior = rememberSnapFlingBehavior(lazyListState = hourListState),
                 ) {
-                    items(24) { index ->
+                    items(hourLabels.size) { index ->
                         val isCenter = hourCentered == index
                         Text(
-                            text = String.format(java.util.Locale.US, "%02d", index),
+                            text = hourLabels[index],
                             fontSize = if (isCenter) 18.sp else 14.sp,
                             fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Normal,
                             color = if (isCenter) highlightColor else wheelTextColor,
@@ -8115,7 +8092,7 @@ internal fun DateWheelPickerBlock(
                                 .padding(vertical = 8.dp)
                                 .clickable {
                                     hasUserInteracted = true
-                                    selectedHour = index
+                                    selectedHour = DateWheelModel.hourAt(index, selectedHour, is24Hour)
                                     emit()
                                     fireHaptic()  // gated by haptic_on_scroll
                                 },
@@ -8154,9 +8131,112 @@ internal fun DateWheelPickerBlock(
                     }
                 }
             }
+            // AM / PM (12-hour only): picking one keeps the hour on the clock face and moves it to that half.
+            if (!is24Hour) {
+                Box(modifier = Modifier.weight(1f).testTag("date_wheel.meridiem").semantics { stateDescription = meridiemLabels.getOrElse(meridiemCentered) { "" } }) {
+                    LazyColumn(
+                        state = meridiemListState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = colPad),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        flingBehavior = rememberSnapFlingBehavior(lazyListState = meridiemListState),
+                    ) {
+                        items(2) { index ->
+                            val isCenter = meridiemCentered == index
+                            Text(
+                                text = meridiemLabels[index],
+                                fontSize = if (isCenter) 18.sp else 14.sp,
+                                fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Normal,
+                                color = if (isCenter) highlightColor else wheelTextColor,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp)
+                                    .clickable {
+                                        hasUserInteracted = true
+                                        selectedHour = DateWheelModel.withMeridiem(selectedHour, pm = index == 1)
+                                        emit()
+                                        fireHaptic()  // gated by haptic_on_scroll
+                                    },
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
+    val wheelFrame: @Composable (@Composable RowScope.() -> Unit) -> Unit = { columns ->
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(wheelHeightDp)
+            .then(if (wheelBg != null) Modifier.background(wheelBg, RoundedCornerShape(8.dp)) else Modifier)
+            // Authored outer picker border (parity with preview + iOS overlay).
+            .then(
+                if (lineColor != null && lineStroke > 0.dp) {
+                    Modifier.border(androidx.compose.foundation.BorderStroke(lineStroke, lineColor), RoundedCornerShape(8.dp))
+                } else Modifier
+            ),
+    ) {
+        // Visible center-strip overlay so
+        // users can see WHERE the selection actually lives. Sits behind
+        // the LazyColumn Row at viewport-center. Mirrors
+        // WheelPickerBlock highlight strip (line 4161-4166).
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .align(Alignment.Center)
+                .background(highlightColor.copy(alpha = 0.1f), RoundedCornerShape(8.dp))
+                // Authored selection-line top/bottom rules (parity with preview's
+                // borderTop/borderBottom + iOS). Only when a line color is set.
+                .then(
+                    if (lineColor != null && lineStroke > 0.dp) {
+                        Modifier.drawBehind {
+                            val sw = lineStroke.toPx()
+                            drawLine(lineColor, Offset(0f, 0f), Offset(size.width, 0f), sw)
+                            drawLine(lineColor, Offset(0f, size.height), Offset(size.width, size.height), sw)
+                        }
+                    } else Modifier
+                ),
+        )
+    // Rows are clipped to the wheel while they move, and fade out over the last row at the top and bottom, as the
+    // system wheel's rows do (iOS `WheelWindowView`), so a row never slides past the wheel's edge as a hard-cut line.
+    // The band sits outside this Row, so the fade never touches it.
+    val fadeEdge = (40f / wheelHeightDp.value.coerceAtLeast(1f)).coerceAtMost(0.5f)
+    val rowFade = androidx.compose.ui.graphics.Brush.verticalGradient(
+        0f to Color.Black.copy(alpha = 0f),
+        fadeEdge / 2f to Color.Black.copy(alpha = 0.55f),
+        fadeEdge to Color.Black,
+        1f - fadeEdge to Color.Black,
+        1f - fadeEdge / 2f to Color.Black.copy(alpha = 0.55f),
+        1f to Color.Black.copy(alpha = 0f),
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(wheelHeightDp)
+            .clipToBounds()
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                drawRect(brush = rowFade, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+            },
+        horizontalArrangement = Arrangement.spacedBy(colSpacing),
+    ) {
+        // The columns in the order this locale writes a date; a year-only wheel has just the one.
+        columns()
+    }
     } // Close Box wrapper added for highlight strip
+    }
+    if (DateWheelModel.stacksTimeUnderDate(mode)) {
+        Column(verticalArrangement = Arrangement.spacedBy((block.picker_spacing ?: 8.0).dp)) {
+            wheelFrame(dateColumns)
+            wheelFrame(timeColumns)
+        }
+    } else {
+        wheelFrame { dateColumns(); timeColumns() }
+    }
     // Authored validation message below the wheel (mirrors iOS).
     if (!validationMsg.isNullOrBlank()) {
         Text(
@@ -10499,10 +10579,12 @@ internal fun FormInputTextBlock(
         ) {
             androidx.compose.material3.OutlinedTextField(
                 value = text,
-                onValueChange = {
-                    text = it
-                    inputValues[fieldId] = it
-                    validationConfig?.let { c -> remoteValidation?.valueChanged(fieldId, it, c) }
+                onValueChange = { typed ->
+                    // `field_config.text_transform` (uppercase / lowercase) applies to what is shown and stored. iOS parity.
+                    val v = InputTextTransform.apply(typed, block.field_config?.get("text_transform"))
+                    text = v
+                    inputValues[fieldId] = v
+                    validationConfig?.let { c -> remoteValidation?.valueChanged(fieldId, v, c) }
                 },
                 trailingIcon = if (vstate != null) ({ RemoteValidationIndicator(vstate.phase, StyleEngine.parseColor(borderHex)) })
                     else if (trailingButton != null) ({
@@ -11337,6 +11419,57 @@ internal fun OptionMarkdownTitle(markdown: String, modifier: Modifier, style: Te
 //   "checkmark" → filled check-circle when selected, empty circle when not
 //   <emoji>     → the glyph when selected, "○" when not (SF Symbol names are
 //                 iOS-only and fall back to the default circle on Android)
+/** The stacked option's indicator: a checkbox box when `radio_shape` asks for one, else the radio as it was. iOS parity. */
+@Composable
+internal fun SelectOptionIndicator(
+    isSelected: Boolean,
+    isMulti: Boolean,
+    fillCol: Color,
+    radioFill: String,
+    look: OptionIndicatorLook.Resolved,
+) {
+    if (!look.box) {
+        SelectRadioIndicator(isSelected, isMulti, fillCol, radioFill)
+        return
+    }
+    val shape = RoundedCornerShape(look.boxRadius.dp)
+    Box(
+        modifier = Modifier
+            .size(22.dp)
+            .testTag(if (isSelected) "select_indicator_box_checked" else "select_indicator_box")
+            .background(if (isSelected) fillCol else Color.Transparent, shape)
+            .border(2.dp, if (isSelected) fillCol else StyleEngine.parseColor(look.boxBorder), shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (isSelected) {
+            Icon(imageVector = Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+/** An option's icon-library glyph (`OptionIconLook`), in its own colour or the title's, optionally in a tinted disc. */
+@Composable
+internal fun OptionLibraryIcon(look: OptionIconLook.Resolved, titleColor: Color, modifier: Modifier = Modifier) {
+    val ref = ai.appdna.sdk.core.IconReference(look.library, look.name, look.color ?: "#000000", look.size.toFloat())
+    val tint = look.color?.let { StyleEngine.parseColor(it) } ?: titleColor
+    val glyph: @Composable () -> Unit = {
+        val vector = ai.appdna.sdk.core.iconVector(ref)
+        if (vector != null) {
+            Icon(imageVector = vector, contentDescription = null, tint = tint, modifier = Modifier.size(look.size.dp))
+        } else {
+            ai.appdna.sdk.core.IconView(ref = ref, defaultSize = look.size.toFloat())
+        }
+    }
+    if (look.disc != null) {
+        Box(
+            modifier = modifier.size((look.size + 16).dp).background(StyleEngine.parseColor(look.disc), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { glyph() }
+    } else {
+        Box(modifier = modifier) { glyph() }
+    }
+}
+
 @Composable
 internal fun SelectRadioIndicator(
     isSelected: Boolean,
@@ -12163,6 +12296,8 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
     ) {
         // A trailing image flush with the card, and a trailing chevron (`OptionRowLook`). Absent: the row as it was.
         val rowLook = OptionRowLook.resolve(cfg)
+        // A checkbox box instead of a circle, and a trailing check on the selected row only (`OptionIndicatorLook`).
+        val indicatorLook = OptionIndicatorLook.resolve(cfg)
         val flushUrl = if (rowLook.trailingFlushImage) option.resolvedImageURL(isSelected)?.takeIf { it.isNotEmpty() } else null
         androidx.compose.foundation.layout.Box {
         Row(
@@ -12177,7 +12312,7 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showRadio && radioOnLeft) {
-                SelectRadioIndicator(isSelected = isSelected, isMulti = isMulti, fillCol = checkmarkCol, radioFill = radioFill)
+                SelectOptionIndicator(isSelected = isSelected, isMulti = isMulti, fillCol = checkmarkCol, radioFill = radioFill, look = indicatorLook)
                 Spacer(Modifier.width(8.dp))
             }
             // Per-option image (with optional selected/unselected variants).
@@ -12199,7 +12334,12 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
                 }
                 Spacer(Modifier.width(8.dp))
             }
-            option.icon?.takeIf { it.isNotEmpty() }?.let { icon ->
+            // An icon-library glyph (`icon_ref`, `OptionIconLook`) wins over the `icon` emoji. iOS parity.
+            val iconLook = OptionIconLook.resolve(option.icon_ref, cfg)
+            if (iconLook != null) {
+                OptionLibraryIcon(iconLook, optTitleColor, Modifier.testTag("option.$oi.icon"))
+                Spacer(Modifier.width(8.dp))
+            } else option.icon?.takeIf { it.isNotEmpty() }?.let { icon ->
                 Text(text = icon)
                 Spacer(Modifier.width(8.dp))
             }
@@ -12290,7 +12430,16 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
             }
             if (showRadio && !radioOnLeft) {
                 Spacer(Modifier.width(8.dp))
-                SelectRadioIndicator(isSelected = isSelected, isMulti = isMulti, fillCol = checkmarkCol, radioFill = radioFill)
+                SelectOptionIndicator(isSelected = isSelected, isMulti = isMulti, fillCol = checkmarkCol, radioFill = radioFill, look = indicatorLook)
+            }
+            if (indicatorLook.indicator == "check" && isSelected) {
+                Spacer(Modifier.width(8.dp))
+                androidx.compose.material3.Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = checkmarkCol,
+                    modifier = Modifier.size(22.dp).testTag("option.$oi.check"),
+                )
             }
             if (rowLook.chevron) {
                 Spacer(Modifier.width(8.dp))
@@ -12332,6 +12481,27 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
         val badgeOffsetX = when (badgePos) {
             "top_leading", "bottom_leading", "leading" -> 12.dp
             else -> (-12).dp
+        }
+        // A tab flush with the card's top-trailing corner (#2602): the card's radius on that corner. iOS parity.
+        if (option.badge?.position == "corner_tab") {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .testTag("option.$oi.badge")
+                    .background(
+                        option.badge?.bg_color?.let { StyleEngine.parseColor(it) } ?: Color(0xFF22C55E),
+                        RoundedCornerShape(topStart = 0.dp, topEnd = optionCornerR, bottomEnd = 0.dp, bottomStart = 8.dp),
+                    )
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = bt,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = option.badge?.text_color?.let { StyleEngine.parseColor(it) } ?: Color.White,
+                )
+            }
+            return@let
         }
         Box(
             modifier = Modifier
