@@ -14,6 +14,12 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A stacked select option can show its image flush on the trailing edge (`option_image_position: "trailing_flush"`) and a trailing chevron (`option_accessory: "chevron"`).
 
 ### Fixed
+- In a `row`, an image or icon with a numeric `element_width` (`"44"`, as well as `"44px"`) takes that width, and an unsized icon is as wide as its glyph. The text beside it used to collapse into a zero-width column, one letter per line, and could push every block below it off the screen.
+- In a `row` with an `element_width: "fill"` child, a content-sized child beside it may take at most an equal share, so the fill child always keeps a width.
+- A button with a small `button_height` (for example a 24pt text button) draws its whole label; Material's vertical content padding clipped it to a sliver, or to nothing inside a row.
+- A `spacer` fills the width it is offered, so one drawn as a pill (`container_bg_color`) in a row is visible.
+- A vertical `wheel_picker` draws its values in `style.color`; the highlight colour is the selection band. A pale highlight colour used to make every value but the selected one illegible.
+- A `speech_bubble` with `element_width: "auto"` hugs its text, as on iOS and in the console.
 - The paywall close button no longer covers the first section when that section is not a header or a hero image
   (for example the plans first, on a sheet): the content starts below it.
   See [Paywalls](https://docs.appdna.ai/sdks/android/paywall#the-close-button-never-covers-the-first-section).

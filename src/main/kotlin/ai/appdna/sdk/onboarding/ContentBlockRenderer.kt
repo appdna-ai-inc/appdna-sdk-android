@@ -3059,7 +3059,8 @@ private fun ImageBlock(block: ContentBlock) {
     // synthesis-card row) instead of ALWAYS fillMaxWidth. A small icon nested in a row was filling
     // the row's allocated width (~half the card) and ballooning, then the card clipped it. With a
     // fixed px width set, size the image to it (+ Fit so the icon isn't cropped); else fill width.
-    val explicitW = block.element_width?.takeIf { it.endsWith("px") }?.dropLast(2)?.toFloatOrNull()
+    // flows10 — `"44"` is 44 px too (iOS `SizeValue.parse`); only `"44px"` was read, so a bare number filled the row.
+    val explicitW = (parseSizeValue(block.element_width) as? SizeValue.Px)?.value
     // A small authored width (≤40px) is a leading/card icon. The authored 15px renders too
     // tiny to read; the old unconstrained path rendered it ~half the card wide then CLIPPED it. Render
     // it at a legible SQUARE (floor 32dp, never above the authored size for genuinely-larger images)
@@ -3554,6 +3555,10 @@ private fun ButtonBlock(
         } // RefreshLoadingContent
     }
 
+    // flows10 — an authored `button_height` is the button's height, and Material's default 8dp of vertical content
+    // padding then left a 24dp-tall text button 8dp for its label: "clipped to a sliver" in one place, not drawn at all
+    // inside a row in another. iOS pads nothing vertically when a height is set (`.padding(.vertical, 0)`).
+    val btnPad = { h: Dp -> if (block.button_height != null) PaddingValues(horizontal = h, vertical = 0.dp) else null }
     when (btnVariant) {
         "outline" -> {
             // Outline variant — transparent bg, colored border + text
@@ -3563,6 +3568,7 @@ private fun ButtonBlock(
                 shape = shape,
                 border = authoredBorder,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = bgColor),
+                contentPadding = btnPad(24.dp) ?: ButtonDefaults.ContentPadding,
                 interactionSource = interactionSource,
             ) {
                 ButtonContent()
@@ -3574,6 +3580,7 @@ private fun ButtonBlock(
                 modifier = widthMod.then(chunkyMod).then(heightMod).then(pressedModifier),
                 shape = shape,
                 border = authoredBorder,
+                contentPadding = btnPad(12.dp) ?: ButtonDefaults.TextButtonContentPadding,
                 interactionSource = interactionSource,
             ) {
                 ButtonContent()
@@ -3603,6 +3610,7 @@ private fun ButtonBlock(
                     shape = shape,
                     colors = ButtonDefaults.buttonColors(containerColor = bgColor),
                     border = authoredBorder,
+                    contentPadding = btnPad(24.dp) ?: ButtonDefaults.ContentPadding,
                     // Flat like iOS/SwiftUI buttons. Material's default ~1dp elevation
                     // casts a drop shadow that, on dark gradient steps, reads as a dark band below
                     // the CTA ("gap below the button" vs iOS where the gradient flows flat under it).
@@ -3975,7 +3983,10 @@ private fun SpeechBubbleBlock(block: ContentBlock, loc: ((String, String) -> Str
             bubble(Modifier.weight(1f))
         }
     } else {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        // `element_width: "auto"` hugs the copy (as wide as its text, up to the width offered); otherwise the bubble spans
+        // the width, as it always has. iOS parity.
+        val hugs = block.element_width?.trim()?.lowercase() == "auto"
+        Column(modifier = if (hugs) Modifier.width(IntrinsicSize.Max) else Modifier.fillMaxWidth()) {
             bubble(Modifier.fillMaxWidth())
             Box(
                 modifier = Modifier.fillMaxWidth().layout { m, c ->
@@ -8751,6 +8762,7 @@ private fun RowBlock(
                         }
                     }
                 } else {
+                    val anyFillChild = childBlocks.any { parseSizeValue(it.element_width) == SizeValue.Fill }
                     childBlocks.forEach { child ->
                         // A fixed-px-width child (e.g. a leading icon image) WRAPS its own
                         // content so its layout box matches what it actually renders. weight(1f) gave
@@ -8765,9 +8777,23 @@ private fun RowBlock(
                         // A fixed-width child (leading icon) wraps content + gets a small
                         // start inset so it isn't flush against the card's left border (user: "inset
                         // from the left edge"); flexible children weight/fill.
-                        val childMod = if (cw != null && cw.endsWith("px")) Modifier.padding(start = 12.dp)
+                        // flows10 — a bare number (`"44"`) is a px width, as iOS `SizeValue.parse` reads it. It fell
+                        // through to "content-sized", the image filled the row, and the text beside it got a zero-width
+                        // column (one letter per line, tall enough to push every block below off the screen). A `fill`
+                        // child takes the remaining width; beside one, a content-sized child may take at most an equal
+                        // share, so no child can starve it.
+                        val sized = parseSizeValue(cw)
+                        // An icon block is as wide as its glyph, as on iOS: it lays its glyph out in a full-width row
+                        // (for `icon_alignment`), so unsized it took the whole row and starved the text beside it.
+                        val childMod = if (sized is SizeValue.Px) {
+                            if (child.type == "image") Modifier.padding(start = 12.dp)
+                            else Modifier.padding(start = 12.dp).width(sized.value.dp)
+                        }
                             else if (cwFractional) Modifier
-                            else if (childFill) Modifier.weight(1f) else Modifier
+                            else if (childFill || sized == SizeValue.Fill) Modifier.weight(1f)
+                            else if (anyFillChild) Modifier.weight(1f, fill = false)
+                            else if (child.type == "icon") Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max)
+                            else Modifier
                         val overflowMod = if (child.overflow == "visible") childMod.zIndex(1f) else childMod
                         // Apply per-child element_height (px width handled above);
                         // pass-16 #16 — fractional width applied here. Skip height for input_*.
@@ -9740,6 +9766,10 @@ private fun WheelPickerBlock(
     val unitStr = block.unit ?: ""
     val unitPos = block.unit_position ?: "after"
     val highlightColor = StyleEngine.parseColor(block.highlight_color ?: block.active_color ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"))
+    // flows10 — the authored text colour (`style.color`) draws the values; the highlight colour is the selection band. A
+    // wheel authored with a pale band colour drew every value in that pale colour, the neighbours at 45% of it: only
+    // the selected year was legible, barely. iOS draws the values in the text colour too (the system wheel's ink).
+    val wheelInk = block.style?.color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: highlightColor
     val fieldId = block.field_id ?: block.id
     // Horizontal mode per iOS modernHorizontalWheel
     // (ContentBlockStandaloneViews.swift:1445,1454-1473,1521-1612).
@@ -9965,7 +9995,7 @@ private fun WheelPickerBlock(
                             // bright in this context → neighbours washed out so only the centre value
                             // showed (iOS shows several faded numbers around the selection). 0.45α
                             // keeps them clearly visible-but-secondary like iOS .secondary.
-                            color = if (isCenter) highlightColor else highlightColor.copy(alpha = 0.45f),
+                            color = if (isCenter) wheelInk else wheelInk.copy(alpha = 0.45f),
                             // Vertical-wheel
                             // TalkBack live announce; mirrors horizontal branch.
                             modifier = Modifier
