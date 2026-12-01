@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- In a `row` that does not fill (`row_child_fill: false`), a text, heading or rich text child takes only the width its siblings leave, and a button with a small `button_height` keeps its whole label. An auto-width text button beside text used to be 0 wide: not drawn and not tappable.
 - A bottom-sheet survey no longer leaves a status-bar-tall empty band between the grab handle and the progress bar
   (a sheet is not under the status bar, so only its bottom and sides keep clear of the system bars), and the last option
   keeps a 16 dp gap above Back / Next instead of sitting flush against them, as on iOS.
