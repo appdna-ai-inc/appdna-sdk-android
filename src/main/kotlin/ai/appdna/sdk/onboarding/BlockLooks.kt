@@ -1,0 +1,195 @@
+package ai.appdna.sdk.onboarding
+
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.layout
+
+/**
+ * Small, pure decisions behind four block looks, in ONE place each platform can be held to.
+ *
+ * Each look reads the block's `field_config` (the block is at the JVM 255-argument ceiling, so new
+ * settings ride there) and returns a plain value the renderer draws. iOS mirrors them in
+ * `BlockLooks.swift` and the console in `src/lib/onboarding/block-looks.ts`; the shared fixtures
+ * `dto_parsing/block_look_*` drive all three through the real block parse, so they cannot drift.
+ *
+ * Every look returns "nothing authored" for a block that sets none of its keys, and the renderers draw
+ * exactly what they drew before in that case.
+ */
+internal object BlockLooks {
+    /** A number as the console or an import may write it: any Number or a numeric string. */
+    fun number(raw: Any?): Double? = when (raw) {
+        is Number -> raw.toDouble().takeIf { it.isFinite() }
+        is String -> raw.trim().takeIf { it.isNotEmpty() }?.toDoubleOrNull()?.takeIf { it.isFinite() }
+        else -> null
+    }
+
+    /** A non-blank string, else null (the console writes "" when a picker is cleared). */
+    fun string(raw: Any?): String? = (raw as? String)?.takeIf { it.isNotBlank() }
+
+    fun clamp(v: Double, lo: Double, hi: Double): Double = v.coerceIn(lo, hi)
+}
+
+/**
+ * A button's icon from an icon library (`field_config.button_icon`, the `IconReference` shape the
+ * Icon block uses: `{ library, name, color?, size? }`), drawn before the label or after it
+ * (`button_icon_position`: `leading` | `trailing`, default `leading`).
+ *
+ * Absent, or with a library the SDK does not know, or with no name: null, and the button draws exactly
+ * as before. Size defaults to 20 and is clamped to 8..64; colour null means "the label's colour".
+ * Mirrors iOS `ButtonIconLook`.
+ */
+internal object ButtonIconLook {
+    data class Resolved(
+        val library: String,
+        val name: String,
+        val color: String?,
+        val size: Double,
+        val trailing: Boolean,
+    )
+
+    val LIBRARIES = setOf("lucide", "sf-symbols", "material", "emoji")
+
+    fun resolve(fc: Map<String, Any?>?): Resolved? {
+        val ref = fc?.get("button_icon") as? Map<*, *> ?: return null
+        val library = BlockLooks.string(ref["library"])?.takeIf { it in LIBRARIES } ?: return null
+        val name = BlockLooks.string(ref["name"]) ?: return null
+        val size = BlockLooks.number(ref["size"])?.let { BlockLooks.clamp(it, 8.0, 64.0) } ?: 20.0
+        val trailing = fc["button_icon_position"] == "trailing"
+        return Resolved(library, name, BlockLooks.string(ref["color"]), size, trailing)
+    }
+
+    /** The reference `IconView` draws, tinted with the label colour when the icon sets none. */
+    fun reference(r: Resolved, labelHex: String): ai.appdna.sdk.core.IconReference =
+        ai.appdna.sdk.core.IconReference(r.library, r.name, r.color ?: labelHex, r.size.toFloat())
+}
+
+/**
+ * A chunky "3D" bottom edge: the face of a button or a stacked select option sits on a copy of its own shape, shifted
+ * down by `border_bottom_width` and drawn in `border_bottom_color`, so a thicker, darker band shows under it. The edge
+ * takes layout space (the block grows by the width) so nothing it is drawn over can clip it.
+ *
+ * Button: `border_bottom_color`, else the fill darkened by 20%. Stacked option: `border_bottom_color` (unselected) /
+ * `selected_border_bottom_color` (selected), else the colour the option's own border is drawn in (`color == null`).
+ * Width absent, zero, negative or unreadable: null, and the look is exactly what it was. Clamped to 16. Mirrors iOS
+ * `ChunkyEdge`.
+ */
+internal object ChunkyEdge {
+    data class Resolved(val width: Double, val color: String?)
+
+    fun width(fc: Map<String, Any?>?): Double? =
+        BlockLooks.number(fc?.get("border_bottom_width"))?.takeIf { it > 0 }?.coerceAtMost(16.0)
+
+    fun button(fc: Map<String, Any?>?, fillHex: String): Resolved? {
+        val w = width(fc) ?: return null
+        return Resolved(w, BlockLooks.string(fc?.get("border_bottom_color")) ?: darken(fillHex))
+    }
+
+    fun option(fc: Map<String, Any?>?, selected: Boolean): Resolved? {
+        val w = width(fc) ?: return null
+        return Resolved(w, BlockLooks.string(fc?.get(if (selected) "selected_border_bottom_color" else "border_bottom_color")))
+    }
+
+    /** `#RGB` / `#RRGGBB` / `#RRGGBBAA` darkened by 20% as `#RRGGBB` (alpha dropped); anything else → `#374151`. */
+    fun darken(hex: String): String {
+        var h = hex.trim().removePrefix("#")
+        if (h.length == 3) h = h.map { "$it$it" }.joinToString("")
+        if (h.length == 8) h = h.take(6)
+        val v = if (h.length == 6) h.toLongOrNull(16) else null
+        v ?: return "#374151"
+        val c = listOf((v shr 16) and 0xFF, (v shr 8) and 0xFF, v and 0xFF).map { Math.round(it * 0.8).toInt() }
+        return String.format(java.util.Locale.ROOT, "#%02X%02X%02X", c[0], c[1], c[2])
+    }
+}
+
+/**
+ * Draws [ChunkyEdge]: the face's own [shape], [edge] lower, behind it, plus that much room below. The edge is drawn
+ * by this node, outside the face's own clip.
+ */
+internal fun androidx.compose.ui.Modifier.chunkyBottomEdge(
+    edge: androidx.compose.ui.unit.Dp,
+    color: androidx.compose.ui.graphics.Color,
+    shape: androidx.compose.ui.graphics.Shape,
+): androidx.compose.ui.Modifier = this
+    .drawBehind {
+        val e = edge.roundToPx().toFloat()
+        val face = androidx.compose.ui.geometry.Size(size.width, (size.height - e).coerceAtLeast(0f))
+        val outline = shape.createOutline(face, layoutDirection, this)
+        translate(top = e) { drawOutline(outline, color) }
+    }
+    .layout { measurable, constraints ->
+        val e = edge.roundToPx()
+        val inner = constraints.copy(
+            minHeight = (constraints.minHeight - e).coerceAtLeast(0),
+            maxHeight = if (constraints.hasBoundedHeight) (constraints.maxHeight - e).coerceAtLeast(0) else constraints.maxHeight,
+        )
+        val p = measurable.measure(inner)
+        layout(p.width, p.height + e) { p.place(0, 0) }
+    }
+
+/**
+ * A speech bubble's look (`speech_bubble`). `bubble_tail`: `left` / `center` / `right` put the tail under the bubble as
+ * before; `leading` puts it on the bubble's leading side, vertically centred, pointing at a mascot drawn to its left.
+ * `bubble_border_width` (0–8) and `bubble_border_color` (default `#E5E5E5`) outline the bubble and its tail;
+ * `bubble_font_size` (8–48, default 15) and `bubble_font_weight` (100–900, default 500) set the copy. Mirrors iOS
+ * `SpeechBubbleLook`.
+ */
+internal object SpeechBubbleLook {
+    data class Resolved(
+        val tail: String,
+        val tailWidth: Double,
+        val tailLength: Double,
+        val borderWidth: Double,
+        val borderColor: String,
+        val fontSize: Double,
+        val fontWeight: Int,
+    )
+
+    fun resolve(fc: Map<String, Any?>?): Resolved {
+        val rawTail = fc?.get("bubble_tail") as? String
+        val tail = if (rawTail in setOf("left", "center", "right", "leading")) rawTail!! else "left"
+        val weight = BlockLooks.number(fc?.get("bubble_font_weight"))
+            ?.let { Math.round(BlockLooks.clamp(it, 100.0, 900.0) / 100.0).toInt() * 100 } ?: 500
+        return Resolved(
+            tail = tail,
+            tailWidth = BlockLooks.number(fc?.get("tail_width"))?.coerceAtLeast(0.0) ?: 18.0,
+            tailLength = BlockLooks.number(fc?.get("tail_length"))?.coerceAtLeast(0.0) ?: 9.0,
+            borderWidth = BlockLooks.number(fc?.get("bubble_border_width"))?.let { BlockLooks.clamp(it, 0.0, 8.0) } ?: 0.0,
+            borderColor = BlockLooks.string(fc?.get("bubble_border_color")) ?: "#E5E5E5",
+            fontSize = BlockLooks.number(fc?.get("bubble_font_size"))?.let { BlockLooks.clamp(it, 8.0, 48.0) } ?: 15.0,
+            fontWeight = weight,
+        )
+    }
+}
+
+/**
+ * An `image` that reaches both side edges of the screen (`field_config.bleed_sides: true`): the block background bleed
+ * applied to the image itself. The side "edge" cancels the step inset ([BlockFullBleed]), the image fills the wider
+ * box, its corner radius goes to 0, and the blocks around it do not move. Absent or false: the image as it was.
+ * Mirrors iOS `ImageBleed`.
+ */
+internal object ImageBleed {
+    fun sides(fc: Map<String, Any?>?): Boolean = BlockFullBleed.isOn(fc?.get("bleed_sides"))
+
+    /** The field_config [BlockFullBleed.resolve] reads for this block: an image's `bleed_sides` is its two-sided bleed. */
+    fun blockBleedConfig(type: String, fc: Map<String, Any?>?): Map<String, Any?>? {
+        if (type != "image" || !sides(fc)) return fc
+        return (fc ?: emptyMap()) + mapOf("background_bleed_left" to "edge", "background_bleed_right" to "edge")
+    }
+}
+
+/**
+ * Two looks for a stacked select option row: `option_image_position: "trailing_flush"` (the option's image on the
+ * trailing side, flush with the card's edges, the row's full height, `option_image_size` wide, default 88, cropped,
+ * clipped by the card) and `option_accessory: "chevron"` (a trailing chevron in the title colour). Mirrors iOS
+ * `OptionRowLook`.
+ */
+internal object OptionRowLook {
+    data class Resolved(val trailingFlushImage: Boolean, val flushImageWidth: Double, val chevron: Boolean)
+
+    fun resolve(fc: Map<String, Any?>?): Resolved = Resolved(
+        trailingFlushImage = fc?.get("option_image_position") == "trailing_flush",
+        flushImageWidth = BlockLooks.number(fc?.get("option_image_size"))?.let { BlockLooks.clamp(it, 24.0, 200.0) } ?: 88.0,
+        chevron = fc?.get("option_accessory") == "chevron",
+    )
+}

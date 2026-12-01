@@ -1,0 +1,197 @@
+package ai.appdna.sdk.onboarding
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * flows10 block looks drawn by the REAL renderer (`ContentBlockRendererView`), each with a control in the same test:
+ * the same block with nothing authored draws what it always drew.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
+class BlockLooksRenderTest {
+    @get:Rule val compose = createComposeRule()
+
+    private fun blocks(vararg raw: Map<String, Any>): List<ContentBlock> =
+        OnboardingConfigParser.parseStepForTest(
+            mapOf("id" to "s", "type" to "custom", "content_blocks" to raw.toList()),
+        )?.config?.content_blocks ?: error("blocks did not parse")
+
+    private fun show(list: List<ContentBlock>) {
+        compose.setContent {
+            MaterialTheme(colorScheme = lightColorScheme()) {
+                Box(Modifier.fillMaxSize().background(Color.White).padding(24.dp)) {
+                    ContentBlockRendererView(blocks = list, onAction = {}, toggleValues = mutableMapOf())
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun buttonIconSitsAfterTheLabelWhenTrailingAndBeforeItWhenLeading() {
+        show(
+            blocks(
+                mapOf(
+                    "id" to "t", "type" to "button", "text" to "Continue", "element_width" to "auto",
+                    "field_config" to mapOf(
+                        "button_icon" to mapOf("library" to "lucide", "name" to "circle-arrow-right"),
+                        "button_icon_position" to "trailing",
+                    ),
+                ),
+            ),
+        )
+        val label = compose.onNodeWithText("Continue").getUnclippedBoundsInRoot()
+        val icon = compose.onNodeWithTag("appdna_button_icon_t", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("trailing icon right of the label: icon ${icon.left} label ${label.right}", icon.left >= label.right)
+        assertEquals(20f, (icon.right - icon.left).value - 8f, 0.6f) // 20dp icon + the 8dp gap as padding
+    }
+
+    @Test
+    fun leadingIconAndTheNoIconControl() {
+        show(
+            blocks(
+                mapOf(
+                    "id" to "l", "type" to "button", "text" to "Go",
+                    "field_config" to mapOf("button_icon" to mapOf("library" to "material", "name" to "arrow_forward", "size" to 24)),
+                ),
+                mapOf("id" to "plain", "type" to "button", "text" to "Plain"),
+            ),
+        )
+        val label = compose.onNodeWithText("Go").getUnclippedBoundsInRoot()
+        val icon = compose.onNodeWithTag("appdna_button_icon_l", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("leading icon left of the label", icon.right <= label.left)
+        // Control: the plain button has no icon node at all.
+        assertEquals(0, compose.onAllNodesWithTag("appdna_button_icon_plain", useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun aChunkyEdgeAddsItsWidthUnderTheButtonAndTheOptionCards() {
+        show(
+            blocks(
+                mapOf("id" to "plain", "type" to "button", "text" to "Plain", "bg_color" to "#58CC02"),
+                mapOf(
+                    "id" to "chunky", "type" to "button", "text" to "Chunky", "bg_color" to "#58CC02",
+                    "field_config" to mapOf("border_bottom_width" to 6),
+                ),
+                mapOf(
+                    "id" to "sel", "type" to "input_select", "field_id" to "lvl",
+                    "field_config" to mapOf("display_style" to "stacked", "border_bottom_width" to 4, "border_color" to "#E5E5E5"),
+                    "field_options" to listOf(mapOf("id" to "a", "label" to "Alpha", "value" to "a")),
+                ),
+                mapOf(
+                    "id" to "sel0", "type" to "input_select", "field_id" to "lvl0",
+                    "field_config" to mapOf("display_style" to "stacked", "border_color" to "#E5E5E5"),
+                    "field_options" to listOf(mapOf("id" to "a", "label" to "Alpha", "value" to "a")),
+                ),
+            ),
+        )
+        fun h(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot().let { it.bottom - it.top }.value
+        assertEquals("the button grows by the edge", 6f, h("appdna_block_chunky") - h("appdna_block_plain"), 0.6f)
+        assertEquals("the option card grows by the edge", 4f, h("appdna_block_sel") - h("appdna_block_sel0"), 0.6f)
+    }
+
+    @Test
+    fun aLeadingTailSitsBeforeTheBubbleAndOverlapsItByTheBorder() {
+        show(
+            blocks(
+                mapOf(
+                    "id" to "lb", "type" to "speech_bubble", "text" to "Pick a [goal](color:58CC02) today",
+                    "field_config" to mapOf("bubble_tail" to "leading", "bubble_border_width" to 2, "bubble_font_size" to 18),
+                ),
+                mapOf("id" to "plain", "type" to "speech_bubble", "text" to "Hello"),
+            ),
+        )
+        val tail = compose.onNodeWithTag("appdna_bubble_tail_lb", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val text = compose.onNodeWithTag("appdna_bubble_text_lb", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("the tail is left of the copy", tail.right <= text.left)
+        // tail_length 9 + border 2 drawn, 2 of it under the bubble: the tail's slot is 9 wide.
+        assertEquals(9f, (tail.right - tail.left).value, 0.6f)
+        assertEquals("vertically centred on the bubble", (text.top + text.bottom).value / 2f, (tail.top + tail.bottom).value / 2f, 2f)
+        // The colour run draws as the plain words.
+        compose.onNodeWithText("Pick a goal today", useUnmergedTree = true).assertExists()
+        // Control: the plain bubble keeps its tail UNDER the copy.
+        val plainTail = compose.onNodeWithTag("appdna_bubble_tail_plain", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val plainText = compose.onNodeWithTag("appdna_bubble_text_plain", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("default tail below the copy", plainTail.top >= plainText.bottom)
+        assertEquals(9f, (plainTail.bottom - plainTail.top).value, 0.6f)
+    }
+
+    @Test
+    fun anImageBledToTheSidesIsWiderByTheStepInsetOnEachSide() {
+        show(
+            blocks(
+                mapOf("id" to "plain", "type" to "image", "image_url" to "https://example.com/a.png", "alt" to "plain image", "height" to 120),
+                mapOf(
+                    "id" to "bled", "type" to "image", "image_url" to "https://example.com/a.png", "alt" to "bled image", "height" to 120,
+                    "field_config" to mapOf("bleed_sides" to true),
+                ),
+            ),
+        )
+        val plain = compose.onNodeWithContentDescription("plain image", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val bled = compose.onNodeWithContentDescription("bled image", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val inset = BlockFullBleed.stepHorizontalInset(ai.appdna.sdk.core.surfaceColumnWidthDp().toDouble()).toFloat()
+        assertEquals("left reaches out by the step inset", plain.left.value - inset, bled.left.value, 1f)
+        assertEquals("right reaches out by the step inset", plain.right.value + inset, bled.right.value, 1f)
+    }
+
+    @Test
+    fun aStackedRowDrawsAFlushTrailingImageAndAChevron() {
+        show(
+            blocks(
+                mapOf(
+                    "id" to "s", "type" to "input_select", "field_id" to "kit",
+                    "field_config" to mapOf(
+                        "display_style" to "stacked", "option_image_position" to "trailing_flush",
+                        "option_image_size" to 88, "option_height" to 88, "option_accessory" to "chevron",
+                    ),
+                    "field_options" to listOf(mapOf("id" to "a", "label" to "Alpha", "value" to "a", "image_url" to "https://example.com/a.png")),
+                ),
+            ),
+        )
+        val card = compose.onNodeWithTag("option.0.row.bg", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val image = compose.onNodeWithTag("option.0.image", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val chevron = compose.onNodeWithTag("option.0.chevron", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals("flush with the card's trailing edge", card.right.value, image.right.value, 0.6f)
+        assertEquals("the card's full height", (card.bottom - card.top).value, (image.bottom - image.top).value, 0.6f)
+        assertEquals(88f, (image.right - image.left).value, 0.6f)
+        assertTrue("the chevron sits before the image", chevron.right <= image.left)
+    }
+
+    @Test
+    fun theDefaultRowKeepsItsLeadingImageAndNoChevron() {
+        show(
+            blocks(
+                mapOf(
+                    "id" to "s", "type" to "input_select", "field_id" to "kit",
+                    "field_config" to mapOf("display_style" to "stacked"),
+                    "field_options" to listOf(mapOf("id" to "a", "label" to "Alpha", "value" to "a", "image_url" to "https://example.com/a.png")),
+                ),
+            ),
+        )
+        assertEquals(0, compose.onAllNodesWithTag("option.0.chevron", useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithTag("option.0.image", useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
+}
