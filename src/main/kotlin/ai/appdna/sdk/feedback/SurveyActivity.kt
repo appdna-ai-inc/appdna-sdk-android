@@ -26,6 +26,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.testTag
@@ -254,6 +255,12 @@ fun SurveyScreen(
     // setting when not supplied. Activity callers pass an explicit value so
     // the resolved theme matches the MaterialTheme color scheme they seeded.
     isDark: Boolean = isSystemInDarkTheme(),
+    /**
+     * A bottom sheet sizes to the question on screen: the survey takes its content's height and the question
+     * area scrolls only once the sheet's cap is reached. Full screen and the modal keep filling their window with the
+     * question centred.
+     */
+    fitContent: Boolean = false,
 ) {
     var currentIndex by remember { mutableIntStateOf(0) }
     // `survey_question_answered` once per question answered, not once per keystroke.
@@ -276,6 +283,8 @@ fun SurveyScreen(
     }
 
     var showCompletion by remember { mutableStateOf(false) }
+    // The thank-you's text, chosen at submit from the respondent's branch (SurveyThankYou).
+    var completionText by remember { mutableStateOf<String?>(null) }
     val currentView = LocalView.current
     // 10 — coroutine scope for the
     // thank-you delay (mirrors iOS DispatchQueue.main.asyncAfter 2.5s
@@ -464,12 +473,20 @@ fun SurveyScreen(
     androidx.compose.runtime.CompositionLocalProvider(ai.appdna.sdk.feedback.views.LocalSurveyChrome provides chrome) {
     Column(
         modifier = Modifier
-            .fillMaxSize()
+            .then(if (fitContent) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
             // IME insets so keyboard pushes content up; safe
             // drawing keeps content out of system bars while the survey
             // itself paints the background edge-to-edge.
             .imePadding()
-            .safeDrawingPadding()
+            // A bottom sheet is not under the status bar: only its bottom and sides keep clear of the system bars. The
+            // full safe-drawing padding put a status-bar-tall empty band between the grab handle and the progress bar.
+            .then(
+                if (fitContent) Modifier.windowInsetsPadding(
+                    androidx.compose.foundation.layout.WindowInsets.safeDrawing.only(
+                        androidx.compose.foundation.layout.WindowInsetsSides.Bottom + androidx.compose.foundation.layout.WindowInsetsSides.Horizontal,
+                    ),
+                ) else Modifier.safeDrawingPadding(),
+            )
             .clip(RoundedCornerShape(topStart = containerRadius, topEnd = containerRadius))
             // Prefer gradient brush when
             // theme.gradient is configured; falls back to bgColor.
@@ -478,7 +495,8 @@ fun SurveyScreen(
                 if (brush != null) mod.background(brush) else mod.background(bgColor)
             }
             .applyBlurBackdrop(theme?.blurBackdrop)
-            .padding(24.dp)
+            // In a sheet the progress bar sits just under the grab handle, as on iOS.
+            .padding(start = 24.dp, end = 24.dp, bottom = 24.dp, top = if (fitContent) 12.dp else 24.dp)
             // The survey stays ONE centred column, `min(width, 560)`, on a wide window
             // (a tablet, an unfolded foldable): one question at a time, whose answer controls (the
             // 0–10 row, stars, choices) read at phone proportions, and nothing to put beside it.
@@ -584,9 +602,10 @@ fun SurveyScreen(
         // could not be finished. It takes the room the spacers took, is centred in it while it fits (as before), and
         // scrolls once it does not.
         androidx.compose.foundation.layout.BoxWithConstraints(
-            modifier = Modifier.weight(1f).fillMaxWidth().testTag("appdna_survey_question_area"),
+            modifier = Modifier.weight(1f, fill = !fitContent).fillMaxWidth().testTag("appdna_survey_question_area"),
         ) {
-        val questionAreaMinHeight = maxHeight
+        // A fitted sheet has no room to centre in: the question takes its own height.
+        val questionAreaMinHeight = if (fitContent) 0.dp else maxHeight
         // Under a header / progress bar a question that fits starts at the top; otherwise it is centred.
         val questionAlignment = SurveyQuestionAlignment.resolve(config.appearance.headerTitle, config.appearance.showProgress)
         Column(
@@ -706,7 +725,9 @@ fun SurveyScreen(
         // Navigation
         if (!showCompletion) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            // A fitted sheet has no centring room above the buttons, so the last option needs its own gap (16 dp, the
+            // rhythm between options); it sat flush against Back / Next.
+            modifier = Modifier.fillMaxWidth().padding(top = if (fitContent) 16.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // the selection counter beside the CTA ("Choose up to 3  2/3").
@@ -756,24 +777,14 @@ fun SurveyScreen(
                             )
                         }
                         val allAnswers = visibleQuestions.mapNotNull { answers[it.id] }
-                        // 10 — defer
-                        // onComplete by 2.5s when a thank-you Lottie or
-                        // particle/confetti effect is configured. Mirrors
-                        // iOS SurveyRenderer.swift:372-386 which waits
-                        // 2.5s before dismissing so the celebration
-                        // actually renders. Without this, calling
-                        // onComplete synchronously triggers cleanup() →
-                        // finish() and the Lottie/confetti UI never gets
-                        // a frame. No thank-you configured → immediate
-                        // dispatch (preserves prior behavior).
-                        val hasThankYou = config.appearance.thankyouLottieUrl != null
+                        // EVERY submit holds a thank-you before the survey closes. Completing in the same
+                        // frame as `showCompletion = true` finished the Activity before the thank-you was ever
+                        // drawn, so a survey with no thank-you animation closed with no acknowledgement at all.
+                        val hasAnimation = config.appearance.thankyouLottieUrl != null
                             || config.appearance.thankyouParticleEffect != null
-                        if (hasThankYou) {
-                            completionScope.launch {
-                                kotlinx.coroutines.delay(2500)
-                                onComplete(allAnswers)
-                            }
-                        } else {
+                        completionText = SurveyThankYou.text(config, allAnswers, config.appearance.thankYouText)
+                        completionScope.launch {
+                            kotlinx.coroutines.delay(SurveyThankYou.holdMs(hasAnimation))
                             onComplete(allAnswers)
                         }
                 }
@@ -852,10 +863,19 @@ fun SurveyScreen(
                         height = 140f,
                     )
                 )
+            } else {
+                // No authored animation: a check in the survey's accent, so the thank-you reads as done (iOS: the same).
+                Spacer(Modifier.height(24.dp))
+                androidx.compose.material3.Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Filled.CheckCircle,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(44.dp),
+                )
             }
             val thankCtx = ai.appdna.sdk.core.TemplateEngine.buildContext(ai.appdna.sdk.core.TemplateSurface.OTHER)
             val thankText = ai.appdna.sdk.core.TemplateEngine.interpolate(
-                config.appearance.thankYouText ?: "Thank you!", thankCtx
+                completionText ?: config.appearance.thankYouText ?: SurveyThankYou.DEFAULT_TEXT, thankCtx
             )
             Text(
                 text = thankText,
@@ -865,7 +885,8 @@ fun SurveyScreen(
                     fontWeight = FontWeight.Bold,
                     color = textColor,
                 ),
-                modifier = Modifier.padding(top = 12.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.padding(top = 12.dp, bottom = 24.dp),
             )
         } // Column
         } // AnimatedVisibility
@@ -929,13 +950,21 @@ fun BottomSheetSurveyWrapper(
     ) {
         // While the keyboard is up the sheet sits ABOVE it (the wrapper is padded for the IME below) and takes the room
         // that is left, so the field and Submit / Back / Not now stay visible; a tap there no longer lands on a key.
-        val imeUp = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+        // The keyboard is up when it takes room at the bottom. `isImeVisible` reads true where no inset has ever been
+        // dispatched (a host that is not edge to edge, a test window), which would pin the sheet at 95% for good.
+        val imeUp = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
         Column(
             modifier = Modifier
                 // The sheet is centred and no wider than the survey column plus its padding.
                 .widthIn(max = (ai.appdna.sdk.core.SurfaceColumn.MAX_WIDTH + 48f).dp)
                 .fillMaxWidth()
-                .fillMaxHeight(if (imeUp) 0.95f else 0.6f)
+                // The sheet takes the question's own height, up to 90% of the window. A fixed 60% sheet cut a
+                // five-option question with no sign that it scrolled, and left an empty band under a short one. The
+                // wrap comes BEFORE the clip and the fill, so the rounded top sits on the content.
+                .then(
+                    if (imeUp) Modifier.fillMaxHeight(0.95f)
+                    else Modifier.fillMaxHeight(SURVEY_SHEET_MAX_FRACTION).wrapContentHeight(Alignment.Bottom),
+                )
                 .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                 .background(
                     theme?.backgroundColor?.let { parseColor(it) }
@@ -959,10 +988,14 @@ fun BottomSheetSurveyWrapper(
                 onDismiss = onDismiss,
                 onQuestionAnswered = onQuestionAnswered,
                 isDark = isDark,
+                fitContent = !imeUp,
             )
         }
     }
 }
+
+/** The tallest a bottom-sheet survey grows before its question scrolls (iOS: the sheet's maximum detent). */
+internal const val SURVEY_SHEET_MAX_FRACTION = 0.9f
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

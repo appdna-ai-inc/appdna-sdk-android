@@ -137,6 +137,14 @@ internal class BillingConnectionManager(
                 } else {
                     Log.warning("Billing setup failed: ${result.responseCode} - ${result.debugMessage}")
                     isConnected = false
+                    // BILLING_UNAVAILABLE is Play's ANSWER, not a dropped line: this device or account cannot
+                    // buy (no Play Store, an emulator image without it, no signed-in account). A purchase or a
+                    // restore waiting for the connection is told now, so a paywall's button shows the failure
+                    // instead of "Processing…" for the ~30 s the reconnect schedule takes. The reconnects
+                    // still run, for a later call.
+                    if (result.responseCode == BillingClient.BillingResponseCode.BILLING_UNAVAILABLE) {
+                        resumeWaitersWithNull()
+                    }
                     scheduleRetry()
                 }
             }

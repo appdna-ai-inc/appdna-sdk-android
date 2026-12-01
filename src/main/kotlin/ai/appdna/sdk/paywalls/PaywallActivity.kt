@@ -543,7 +543,11 @@ class PaywallActivity : ComponentActivity() {
         ) {
             val token = java.util.UUID.randomUUID().toString()
             activeLaunches[token] = LaunchSlots(
-                config = config,
+                // Every `{{savings_percent}}` filled on the way in, whatever the caller did first. The
+                // manager fills it after the store lookup and that pass is idempotent (a filled text has no
+                // token left); a caller that launches the activity directly used to reach the text engine
+                // with the token still in it, which dropped it and drew "Save" with no figure.
+                config = config.applyingSavings(),
                 onAppear = onAppear,
                 onDismiss = onDismiss,
                 onPlanSelected = onPlanSelected,
@@ -1014,8 +1018,13 @@ fun PaywallScreen(
         // The pinned-zone cap's state, declared HERE because the viewport is measured on
         // the Column below and Kotlin cannot see a variable declared after the lambda that reads it.
         var pinnedHeightPx by remember { mutableStateOf(0) }
+        // A sheet or a card is not under the status bar; a full-screen paywall is.
+        val fullscreenPresentation = ai.appdna.sdk.core.ResolvedSurfacePresentation.resolve(
+            config.layout.presentation, dismissible = config.dismiss?.allowed ?: true,
+        ).isFullscreen
         var viewportHeightPx by remember { mutableStateOf(0) }
-        var bottomZoneOverflowed by remember { mutableStateOf(false) }
+        // How far the pinned group has degraded ([PaywallBottomZone.nextLevel]); latched upwards.
+        var bottomZoneLevel by remember { mutableStateOf(0) }
 
         /*
          * The paywall lays out in the surface column (`min(width, 560)`, centred), and on a
@@ -1056,6 +1065,11 @@ fun PaywallScreen(
                     top = if (paywallSplit && PaywallHeaderInset.closeControlBottom(config.dismiss) > 0) {
                         WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
                             PaywallHeaderInset.closeControlBottom(config.dismiss).dp + 8.dp
+                    } else if (fullscreenPresentation) {
+                        // Full screen, the content starts BELOW the status bar, as iOS's safe area
+                        // does. The window is edge to edge so the BACKGROUND paints under the bar; the
+                        // sections did too, so a hero image or a header drew under the clock.
+                        WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
                     } else 0.dp,
                 )
                 // The viewport the pinned-zone cap is measured against. It has to be
@@ -1147,9 +1161,6 @@ fun PaywallScreen(
              * rest goes back to the body. The CTA is never unpinned: reaching it is the whole
              * point of the zone.
              */
-            val authoredBottomZone = config.sections.filter {
-                it.zone == "bottom" && it.type != "cta" && it !in pinnedLegalSet && it.type != "sticky_footer"
-            }
 
             /*
              * The cap this comment has been describing. `PINNED_ZONE_MAX_FRACTION` was named
@@ -1160,13 +1171,14 @@ fun PaywallScreen(
              * threshold again — a paywall oscillating once per frame. The first full measurement
              * decides, and the decision holds for this presentation.
              */
-            if (!bottomZoneOverflowed &&
-                PaywallBottomZone.overflows(pinnedHeightPx.toDouble(), viewportHeightPx.toDouble())
-            ) {
-                bottomZoneOverflowed = true
-            }
-            // Everything except the CTA goes back to the body, in its authored position.
-            val bottomZoneSections = if (bottomZoneOverflowed) emptyList() else authoredBottomZone
+            val nextBottomZoneLevel = PaywallBottomZone.nextLevel(
+                bottomZoneLevel, pinnedHeightPx.toDouble(), viewportHeightPx.toDouble(),
+            )
+            if (nextBottomZoneLevel != bottomZoneLevel) bottomZoneLevel = nextBottomZoneLevel
+            // What is no longer pinned goes back to the body, in its authored position.
+            val bottomZoneSections = PaywallBottomZone.pinnedIndices(
+                config.sections.map { it.type }, config.sections.map { it.zone }, bottomZoneLevel,
+            ).map { config.sections[it] }
             val scrollableSections = config.sections.filter {
                 it.type != "sticky_footer" && it.type != "cta" && it !in pinnedLegalSet &&
                     it !in bottomZoneSections &&
@@ -1223,10 +1235,13 @@ fun PaywallScreen(
                     (pxScrolled / 50f).coerceIn(0f, 1f)
                 }
             }
+            // The page colour the body fades into above the pinned group (null for an image or a gradient page).
+            val bodyFadeColor = config.pageBackgroundHex()?.let { runCatching { parseHexColor(it) }.getOrNull() }
+            Box(modifier = Modifier.weight(1f)) {
             LazyColumn(
                 state = lazyListState,
                 modifier = Modifier
-                    .weight(1f)
+                    .fillMaxSize()
                     .padding((config.layout.padding ?: 20f).dp),
             ) {
                 // the close control floats over the top corner; when the first section does not own the top
@@ -1287,6 +1302,20 @@ fun PaywallScreen(
                     }
                     Spacer(modifier = Modifier.height((config.layout.spacing ?: 16f).dp))
                 }
+            }
+
+            // A short fade into the page colour while the body continues below the pinned group, so the
+            // row that runs under it reads as "more below" rather than as a row cut in half. iOS draws
+            // the same fade on top of its pinned group.
+            if (bodyFadeColor != null && lazyListState.canScrollForward) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(20.dp)
+                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bodyFadeColor.copy(alpha = 0f), bodyFadeColor))),
+                )
+            }
             }
 
             // Footer padding — mirror iOS `.padding(.bottom, footer_padding ?? 8)`
@@ -2248,6 +2277,18 @@ internal fun PaywallSectionView(
             // `icon_color` is what iOS FeatureList and the preview draw the check in; this section read only the brand accent.
             val featureCheckColor = section.data?.icon_color?.takeIf { it.isNotBlank() }?.let { parseHexColor(it) }
                 ?: ai.appdna.sdk.AppDNA.brandAccentColor()
+            // The same colour as a hex, for a NAMED icon (which takes its tint as a string), in iOS's
+            // order: `icon_color`, the `icon` element's text colour, the brand accent. An excluded item
+            // takes the excluded colour, as its cross does.
+            fun featureIconHex(included: Boolean): String =
+                if (!included) {
+                    section.data?.item_excluded_color?.takeIf { it.isNotBlank() } ?: "#EF4444"
+                } else {
+                    section.data?.icon_color?.takeIf { it.isNotBlank() }
+                        ?: section.style?.elements?.get("icon")?.text_style?.color?.takeIf { it.isNotBlank() }
+                        ?: ai.appdna.sdk.AppDNA.brandAccentHex?.takeIf { it.isNotBlank() }
+                        ?: "#6366F1"
+                }
             val featureItemStyle = StyleEngine.applyTextStyle(
                 TextStyle(color = PaywallTextDefaults.readable(LocalPaywallPageHex.current), fontSize = 16.sp),
                 section.style?.elements?.get("item")?.text_style
@@ -2390,12 +2431,17 @@ internal fun PaywallSectionView(
                                  * tables — falling back to an emoji and then a visible placeholder,
                                  * so an unmapped name is seen rather than printed as prose.
                                  */
-                                ai.appdna.sdk.core.NamedIcon.reference(item.icon) != null ->
+                                ai.appdna.sdk.core.NamedIcon.reference(item.icon) != null -> {
+                                    // TINTED like the check beside it. Without a colour the vector drew in
+                                    // the theme's default ink — near-black on a dark paywall — while iOS
+                                    // draws the same icon in `icon_color`.
+                                    val ref = ai.appdna.sdk.core.NamedIcon.reference(item.icon)!!
                                     ai.appdna.sdk.core.IconView(
-                                        ref = ai.appdna.sdk.core.NamedIcon.reference(item.icon)!!,
+                                        ref = if (ref.color.isNullOrBlank()) ref.copy(color = featureIconHex(included)) else ref,
                                         modifier = featureIconModifier,
                                         defaultSize = 18f,
                                     )
+                                }
                                 // The excluded cross is AUTHORABLE, not a hardcoded red. A colour
                                 // a person sees is a colour a person should be able to set — and a
                                 // fixed red is unreadable on the red-toned paywalls it would land on.
