@@ -14,6 +14,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A stacked select option can show its image flush on the trailing edge (`option_image_position: "trailing_flush"`) and a trailing chevron (`option_accessory: "chevron"`).
 
 ### Fixed
+- In a `row` that does not fill (`row_child_fill: false`), a text, heading or rich text child takes only the width its siblings leave. It used to take the whole row first, so an auto-width button beside it was 0 wide: not drawn and not tappable.
 - In a `row`, a text, heading or icon child with `element_width: "auto"` hugs its content under `row_child_fill`, so a fill child beside it gets the rest of the row.
 - A linear loader with `show_percentage` no longer draws its small percentage when `loading_order` already draws the percentage headline.
 - An inactive button with a chunky bottom edge draws the edge flat, in its own fill colour.

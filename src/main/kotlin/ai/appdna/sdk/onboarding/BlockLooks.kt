@@ -274,4 +274,12 @@ internal object RowChildSizing {
         SizeValue.Fill -> "fill"
         null -> if (childFill) "fill" else "content"
     }
+
+    /**
+     * Whether a child takes only the width its siblings leave: text-like blocks (`text`, `heading`, `rich_text`) that
+     * are content-sized (`content` / `hug`). They lay themselves out full width, so measured first they starved every
+     * sibling after them. iOS's HStack already gives text what is left (`RowChildSizing.yieldsWidth`, same rule).
+     */
+    fun yieldsWidth(type: String, mode: String): Boolean =
+        type in setOf("text", "heading", "rich_text") && (mode == "content" || mode == "hug")
 }

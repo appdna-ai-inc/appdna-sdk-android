@@ -4097,11 +4097,12 @@ class SharedFixtureTest(
                 "button_answer" -> ai.appdna.sdk.onboarding.ButtonAnswer.resolve(fc)?.let { (f, v) ->
                     mapOf("present" to true, "field" to f, "value" to v)
                 } ?: mapOf("present" to false)
-                "row_child_sizing" -> mapOf(
-                    "mode" to ai.appdna.sdk.onboarding.RowChildSizing.mode(
+                "row_child_sizing" -> {
+                    val mode = ai.appdna.sdk.onboarding.RowChildSizing.mode(
                         if (c.has("element_width")) c.getString("element_width") else null, c.optBoolean("child_fill", true),
-                    ),
-                )
+                    )
+                    mapOf("mode" to mode, "yields" to ai.appdna.sdk.onboarding.RowChildSizing.yieldsWidth(c.optString("child_type", ""), mode))
+                }
                 "input_text_transform" -> mapOf(
                     "value" to ai.appdna.sdk.onboarding.InputTextTransform.apply(c.optString("text", ""), fc?.get("text_transform")),
                 )

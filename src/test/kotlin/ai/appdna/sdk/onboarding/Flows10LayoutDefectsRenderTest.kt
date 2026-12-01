@@ -12,6 +12,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -235,5 +236,43 @@ class Flows10LayoutDefectsRenderTest {
         val whole = paint.measureText(zwj)
         val single = paint.measureText("🧑")
         println("[zwj] harness widths: sequence=$whole single=$single")
+    }
+
+    /**
+     * #2655 — a centred, non-filling row of [text, auto text button]: the text laid itself out full width first, so the
+     * button was 0 wide — not drawn, no accessibility node, a dead end. The button must be drawn AND tappable.
+     */
+    @Test
+    fun anAutoTextButtonBesideTextInANonFillingRowIsDrawnAndTappable() {
+        val actions = mutableListOf<String>()
+        val list = blocks(
+            mapOf(
+                "id" to "row", "type" to "row", "row_direction" to "horizontal", "spacing" to 6,
+                "row_distribution" to "center", "align_items" to "center", "row_child_fill" to false,
+                "children" to listOf(
+                    mapOf("id" to "t", "type" to "text", "text" to "Prefer to sign in later?", "style" to mapOf("font_size" to 14, "alignment" to "right")),
+                    mapOf(
+                        "id" to "skip", "type" to "button", "text" to "Skip", "action" to "next", "variant" to "text",
+                        "button_height" to 24, "element_width" to "auto", "style" to mapOf("font_size" to 14, "font_weight" to 700),
+                    ),
+                ),
+            ),
+        )
+        compose.setContent {
+            MaterialTheme(colorScheme = lightColorScheme()) {
+                Box(Modifier.fillMaxSize().background(Color.White).padding(24.dp)) {
+                    ContentBlockRendererView(blocks = list, onAction = { actions.add(it) }, toggleValues = mutableMapOf())
+                }
+            }
+        }
+        compose.waitForIdle()
+        val skip = textBounds("Skip")
+        assertTrue("the Skip label has width (w=${skip.right - skip.left})", (skip.right - skip.left).value > 10f)
+        assertTrue("the Skip label has height (h=${skip.bottom - skip.top})", (skip.bottom - skip.top).value >= 14f)
+        compose.onNodeWithText("Skip", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        assertEquals("tapping Skip runs its action", listOf("next"), actions)
+        val prompt = textBounds("Prefer to sign in later?")
+        assertTrue("the prompt sits before the button", prompt.right <= skip.left + 1f)
     }
 }

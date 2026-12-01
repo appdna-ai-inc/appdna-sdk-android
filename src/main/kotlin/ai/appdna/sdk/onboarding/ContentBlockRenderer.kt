@@ -8846,7 +8846,13 @@ private fun RowBlock(
                         // `RowChildSizing` — an `auto` child hugs its content (it used to share the row equally under
                         // `row_child_fill`, squeezing the text beside a small icon to half the width). iOS parity.
                         val hugsContent = child.type in setOf("icon", "text", "heading", "rich_text")
-                        val childMod = when (RowChildSizing.mode(cw, childFill)) {
+                        val mode = RowChildSizing.mode(cw, childFill)
+                        val childMod = if (RowChildSizing.yieldsWidth(child.type, mode)) {
+                            // Text lays itself out full width, so measured first it took the whole row and a button
+                            // beside it got 0 wide: not drawn, no accessibility node, a dead end. Text measures LAST,
+                            // in what its siblings leave (at most that, never forced to fill it).
+                            Modifier.weight(1f, fill = false)
+                        } else when (mode) {
                             "fixed" -> if (child.type == "image") Modifier.padding(start = 12.dp)
                                 else Modifier.padding(start = 12.dp).width((sized as SizeValue.Px).value.dp)
                             "percent" -> Modifier
