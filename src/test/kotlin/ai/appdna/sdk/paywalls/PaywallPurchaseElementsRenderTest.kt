@@ -233,7 +233,8 @@ class PaywallPurchaseElementsRenderTest {
         assertEquals(2, tagged(PaywallPurchaseElements.TAG_PRICE_TRAILING).size)
         val price = compose.onNodeWithText("\$0.60", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val period = compose.onAllNodesWithText("per week", useUnmergedTree = true).fetchSemanticsNodes()
-            .map { it.boundsInRoot }.first { kotlin.math.abs(it.right - price.right) < 2f }
+            .map { it.boundsInRoot }.filter { it.top > price.top }.minBy { it.top }
+        assertTrue("end-aligned with the price", kotlin.math.abs(period.right - price.right) < 2f)
         assertTrue("the period sits under the price", period.top >= price.bottom - 1f)
         render2(weekPlans(mapOf("price_layout" to "trailing_stacked", "plan_display_style" to "grouped_list")), emptyMap())
         snap("price-trailing-grouped")

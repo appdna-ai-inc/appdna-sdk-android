@@ -109,9 +109,10 @@ class PaywallJudgingDefectsRenderTest {
             mapOf("id" to "h", "type" to "header", "data" to mapOf("title" to "Pick a plan")),
             mapOf("id" to "c", "type" to "cta", "data" to emptyMap<String, Any>()),
         ))
-        val (left, width) = drawnLine("Pick a plan")
+        // A centred title is laid out at its content width, so its node's centre is the drawn line's centre.
+        val title = bounds("Pick a plan")
         val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
-        assertTrue("centred: left=$left width=$width in $root", kotlin.math.abs(left + width / 2f - root.center.x) < 4f)
+        assertTrue("centred: $title in $root", kotlin.math.abs(title.center.x - root.center.x) < 4f)
     }
 
     @Test fun `a text_link dismiss beside an extra dismiss button is not drawn a second time`() {
