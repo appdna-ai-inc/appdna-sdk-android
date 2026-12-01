@@ -1571,14 +1571,14 @@ internal object PaywallConfigParser {
                 review_count = d.num(SURFACE, path, "review_count")?.toInt(),
                 testimonial = d.str(SURFACE, path, "testimonial"),
                 sub_type = d.str(SURFACE, path, "sub_type"),
-                proof_items = d["proof_items"] as? List<Any?>,
+                proof_items = d.list(SURFACE, path, "proof_items")?.toList(),
                 countdown_seconds = d.num(SURFACE, path, "countdown_seconds")?.toInt(),
                 text = d.str(SURFACE, path, "text"),
                 guarantee_text = d.str(SURFACE, path, "guarantee_text"),
                 height = d.num(SURFACE, path, "height")?.toFloat(),
                 corner_radius = d.num(SURFACE, path, "corner_radius")?.toFloat(),
-                bleed = d["bleed"] as? Boolean,
-                fade_bottom = d["fade_bottom"] as? Boolean,
+                bleed = d.bool(SURFACE, path, "bleed"),
+                fade_bottom = d.bool(SURFACE, path, "fade_bottom"),
                 lottie_height = d.num(SURFACE, path, "lottie_height")?.toFloat(),
                 video_height = d.num(SURFACE, path, "video_height")?.toFloat(),
                 spacer_height = d.num(SURFACE, path, "spacer_height")?.toFloat(),
@@ -1759,11 +1759,11 @@ internal object PaywallConfigParser {
                 // a malformed item costs that item; an item with no question is dropped.
                 faq_items = (d.list(SURFACE, path, "faq_items"))?.mapNotNull { item ->
                     (item as? Map<String, Any>)?.let { im ->
-                        val q = (im["question"] as? String)?.trim().orEmpty()
-                        if (q.isEmpty()) null else PaywallFaqItem(question = q, answer = (im["answer"] as? String).orEmpty())
+                        val q = im.str(SURFACE, path, "question")?.trim().orEmpty()
+                        if (q.isEmpty()) null else PaywallFaqItem(question = q, answer = im.str(SURFACE, path, "answer").orEmpty())
                     }
                 },
-                expand_first = d["expand_first"] as? Boolean,
+                expand_first = d.bool(SURFACE, path, "expand_first"),
                 question_color = d.str(SURFACE, path, "question_color"),
                 answer_color = d.str(SURFACE, path, "answer_color"),
                 check_color = d.str(SURFACE, path, "check_color"),

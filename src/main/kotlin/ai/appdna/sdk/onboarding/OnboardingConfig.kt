@@ -1374,7 +1374,7 @@ internal object OnboardingConfigParser {
             lottie_url = bg.str(SURFACE, path, "lottie_url"),
             animation_loop = bg.bool(SURFACE, path, "animation_loop"),
             rive_url = bg.str(SURFACE, path, "rive_url"),
-            overlay_gradient = (bg["overlay_gradient"] as? Map<*, *>)?.entries?.associate { (k, v) -> k.toString() to v },
+            overlay_gradient = bg.obj(SURFACE, path, "overlay_gradient")?.entries?.associate { (k, v) -> k.toString() to v },
         )
     }
 
@@ -1910,7 +1910,7 @@ internal object OnboardingConfigParser {
             line_height = (map.num(SURFACE, "style.text_style", "line_height"))?.toDouble(),
             letter_spacing = (map.num(SURFACE, "style.text_style", "letter_spacing"))?.toDouble(),
             opacity = (map.num(SURFACE, "style.text_style", "opacity"))?.toDouble(),
-            text_gradient = (map["text_gradient"] as? Map<*, *>)?.entries?.associate { (k, v) -> k.toString() to v },
+            text_gradient = map.obj(SURFACE, "style.text_style", "text_gradient")?.entries?.associate { (k, v) -> k.toString() to v },
         )
     }
 
@@ -2815,7 +2815,7 @@ internal object OnboardingConfigParser {
                                     position = bdg.str(SURFACE, "$path.badge", "position"),
                                 )
                             },
-                            icon_ref = (fm["icon_ref"] as? Map<*, *>)?.let { ai.appdna.sdk.core.resolveIcon(it) },
+                            icon_ref = fm.obj(SURFACE, path, "icon_ref")?.let { ai.appdna.sdk.core.resolveIcon(it) },
                         )
                     } else null
         }.orEmpty()
