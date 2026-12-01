@@ -379,6 +379,7 @@ class SharedFixtureTest(
             "resolve_page_gradient" -> runPageGradient(action, spy)
             "resolve_default_text_colour" -> runDefaultTextColour(action, spy)
             "bottom_zone_overflows" -> runBottomZoneOverflows(action, spy)
+            "bottom_zone_degrade" -> runBottomZoneDegrade(action, spy)
             "resolve_element_container" -> runElementContainer(action, spy)
             "resolve_plan_period" -> runPlanPeriod(action, spy)
             "resolve_location_search" -> runLocationSearch(action, spy)
@@ -3804,6 +3805,30 @@ class SharedFixtureTest(
         spy.state["results"] = (0 until cases.length()).map { i ->
             val v = cases.getJSONObject(i).getJSONArray("value")
             ai.appdna.sdk.paywalls.PaywallBottomZone.overflows(v.getDouble(0), v.getDouble(1))
+        }
+    }
+
+    /**
+     * Which sections the pinned zone keeps at each degrade level, and how a level rises, through the
+     * REAL `PaywallBottomZone.pinnedIndices` and `nextLevel`.
+     */
+    private fun runBottomZoneDegrade(action: JSONObject, spy: Spy) {
+        val pinned = action.optJSONArray("pinned") ?: unsupported("bottom_zone_degrade without pinned")
+        val levels = action.optJSONArray("levels") ?: unsupported("bottom_zone_degrade without levels")
+        spy.state["pinned"] = (0 until pinned.length()).map { i ->
+            val o = pinned.getJSONObject(i)
+            val t = o.getJSONArray("types")
+            val z = o.getJSONArray("zones")
+            ai.appdna.sdk.paywalls.PaywallBottomZone.pinnedIndices(
+                (0 until t.length()).map { t.getString(it) },
+                (0 until z.length()).map { if (z.isNull(it)) null else z.getString(it) },
+                o.getInt("level"),
+            )
+        }
+        spy.state["levels"] = (0 until levels.length()).map { i ->
+            val o = levels.getJSONObject(i)
+            val v = o.getJSONArray("value")
+            ai.appdna.sdk.paywalls.PaywallBottomZone.nextLevel(o.getInt("level"), v.getDouble(0), v.getDouble(1))
         }
     }
 

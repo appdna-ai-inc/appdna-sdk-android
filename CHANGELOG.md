@@ -11,6 +11,16 @@ the project uses [Semantic Versioning](https://semver.org/).
   the expanded picture. The thumbnail was always lost: the SDK read it back as a `Bitmap` from a notification's extras,
   where Android stores it as an `Icon`. An image that cannot be fetched leaves a plain text notification rather than
   an empty picture frame.
+- A full-screen paywall's content starts below the status bar, as on iOS; a hero image or a header drew under it.
+- A paywall feature row's named icon (`icon: "sparkles"`) is drawn in the feature icon colour (`icon_color`, else the
+  brand accent), as on iOS; it drew near-black, invisible on a dark paywall.
+- `{{savings_percent}}` in a plan's badge or savings text is filled however the paywall is launched; a paywall opened
+  directly with `PaywallActivity.launch` drew "Save" with no figure.
+- When Google Play answers that billing is unavailable on the device, a purchase waiting for the connection fails at
+  once and the paywall shows its failure banner; the button read "Processing…" for about 30 seconds first.
+- When a paywall's pinned bottom zone is too tall, the plans go back into the body first while a line authored after
+  the CTA (a "Cancel anytime" guarantee) stays pinned with it, as on iOS; that line was left as the last row of the
+  scroll body, half-hidden behind the CTA. A short fade above the pinned group shows the body continues.
 - A stacked select option with an `option_height` centres its label and radio vertically, as iOS and the console do; they sat at the top of the card.
 - An onboarding step that is animating out can no longer advance the flow. A loading step that both auto-advances (`auto_advance_seconds`) and carries an auto-advancing loading block advanced twice and skipped the screen after it; it now advances once, as on iOS.
 - A numeric `field_style.font_weight` (for example `600`) is read as its weight instead of being ignored.
