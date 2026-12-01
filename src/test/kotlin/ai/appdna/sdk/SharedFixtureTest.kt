@@ -1625,7 +1625,7 @@ class SharedFixtureTest(
             record(mapOf("method" to "purchase", "product_id" to productId, "paywall_id" to context.paywallId))
             val o = spec.optJSONObject("purchase_outcome") ?: JSONObject()
             return when (o.optString("type")) {
-                "purchased" -> ai.appdna.sdk.billing.AppDNAPurchaseOutcome.Purchased(orderId = o.optStringOrNull("transaction_id"))
+                "purchased" -> ai.appdna.sdk.billing.AppDNAPurchaseOutcome.Purchased(orderId = (if (o.isNull("transaction_id")) null else o.optString("transaction_id").takeIf { it.isNotEmpty() }))
                 "cancelled" -> ai.appdna.sdk.billing.AppDNAPurchaseOutcome.Cancelled
                 "pending" -> ai.appdna.sdk.billing.AppDNAPurchaseOutcome.Pending
                 else -> ai.appdna.sdk.billing.AppDNAPurchaseOutcome.Failed(Exception(o.optString("message", "provider error")))
@@ -1666,7 +1666,7 @@ class SharedFixtureTest(
         val p = Pipeline(fixtureName).also { pipeline = it }
         AppDNA.installEventTrackerForTest(p.tracker)
         val provider = providerFrom(config!!.opt("billing_provider"))
-        scenario = ai.appdna.sdk.billing.BillingScenario(ctx, JSONObject(), ownsTransactions = false)
+        scenario = ai.appdna.sdk.billing.BillingScenario(ctx, JSONObject(), ownsTransactions = false, nonOwningProvider = provider.type)
         installFixtureController(sessionData.getJSONObject("purchase_controller"), spy)
         AppDNA.billing.ownershipPolicy = ai.appdna.sdk.billing.BillingOwnership.policy(provider)
         val manager = PaywallManager(
@@ -6022,7 +6022,7 @@ class SharedFixtureTest(
         val policy = ai.appdna.sdk.billing.BillingOwnership.policy(provider)
         if (policy.ownsTransactions) unsupported("fails_loudly with an owning provider")
         if (provider !is BillingProvider.None) {
-            scenario = ai.appdna.sdk.billing.BillingScenario(ctx, JSONObject(), ownsTransactions = false)
+            scenario = ai.appdna.sdk.billing.BillingScenario(ctx, JSONObject(), ownsTransactions = false, nonOwningProvider = provider.type)
             // SPEC-557: a host purchase controller, answered from the fixture; the manager stays REAL.
             sessionData.optJSONObject("purchase_controller")?.let { installFixtureController(it, spy) }
         }
