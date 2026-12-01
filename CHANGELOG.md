@@ -7,6 +7,9 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- The paywall close button no longer covers the first section when that section is not a header or a hero image
+  (for example the plans first, on a sheet): the content starts below it.
+  See [Paywalls](https://docs.appdna.ai/sdks/android/paywall#the-close-button-never-covers-the-first-section).
 - A stacked select option with an `option_height` centres its label and radio vertically, as iOS and the console do; they sat at the top of the card.
 - An onboarding step that is animating out can no longer advance the flow. A loading step that both auto-advances (`auto_advance_seconds`) and carries an auto-advancing loading block advanced twice and skipped the screen after it; it now advances once, as on iOS.
 - A numeric `field_style.font_weight` (for example `600`) is read as its weight instead of being ignored.
@@ -16,6 +19,10 @@ the project uses [Semantic Versioning](https://semver.org/).
   as on iOS; elsewhere it keeps the stronger dim.
 
 ### Added
+- **Paywall looks**: a plan badge as a full-width strip across the top of its card (`badge_position: top-banner`), a
+  `grouped_list` plan layout (every plan a row in one card, hairline dividers, a check on the selected row), and an
+  image section that runs edge to edge (`bleed`) and can fade into the page (`fade_bottom`).
+  See [Paywalls](https://docs.appdna.ai/sdks/android/paywall#full-width-plan-badge-grouped-plan-list-and-edge-to-edge-image).
 - **A comparison table content block** (`comparison_table`) for onboarding steps and in-app messages, drawn by the
   paywall's comparison table from the same keys. See [Onboarding](https://docs.appdna.ai/sdks/android/onboarding#comparison-table-block).
 - **A paywall FAQ section** (`faq`): questions that expand to their answers on a tap, the first optionally open,

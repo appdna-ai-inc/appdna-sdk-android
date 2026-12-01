@@ -259,6 +259,10 @@ data class PaywallSectionData(
     // Image section
     val height: Float? = null,
     val corner_radius: Float? = null,
+    /** the image runs edge to edge (no side inset, no corner radius): [PaywallImageBleed]. */
+    val bleed: Boolean? = null,
+    /** with [bleed], the photo fades into the page at its foot so a following header can overlap it. */
+    val fade_bottom: Boolean? = null,
 
     // Discrete media heights mirroring iOS
     // PaywallConfig.swift:133,136. Console-authored `lottie_height: 250` /
@@ -1538,6 +1542,8 @@ internal object PaywallConfigParser {
                 guarantee_text = d.str(SURFACE, path, "guarantee_text"),
                 height = d.num(SURFACE, path, "height")?.toFloat(),
                 corner_radius = d.num(SURFACE, path, "corner_radius")?.toFloat(),
+                bleed = d["bleed"] as? Boolean,
+                fade_bottom = d["fade_bottom"] as? Boolean,
                 lottie_height = d.num(SURFACE, path, "lottie_height")?.toFloat(),
                 video_height = d.num(SURFACE, path, "video_height")?.toFloat(),
                 spacer_height = d.num(SURFACE, path, "spacer_height")?.toFloat(),
@@ -2139,4 +2145,21 @@ object PaywallMediaSection {
             controls = !autoplay,
         )
     }
+}
+
+
+/**
+ * an image section that BLEEDS: edge to edge, with no side inset and no corner radius, and optionally fading
+ * into the page at its foot (`fade_bottom`) so the header after it can overlap the photo. Without `bleed` it is the
+ * inset, rounded image it always was (`corner_radius`, default 12). iOS `PaywallImageBleed`; pinned by
+ * `dto_parsing/paywall_rebuild_looks`.
+ */
+object PaywallImageBleed {
+    data class Resolved(val outdent: Double, val cornerRadius: Double, val fade: Boolean)
+
+    fun resolve(bleed: Boolean?, fadeBottom: Boolean?, cornerRadius: Double?, layoutPadding: Double): Resolved =
+        if (bleed != true) Resolved(0.0, cornerRadius ?: 12.0, false)
+        else Resolved(maxOf(0.0, layoutPadding), 0.0, fadeBottom == true)
+
+    const val FADE_TAG = "paywall.image.fade"
 }

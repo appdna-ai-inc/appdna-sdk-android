@@ -70,6 +70,7 @@ import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material.icons.automirrored.filled.StarHalf
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -93,6 +94,8 @@ import ai.appdna.sdk.R
 
 /** The plan card's selection circle, for tests that check where it sits. */
 internal const val PLAN_SELECTION_CIRCLE_TAG = "paywall.plan.selection_circle"
+/** the spacer that keeps a first non-header section clear of the close control. */
+internal const val PAYWALL_CLOSE_RESERVE_TAG = "paywall.close_reserve"
 
 /**
  * Activity to render paywall UI using Jetpack Compose.
@@ -1226,6 +1229,16 @@ fun PaywallScreen(
                     .weight(1f)
                     .padding((config.layout.padding ?: 20f).dp),
             ) {
+                // the close control floats over the top corner; when the first section does not own the top
+                // (a plan card first, on a sheet), the body starts below the control instead of under it.
+                if (!paywallSplit && PaywallHeaderInset.reservesTopForFirstSection(config.dismiss, scrollableSections.firstOrNull()?.type)) {
+                    item(key = "close_reserve") {
+                        val reserve = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
+                            PaywallHeaderInset.closeControlBottom(config.dismiss).dp + 8.dp -
+                            (config.layout.padding ?: 20f).dp
+                        Spacer(Modifier.height(reserve.coerceAtLeast(0.dp)).testTag(PAYWALL_CLOSE_RESERVE_TAG))
+                    }
+                }
                 itemsIndexed(
                     items = scrollableSections,
                     key = { idx, section -> "${section.type}_${section.id ?: idx}" },
@@ -2616,7 +2629,25 @@ internal fun PaywallSectionView(
             // blocks below match UNDERSCORED constants, so an authored value hit the `else` (top-right)
             // while iOS's default hit top-LEFT — opposite corners. Normalize hyphen→underscore so
             // "top-left"/"top-center"/"top-right" route correctly and match iOS.
-            val badgePosition = (section.data?.badge_position ?: "top_right").replace("-", "_").lowercase()
+            val badgePosition = PaywallPlanBadge.cardPosition(section.data?.badge_position)
+            // the badge as a full-width strip across the card's top: no straddle, no reserve above the card.
+            val badgeIsBanner = badgePosition == "top_banner"
+
+            /** the `top_banner` badge: a strip the card's full width, in the badge's own fill and ink. The Card clips
+             *  it to its shape, so it takes the card's top radius and keeps square bottom corners. iOS `PlanCard.topBanner`. */
+            @Composable
+            fun BadgeBanner(badgeText: String) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(PaywallPlanBadge.BANNER_TAG)
+                        .then(PaywallBadgeFill.modifier(badgeFill, androidx.compose.ui.graphics.RectangleShape))
+                        .padding(vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(text = badgeText, style = badgeTextStyle, maxLines = 1)
+                }
+            }
 
             @Composable
             fun BadgeView(badgeText: String) {
@@ -2825,7 +2856,7 @@ internal fun PaywallSectionView(
                     PaywallTextDefaults.readable(unselectedTileHex)
                 }
                 // Room for the straddling badge, above the card rather than inside it (iOS `PlanCard`'s top padding).
-                val badgeReservedTop = if (plan.badge != null && badgePosition != "inline") {
+                val badgeReservedTop = if (plan.badge != null && badgePosition != "inline" && !badgeIsBanner) {
                     maxOf(12f, ((section.data?.badge_font_size ?: 11f) + 8f) / 2f + 2f).dp
                 } else 0.dp
                 Box(modifier = modifier.padding(top = badgeReservedTop)) {
@@ -2856,6 +2887,7 @@ internal fun PaywallSectionView(
                         containerColor = if (isSelected) selectedBg else unselectedBg,
                     ),
                 ) {
+                    if (badgeIsBanner) PaywallPlanBadge.text(plan.badge)?.let { BadgeBanner(loc("plan.$planIdx.badge", it)) }
                     // The content and, in its own trailing column, the selection circle: the name wraps
                     // before it reaches the circle, as on iOS and the vertical stack.
                     Row(
@@ -3247,7 +3279,7 @@ internal fun PaywallSectionView(
                         // the Card, because the Card clips its content to its shape. iOS `PlanCard` overlays
                         // it and offsets it by half its height, as here.
                         plan.badge?.let { badge ->
-                            if (badgePosition != "inline") {
+                            if (badgePosition != "inline" && !badgeIsBanner) {
                                 val alignment = when (badgePosition) {
                                     "top_left" -> Alignment.TopStart
                                     "top_center" -> Alignment.TopCenter
@@ -3709,6 +3741,27 @@ internal fun PaywallSectionView(
                             }
                         }
                     }
+                    "grouped_list" -> {
+                        // every plan a row inside ONE card (iOS `GroupedPlanListView`).
+                        val pageHex = config.pageBackgroundHex()
+                        // A white card on a light page; white at 10% on a dark one. An authored unselected_bg_color wins.
+                        val fillHex = section.data?.unselected_bg_color
+                            ?: if (PaywallTextDefaults.readableHex(pageHex) == PaywallTextDefaults.DARK) PaywallTextDefaults.LIGHT
+                            else (PaywallTextDefaults.composite(PaywallTextDefaults.LIGHT, pageHex, 0.1) ?: "#1F2937")
+                        GroupedPlanList(
+                            plans = plans,
+                            selectedPlanId = selectedPlanId,
+                            onSelect = { onPlanSelect(it) },
+                            loc = loc,
+                            cardFill = StyleEngine.parseColor(fillHex),
+                            ink = PaywallTextDefaults.readable(fillHex),
+                            accent = section.data?.selected_border_color?.let { parseHexColor(it) } ?: ai.appdna.sdk.AppDNA.brandAccentColor(),
+                            hairline = section.data?.unselected_border_color?.let { parseHexColor(it) } ?: Color.Black.copy(alpha = 0.1f),
+                            radius = cardRadius,
+                            pad = cardPad,
+                            badge = { BadgeView(it) },
+                        )
+                    }
                     "grid" -> {
                         // 2-column grid
                         val chunked = plans.chunked(2)
@@ -4077,7 +4130,7 @@ internal fun PaywallSectionView(
                                 ?: PlanTextInk.resolve(isSelected, selectedTextColor, priceStyleColor, planTextColor)
                             // iOS PlanCard.swift:245-247 — reserve overhang so the
                             // straddling badge isn't clipped and doesn't cover content.
-                            val badgeTopReserve = if (!plan.badge.isNullOrBlank() && badgePosition != "inline")
+                            val badgeTopReserve = if (!plan.badge.isNullOrBlank() && badgePosition != "inline" && !badgeIsBanner)
                                 maxOf(12f, ((section.data?.badge_font_size ?: 11f) + 8f) / 2f + 2f).dp else 0.dp
                             val badgeOverhang = ((section.data?.badge_font_size ?: 11f) + 8f) / 2f
 
@@ -4120,6 +4173,7 @@ internal fun PaywallSectionView(
                                     )
                                 ) {
                                     Column(modifier = Modifier.fillMaxWidth()) {
+                                    if (badgeIsBanner) PaywallPlanBadge.text(plan.badge)?.let { BadgeBanner(loc("plan.$planIdx.badge", it)) }
                                     // Plan image, full-width at the card top (iOS
                                     // PlanCard.swift:75). Dropped on the DEFAULT layout like
                                     // trial/savings/features were; Android's own fun PlanCard (:1618)
@@ -4403,7 +4457,7 @@ internal fun PaywallSectionView(
                                 }
                                 // iOS PlanCard.swift:225-238 — badge straddles the top edge.
                                 plan.badge?.takeIf { it.isNotBlank() }?.let { badge ->
-                                    if (badgePosition != "inline") {
+                                    if (badgePosition != "inline" && !badgeIsBanner) {
                                         val alignment = when (badgePosition) {
                                             "top_left" -> Alignment.TopStart
                                             "top_center" -> Alignment.TopCenter
@@ -5107,19 +5161,50 @@ internal fun PaywallSectionView(
         }
         // Missing sections
         "image" -> {
-            ai.appdna.sdk.core.NetworkImage(
-                url = section.data?.image_url,
-                // The console's "Alt Text": TalkBack reads it as the image's description — set on the
-                // section's own node (one node, an image), so it is there while the image loads or fails
-                // as well as once it has drawn. A blank Alt Text makes the image decorative: skipped.
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height((section.data?.height ?: 240f).dp)
-                    .clip(RoundedCornerShape((section.data?.corner_radius ?: 12f).dp))
-                    .then(Modifier.authoredImageSemantics(PaywallImageAccessibility.label(section.data)))
-                    .run { with(StyleEngine) { applyContainerStyle(section.style?.container) } },
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            // `bleed`: edge to edge (the page's side padding cancelled, no radius), optionally fading into the page.
+            val bleed = PaywallImageBleed.resolve(
+                section.data?.bleed, section.data?.fade_bottom, section.data?.corner_radius?.toDouble(),
+                pagePaddingOf(config),
             )
+            val imageHeight = (section.data?.height ?: 240f).dp
+            Box(
+                modifier = Modifier
+                    .then(
+                        if (bleed.outdent > 0) Modifier.layout { measurable, constraints ->
+                            val extra = (bleed.outdent.dp.roundToPx()) * 2
+                            val w = if (constraints.hasBoundedWidth) constraints.maxWidth + extra else constraints.maxWidth
+                            val placeable = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
+                            layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
+                        } else Modifier,
+                    )
+                    .fillMaxWidth()
+                    .height(imageHeight),
+            ) {
+                ai.appdna.sdk.core.NetworkImage(
+                    url = section.data?.image_url,
+                    // The console's "Alt Text": TalkBack reads it as the image's description — set on the
+                    // section's own node (one node, an image), so it is there while the image loads or fails
+                    // as well as once it has drawn. A blank Alt Text makes the image decorative: skipped.
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(imageHeight)
+                        .clip(RoundedCornerShape(bleed.cornerRadius.dp))
+                        .then(Modifier.authoredImageSemantics(PaywallImageAccessibility.label(section.data)))
+                        .run { with(StyleEngine) { applyContainerStyle(section.style?.container) } },
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                )
+                if (bleed.fade) {
+                    val page = StyleEngine.parseColor(config.pageBackgroundHex() ?: "#FFFFFF")
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(imageHeight * 0.4f)
+                            .testTag(PaywallImageBleed.FADE_TAG)
+                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(page.copy(alpha = 0f), page))),
+                    )
+                }
+            }
         }
         "spacer" -> {
             Spacer(modifier = Modifier.height((section.data?.spacer_height ?: 24f).dp).run { with(StyleEngine) { applyContainerStyle(section.style?.container) } })
@@ -6990,3 +7075,6 @@ internal fun selectedPlanTileFill(customSelectedBg: Color?, selectedTileHex: Str
     customSelectedBg
         ?: selectedTileHex?.let { StyleEngine.parseColor(it) }
         ?: ai.appdna.sdk.AppDNA.brandAccentColor().copy(alpha = 0.1f)
+
+/** the page's side padding (`layout.padding`, default 20), which a bleeding image section cancels. */
+internal fun pagePaddingOf(config: PaywallConfig): Double = (config.layout.padding ?: 20f).toDouble()
