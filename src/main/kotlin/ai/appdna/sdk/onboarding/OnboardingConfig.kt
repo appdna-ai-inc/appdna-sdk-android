@@ -153,13 +153,13 @@ data class NavAccessory(
     val emphasis_color: String? = null,
     val font_size: Double? = null,
     val background_color: String? = null,
-    /** #2586 — an `icon` button's ring. */
+    /** an `icon` button's ring. */
     val border_color: String? = null,
     val action: String? = null,
     val action_value: String? = null,
 )
 
-/** #2586 — a title centred in the nav row (flow-wide `settings.nav_title`, or a step's own; a blank text hides it). */
+/** a title centred in the nav row (flow-wide `settings.nav_title`, or a step's own; a blank text hides it). */
 @Immutable
 @androidx.annotation.Keep
 data class NavTitle(
@@ -169,7 +169,7 @@ data class NavTitle(
     val font_weight: String? = null,
 )
 
-/** #2585 — the step drawn on a rounded sheet over a backdrop ([StepPresentation]). */
+/** the step drawn on a rounded sheet over a backdrop ([StepPresentation]). */
 @Immutable
 @androidx.annotation.Keep
 data class PageSheetStyle(
@@ -180,7 +180,7 @@ data class PageSheetStyle(
     val peek_color: String? = null,
 )
 
-/** #2584 — a colour band behind the status bar and the chrome rows ([StepPresentation]). */
+/** a colour band behind the status bar and the chrome rows ([StepPresentation]). */
 @Immutable
 @androidx.annotation.Keep
 data class HeaderBand(
@@ -238,7 +238,7 @@ data class OnboardingSettings(
     /** flows10 — a logo centred in the nav row on every step, and its height (24). */
     val nav_logo_url: String? = null,
     val nav_logo_height: Double? = null,
-    /** #2586 / #2584 — a centred nav-row title and a header band, for every step that does not author its own. */
+    /** / a centred nav-row title and a header band, for every step that does not author its own. */
     val nav_title: NavTitle? = null,
     val header_band: HeaderBand? = null,
 )
@@ -341,7 +341,7 @@ data class OnboardingStep(
     val rawContentBlocks: RawContentBlocks? = null,
     /** flows10 — this step's own nav-row accessory (root → layout → config); `type: "none"` hides the flow's here. */
     val nav_accessory: NavAccessory? = null,
-    /** flows10 round 2 — this step's own title (#2586), page sheet (#2585), header band (#2584) and swipe paging (#2604). */
+    /** this step's own title, page sheet, header band and swipe paging. */
     val nav_title: NavTitle? = null,
     val page_sheet: PageSheetStyle? = null,
     val header_band: HeaderBand? = null,
@@ -1792,7 +1792,7 @@ internal object OnboardingConfigParser {
                     ?: map.objMap(SURFACE, path, "config")?.objMap(SURFACE, "$path.config", "nav_accessory"),
                 "$path.nav_accessory",
             ),
-            // flows10 round 2 — the same root → layout → config ladder.
+            // the same root → layout → config ladder.
             nav_title = parseNavTitle(stepObj(map, path, "nav_title"), "$path.nav_title"),
             page_sheet = parsePageSheet(stepObj(map, path, "page_sheet"), "$path.page_sheet"),
             header_band = parseHeaderBand(stepObj(map, path, "header_band"), "$path.header_band"),

@@ -20,7 +20,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * #2614 — the date wheel draws what iOS `ThemedDateWheel` draws:
+ * the date wheel draws what iOS `ThemedDateWheel` draws:
  *  - unpadded days ("5", not "05");
  *  - a 12-hour time wheel (`time_format` "12h") is 12, 1 … 11 with an AM/PM drum; "24h" is 00–23 with none;
  *  - a date-and-time wheel puts its date wheel ABOVE its time wheel (iOS VStack), not in one row.

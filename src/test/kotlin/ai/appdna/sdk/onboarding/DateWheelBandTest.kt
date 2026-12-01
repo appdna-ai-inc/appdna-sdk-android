@@ -32,7 +32,7 @@ class DateWheelBandTest {
 
     private val inputs = mutableMapOf<String, Any>()
 
-    // `time_format` 24h: the hour band reads 00–23 (an unset format follows the device, 12-hour under Robolectric, #2614).
+    // `time_format` 24h: the hour band reads 00–23 (an unset format follows the device, 12-hour under Robolectric, ).
     private fun show(mode: String = "date", default: String? = null, min: String? = null, max: String? = null) {
         val block = ContentBlock(id = "wheel", type = "date_wheel_picker", field_id = "born", picker_mode = mode,
             default_date_value = default, min_date = min, max_date = max, field_config = mapOf("picker_variant" to "wheel", "time_format" to "24h"))

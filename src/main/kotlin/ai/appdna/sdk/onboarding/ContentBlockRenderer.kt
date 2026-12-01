@@ -3172,7 +3172,7 @@ private fun ImageBlock(block: ContentBlock) {
         return
     }
     val aspectMod = if (aspectRatio != null) Modifier.aspectRatio(aspectRatio) else Modifier
-    // flows10 #2600 — `field_config.overlay_gradient`: a scrim over the photo, clipped with it (iOS imageBlock).
+    // `field_config.overlay_gradient`: a scrim over the photo, clipped with it (iOS imageBlock).
     val scrim = block.field_config?.get("overlay_gradient")
     if (ai.appdna.sdk.core.TextGradient.resolve(scrim, defaultAngle = 180.0) != null) {
         Box(
@@ -6705,7 +6705,7 @@ private fun AnimatedLoadingBlock(block: ContentBlock, onAction: (String) -> Unit
             )
         }
         when (variant) {
-            // flows10 #2609 — labelled rows, each with its own % and bar, filling one after another (LoadingRows).
+            // labelled rows, each with its own % and bar, filling one after another (LoadingRows).
             "progress_rows" -> LoadingRowsView(block, items, overallProgress, progressColor)
             "orbiting_icons" -> {
                 OrbitingIconsLoader(
@@ -7891,7 +7891,7 @@ internal fun DateWheelPickerBlock(
     val dayListState = rememberLazyListState(initialFirstVisibleItemIndex = (seedDay - 1).coerceIn(0, 30))
     val monthListState = rememberLazyListState(initialFirstVisibleItemIndex = (seedMonth - 1).coerceIn(0, 11))
     val yearListState = rememberLazyListState(initialFirstVisibleItemIndex = years.indexOf(seedYear).coerceAtLeast(0))
-    // 12 or 24 hours (#2614): `time_format` "24h" / "12h", else the device's 24-hour setting, as iOS follows the locale.
+    // 12 or 24 hours: `time_format` "24h" / "12h", else the device's 24-hour setting, as iOS follows the locale.
     // Android folds the top-level `time_format` into field_config (OnboardingConfig, ContentBlock arg budget).
     val is24Hour = DateWheelModel.is24Hour(
         block.field_config?.get("time_format") as? String,
@@ -7999,7 +7999,7 @@ internal fun DateWheelPickerBlock(
             modifier = Modifier.padding(bottom = 8.dp),
         )
     }
-    // The columns. A date-and-time wheel draws the date wheel ABOVE the time wheel, as iOS stacks them (#2614);
+    // The columns. A date-and-time wheel draws the date wheel ABOVE the time wheel, as iOS stacks them;
     // the other modes draw their columns in one wheel.
     val dateColumns: @Composable RowScope.() -> Unit = {
         if (showDate) {
@@ -8054,7 +8054,7 @@ internal fun DateWheelPickerBlock(
                     val isCenter = dayCentered == index
                     Text(
                         // Locale.US digits so the wheel doesn't show mixed-script digits (Persian / Arabic-Indic) on fa-IR / ar
-                        // locales. Unpadded, as iOS `ThemedDateWheel` numbers its days (#2614).
+                        // locales. Unpadded, as iOS `ThemedDateWheel` numbers its days.
                         text = DateWheelModel.dayLabel(day),
                         fontSize = if (isCenter) 18.sp else 14.sp,
                         fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Normal,
@@ -8132,7 +8132,7 @@ internal fun DateWheelPickerBlock(
         // Hour + minute columns for picker_mode datetime/time (was day/month/year only).
         if (showTime) {
             // Hour column: 00–23 for a 24-hour wheel; 12, 1 … 11 of the current half for a 12-hour one, with an AM/PM drum
-            // after the minutes, as iOS `ThemedDateWheel` draws it (#2614). Tagged and described like the date columns, so
+            // after the minutes, as iOS `ThemedDateWheel` draws it. Tagged and described like the date columns, so
             // TalkBack reads the value in the band.
             Box(modifier = Modifier.weight(1f).testTag("date_wheel.hour").semantics { stateDescription = hourLabels.getOrElse(hourCentered) { "" } }) {
                 LazyColumn(
@@ -12563,7 +12563,7 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
             "top_leading", "bottom_leading", "leading" -> 12.dp
             else -> (-12).dp
         }
-        // A tab flush with the card's top-trailing corner (#2602): the card's radius on that corner. iOS parity.
+        // A tab flush with the card's top-trailing corner: the card's radius on that corner. iOS parity.
         if (option.badge?.position == "corner_tab") {
             Box(
                 modifier = Modifier

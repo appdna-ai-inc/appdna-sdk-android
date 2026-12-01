@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * flows10 #2609 — the animated_loading progress_rows variant, RENDERED through the real [ContentBlockRendererView]:
+ * the animated_loading progress_rows variant, RENDERED through the real [ContentBlockRendererView]:
  * held at 30% overall, two equal rows read "60%" and "0%" under their labels, and no checklist is drawn. Then RUN on
  * the clock: after the whole duration both rows read "100%" (the second filled after the first). Synthetic copy.
  */

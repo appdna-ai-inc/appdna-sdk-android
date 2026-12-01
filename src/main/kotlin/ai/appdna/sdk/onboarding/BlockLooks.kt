@@ -201,10 +201,10 @@ internal object OptionRowLook {
     )
 }
 
-// ─── Round 2 (flows10) ─────────────────────────────────────────────────────
+// ─── More looks ─────────────────────────────────────────────────────
 
 /**
- * How a stacked select option shows that it is selected (#2599, #2601): `selection_indicator` adds `check` (a trailing
+ * How a stacked select option shows that it is selected: `selection_indicator` adds `check` (a trailing
  * ✓ on the selected row only); `radio_shape` `square` / `rounded` draws a checkbox box (outlined in `radio_border_color`,
  * default `#374151`; filled in the check-mark colour with a white ✓ when selected). Mirrors iOS `OptionIndicatorLook`.
  */

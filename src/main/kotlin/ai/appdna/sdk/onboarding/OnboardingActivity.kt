@@ -1468,7 +1468,7 @@ internal fun OnboardingFlowHost(
      * `advanceOrComplete()` moves the index, and the guard re-reads the NEW step's flag.
      */
     /**
-     * #2604 — a finished drag on the step. A leading-edge swipe takes the same guarded advance a tap-anywhere step
+     * a finished drag on the step. A leading-edge swipe takes the same guarded advance a tap-anywhere step
      * takes; a trailing-edge one goes back exactly as the back arrow does. Mirrors iOS `swipeEnded`.
      */
     fun swipeEnded(index: Int, dx: Double, dy: Double) {
@@ -1634,7 +1634,7 @@ internal fun OnboardingFlowHost(
         // button" QA report. With the background now full-bleed, the
         // step's gradient extends edge-to-edge and the grey back glyph
         // contrasts against it as it does on iOS.
-        // #2585 — a page-sheet step draws its background on a rounded card over the backdrop instead (`PageSheetLayer`).
+        // a page-sheet step draws its background on a rounded card over the backdrop instead (`PageSheetLayer`).
         val hostPresentation = StepPresentation.resolve(flow.settings, currentStep)
         val pageSheet = hostPresentation.pageSheet
         if (pageSheet == null) {
@@ -1642,7 +1642,7 @@ internal fun OnboardingFlowHost(
         } else {
             PageSheetLayer(sheet = pageSheet) { StepFullScreenBackground(currentStep = currentStep) }
         }
-        // #2584 — the header band's strip behind the status bar; the chrome column below continues it.
+        // the header band's strip behind the status bar; the chrome column below continues it.
         hostPresentation.headerBand?.let { band ->
             Box(
                 modifier = Modifier
@@ -1705,7 +1705,7 @@ internal fun OnboardingFlowHost(
                 .fillMaxSize()
                 .imePadding()
                 .safeDrawingPadding()
-                // #2585 — a page-sheet step's chrome and content start on the sheet, below the gap.
+                // a page-sheet step's chrome and content start on the sheet, below the gap.
                 .padding(top = (pageSheet?.topInset ?: 0.0).dp)
         ) { surface ->
         Column(modifier = Modifier.fillMaxSize()) {
@@ -1889,7 +1889,7 @@ internal fun OnboardingFlowHost(
                   }
                 } // end progress+skip Row
             }
-            // #2584 — the chrome rows sit on the header band when one is authored (the strip behind the status bar is
+            // the chrome rows sit on the header band when one is authored (the strip behind the status bar is
             // painted in the full-bleed layer above); unset, this column is invisible.
             val chromePresentation = StepPresentation.resolve(flow.settings, currentStep)
             Column(
@@ -2062,7 +2062,7 @@ internal fun OnboardingFlowHost(
                 } // end dismissAllowed
             }
             // flows10 — a logo centred in the row, over it (it takes no taps).
-            // #2586 — a centred title takes the logo's place when both are set.
+            // a centred title takes the logo's place when both are set.
             val navTitle = navChrome.title
             if (navTitle != null) NavTitleText(navTitle, backIconColor)
             else navChrome.logoUrl?.let { NavLogo(it, navChrome.logoHeight) }
@@ -2146,7 +2146,7 @@ internal fun OnboardingFlowHost(
                                     }
                                     if (event.changes.none { it.pressed }) break
                                 }
-                                // #2604 — a drag no child took may be a swipe on a swipe step (`StepPresentation.swipeDecision`).
+                                // a drag no child took may be a swipe on a swipe step (`StepPresentation.swipeDecision`).
                                 if (!takenByChild && travelled) {
                                     val d = lastPosition - down.position
                                     swipeEnded(currentIndex, d.x.toDp().value.toDouble(), d.y.toDp().value.toDouble())
@@ -2760,7 +2760,7 @@ internal fun fromJsonAny(value: Any?): Any? = when (value) {
  * root resolver doesn't catch the authored background.
  */
 /**
- * #2585 — the page-sheet presentation's full-bleed layer: the backdrop colour, an optional narrower card peeking
+ * the page-sheet presentation's full-bleed layer: the backdrop colour, an optional narrower card peeking
  * above the sheet, and the step's own background on a card with rounded top corners `topInset` below the status bar
  * (reaching the bottom edge). Same geometry as iOS `PageSheetFrame` and the console's `PageSheetPreviewFrame`.
  */
@@ -2862,7 +2862,7 @@ private fun StepFullScreenBackground(currentStep: OnboardingStep?) {
                             val tinted = if (op != null) color.copy(alpha = op.toFloat()) else color
                             Box(Modifier.fillMaxSize().background(tinted))
                         }
-                        // flows10 #2600 — a gradient scrim over the photo (iOS StyleEngine.backgroundView).
+                        // a gradient scrim over the photo (iOS StyleEngine.backgroundView).
                         ai.appdna.sdk.core.OverlayGradientScrim(bg.overlay_gradient, Modifier.fillMaxSize())
                     }
                 }
@@ -4787,7 +4787,7 @@ private fun BlockBasedStepView(
                             val tinted = if (op != null) color.copy(alpha = op.toFloat()) else color
                             Box(Modifier.fillMaxSize().background(tinted))
                         }
-                        // flows10 #2600 — a gradient scrim over the photo (iOS StyleEngine.backgroundView).
+                        // a gradient scrim over the photo (iOS StyleEngine.backgroundView).
                         ai.appdna.sdk.core.OverlayGradientScrim(bg.overlay_gradient, Modifier.fillMaxSize())
                     }
                 }
@@ -4824,7 +4824,7 @@ private fun BlockBasedStepView(
                             val tinted = if (op != null) color.copy(alpha = op.toFloat()) else color
                             Box(Modifier.fillMaxSize().background(tinted))
                         }
-                        // flows10 #2600 — a gradient scrim over the photo (iOS StyleEngine.backgroundView).
+                        // a gradient scrim over the photo (iOS StyleEngine.backgroundView).
                         ai.appdna.sdk.core.OverlayGradientScrim(bg.overlay_gradient, Modifier.fillMaxSize())
                     }
                 }
@@ -4852,7 +4852,7 @@ private fun BlockBasedStepView(
                             val tinted = if (op != null) color.copy(alpha = op.toFloat()) else color
                             Box(Modifier.fillMaxSize().background(tinted))
                         }
-                        // flows10 #2600 — a gradient scrim over the photo (iOS StyleEngine.backgroundView).
+                        // a gradient scrim over the photo (iOS StyleEngine.backgroundView).
                         ai.appdna.sdk.core.OverlayGradientScrim(bg.overlay_gradient, Modifier.fillMaxSize())
                     }
                 }

@@ -164,7 +164,7 @@ class PaywallPurchaseElementsRenderTest {
         assertEquals("terms", annotated.getStringAnnotations("URL", 0, annotated.length).single().item)
     }
 
-    // ── round 2: restore placement, footer row, trailing price, bottom badge strip, plan-bound features ──
+    // ── : restore placement, footer row, trailing price, bottom badge strip, plan-bound features ──
 
     private var restored = 0
 

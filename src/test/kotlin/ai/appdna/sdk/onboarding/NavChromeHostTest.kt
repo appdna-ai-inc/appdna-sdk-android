@@ -153,7 +153,7 @@ class NavChromeHostTest {
     }
 
     @Test
-    fun `#2604 a swipe pages a swipe step forward and back, and a vertical drag does not`() {
+    fun `a swipe pages a swipe step forward and back, and a vertical drag does not`() {
         val flow = flowOf(
             mapOf("show_progress" to false, "dismiss_allowed" to false, "allow_back" to true),
             step("a", "Page one", mapOf("layout" to mapOf("swipe_advances" to true))),
@@ -181,7 +181,7 @@ class NavChromeHostTest {
     }
 
     @Test
-    fun `#2586 #2584 #2585 a centred title, an icon button, a header band and a page sheet draw`() {
+    fun `a centred title, an icon button, a header band and a page sheet draw`() {
         val flow = flowOf(
             mapOf(
                 "show_progress" to true, "progress_style" to "continuous_bar", "dismiss_allowed" to false,
@@ -207,7 +207,7 @@ class NavChromeHostTest {
     }
 
     @Test
-    fun `#2585 a page sheet step renders on its card`() {
+    fun `a page sheet step renders on its card`() {
         val flow = flowOf(
             mapOf("show_progress" to false, "dismiss_allowed" to false, "back_button_style" to mapOf("label" to "Back")),
             step("b", "Sheet screen", mapOf("layout" to mapOf(

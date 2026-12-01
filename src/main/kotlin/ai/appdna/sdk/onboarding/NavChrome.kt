@@ -49,7 +49,7 @@ internal data class NavChrome(
     val accessory: Accessory?,
     val logoUrl: String?,
     val logoHeight: Double,
-    /** #2586 — a title centred in the nav row (it takes the logo's place when both are set). */
+    /** a title centred in the nav row (it takes the logo's place when both are set). */
     val title: Title? = null,
 ) {
     data class Title(val text: String, val color: String?, val fontSize: Double, val fontWeight: String)
@@ -62,7 +62,7 @@ internal data class NavChrome(
         val emphasisColor: String?,
         val fontSize: Double,
         val backgroundColor: String?,   // a pill's fill, or an icon button's disc
-        val borderColor: String? = null, // #2586 — an icon button's ring
+        val borderColor: String? = null, // an icon button's ring
         val action: String,             // next | skip | link | go_to_step | dismiss | none
         val actionValue: String?,
     )
@@ -170,7 +170,7 @@ internal data class NavChrome(
             )
         }
 
-        /** #2586 — a blank text draws no title, so a step can hide the flow's with `{ "text": "" }`. */
+        /** a blank text draws no title, so a step can hide the flow's with `{ "text": "" }`. */
         fun resolveTitle(raw: NavTitle?, stepIndex: Int, totalSteps: Int): Title? {
             val text = nonBlank(raw?.text) ?: return null
             val w = nonBlank(raw?.font_weight)?.takeIf { it in listOf("regular", "medium", "semibold", "bold") }
@@ -284,7 +284,7 @@ internal fun NavLogo(url: String, height: Double, modifier: Modifier = Modifier)
     )
 }
 
-/** #2586 — the title centred in the nav row. */
+/** the title centred in the nav row. */
 @Composable
 internal fun NavTitleText(title: NavChrome.Title, fallbackColor: Color, modifier: Modifier = Modifier) {
     Text(
@@ -304,8 +304,8 @@ internal fun NavTitleText(title: NavChrome.Title, fallbackColor: Color, modifier
 }
 
 /**
- * flows10 round 2 — HOW THE HOST PRESENTS A STEP beyond its content: a horizontal-swipe pager (#2604), a page sheet
- * (#2585) and a header band (#2584). Twin of iOS `StepPresentation` and the console's `resolveStepPresentation`
+ * HOW THE HOST PRESENTS A STEP beyond its content: a horizontal-swipe pager, a page sheet
+ * and a header band. Twin of iOS `StepPresentation` and the console's `resolveStepPresentation`
  * (src/lib/onboarding/step-presentation.ts); shared fixture `dto_parsing/onboarding_step_presentation`. Every key
  * unset presents the step as it shipped.
  */

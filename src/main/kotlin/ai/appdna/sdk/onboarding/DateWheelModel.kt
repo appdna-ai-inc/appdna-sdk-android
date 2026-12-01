@@ -26,12 +26,12 @@ internal object DateWheelModel {
         return if (seen.size == 3) seen else listOf("month", "day", "year")
     }
 
-    /** A day row's label: unpadded, Latin digits, as iOS `ThemedDateWheel` numbers its days (#2614). */
+    /** A day row's label: unpadded, Latin digits, as iOS `ThemedDateWheel` numbers its days. */
     fun dayLabel(day: Int): String = String.format(Locale.US, "%d", day)
 
     /**
      * Whether the time wheel is 24-hour: `time_format` "24h" → yes, any other authored value ("12h") → no, unset → the
-     * device's setting, as iOS `ThemedDateWheel.is24Hour` follows the locale (#2614).
+     * device's setting, as iOS `ThemedDateWheel.is24Hour` follows the locale.
      */
     fun is24Hour(timeFormat: String?, deviceIs24: Boolean): Boolean =
         timeFormat?.trim()?.takeIf { it.isNotEmpty() }?.lowercase()?.let { it == "24h" } ?: deviceIs24
@@ -51,7 +51,7 @@ internal object DateWheelModel {
     /** [hour] moved to the morning or the afternoon, the same on the clock face. */
     fun withMeridiem(hour: Int, pm: Boolean): Int = hour.coerceIn(0, 23) % 12 + if (pm) 12 else 0
 
-    /** A date-and-time wheel draws its date wheel above its time wheel, as iOS stacks them (#2614). */
+    /** A date-and-time wheel draws its date wheel above its time wheel, as iOS stacks them. */
     fun stacksTimeUnderDate(mode: String): Boolean = mode == "datetime" || mode == "date_time"
 
     fun daysInMonth(year: Int, month: Int): Int =

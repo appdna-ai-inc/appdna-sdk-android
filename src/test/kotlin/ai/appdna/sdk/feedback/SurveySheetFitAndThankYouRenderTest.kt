@@ -90,7 +90,7 @@ class SurveySheetFitAndThankYouRenderTest {
     private fun androidx.compose.ui.test.junit4.ComposeTestRule.onRoot() = this.onNode(androidx.compose.ui.test.isRoot())
 
     /**
-     * #2621 — in a sheet the progress bar sits just under the grab handle (no status-bar-tall band), and the last
+     * in a sheet the progress bar sits just under the grab handle (no status-bar-tall band), and the last
      * option keeps a 16 dp gap above the Back / Next row. Red control: with `safeDrawingPadding()` and no row padding
      * the band is ~48 dp and the gap is 0.
      */

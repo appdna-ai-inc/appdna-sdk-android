@@ -4150,7 +4150,7 @@ class SharedFixtureTest(
         }
     }
 
-    /** flows10 #2609 — progress_rows through the REAL block parse and [ai.appdna.sdk.onboarding.LoadingRows]. */
+    /** progress_rows through the REAL block parse and [ai.appdna.sdk.onboarding.LoadingRows]. */
     private fun runLoadingProgressRows(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_loading_progress_rows without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
@@ -4168,7 +4168,7 @@ class SharedFixtureTest(
         }
     }
 
-    /** flows10 #2600 — `overlay_gradient` on an image block and on a step's image background, through the REAL parse. */
+    /** `overlay_gradient` on an image block and on a step's image background, through the REAL parse. */
     private fun runOverlayGradient(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_overlay_gradient without cases")
         fun fmt(v: Double): String {
@@ -5634,7 +5634,7 @@ class SharedFixtureTest(
         }
     }
 
-    /** flows10 round 2 — every step through the REAL flow parser and the REAL StepPresentation, plus its swipe decision. */
+    /** every step through the REAL flow parser and the REAL StepPresentation, plus its swipe decision. */
     private fun runStepPresentation(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_step_presentation without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->

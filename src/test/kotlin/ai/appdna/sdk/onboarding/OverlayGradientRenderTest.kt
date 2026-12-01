@@ -26,7 +26,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * flows10 #2600 — an image block's `overlay_gradient`, RENDERED through the real [ContentBlockRendererView] on a white
+ * an image block's `overlay_gradient`, RENDERED through the real [ContentBlockRendererView] on a white
  * page: a transparent → black (to the bottom) scrim leaves the top of the image box light and makes its foot dark,
  * clipped to the image's box. Control: no `overlay_gradient` = no scrim node. The photo itself does not load in
  * Robolectric, so the box is white under the scrim — which is what makes the gradient countable. Synthetic content.
