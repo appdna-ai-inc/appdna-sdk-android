@@ -1816,6 +1816,7 @@ internal object OnboardingConfigParser {
             line_height = (map.num(SURFACE, "style.text_style", "line_height"))?.toDouble(),
             letter_spacing = (map.num(SURFACE, "style.text_style", "letter_spacing"))?.toDouble(),
             opacity = (map.num(SURFACE, "style.text_style", "opacity"))?.toDouble(),
+            text_gradient = (map["text_gradient"] as? Map<*, *>)?.entries?.associate { (k, v) -> k.toString() to v },
         )
     }
 

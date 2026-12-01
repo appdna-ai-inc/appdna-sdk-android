@@ -4989,7 +4989,7 @@ internal fun PaywallSectionView(
                             onExpire = onDismiss,
                         )
                     }
-                    "award", "stats", "logos" -> {
+                    "award", "stats", "logos", "avatars" -> {
                         // award laurels / big-number stats / press logos, ink off the page (iOS socialProofSection).
                         ai.appdna.sdk.core.SocialProofVariants.resolve(subType, section.data?.proof_items)?.let { resolved ->
                             ai.appdna.sdk.core.SocialProofVariantRow(
@@ -4998,6 +4998,7 @@ internal fun PaywallSectionView(
                                 ink = PaywallTextDefaults.readable(LocalPaywallPageHex.current),
                                 accentHex = section.data?.accent_color,
                                 textHex = section.data?.text_color,
+                                surfaceHex = LocalPaywallPageHex.current,
                             )
                         }
                     }

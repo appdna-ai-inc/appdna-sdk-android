@@ -395,6 +395,10 @@ class SharedFixtureTest(
             "resolve_auto_advance_indicator" -> runAutoAdvanceIndicator(action, spy)
             "resolve_animated_image" -> runAnimatedImage(action, spy)
             "resolve_social_proof_variants" -> runSocialProofVariants(action, spy)
+            "resolve_animated_loading_percent" -> runAnimatedLoadingPercent(action, spy)
+            "resolve_slider_headline" -> runSliderHeadline(action, spy)
+            "resolve_input_trailing_button" -> runInputTrailingButton(action, spy)
+            "resolve_text_gradient" -> runTextGradient(action, spy)
             "resolve_chart" -> runChart(action, spy)
             "resolve_chart_extras" -> runChartExtras(action, spy)
             "resolve_store_price" -> runStorePrice(action, spy)
@@ -4073,6 +4077,89 @@ class SharedFixtureTest(
                 ai.appdna.sdk.core.SocialProofVariants.resolve(block.field_config?.get("sub_type"), block.field_config?.get("proof_items"))
             }
             listOf(resolved?.variant, (resolved?.items ?: emptyList()).map { listOf(it.title, it.subtitle, it.imageUrl) })
+        }
+    }
+
+    /** flows10 — a heading's `style.text_gradient` through the REAL block parse and [ai.appdna.sdk.core.TextGradient]. */
+    private fun runTextGradient(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_text_gradient without cases")
+        fun fmt(v: Double): String {
+            val r = Math.round(v * 1000) / 1000.0
+            return java.math.BigDecimal(if (r == 0.0) 0.0 else r).stripTrailingZeros().toPlainString()
+        }
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val style = mutableMapOf<String, Any>("font_size" to 40)
+            c.optJSONObject("text_gradient")?.let { style["text_gradient"] = it.asMap() }
+            val block = mapOf<String, Any>("id" to "hd", "type" to "heading", "text" to "Sample", "style" to style)
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("a step did not parse")
+            val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            val g = ai.appdna.sdk.core.TextGradient.resolve(b.style?.text_gradient)
+            if (g == null) "-" else {
+                val p = ai.appdna.sdk.core.TextGradient.points(g.angle)
+                "${fmt(g.angle)}|${g.stops.joinToString(",") { "${it.color}@${fmt(it.position)}" }}|${p.joinToString(",") { fmt(it) }}"
+            }
+        }
+    }
+
+    /** flows10 — a button inside an input_text field, through the REAL block parse and [ai.appdna.sdk.onboarding.InputTrailingButton]. */
+    private fun runInputTrailingButton(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_input_trailing_button without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val block = mapOf<String, Any>("id" to "tx", "type" to "input_text",
+                "field_config" to c.getJSONObject("field_config").asMap().filterValues { it != null }.mapValues { it.value!! })
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("a step did not parse")
+            val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            val T = ai.appdna.sdk.onboarding.InputTrailingButton
+            val r = T.resolve(b.field_config)
+            val enabled = T.enabled(c.getString("value"))
+            if (r == null) "-|$enabled" else "${r.text}|${r.action}|${r.bgHex}|${r.textHex}|$enabled"
+        }
+    }
+
+    /** flows10 — the input_slider headline style through the REAL block parse and [ai.appdna.sdk.onboarding.SliderHeadline]. */
+    private fun runSliderHeadline(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_slider_headline without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val block = mapOf<String, Any>("id" to "sl", "type" to "input_slider", "unit" to c.getString("unit"),
+                "field_config" to c.getJSONObject("field_config").asMap().filterValues { it != null }.mapValues { it.value!! })
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("a step did not parse")
+            val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            val H = ai.appdna.sdk.onboarding.SliderHeadline
+            val size = H.valueFontSize(b.field_config)
+            val sizeText = if (size == Math.floor(size)) size.toInt().toString() else size.toString()
+            val stops = H.stopIcons(b.field_config)
+            val active = H.activeStop(c.getDouble("value"), c.getDouble("min"), c.getDouble("max"), stops.size)
+            "${H.isHeadline(b.field_config)}|$sizeText|${stops.size}|${stops.joinToString(",") { it.name }}|$active|${H.valueText(c.getDouble("value"), c.getDouble("step"), b.unit)}"
+        }
+    }
+
+    /** flows10 — the animated_loading big percentage headline's order / size / colour, the message weight and the
+     *  headline text, through the REAL block parse and [ai.appdna.sdk.onboarding.LoadingPercent]. */
+    private fun runAnimatedLoadingPercent(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_animated_loading_percent without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val block = mutableMapOf<String, Any>("id" to "ld", "type" to "animated_loading", "loading_variant" to "linear",
+                "field_config" to c.getJSONObject("field_config").asMap().filterValues { it != null }.mapValues { it.value!! })
+            if (c.has("text_color")) block["text_color"] = c.getString("text_color")
+            if (c.has("loading_text_position")) block["loading_text_position"] = c.getString("loading_text_position")
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("a step did not parse")
+            val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            val L = ai.appdna.sdk.onboarding.LoadingPercent
+            val size = L.fontSize(b.field_config)
+            val sizeText = if (size == Math.floor(size)) size.toInt().toString() else size.toString()
+            "${L.order(b.field_config, b.loading_text_position).joinToString(",")}|$sizeText|${L.colorHex(b.field_config, b.text_color) ?: "-"}|${L.messageWeight(b.field_config)}|${L.text(c.getDouble("progress"))}"
         }
     }
 

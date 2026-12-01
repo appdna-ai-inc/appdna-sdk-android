@@ -56,6 +56,8 @@ data class TextStyleConfig(
      * on the rendered string instead).
      */
     val text_transform: String? = null,
+    /** flows10 — `{ type, angle, stops: [{ color, position }] }`, read by [TextGradient.resolve] (heading / text blocks). */
+    val text_gradient: Map<String, Any?>? = null,
 )
 
 /**

@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
@@ -2377,6 +2378,8 @@ private fun RenderBlockContent(
                 ink = UnstyledInk.text(),
                 accentHex = block.field_config?.get("accent_color") as? String,
                 textHex = block.field_config?.get("text_color") as? String,
+                avatarSizeValue = block.field_config?.get("avatar_size"),
+                ringHex = block.field_config?.get("ring_color") as? String,
             )
         }
         // a line or bar graph; nothing to draw (fewer than 2 readable points) draws nothing.
@@ -2443,7 +2446,7 @@ private fun RenderBlockContent(
         // Pricing card
         "pricing_card" -> PricingCardBlock(block, onAction, inputValues)
         // Form input block renderers (22 types)
-        "input_text" -> FormInputTextBlock(block, inputValues, keyboardType = android.text.InputType.TYPE_CLASS_TEXT, loc = loc)
+        "input_text" -> FormInputTextBlock(block, inputValues, keyboardType = android.text.InputType.TYPE_CLASS_TEXT, loc = loc, onAction = onAction)
         "input_textarea" -> FormInputTextAreaBlock(block, inputValues)
         "input_number" -> FormInputTextBlock(block, inputValues, keyboardType = android.text.InputType.TYPE_CLASS_NUMBER, loc = loc)
         "input_email" -> FormInputTextBlock(block, inputValues, keyboardType = android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, loc = loc)
@@ -2534,6 +2537,21 @@ private fun HeadingBlock(block: ContentBlock, loc: ((String, String) -> String)?
     } else {
         androidx.compose.ui.text.AnnotatedString(shown)
     }
+    // flows10 — `style.text_gradient` fills the heading with a gradient over its OWN bounds (as iOS
+    // `.foregroundStyle` does), so the Text wraps its content inside a full-width box aligned like the text.
+    val gradient = ai.appdna.sdk.core.TextGradient.resolve(block.style?.text_gradient)
+    if (gradient != null) {
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = gradientBoxAlignment(alignSource)) {
+            Text(
+                text = annotated,
+                style = styleWithAlign.copy(brush = ai.appdna.sdk.core.TextGradient.brush(gradient)),
+                maxLines = block.max_lines ?: Int.MAX_VALUE,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() }.testTag("text.gradient"),
+            )
+        }
+        return
+    }
     Text(
         text = annotated,
         style = styleWithAlign,
@@ -2547,6 +2565,13 @@ private fun HeadingBlock(block: ContentBlock, loc: ((String, String) -> String)?
             .fillMaxWidth()
             .semantics { heading() },
     )
+}
+
+/** flows10 — where a gradient-filled heading / text sits in its row, from the authored alignment. */
+private fun gradientBoxAlignment(alignSource: String?): Alignment = when (alignSource) {
+    "center" -> Alignment.TopCenter
+    "right", "trailing" -> Alignment.TopEnd
+    else -> Alignment.TopStart
 }
 
 @Composable
@@ -2582,6 +2607,18 @@ private fun TextBlock(block: ContentBlock, loc: ((String, String) -> String)? = 
                 )
                 AnimatedTrailingDots(style = styleWithAlign)
             }
+        }
+    } else if (ai.appdna.sdk.core.TextGradient.resolve(block.style?.text_gradient) != null) {
+        // flows10 — `style.text_gradient` over the text's own bounds (iOS `.foregroundStyle`).
+        val gradient = ai.appdna.sdk.core.TextGradient.resolve(block.style?.text_gradient)!!
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = gradientBoxAlignment(alignSource)) {
+            Text(
+                text = content,
+                style = styleWithAlign.copy(brush = ai.appdna.sdk.core.TextGradient.brush(gradient)),
+                maxLines = maxLines,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("text.gradient"),
+            )
         }
     } else {
         Text(
@@ -6529,6 +6566,9 @@ private fun AnimatedLoadingBlock(block: ContentBlock, onAction: (String) -> Unit
     // control before this was "message above/below the indicator", which cannot express
     // bar -> message -> items. Absent = today's arrangement, so existing flows are unchanged.
     val loadingOrder = (block.field_config?.get("loading_order") as? List<*>)?.mapNotNull { it as? String }
+    // flows10 — the message's weight (`field_config.loading_text_weight`, default 400), so the message can be the
+    // bold title under the big percentage headline (LoadingPercent).
+    val loadingMessageWeight = FontWeight(LoadingPercent.messageWeight(block.field_config))
     // Loading message color falls back loading_text_color → text_color → #9CA3AF
     // (matches iOS + preview; Android previously fell back to text_color→#000000).
     val loadingMessageColor = block.loading_text_color?.let { StyleEngine.parseColor(it) }
@@ -6616,6 +6656,7 @@ private fun AnimatedLoadingBlock(block: ContentBlock, onAction: (String) -> Unit
             Text(
                 text = loadingMessage,
                 fontSize = loadingTextSize,
+                fontWeight = loadingMessageWeight,
                 color = loadingMessageColor,
                 textAlign = loadingTextAlign,
                 modifier = Modifier.fillMaxWidth(),
@@ -6797,9 +6838,22 @@ private fun AnimatedLoadingBlock(block: ContentBlock, onAction: (String) -> Unit
                             Text(
                                 text = loadingMessage,
                                 fontSize = loadingTextSize,
+                                fontWeight = loadingMessageWeight,
                                 color = loadingMessageColor,
+                                textAlign = loadingTextAlign,
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
+                        // flows10 — the big percentage headline ("18%"), bold, in its authored slot.
+                        "percent" -> Text(
+                            text = LoadingPercent.text(overallProgress.toDouble()),
+                            fontSize = LoadingPercent.fontSize(block.field_config).sp,
+                            fontWeight = FontWeight.Bold,
+                            color = LoadingPercent.colorHex(block.field_config, block.text_color)?.let { StyleEngine.parseColor(it) }
+                                ?: MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().testTag("animated_loading.percent"),
+                        )
                         "items" -> items.getOrNull(minOf(1, items.size - 1))?.let { it ->
                             Text(
                                 text = it.label,
@@ -6946,6 +7000,7 @@ private fun AnimatedLoadingBlock(block: ContentBlock, onAction: (String) -> Unit
             Text(
                 text = loadingMessage,
                 fontSize = loadingTextSize,
+                fontWeight = loadingMessageWeight,
                 color = loadingMessageColor,
                 textAlign = loadingTextAlign,
                 modifier = Modifier.fillMaxWidth(),
@@ -10343,8 +10398,13 @@ internal fun FormInputTextBlock(
     hasError: Boolean = false,
     /** The step's localiser, for the field's validation texts. */
     loc: ((String, String) -> String)? = null,
+    /** flows10 — the step's action sink, for a `field_config.trailing_button` whose action is "next". */
+    onAction: ((String) -> Unit)? = null,
 ) {
     val fieldId = block.field_id ?: block.id
+    // flows10 — a button inside the field at its trailing edge (InputTrailingButton).
+    val trailingButton = remember(block) { InputTrailingButton.resolve(block.field_config) }
+    val trailingFocus = androidx.compose.ui.platform.LocalFocusManager.current
     // Live validation — the step's live validation, read only for a block whose author turned it on.
     val remoteValidation = LocalRemoteValidation.current
     val validationConfig = remember(block, remoteValidation) {
@@ -10444,7 +10504,29 @@ internal fun FormInputTextBlock(
                     inputValues[fieldId] = it
                     validationConfig?.let { c -> remoteValidation?.valueChanged(fieldId, it, c) }
                 },
-                trailingIcon = if (vstate == null) null else ({ RemoteValidationIndicator(vstate.phase, StyleEngine.parseColor(borderHex)) }),
+                trailingIcon = if (vstate != null) ({ RemoteValidationIndicator(vstate.phase, StyleEngine.parseColor(borderHex)) })
+                    else if (trailingButton != null) ({
+                        val on = InputTrailingButton.enabled(text)
+                        Box(
+                            modifier = Modifier
+                                .padding(end = 6.dp)
+                                .alpha(if (on) 1f else InputTrailingButton.DISABLED_OPACITY)
+                                .clip(RoundedCornerShape(50))
+                                .background(StyleEngine.parseColor(trailingButton.bgHex))
+                                .clickable(enabled = on) {
+                                    // "submit" confirms the field and stays; "next" also advances, as the step's CTA does.
+                                    trailingFocus.clearFocus()
+                                    if (trailingButton.action == "next") onAction?.invoke("next")
+                                }
+                                .semantics { role = androidx.compose.ui.semantics.Role.Button }
+                                .testTag("input.trailing_button")
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                        ) {
+                            Text(trailingButton.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                                color = StyleEngine.parseColor(trailingButton.textHex), maxLines = 1)
+                        }
+                    })
+                    else null,
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = {
                     validationConfig?.let { remoteValidation?.confirm(fieldId) }
                     defaultKeyboardAction(androidx.compose.ui.text.input.ImeAction.Done)
@@ -13033,6 +13115,51 @@ private fun FormInputSliderBlock(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        if (SliderHeadline.isHeadline(block.field_config)) {
+            // flows10 — `slider_style: "headline"`: the label and the value large and centred above the track, then up
+            // to three stop icons, the one nearest the value highlighted (SliderHeadline; iOS FormInputSliderBlock).
+            val fc = block.field_config
+            val stops = SliderHeadline.stopIcons(fc)
+            val active = SliderHeadline.activeStop(value.toDouble(), minVal.toDouble(), maxVal.toDouble(), stops.size)
+            val activeHex = (fc?.get("stop_icon_active_color") as? String) ?: block.field_style?.fill_color ?: block.active_color
+                ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1")
+            val ink = MaterialTheme.colorScheme.onSurface
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                FormFieldLabel(block)
+                Text(
+                    text = SliderHeadline.valueText(value.toDouble(), (if (stepVal > 0f) stepVal else 1f).toDouble(), unitStr),
+                    fontSize = SliderHeadline.valueFontSize(fc).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = (fc?.get("value_color") as? String)?.let { StyleEngine.parseColor(it) } ?: ink,
+                    modifier = Modifier.testTag("slider.headline_value"),
+                )
+                if (stops.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = if (stops.size == 1) Arrangement.Center else Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        stops.forEachIndexed { i, ref ->
+                            val on = i == active
+                            Box(
+                                modifier = Modifier.size((SliderHeadline.STOP_ICON_SIZE + 8).dp)
+                                    .alpha(if (on) 1f else SliderHeadline.INACTIVE_OPACITY)
+                                    .testTag(if (on) "slider.stop_active" else "slider.stop"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                // the inactive stops in the screen's ink (an unset tint would draw the vector's own black).
+                                val inkHex = String.format("#%06X", ink.toArgb() and 0xFFFFFF)
+                                ai.appdna.sdk.core.IconView(ref.copy(color = if (on) activeHex else inkHex), defaultSize = SliderHeadline.STOP_ICON_SIZE)
+                            }
+                        }
+                    }
+                }
+            }
+        } else
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
