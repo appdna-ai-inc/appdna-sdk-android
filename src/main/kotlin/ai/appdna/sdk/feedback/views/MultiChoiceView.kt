@@ -46,9 +46,8 @@ fun MultiChoiceView(
                 onTap = { id -> onAnswer(SurveyAnswer(question.id, if (id in selectedIds) selectedIds - id else selectedIds + id)) },
                 centered = questionTextStyle.textAlign == TextAlign.Center,
             )
-            return@Column
-        }
-
+        } else {
+        // (no early return out of the Column lambda: that corrupts the composition's group structure)
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = SurveyOptionSpacing) {
         question.options?.forEach { option ->
             val isSelected = option.id in selectedIds
@@ -107,6 +106,7 @@ fun MultiChoiceView(
                     Text(option.text, color = chrome.ink, fontSize = 16.sp)
                 }
             }
+        }
         }
         }
     }

@@ -45,9 +45,8 @@ fun SingleChoiceView(
                 onTap = { id -> onAnswer(SurveyAnswer(question.id, id)) },
                 centered = questionTextStyle.textAlign == TextAlign.Center,
             )
-            return@Column
-        }
-
+        } else {
+        // (no early return out of the Column lambda: that corrupts the composition's group structure)
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = SurveyOptionSpacing) {
         question.options?.forEach { option ->
             val isSelected = selectedId == option.id
@@ -101,6 +100,7 @@ fun SingleChoiceView(
                     Text(option.text, color = chrome.ink, fontSize = 16.sp)
                 }
             }
+        }
         }
         }
     }
