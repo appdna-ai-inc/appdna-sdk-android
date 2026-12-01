@@ -17,7 +17,12 @@ package ai.appdna.sdk.paywalls
  */
 object PaywallHeaderInset {
     /** The horizontal padding a centred header title needs on BOTH sides, in dp. */
-    fun resolve(dismiss: PaywallDismiss?): Double {
+    /**
+     * [isFirstSection] false: the header sits below another section (a hero image, a chart), so the close control
+     * floats over THAT section, not beside the title, and the title keeps the whole width (iOS the same).
+     */
+    fun resolve(dismiss: PaywallDismiss?, isFirstSection: Boolean = true): Double {
+        if (!isFirstSection) return 0.0
         val style = dismiss?.style ?: dismiss?.type ?: "x_button"
         val neverDismissable = dismiss?.allowed == false && (dismiss.delay_seconds ?: 0) <= 0
         val reservesTopCorner = !neverDismissable
