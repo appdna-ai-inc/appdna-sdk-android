@@ -38,7 +38,7 @@ fun MultiChoiceView(
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         SurveyQuestionTitle(question, questionTextStyle, bottomPadding = 16)
 
-        // #2434 — chips / a 2-column grid when `choice_config.display_style` asks for one; rows otherwise.
+        // chips / a 2-column grid when `choice_config.display_style` asks for one; rows otherwise.
         if (question.choiceDisplayStyle != ai.appdna.sdk.feedback.SurveyChoiceDisplayStyle.ROWS) {
             SurveyChoiceStyledOptions(
                 options = question.options ?: emptyList(),
@@ -71,7 +71,7 @@ fun MultiChoiceView(
                                 value = isSelected,
                                 role = Role.Checkbox,
                                 onValueChange = { checked ->
-                                    // #2557 — past max_selections a tap is ignored.
+                                    // past max_selections a tap is ignored.
                                     val updated = SurveySelectionLimit.toggle(selectedIds, option.id, question.maxSelections)
                                     onAnswer(SurveyAnswer(question.id, updated))
                                 },
@@ -100,7 +100,7 @@ fun MultiChoiceView(
                         value = isSelected,
                         role = Role.Checkbox,
                         onValueChange = { checked ->
-                            // #2557 — past max_selections a tap is ignored.
+                            // past max_selections a tap is ignored.
                                     val updated = SurveySelectionLimit.toggle(selectedIds, option.id, question.maxSelections)
                             onAnswer(SurveyAnswer(question.id, updated))
                         },

@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * #2463 — a Blur backdrop keeps the authored opacity when the window really blurs (Android 12+, cross-window blur on),
+ * a Blur backdrop keeps the authored opacity when the window really blurs (Android 12+, cross-window blur on),
  * as iOS does over its material; where the platform cannot blur it falls back to the stronger dim it always drew.
  * The control: a plain dim is the authored opacity either way.
  */

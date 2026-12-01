@@ -10,7 +10,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-/** Test tags the #2431 render tests read. */
+/** Test tags the render tests read. */
 object PlanPackTags {
     const val QUANTITY = "appdna_plan_pack_quantity"
     const val UNIT = "appdna_plan_pack_unit"
@@ -18,7 +18,7 @@ object PlanPackTags {
 }
 
 /**
- * #2431 — a pack's count, large, over its unit ("15" / "boosts"); the unit falls back to the plan's name.
+ * a pack's count, large, over its unit ("15" / "boosts"); the unit falls back to the plan's name.
  * iOS parity: `PlanCard.packHeader`.
  */
 @Composable
@@ -42,7 +42,7 @@ fun PlanPackHeader(quantity: Int, unit: String, color: Color, modifier: Modifier
     }
 }
 
-/** #2431 — the per-unit line ("$0.67 each") under a pack's price. iOS parity: `PlanCard` per-unit `Text`. */
+/** the per-unit line ("$0.67 each") under a pack's price. iOS parity: `PlanCard` per-unit `Text`. */
 @Composable
 fun PlanPerUnitLine(text: String, color: Color) {
     Text(

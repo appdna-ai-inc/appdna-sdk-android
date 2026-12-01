@@ -439,7 +439,7 @@ fun SurveyScreen(
 
     // Every required question on the screen is answered.
     val canAdvance = if (currentIndex < visibleQuestions.size) {
-        // #2557 — an info item is never required and never answered.
+        // an info item is never required and never answered.
         pageRange.all { i -> val q = visibleQuestions[i]; q.isInfo || !q.required || answers.containsKey(q.id) }
     } else false
 
@@ -513,7 +513,7 @@ fun SurveyScreen(
             return@Column
         }
 
-        // #2557 — the optional header bar: Back, the title, ✕ (iOS `surveyHeader`).
+        // the optional header bar: Back, the title, ✕ (iOS `surveyHeader`).
         val headerTitle = config.appearance.headerTitle
         val headerDrawsBack = headerTitle != null && config.appearance.headerBack
         if (headerTitle != null && !showCompletion) {
@@ -688,7 +688,7 @@ fun SurveyScreen(
                 // `scale` (legacy alias) so older console payloads still
                 // render on newer SDKs.
                 "likert", "scale" -> LikertQuestionView(q, answer, onAnswer, questionTextStyle)
-                // #2557 — static content on the screen: no answer.
+                // static content on the screen: no answer.
                 "info" -> ai.appdna.sdk.feedback.views.SurveyInfoItemView(q)
             }
             } // end key
@@ -703,7 +703,7 @@ fun SurveyScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // #2557 — the selection counter beside the CTA ("Choose up to 3  2/3").
+            // the selection counter beside the CTA ("Choose up to 3  2/3").
             pageRange.map { visibleQuestions[it] }.firstOrNull { it.type == "multi_choice" && it.maxSelections != null }?.let { limited ->
                 val max = limited.maxSelections ?: 0
                 @Suppress("UNCHECKED_CAST")

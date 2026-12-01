@@ -15,7 +15,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * #2557 — OPERATED through the REAL [SurveyScreen]:
+ * OPERATED through the REAL [SurveyScreen]:
  *  - an `info` item shares a screen with a question, is drawn (heading + paragraph), takes no answer and does not
  *    hold Next even when it is authored `required: true`; it is never submitted;
  *  - a multi_choice with `max_selections: 2` shows "Choose up to 2  0/2" beside the CTA, counts up, and a third tap is

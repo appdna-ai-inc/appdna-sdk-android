@@ -2273,7 +2273,7 @@ class SharedFixtureTest(
                 spy.state["parsed_label_position"] = block.field_style?.label_position
                 spy.state["parsed_label_align"] = block.field_style?.label_align
                 spy.state["parsed_label_font_family"] = block.field_style?.label_font_family
-                // #2514 — a mistyped field_style key costs that key, not the block.
+                // a mistyped field_style key costs that key, not the block.
                 spy.state["parsed_field_option_count"] = block.field_options?.size ?: 0
                 spy.state["parsed_field_font_weight"] = block.field_style?.font_weight
                 spy.state["parsed_field_border_width"] = block.field_style?.border_width?.toDouble()
@@ -2889,7 +2889,7 @@ class SharedFixtureTest(
     }
 
     /**
-     * #2434 — a choice question's `choice_config.display_style` through the REAL `SurveyQuestion.fromMap` and the
+     * a choice question's `choice_config.display_style` through the REAL `SurveyQuestion.fromMap` and the
      * `choiceDisplayStyle` the choice views branch on. Each case resolves to `style|option count`.
      */
     private fun runSurveyChoiceDisplayStyle(action: JSONObject, spy: Spy) {
@@ -2903,7 +2903,7 @@ class SharedFixtureTest(
         }
     }
 
-    /** #2557 — info items, the selection limit (through the real toggle) and the header bar, through the REAL decoders. */
+    /** info items, the selection limit (through the real toggle) and the header bar, through the REAL decoders. */
     private fun runSurveyContentItems(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_survey_content_items without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
@@ -2923,7 +2923,7 @@ class SharedFixtureTest(
         }
     }
 
-    /** #2433 — a `comparison_table` content block: its field_config through `comparisonTableFromBlock` and the shared `PaywallComparisonTableStyle`. */
+    /** a `comparison_table` content block: its field_config through `comparisonTableFromBlock` and the shared `PaywallComparisonTableStyle`. */
     private fun runComparisonTableBlock(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_comparison_table_block without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
@@ -2936,7 +2936,7 @@ class SharedFixtureTest(
         }
     }
 
-    /** #2433 — the paywall `faq` section through the REAL `PaywallConfigParser.parseSinglePaywall`: the rows the renderer draws. */
+    /** the paywall `faq` section through the REAL `PaywallConfigParser.parseSinglePaywall`: the rows the renderer draws. */
     private fun runPaywallFaqSection(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_faq_section without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
@@ -2950,7 +2950,7 @@ class SharedFixtureTest(
         }
     }
 
-    /** #2433 — the ruler-style `input_slider`: `slider_style` on a real ContentBlock, the drag → value map and the visible major ticks. */
+    /** the ruler-style `input_slider`: `slider_style` on a real ContentBlock, the drag → value map and the visible major ticks. */
     private fun runRulerSlider(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_ruler_slider without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
@@ -3706,7 +3706,7 @@ class SharedFixtureTest(
      */
     @Suppress("UNCHECKED_CAST")
     /**
-     * #2431 — a pack plan's per-unit line and a `{price}` CTA, through the real paywall PARSER (inside a `plans` section in
+     * a pack plan's per-unit line and a `{price}` CTA, through the real paywall PARSER (inside a `plans` section in
      * `layout.sections`), the presenter's real store substitution, and the `perUnitPrice` / [ai.appdna.sdk.paywalls.PlanPack]
      * the card and the CTA draw from. `store_*` keys are what the store answered and are stripped from the published plan.
      */
@@ -3885,7 +3885,7 @@ class SharedFixtureTest(
         }
     }
 
-    /** #2430 — award / stats / logos items, through the REAL block parse or the REAL paywall parse, and the real resolver. */
+    /** award / stats / logos items, through the REAL block parse or the REAL paywall parse, and the real resolver. */
     private fun runSocialProofVariants(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_social_proof_variants without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
@@ -3948,7 +3948,7 @@ class SharedFixtureTest(
         else -> x
     }
 
-    /** #2429 — a chart block's type, readable points, highlight and scale, through the REAL block parse and ChartModel. */
+    /** a chart block's type, readable points, highlight and scale, through the REAL block parse and ChartModel. */
     private fun runChart(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_chart without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
@@ -4737,7 +4737,7 @@ class SharedFixtureTest(
             }
             ai.appdna.sdk.paywalls.PostPurchaseFailureConfig.effective(authored, c.optString("error_type"))?.action
         }
-        // #2177 — and the message each case shows (null = the default / the authored one, unchanged).
+        // and the message each case shows (null = the default / the authored one, unchanged).
         spy.state["messages"] = (0 until cases.length()).map { i ->
             val c = cases.getJSONObject(i)
             val authored = c.optJSONObject("authored")?.let { a ->

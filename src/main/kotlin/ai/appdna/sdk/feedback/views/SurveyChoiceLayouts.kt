@@ -40,7 +40,7 @@ import ai.appdna.sdk.feedback.QuestionOption
 import ai.appdna.sdk.feedback.SurveyChoiceDisplayStyle
 import ai.appdna.sdk.generated.RenderDefaults
 
-/** Test tags the #2434 render tests read. */
+/** Test tags the render tests read. */
 object SurveyChoiceLayoutTags {
     const val CHIPS = "appdna_survey_chips"
     const val GRID = "appdna_survey_grid"
@@ -49,7 +49,7 @@ object SurveyChoiceLayoutTags {
 }
 
 /**
- * #2434 — a choice question's options drawn as wrapping chips or a 2-column grid (`choice_config.display_style`).
+ * a choice question's options drawn as wrapping chips or a 2-column grid (`choice_config.display_style`).
  *
  * The survey's derived chrome, exactly as the rows (`SurveyOptionCard`): the surface fill and quiet stroke unselected,
  * the accent stroke and tinted fill selected. Each option is one selectable / toggleable target (one TalkBack stop), so
