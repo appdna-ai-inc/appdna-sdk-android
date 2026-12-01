@@ -7,6 +7,11 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- A bottom-sheet survey takes the height the question on screen needs (up to 90% of the window, then the question
+  scrolls) instead of a fixed 60%, which cut a five-option question with no sign that it scrolled (#2570).
+- Every survey Submit shows a thank-you screen (with a check, or the authored Lottie) for about 1.6 s before the
+  survey closes, with the respondent's `show_message` follow-up text when authored. Without a thank-you animation the
+  survey closed in the same frame and the thank-you was never seen (#2570).
 - A rich push the SDK draws (data-only, or in the foreground) shows its image as the collapsed thumbnail as well as
   the expanded picture. The thumbnail was always lost: the SDK read it back as a `Bitmap` from a notification's extras,
   where Android stores it as an `Icon`. An image that cannot be fetched leaves a plain text notification rather than
