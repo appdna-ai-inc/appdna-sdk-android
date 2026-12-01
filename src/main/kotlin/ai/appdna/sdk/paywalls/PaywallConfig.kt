@@ -551,6 +551,13 @@ data class PaywallSectionData(
     val consent_text_color: String? = null,
     val consent_link_color: String? = null,
     val consent_font_size: Float? = null,
+    /** The row under the CTA: a note chip on the left; Restore on the right with `restore_position: footer_row`. */
+    val footer_note_text: String? = null,
+    val footer_note_icon: String? = null,
+    val footer_note_bg_color: String? = null,
+    val footer_note_text_color: String? = null,
+    /** A features section bound to the SELECTED plan's `features`: `included` / `excluded`. Absent = as authored. */
+    val plan_filter: String? = null,
     /** A second, smaller line inside the CTA button under its label (`cta` and `sticky_footer` sections). */
     val cta_subtitle: String? = null,
     val cta_subtitle_color: String? = null,
@@ -1913,6 +1920,11 @@ internal object PaywallConfigParser {
                 consent_text_color = d.str(SURFACE, path, "consent_text_color"),
                 consent_link_color = d.str(SURFACE, path, "consent_link_color"),
                 consent_font_size = d.num(SURFACE, path, "consent_font_size")?.toFloat(),
+                footer_note_text = d.str(SURFACE, path, "footer_note_text"),
+                footer_note_icon = d.str(SURFACE, path, "footer_note_icon"),
+                footer_note_bg_color = d.str(SURFACE, path, "footer_note_bg_color"),
+                footer_note_text_color = d.str(SURFACE, path, "footer_note_text_color"),
+                plan_filter = d.str(SURFACE, path, "plan_filter"),
                 cta_subtitle = d.str(SURFACE, path, "cta_subtitle"),
                 cta_subtitle_color = d.str(SURFACE, path, "cta_subtitle_color"),
                 cta_subtitle_font_size = d.num(SURFACE, path, "cta_subtitle_font_size")?.toFloat(),

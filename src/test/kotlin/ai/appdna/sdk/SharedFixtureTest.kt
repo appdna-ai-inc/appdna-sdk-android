@@ -3033,6 +3033,13 @@ class SharedFixtureTest(
             val cfg = c.getJSONObject("config").asMap().filterValues { it != null } as Map<String, Any>
             val doc = mapOf<String, Any>("id" to "p", "name" to "p", "layout" to mapOf("type" to "stack", "sections" to listOf(mapOf("id" to "s", "type" to type, "config" to cfg))))
             val d = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("p", doc)?.sections?.firstOrNull()?.data
+            if (type == "cta_restore") return@map "${e.restorePlacement(d)}|${e.hasFooterRow(d)}|${e.footerNoteText(d) ?: ""}"
+            if (type == "plans") return@map "${ai.appdna.sdk.paywalls.PaywallPlanBadge.cardPosition(d?.badge_position)}|${e.isTrailingStackedPrice(d?.price_layout)}"
+            if (type == "features") {
+                val named = c.optJSONArray("plan_features")?.let { a -> (0 until a.length()).map { a.getString(it) } }
+                val rows = e.planFeatureRows(d?.features.orEmpty(), d?.items, d?.plan_filter, named)
+                return@map rows.second.orEmpty().joinToString(",") { "${it.text ?: it.title ?: it.label}:${if (it.included == false) "out" else "in"}" }
+            }
             if (type == "cta") {
                 val consent = e.consentText(d)
                 val enabled = e.ctaEnabled(isPurchasing = false, hasPlan = true, consentRequired = consent != null, consentGiven = c.optBoolean("consent_checked", false))
