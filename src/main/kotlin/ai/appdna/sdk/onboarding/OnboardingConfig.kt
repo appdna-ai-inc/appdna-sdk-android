@@ -1342,6 +1342,7 @@ internal object OnboardingConfigParser {
             lottie_url = bg.str(SURFACE, path, "lottie_url"),
             animation_loop = bg.bool(SURFACE, path, "animation_loop"),
             rive_url = bg.str(SURFACE, path, "rive_url"),
+            overlay_gradient = (bg["overlay_gradient"] as? Map<*, *>)?.entries?.associate { (k, v) -> k.toString() to v },
         )
     }
 

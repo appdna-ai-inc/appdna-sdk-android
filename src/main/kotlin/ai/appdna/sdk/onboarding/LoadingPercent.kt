@@ -28,8 +28,15 @@ object LoadingPercent {
     fun colorHex(fc: Map<String, Any?>?, textColor: String?): String? = string(fc?.get("percent_color")) ?: string(textColor)
 
     /** The message's weight, 100–900, default 400. */
+    /** Weight words a flow may carry instead of a number (the console schema's FONT_WEIGHT_WORDS). */
+    private val WEIGHT_WORDS = mapOf(
+        "thin" to 100.0, "extralight" to 200.0, "light" to 300.0, "regular" to 400.0, "normal" to 400.0, "medium" to 500.0,
+        "semibold" to 600.0, "bold" to 700.0, "extrabold" to 800.0, "heavy" to 800.0, "black" to 900.0,
+    )
+
     fun messageWeight(fc: Map<String, Any?>?): Int {
-        val n = number(fc?.get("loading_text_weight")) ?: return 400
+        val raw = fc?.get("loading_text_weight")
+        val n = (raw as? String)?.let { WEIGHT_WORDS[it.trim().lowercase()] } ?: number(raw) ?: return 400
         return ((n / 100).roundToInt() * 100).coerceIn(100, 900)
     }
 

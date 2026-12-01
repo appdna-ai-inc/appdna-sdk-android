@@ -6,6 +6,8 @@ import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.foundation.background
+import androidx.compose.ui.platform.testTag
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -17,25 +19,33 @@ import kotlin.math.sin
  * `dto_parsing/text_gradient`.
  */
 object TextGradient {
-    data class Stop(val color: String, val position: Double)
+    data class Stop(val color: String, val position: Double, val opacity: Double = 1.0)
     data class Resolved(val angle: Double, val stops: List<Stop>)
 
     private fun number(v: Any?): Double? = (v as? Number)?.toDouble()?.takeIf { it.isFinite() }
 
-    fun resolve(raw: Any?): Resolved? {
+    /** `direction` words used when there is no numeric `angle`. */
+    private val DIRECTION_ANGLE = mapOf("to_top" to 0.0, "to_right" to 90.0, "to_bottom" to 180.0, "to_left" to 270.0)
+
+    /**
+     * [defaultAngle] is 90 for a text fill, 180 (top → bottom) for an `overlay_gradient` scrim. Each stop may carry
+     * `opacity` 0–1 (default 1), multiplying its colour's own alpha.
+     */
+    fun resolve(raw: Any?, defaultAngle: Double = 90.0): Resolved? {
         val o = raw as? Map<*, *> ?: return null
-        val kept = mutableListOf<Pair<String, Double?>>()
+        val kept = mutableListOf<Triple<String, Double?, Double>>()
         for (s in (o["stops"] as? List<*>) ?: emptyList<Any?>()) {
             val r = s as? Map<*, *> ?: continue
             val c = (r["color"] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: continue
             val p = number(r["position"])?.let { (if (it > 1) it / 100 else it).coerceIn(0.0, 1.0) }
-            kept.add(c to p)
+            val op = number(r["opacity"])?.coerceIn(0.0, 1.0) ?: 1.0
+            kept.add(Triple(c, p, op))
         }
         if (kept.size < 2) return null
-        val a = number(o["angle"]) ?: 90.0
+        val a = number(o["angle"]) ?: (o["direction"] as? String)?.let { DIRECTION_ANGLE[it] } ?: defaultAngle
         val angle = ((a % 360) + 360) % 360
         val n = (kept.size - 1).toDouble()
-        return Resolved(angle, kept.mapIndexed { i, (c, p) -> Stop(c, p ?: i / n) })
+        return Resolved(angle, kept.mapIndexed { i, (c, p, op) -> Stop(c, p ?: i / n, op) })
     }
 
     /** Start and end in the text's unit box: start = (0.5 − dx/2, 0.5 − dy/2), dx = sin, dy = −cos. */
@@ -55,7 +65,7 @@ object TextGradient {
             return LinearGradientShader(
                 from = Offset((p[0] * size.width).toFloat(), (p[1] * size.height).toFloat()),
                 to = Offset((p[2] * size.width).toFloat(), (p[3] * size.height).toFloat()),
-                colors = g.stops.map { StyleEngine.parseColor(it.color) },
+                colors = g.stops.map { StyleEngine.parseColor(it.color).let { c -> c.copy(alpha = c.alpha * it.opacity.toFloat()) } },
                 colorStops = g.stops.map { it.position.toFloat() },
                 tileMode = TileMode.Clamp,
             )
@@ -63,4 +73,15 @@ object TextGradient {
         override fun equals(other: Any?): Boolean = other is TextGradientBrush && other.g == g
         override fun hashCode(): Int = g.hashCode()
     }
+}
+
+/**
+ * flows10 #2600 — the scrim over an image block (`field_config.overlay_gradient`) and over a step's photo background
+ * (`background.overlay_gradient`): the same gradient shape, default top → bottom, drawn over the photo and under the
+ * content. Absent or unusable (< 2 stops) = nothing drawn, today's look.
+ */
+@androidx.compose.runtime.Composable
+fun OverlayGradientScrim(raw: Any?, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier) {
+    val g = TextGradient.resolve(raw, defaultAngle = 180.0) ?: return
+    androidx.compose.foundation.layout.Box(modifier.background(TextGradient.brush(g)).testTag("image.overlay_gradient"))
 }

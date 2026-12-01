@@ -202,7 +202,20 @@ data class MeasurementConfig(
     val majorTickInterval: Int,
     val valueFontSize: Double,
     val unitFontSize: Double,
+    /**
+     * flows10 (DEFECTS calai-09) — the ruler's numbers under its major ticks: drawn unless `field_config.ruler_labels`
+     * is `false` (absent = today's look). [measurementRulerLabels], fixture `dto_parsing/measurement_ruler_labels`.
+     */
+    val rulerLabels: Boolean = true,
+    /** flows10 — `field_config.unit_toggle_style: "pill"`: a small hugging pill; anything else = today's segmented bar. */
+    val unitTogglePill: Boolean = false,
 )
+
+/** `field_config.ruler_labels`: only a real `false` hides the ruler's numbers (absent = drawn, today's look). */
+fun measurementRulerLabels(cfg: Map<String, Any?>?): Boolean = cfg?.get("ruler_labels") != false
+
+/** `field_config.unit_toggle_style`: only `"pill"` draws the hugging pill; anything else is the segmented bar. */
+fun measurementUnitTogglePill(cfg: Map<String, Any?>?): Boolean = cfg?.get("unit_toggle_style") == "pill"
 
 private val measurementValidStyles = setOf("ruler", "gauge", "dial", "wheel", "linear")
 
@@ -319,6 +332,8 @@ fun parseMeasurementConfig(block: ContentBlock): MeasurementConfig? {
         majorTickInterval = major,
         valueFontSize = vfs,
         unitFontSize = ufs,
+        rulerLabels = measurementRulerLabels(cfg),
+        unitTogglePill = measurementUnitTogglePill(cfg),
     )
 }
 
@@ -566,13 +581,43 @@ internal fun MeasurementWheelBlock(
             }
         }
 
-        // Segmented unit toggle — only when there's more than one unit.
-        if (config.units.size > 1) {
+        // Unit toggle — only when there's more than one unit. `unit_toggle_style: "pill"` draws a small pill that hugs
+        // its labels, the active one a filled capsule inside it (the console's look, DEFECTS calai-09); otherwise
+        // today's segmented bar.
+        if (config.units.size > 1 && config.unitTogglePill) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(trackColor)
+                    .padding(2.dp)
+                    .testTag("measurement.unit_toggle"),
+            ) {
+                config.units.forEachIndexed { i, u ->
+                    val selected = i == unitIndex
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (selected) toggleColor else Color.Transparent)
+                            .clickable { selectUnit(i) }
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = u.label,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = StyleEngine.parseColor(if (selected) palette.toggleActiveText else palette.toggleText),
+                        )
+                    }
+                }
+            }
+        } else if (config.units.size > 1) {
             Row(
                 modifier = Modifier
                     .widthIn(max = 220.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(trackColor),
+                    .background(trackColor)
+                    .testTag("measurement.unit_toggle"),
             ) {
                 config.units.forEachIndexed { i, u ->
                     val selected = i == unitIndex
@@ -603,7 +648,7 @@ internal fun MeasurementWheelBlock(
                 "gauge" -> MeasurementGauge(currentDisplay, currentUnit, trackColor, accentColor) { pick(it) }
                 "dial" -> MeasurementDrum(vals, currentDisplay, currentUnit, drumColors, perspective = true) { pick(it) }
                 "wheel" -> MeasurementDrum(vals, currentDisplay, currentUnit, drumColors, perspective = false) { pick(it) }
-                else -> MeasurementRuler(vals, currentDisplay, currentUnit, tickColor, accentColor, config.majorTickInterval) { pick(it) }
+                else -> MeasurementRuler(vals, currentDisplay, currentUnit, tickColor, accentColor, config.majorTickInterval, config.rulerLabels) { pick(it) }
             }
         }
     }
@@ -625,6 +670,7 @@ private fun MeasurementRuler(
     tickColor: Color,
     accentColor: Color,
     majorInterval: Int,
+    showLabels: Boolean,
     onPick: (Double) -> Unit,
 ) {
     val sel = nearestMeasurementIndex(currentDisplay, values)
@@ -666,7 +712,8 @@ private fun MeasurementRuler(
                         if (idx in values.indices) {
                             val isMajor = idx % major == 0
                             val isCenter = off == 0
-                            if (isMajor) {
+                            // The value over a major tick unless `ruler_labels: false` (today's look by default).
+                            if (isMajor && showLabels) {
                                 // Full formatted value as ONE string (not split).
                                 Text(
                                     text = formatMeasurement(values[idx], unit),
@@ -674,7 +721,7 @@ private fun MeasurementRuler(
                                     color = tickColor,
                                     maxLines = 1,
                                     softWrap = false,
-                                    modifier = Modifier.wrapContentWidth(unbounded = true),
+                                    modifier = Modifier.wrapContentWidth(unbounded = true).testTag("measurement.ruler_label"),
                                 )
                             } else {
                                 Spacer(Modifier.height(14.dp))

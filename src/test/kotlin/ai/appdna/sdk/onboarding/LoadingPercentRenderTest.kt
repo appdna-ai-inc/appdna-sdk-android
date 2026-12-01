@@ -40,10 +40,10 @@ class LoadingPercentRenderTest {
     @Before
     fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
 
-    private fun render(fc: Map<String, Any>) {
+    private fun render(fc: Map<String, Any>, message: String = "Preparing your plan") {
         val block = mapOf<String, Any>(
             "id" to "ld", "type" to "animated_loading", "loading_variant" to "linear", "progress_value" to 18,
-            "loading_text" to "Preparing your plan", "loading_text_size" to 28, "loading_text_color" to "#111111",
+            "loading_text" to message, "loading_text_size" to if (message == "Preparing your plan") 28 else 30, "loading_text_color" to "#111111",
             "progress_color" to "#6366F1", "field_config" to fc,
         )
         val step = mapOf<String, Any>("type" to "custom", "name" to "t", "config" to mapOf<String, Any>("content_blocks" to listOf(block)))
@@ -74,5 +74,14 @@ class LoadingPercentRenderTest {
         render(mapOf("loading_order" to listOf("message", "bar")))
         compose.onAllNodesWithTag("animated_loading.percent", useUnmergedTree = true).assertCountEquals(0)
         compose.onNodeWithText("Preparing your plan").fetchSemanticsNode()
+    }
+
+    // DEFECTS calai-16 — a two-line 30sp message drew its lines on top of each other: the theme's text style carries a
+    // fixed 24sp line height. Red before the fix (the node was ~48dp tall for two 30sp lines).
+    @Test fun aTwoLineMessageGetsTwoFullLines() {
+        render(mapOf("loading_order" to listOf("percent", "message", "bar"), "loading_text_weight" to "bold"),
+            message = "A sample message long enough to wrap onto two lines here")
+        val m = compose.onNodeWithText("A sample message long enough to wrap onto two lines here").getUnclippedBoundsInRoot()
+        assertTrue("two 30sp lines need at least 66dp: ${m.bottom - m.top}", (m.bottom - m.top).value >= 66f)
     }
 }
