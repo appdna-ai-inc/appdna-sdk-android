@@ -454,6 +454,9 @@ class SharedFixtureTest(
             "resolve_likert_bounds" -> runLikertBounds(action, spy)
             "resolve_compact_picker_height" -> runCompactPickerHeight(action, spy)
             "resolve_flow_background" -> runFlowBackground(action, spy)
+            "resolve_nav_chrome" -> runNavChrome(action, spy)
+            "resolve_calendar_month" -> runCalendarMonth(action, spy)
+            "resolve_toggle_label_style" -> runToggleLabelStyle(action, spy)
             "resolve_guarantee_icon" -> runGuaranteeIcon(action, spy)
             "resolve_icon_name" -> runIconName(action, spy)
             "resolve_warning_banner_chrome" -> runWarningBannerChrome(action, spy)
@@ -5349,6 +5352,50 @@ class SharedFixtureTest(
                     val colour = if (bg.type == "gradient") bg.gradient?.stops?.firstOrNull()?.color else bg.color
                     "${bg.type ?: "?"}:${colour ?: "?"}"
                 }
+            }
+        }
+    }
+
+    /** flows10 — each block through the REAL step parser, then the REAL [ai.appdna.sdk.onboarding.ToggleLabelStyle]. */
+    private fun runToggleLabelStyle(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_toggle_label_style without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            @Suppress("UNCHECKED_CAST")
+            val block = (cases.getJSONObject(i).optJSONObject("block") ?: unsupported("case without block")).asMap()
+                .filterValues { it != null } as Map<String, Any>
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "s", "type" to "custom", "layout" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("the step did not parse")
+            val parsed = step.config.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            ai.appdna.sdk.onboarding.ToggleLabelStyle.from(parsed.field_style).summary
+        }
+    }
+
+    /** flows10 — the REAL [ai.appdna.sdk.onboarding.CalendarMonthModel] the calendar block draws, at each arrow position. */
+    private fun runCalendarMonth(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_calendar_month without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val fc = c.optJSONObject("field_config")?.asMap()
+            val navs = c.optJSONArray("nav") ?: unsupported("resolve_calendar_month case without nav")
+            (0 until navs.length()).map { n -> ai.appdna.sdk.onboarding.CalendarMonthModel.resolve(fc, navs.getInt(n)).summary }.toList()
+        }
+    }
+
+    /**
+     * flows10 — the onboarding host's top chrome on every step, through the REAL flow parser and the REAL
+     * [ai.appdna.sdk.onboarding.NavChrome] resolver the host draws from.
+     */
+    private fun runNavChrome(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_nav_chrome without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val flowJson = cases.getJSONObject(i).optJSONObject("flow") ?: unsupported("resolve_nav_chrome case without flow")
+            @Suppress("UNCHECKED_CAST")
+            val flow = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseFlowForTest(
+                flowJson.optString("id", "f"), flowJson.asMap().filterValues { it != null } as Map<String, Any>,
+            )
+            flow.steps.mapIndexed { idx, step ->
+                ai.appdna.sdk.onboarding.NavChrome.resolve(flow.settings, step, idx, flow.steps.size).summary
             }
         }
     }

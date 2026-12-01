@@ -999,6 +999,8 @@ data class FormFieldBlockStyle(
     val focused_border_color: String? = null,
     val label_color: String? = null,
     val label_font_size: Double? = null,
+    /** flows10 — the label's weight (`regular` … `black`, or `400` … `900`). Read by the toggle's inline label. */
+    val label_font_weight: String? = null,
     /** Settable in the console and honoured by the web preview since it
      *  shipped, but decoded by NEITHER native, so authors set a control that did nothing on
      *  device. "hidden" is the value with a defined meaning; "inline"/"floating" are not
@@ -1059,7 +1061,11 @@ internal fun fieldInputFontSize(block: ContentBlock): androidx.compose.ui.unit.T
  * Mirrors iOS `fieldInputFontWeight`.
  */
 internal fun fieldInputFontWeight(block: ContentBlock): androidx.compose.ui.text.font.FontWeight? =
-    when (block.field_style?.font_weight?.lowercase()) {
+    formFontWeight(block.field_style?.font_weight)
+
+/** A form weight name or number (`semibold`, `600`) as a font weight; null when unset or unknown. */
+internal fun formFontWeight(raw: String?): androidx.compose.ui.text.font.FontWeight? =
+    when (raw?.lowercase()) {
         "thin" -> androidx.compose.ui.text.font.FontWeight.Thin
         "light" -> androidx.compose.ui.text.font.FontWeight.Light
         "regular", "normal", "400" -> androidx.compose.ui.text.font.FontWeight.Normal
@@ -4458,50 +4464,6 @@ private fun MemoryMatchBlock(
     }
 }
 
-/** Per-month descriptor for the (possibly multi-month) calendar grid. */
-private data class CalMonthDesc(
-    val index: Int,
-    val label: String,
-    val daysInMonth: Int,
-    val startOffset: Int,
-    val year: Int,
-    val month: Int, // 1..12
-    val today: Int, // today's day for this month, -1 if none
-)
-
-private val CAL_MONTH_NAMES = listOf(
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December",
-)
-
-private fun calDaysIn(year: Int, month: Int): Int {
-    val table = intArrayOf(31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
-    val m = month.coerceIn(1, 12)
-    if (m == 2 && ((year % 4 == 0 && year % 100 != 0) || year % 400 == 0)) return 29
-    return table[m - 1]
-}
-
-private fun calAddMonths(year: Int, month: Int, delta: Int): Pair<Int, Int> {
-    val total = (month - 1) + delta
-    return Pair(year + total / 12, total % 12 + 1)
-}
-
-/** Parse "June 2026" → (2026, 6). Falls back to (2026, 6) so all surfaces agree. */
-private fun calParseBaseMonth(label: String): Pair<Int, Int> {
-    var month = 6
-    var year = 2026
-    label.lowercase().split(" ").forEach { p ->
-        if (p.isBlank()) return@forEach
-        val idx = CAL_MONTH_NAMES.indexOfFirst { it.lowercase().startsWith(p) || p.startsWith(it.lowercase()) }
-        if (idx >= 0) {
-            month = idx + 1
-        } else {
-            p.toIntOrNull()?.let { if (it in 1901..2999) year = it }
-        }
-    }
-    return Pair(year, month)
-}
-
 private fun calIso(y: Int, m: Int, d: Int): String = "%04d-%02d-%02d".format(y, m, d)
 
 /** Month calendar. Renders `months_shown` (default 1) consecutive month grids stacked vertically.
@@ -4520,67 +4482,66 @@ private fun CalendarMonthBlock(
 ) {
     val cfg = block.field_config
     val fieldId = block.field_id ?: block.id
-    val monthLabel = (cfg?.get("month_label") as? String) ?: "June 2026"
-    val daysInMonth = ((cfg?.get("days_in_month") as? Number)?.toInt() ?: 30).coerceIn(0, 31)
-    val startOffset = ((cfg?.get("start_offset") as? Number)?.toInt() ?: 0).coerceIn(0, 6)
     val selectedDays = (cfg?.get("selected_days") as? List<*>)?.mapNotNull { (it as? Number)?.toInt() } ?: emptyList()
-    val today = (cfg?.get("today") as? Number)?.toInt() ?: -1
-    val monthsShown = ((cfg?.get("months_shown") as? Number)?.toInt() ?: 1).coerceIn(1, 12)
     val rangeSelectable = (cfg?.get("range_selectable") as? Boolean) ?: false
     val accent = StyleEngine.parseColor(block.active_color ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"))
     val weekdays = listOf("S", "M", "T", "W", "T", "F", "S")
 
-    // Build the month descriptors. Month 0 honors authored days/offset/today; later months continue the weekday
-    // flow ((prevOffset + prevDays) % 7) and use real day counts for the parsed base month.
-    val (baseYear, baseMonth) = calParseBaseMonth(monthLabel)
-    val months = remember(monthLabel, daysInMonth, startOffset, today, monthsShown) {
-        val list = mutableListOf<CalMonthDesc>()
-        var prevOffset = startOffset
-        var prevDays = daysInMonth
-        for (i in 0 until monthsShown) {
-            if (i == 0) {
-                list.add(CalMonthDesc(0, monthLabel, daysInMonth, startOffset, baseYear, baseMonth, today))
-            } else {
-                val (yi, mi) = calAddMonths(baseYear, baseMonth, i)
-                val di = calDaysIn(yi, mi)
-                val off = (prevOffset + prevDays) % 7
-                list.add(CalMonthDesc(i, "${CAL_MONTH_NAMES[mi - 1]} $yi", di, off, yi, mi, -1))
-                prevOffset = off
-                prevDays = di
-            }
-        }
-        list
-    }
+    // flows10 — months, arrows, greyed future days and ink from [CalendarMonthModel] (fixture
+    // `calendar_month_model`); every new key unset draws the calendar as it shipped.
+    var navOffset by remember(fieldId) { mutableStateOf(0) }
+    val model = remember(cfg, navOffset) { CalendarMonthModel.resolve(cfg, navOffset) }
+    val monthsShown = model.months.size
+    val dayInk = model.dayColor?.let { StyleEngine.parseColor(it) } ?: Color.White.copy(alpha = 0.9f)
+    val weekdayInk = model.weekdayColor?.let { StyleEngine.parseColor(it) } ?: Color.White.copy(alpha = 0.5f)
+    val labelInk = model.monthLabelColor?.let { StyleEngine.parseColor(it) } ?: Color.White
 
     // / Device QA — s16 — selection state.
     var selectedDay by remember(fieldId) { mutableStateOf<Int?>(null) }   // legacy single-month day number
-    var selectedIso by remember(fieldId) { mutableStateOf<String?>(null) } // multi-month single-select ISO
+    var selectedIso by remember(fieldId) { mutableStateOf<String?>(null) } // ISO single-select (several months / arrows)
     var rangeStart by remember(fieldId) { mutableStateOf<String?>(null) }
     var rangeEnd by remember(fieldId) { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        months.forEach { m ->
-            val rows = (m.startOffset + m.daysInMonth + 6) / 7
+        model.months.forEach { m ->
+            val rows = (m.offset + m.days + 6) / 7
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(m.label, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                if (model.showNav) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(m.label, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = labelInk, modifier = Modifier.weight(1f))
+                        Box(
+                            modifier = Modifier.size(32.dp).clickable(enabled = model.canPrev) { navOffset -= 1 }
+                                .semantics { contentDescription = "Previous month" },
+                            contentAlignment = Alignment.Center,
+                        ) { Text("\u2039", fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = if (model.canPrev) accent else labelInk.copy(alpha = 0.3f)) }
+                        Box(
+                            modifier = Modifier.size(32.dp).clickable(enabled = model.canNext) { navOffset += 1 }
+                                .semantics { contentDescription = "Next month" },
+                            contentAlignment = Alignment.Center,
+                        ) { Text("\u203A", fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = if (model.canNext) accent else labelInk.copy(alpha = 0.3f)) }
+                    }
+                } else {
+                    Text(m.label, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = labelInk, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                }
                 Row(modifier = Modifier.fillMaxWidth()) {
                     weekdays.forEach { wd ->
-                        Text(wd, modifier = Modifier.weight(1f), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.5f), textAlign = TextAlign.Center)
+                        Text(wd, modifier = Modifier.weight(1f), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = weekdayInk, textAlign = TextAlign.Center)
                     }
                 }
                 for (r in 0 until rows) {
                     Row(modifier = Modifier.fillMaxWidth()) {
                         for (c in 0 until 7) {
-                            val day = r * 7 + c - m.startOffset + 1
-                            val inMonth = day in 1..m.daysInMonth
+                            val day = r * 7 + c - m.offset + 1
+                            val inMonth = day in 1..m.days
+                            val disabled = inMonth && m.disabledFrom != null && day >= m.disabledFrom
                             val isoStr = if (inMonth) calIso(m.year, m.month, day) else ""
                             val isRangeStart = rangeSelectable && rangeStart != null && isoStr == rangeStart
                             val isRangeEnd = rangeSelectable && rangeEnd != null && isoStr == rangeEnd
                             val inRange = rangeSelectable && rangeStart != null && rangeEnd != null && isoStr > rangeStart!! && isoStr < rangeEnd!!
                             val singleSel = when {
-                                rangeSelectable || !inMonth -> false
-                                monthsShown <= 1 -> (m.index == 0 && day in selectedDays) || day == selectedDay
-                                else -> selectedIso == isoStr
+                                rangeSelectable || !inMonth || disabled -> false
+                                !model.useIso -> (m.index == 0 && day in selectedDays) || day == selectedDay
+                                else -> selectedIso == isoStr || (selectedIso == null && monthsShown <= 1 && m.index == 0 && day in selectedDays)
                             }
                             val isSelected = isRangeStart || isRangeEnd || singleSel
                             val isToday = inMonth && day == m.today
@@ -4589,7 +4550,7 @@ private fun CalendarMonthBlock(
                                     .weight(1f)
                                     .height(42.dp)
                                     .then(
-                                        if (inMonth) Modifier.clickable {
+                                        if (inMonth && !disabled) Modifier.clickable {
                                             if (rangeSelectable) {
                                                 if (rangeStart == null || rangeEnd != null) {
                                                     rangeStart = isoStr
@@ -4604,7 +4565,7 @@ private fun CalendarMonthBlock(
                                                     inputValues[fieldId] = mapOf("start" to s, "end" to e)
                                                     onInteract(block.id, "range_selected", "$s..$e")
                                                 }
-                                            } else if (monthsShown <= 1) {
+                                            } else if (!model.useIso) {
                                                 selectedDay = day
                                                 inputValues[fieldId] = day
                                                 onInteract(block.id, "day_selected", day.toString())
@@ -4638,7 +4599,7 @@ private fun CalendarMonthBlock(
                                             "$day",
                                             fontSize = 15.sp,
                                             fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (isSelected) Color.White else Color.White.copy(alpha = 0.9f),
+                                            color = if (isSelected) Color.White else dayInk.copy(alpha = dayInk.alpha * if (disabled) 0.3f else 1f),
                                         )
                                     }
                                 }
@@ -13131,6 +13092,36 @@ private fun FormInputSliderBlock(
 }
 
 /** Toggle (switch) input. */
+/**
+ * flows10 — the input_toggle's inline label: `field_style.label_font_size` (15), `label_font_weight` and
+ * `label_color`. Unset draws the label as it shipped. Twin of iOS `ToggleLabelStyle` and the console's
+ * `toggleLabelStyle`; shared fixture `dto_parsing/toggle_label_style`.
+ */
+internal data class ToggleLabelStyle(val size: Double, val weight: String?, val color: String?) {
+    val summary: String
+        get() = "${if (size == kotlin.math.floor(size)) size.toLong().toString() else size.toString()}|${weight ?: "-"}|${color ?: "-"}"
+
+    companion object {
+        const val DEFAULT_SIZE = 15.0
+        fun canonical(w: androidx.compose.ui.text.font.FontWeight?): String? = when (w) {
+            androidx.compose.ui.text.font.FontWeight.Thin -> "thin"
+            androidx.compose.ui.text.font.FontWeight.Light -> "light"
+            androidx.compose.ui.text.font.FontWeight.Normal -> "regular"
+            androidx.compose.ui.text.font.FontWeight.Medium -> "medium"
+            androidx.compose.ui.text.font.FontWeight.SemiBold -> "semibold"
+            androidx.compose.ui.text.font.FontWeight.Bold -> "bold"
+            androidx.compose.ui.text.font.FontWeight.ExtraBold -> "heavy"
+            androidx.compose.ui.text.font.FontWeight.Black -> "black"
+            else -> null
+        }
+        fun from(style: FormFieldBlockStyle?): ToggleLabelStyle = ToggleLabelStyle(
+            size = style?.label_font_size?.takeIf { it.isFinite() && it > 0 } ?: DEFAULT_SIZE,
+            weight = canonical(formFontWeight(style?.label_font_weight)),
+            color = style?.label_color?.takeIf { it.isNotBlank() },
+        )
+    }
+}
+
 @Composable
 private fun FormInputToggleBlock(
     block: ContentBlock,
@@ -13177,8 +13168,16 @@ private fun FormInputToggleBlock(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // 15sp matches iOS .subheadline
-        // (FormInputBlockViews.swift:999). Was 14sp.
-        Text(text = label, modifier = Modifier.weight(1f), fontSize = 15.sp)
+        // (FormInputBlockViews.swift:999). Was 14sp. flows10 — the label's authored size / weight / colour
+        // ([ToggleLabelStyle]); unset draws exactly what shipped.
+        val labelStyle = remember(block.field_style) { ToggleLabelStyle.from(block.field_style) }
+        Text(
+            text = label,
+            modifier = Modifier.weight(1f),
+            fontSize = labelStyle.size.sp,
+            fontWeight = labelStyle.weight?.let { formFontWeight(it) },
+            color = labelStyle.color?.let { StyleEngine.parseColor(it) } ?: Color.Unspecified,
+        )
         Switch(
             checked = checked,
             // Null handler so the Row's

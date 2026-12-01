@@ -1396,6 +1396,39 @@ internal fun OnboardingFlowHost(
      * The step-back the flow's own back arrow performs: haptic, then the step the user came FROM.
      * Android's system Back calls the same function wherever the arrow is shown ([OnboardingSystemBack]).
      */
+    /**
+     * flows10 — what a tap on the nav row's accessory does. The same moves the chrome already makes: Skip is the
+     * progress Skip (honouring `skip_to_step`), Next advances, Go-to-step jumps like a `skip_to`, a link opens in a
+     * Custom Tab and the step stays, Close is the ✕. Mirrors iOS `navAccessoryTapped`.
+     */
+    fun navAccessoryTapped(acc: NavChrome.Accessory) {
+        if (isProcessing || currentIndex >= flow.steps.size) return
+        when (acc.action) {
+            "next" -> { pendingStepCompletion = null; advanceOrComplete() }
+            "skip" -> { pendingStepCompletion = null; skipFromProgress() }
+            "go_to_step" -> {
+                val target = acc.actionValue ?: return
+                pendingStepCompletion = null
+                HapticEngine.triggerIfEnabled(hostView, hapticConfig?.triggers?.on_step_advance, hapticConfig)
+                applyOutcome(
+                    OnboardingAdvance.skipTo(
+                        flow = flow,
+                        currentIndex = currentIndex,
+                        targetStepId = target,
+                        responses = responses.toMap(),
+                        navigationHistory = navigationHistory.toList(),
+                    )
+                )
+            }
+            "link" -> ai.appdna.sdk.core.InAppLinks.open(hostView.context, acc.actionValue)
+            "dismiss" -> {
+                HapticEngine.triggerIfEnabled(hostView, hapticConfig?.triggers?.on_button_tap, hapticConfig)
+                pendingStepCompletion = null
+                onFlowDismissed(flow.steps[currentIndex].id, currentIndex)
+            }
+        }
+    }
+
     fun stepBack() {
         // Back navigation reuses
         // `on_step_advance` haptic style.
@@ -1640,9 +1673,13 @@ internal fun OnboardingFlowHost(
                 .safeDrawingPadding()
         ) { surface ->
         Column(modifier = Modifier.fillMaxSize()) {
+            // flows10 — the chrome for this step (`NavChrome`; shared fixture `onboarding_nav_chrome`): where the bar
+            // sits (`progress_placement`), the back label / disc, the trailing accessory and the centred logo.
+            val navChrome = NavChrome.resolve(flow.settings, currentStep, currentIndex, flow.steps.size)
+            val showsProgressBar = flow.settings.show_progress && currentStep?.hide_progress != true
             // Progress bar (Gap 9: custom progress_color/progress_track_color)
             // hide_progress per-step: hidden on this step but still counts in total
-            if (flow.settings.show_progress && currentStep?.hide_progress != true) {
+            val progressBarContent: @Composable (Modifier) -> Unit = { barModifier ->
                 // Restart attempt 2 F2: progress
                 // color resolution mirrors iOS OnboardingRenderer.swift:174-186
                 // — step.config.progress_color > step.config.element_style?
@@ -1697,14 +1734,14 @@ internal fun OnboardingFlowHost(
                     label = "progressAnim",
                 )
                 // Thin sizing (custom height) + multiple colors at once (gradient), flow-level progress.
-                val progressHeight = (flow.settings.progress_height ?: 4.0).dp
+                val progressHeight = navChrome.progressHeight.dp
                 val gradientCols = flow.settings.progress_gradient_colors?.takeIf { it.size >= 2 }
                     ?.map { ai.appdna.sdk.core.StyleEngine.parseColor(it) }
                 // Optional "Skip" link beside the progress. When set the bar shrinks to make
                 // room for the Skip on the trailing side; when null the Box fills the row (no visual change).
                 val progressSkipLabel = flow.settings.progress_skip_label
                 // In the surface column: on a wide window the bar stops stretching edge to edge.
-                Row(modifier = Modifier.surfaceColumnCentred(surface.column), verticalAlignment = Alignment.CenterVertically) {
+                Row(modifier = barModifier, verticalAlignment = Alignment.CenterVertically) {
                   Box(Modifier.weight(1f)) {
                 when (flow.settings.progress_style?.lowercase()) {
                     "none" -> { /* explicit suppress */ }
@@ -1816,6 +1853,9 @@ internal fun OnboardingFlowHost(
                   }
                 } // end progress+skip Row
             }
+            if (showsProgressBar && navChrome.placement == "top") {
+                progressBarContent(Modifier.surfaceColumnCentred(surface.column))
+            }
 
             // Gate entire nav-bar Row when both back +
             // dismiss are hidden. iOS doesn't render the empty VStack
@@ -1831,11 +1871,13 @@ internal fun OnboardingFlowHost(
             // LEADING slot (leading-back pattern) instead of an empty spacer; the trailing X is then hidden.
             val leadingIsClose = !navBackVisible && navDismissAllowed &&
                 (flow.settings.back_button_style?.close_on_first == true)
-            if (navBackVisible || navDismissAllowed) {
+            if (navBackVisible || navDismissAllowed || navChrome.accessory != null || navChrome.logoUrl != null ||
+                (showsProgressBar && navChrome.placement == "nav_row")) {
             // Navigation bar
             // "pushed as far as possible into the top-right corner, which makes it hard
             // to tap". 8 is what shipped; an author can now move it in. Shared with iOS.
             val dismissStyle = flow.settings.dismiss_button_style
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1870,6 +1912,19 @@ internal fun OnboardingFlowHost(
                     ?: if (chromeOnDark) UnstyledInk.DARK_CHROME else ai.appdna.sdk.core.StyleEngine.parseColor("#6B7280")
                 if (flow.settings.allow_back && navigationHistory.isNotEmpty() && currentStep?.hide_back != true) {
                     val backCd = stringResource(R.string.appdna_a11y_onboarding_back)
+                    if (navChrome.backLabel != null || navChrome.backDiscColor != null) {
+                        // flows10 — a label beside the glyph or a disc behind it does not fit an IconButton's fixed
+                        // 40dp face, so the same tap target (48dp minimum) is drawn around the wider face instead.
+                        Box(
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .clickable(enabled = !isProcessing) { stepBack() }
+                                .semantics { contentDescription = backCd },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            NavBackFace(navChrome, bbStyle?.icon ?: "\u2190", backIconColor, backIconSize)
+                        }
+                    } else {
                     IconButton(
                         onClick = { stepBack() },
                         enabled = !isProcessing,
@@ -1879,6 +1934,7 @@ internal fun OnboardingFlowHost(
                         modifier = Modifier.semantics { contentDescription = backCd },
                     ) {
                         NavGlyph(bbStyle?.icon ?: "\u2190", backIconColor, backIconSize)
+                    }
                     }
                 } else if (leadingIsClose) {
                     // \u2014 back\u21c4X switch: dismiss glyph in the leading slot on the first step.
@@ -1909,6 +1965,29 @@ internal fun OnboardingFlowHost(
                     Spacer(Modifier.size(48.dp))
                 }
 
+                // flows10 — the bar inside the nav row when `progress_placement: nav_row`; else the gap as before.
+                if (showsProgressBar && navChrome.placement == "nav_row") {
+                    // 12dp either side so the bar never touches the back label or the accessory (iOS pads the bar 16).
+                    Box(Modifier.weight(1f).padding(horizontal = 12.dp)) { progressBarContent(Modifier.fillMaxWidth()) }
+                } else if (navChrome.accessory != null) {
+                    Spacer(Modifier.weight(1f))
+                }
+
+                // flows10 — the trailing accessory (step counter, link, pill, Skip), before the ✕.
+                navChrome.accessory?.let { acc ->
+                    val accent = flow.settings.progress_color?.let { ai.appdna.sdk.core.StyleEngine.parseColor(it) }
+                        ?: ai.appdna.sdk.AppDNA.brandAccentColor()
+                    // Unstyled accessory text takes the back control's ink, so the two ends of the row match.
+                    val plainInk = backIconColor
+                    NavAccessoryFace(
+                        accessory = acc,
+                        plainInk = plainInk,
+                        accent = accent,
+                        modifier = if (acc.action == "none") Modifier
+                            else Modifier.clickable(enabled = !isProcessing) { navAccessoryTapped(acc) },
+                    )
+                }
+
                 // Gate dismiss X on
                 // `flow.settings.dismiss_allowed`. iOS suppresses dismiss
                 // when set false (e.g. mandatory onboarding flows).
@@ -1936,7 +2015,14 @@ internal fun OnboardingFlowHost(
                 }
                 } // end dismissAllowed
             }
+            // flows10 — a logo centred in the row, over it (it takes no taps).
+            navChrome.logoUrl?.let { NavLogo(it, navChrome.logoHeight) }
+            } // end nav row Box
             } // end navBarVisible gate
+
+            if (showsProgressBar && navChrome.placement == "below_nav") {
+                progressBarContent(Modifier.surfaceColumnCentred(surface.column))
+            }
 
             // Step content with animated transitions
             if (currentIndex < flow.steps.size) {
