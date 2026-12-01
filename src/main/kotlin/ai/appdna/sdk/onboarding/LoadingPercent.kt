@@ -17,6 +17,10 @@ object LoadingPercent {
     private fun string(v: Any?): String? = (v as? String)?.trim()?.takeIf { it.isNotEmpty() }
 
     /** The linear parts top to bottom: the authored `loading_order` (strings only), else today's default. */
+    /** The small "NN%" caption under a linear loader: `show_percentage`, unless the authored order draws the headline. iOS parity. */
+    fun drawsSmallPercent(showPercentage: Boolean?, authoredOrder: List<String>?): Boolean =
+        showPercentage == true && "percent" !in (authoredOrder ?: emptyList())
+
     fun order(fc: Map<String, Any?>?, messagePosition: String?): List<String> {
         (fc?.get("loading_order") as? List<*>)?.let { raw -> return raw.mapNotNull { it as? String } }
         return if (messagePosition == "above") listOf("message", "bar", "items") else listOf("bar", "items", "message")

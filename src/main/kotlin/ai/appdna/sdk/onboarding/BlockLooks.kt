@@ -82,8 +82,10 @@ internal object ChunkyEdge {
     fun width(fc: Map<String, Any?>?): Double? =
         BlockLooks.number(fc?.get("border_bottom_width"))?.takeIf { it > 0 }?.coerceAtMost(16.0)
 
-    fun button(fc: Map<String, Any?>?, fillHex: String): Resolved? {
+    /** `disabled` (the inactive look): the edge goes flat, in the fill's own colour. iOS parity. */
+    fun button(fc: Map<String, Any?>?, fillHex: String, disabled: Boolean = false): Resolved? {
         val w = width(fc) ?: return null
+        if (disabled) return Resolved(w, fillHex)
         return Resolved(w, BlockLooks.string(fc?.get("border_bottom_color")) ?: darken(fillHex))
     }
 
@@ -260,5 +262,16 @@ internal object InputTextTransform {
         "uppercase" -> text.uppercase()
         "lowercase" -> text.lowercase()
         else -> text
+    }
+}
+
+/** How a child of a horizontal `row` takes its width (`fixed` / `percent` / `hug` / `fill` / `content`). iOS parity. */
+internal object RowChildSizing {
+    fun mode(elementWidth: String?, childFill: Boolean): String = when (parseSizeValue(elementWidth)) {
+        is SizeValue.Px -> "fixed"
+        is SizeValue.Percent -> "percent"
+        SizeValue.Auto -> "hug"
+        SizeValue.Fill -> "fill"
+        null -> if (childFill) "fill" else "content"
     }
 }

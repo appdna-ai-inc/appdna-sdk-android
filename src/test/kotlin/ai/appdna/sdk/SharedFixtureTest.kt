@@ -4061,7 +4061,7 @@ class SharedFixtureTest(
                     )
                 } ?: mapOf("present" to false)
                 "chunky_edge_button", "chunky_edge_option" -> (
-                    if (look == "chunky_edge_button") ai.appdna.sdk.onboarding.ChunkyEdge.button(fc, c.optString("fill", ""))
+                    if (look == "chunky_edge_button") ai.appdna.sdk.onboarding.ChunkyEdge.button(fc, c.optString("fill", ""), c.optBoolean("disabled", false))
                     else ai.appdna.sdk.onboarding.ChunkyEdge.option(fc, c.optBoolean("selected", false))
                     )?.let { r -> mapOf("present" to true, "width" to r.width, "color" to (r.color ?: "border")) }
                     ?: mapOf("present" to false)
@@ -4090,6 +4090,11 @@ class SharedFixtureTest(
                 "button_answer" -> ai.appdna.sdk.onboarding.ButtonAnswer.resolve(fc)?.let { (f, v) ->
                     mapOf("present" to true, "field" to f, "value" to v)
                 } ?: mapOf("present" to false)
+                "row_child_sizing" -> mapOf(
+                    "mode" to ai.appdna.sdk.onboarding.RowChildSizing.mode(
+                        if (c.has("element_width")) c.getString("element_width") else null, c.optBoolean("child_fill", true),
+                    ),
+                )
                 "input_text_transform" -> mapOf(
                     "value" to ai.appdna.sdk.onboarding.InputTextTransform.apply(c.optString("text", ""), fc?.get("text_transform")),
                 )

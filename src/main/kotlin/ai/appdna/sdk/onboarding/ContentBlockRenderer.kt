@@ -3292,7 +3292,10 @@ private fun ButtonBlock(
     // A library icon (`button_icon`) before the label, or after it when authored `trailing`. iOS parity.
     val buttonIcon = ButtonIconLook.resolve(block.field_config)
     // A chunky "3D" bottom edge (`border_bottom_width` / `border_bottom_color`). iOS parity.
-    val chunkyEdge = ChunkyEdge.button(block.field_config, fillHex)
+    // Drawn in its inactive look (dependencies unmet, or a consent CTA in its disabled colour): the edge goes flat. iOS parity.
+    val drawsDisabled = (hasDependencies && !dependenciesMet) || (ctaDisabledHex != null && fillHex == ctaDisabledHex &&
+        ctaDisabledHex != (ctaEnabledHex ?: block.bg_color ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1")))
+    val chunkyEdge = ChunkyEdge.button(block.field_config, fillHex, drawsDisabled)
     val cornerRadius = (block.button_corner_radius ?: 12.0).dp
     // The AUTHORED border. "Border color" and "Border width" sit on every button panel and
     // on every multi-buttons child, and nothing read either: the ring was hardcoded to 1.5dp of the
@@ -6949,7 +6952,8 @@ private fun AnimatedLoadingBlock(block: ContentBlock, onAction: (String) -> Unit
                         else -> Unit
                     }
                 }
-                if (showPercentage) {
+                // The small caption, unless the authored order already draws the big percentage headline. iOS parity.
+                if (LoadingPercent.drawsSmallPercent(showPercentage, loadingOrder)) {
                     Text(
                         text = "${(overallProgress * 100).toInt()}%",
                         fontSize = 14.sp,
@@ -8838,15 +8842,22 @@ private fun RowBlock(
                         val sized = parseSizeValue(cw)
                         // An icon block is as wide as its glyph, as on iOS: it lays its glyph out in a full-width row
                         // (for `icon_alignment`), so unsized it took the whole row and starved the text beside it.
-                        val childMod = if (sized is SizeValue.Px) {
-                            if (child.type == "image") Modifier.padding(start = 12.dp)
-                            else Modifier.padding(start = 12.dp).width(sized.value.dp)
+                        // `RowChildSizing` — an `auto` child hugs its content (it used to share the row equally under
+                        // `row_child_fill`, squeezing the text beside a small icon to half the width). iOS parity.
+                        val hugsContent = child.type in setOf("icon", "text", "heading", "rich_text")
+                        val childMod = when (RowChildSizing.mode(cw, childFill)) {
+                            "fixed" -> if (child.type == "image") Modifier.padding(start = 12.dp)
+                                else Modifier.padding(start = 12.dp).width((sized as SizeValue.Px).value.dp)
+                            "percent" -> Modifier
+                            "fill" -> Modifier.weight(1f)
+                            // Other `auto` children (buttons, images) keep the layout they had: they size themselves.
+                            "hug" -> if (hugsContent) Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max)
+                                else if (anyFillChild) Modifier.weight(1f, fill = false)
+                                else if (childFill) Modifier.weight(1f) else Modifier
+                            else -> if (anyFillChild) Modifier.weight(1f, fill = false)
+                                else if (child.type == "icon") Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max)
+                                else Modifier
                         }
-                            else if (cwFractional) Modifier
-                            else if (childFill || sized == SizeValue.Fill) Modifier.weight(1f)
-                            else if (anyFillChild) Modifier.weight(1f, fill = false)
-                            else if (child.type == "icon") Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max)
-                            else Modifier
                         val overflowMod = if (child.overflow == "visible") childMod.zIndex(1f) else childMod
                         // Apply per-child element_height (px width handled above);
                         // pass-16 #16 — fractional width applied here. Skip height for input_*.
