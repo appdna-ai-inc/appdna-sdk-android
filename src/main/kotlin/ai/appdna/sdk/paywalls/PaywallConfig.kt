@@ -556,6 +556,9 @@ data class PaywallSectionData(
     val footer_note_icon: String? = null,
     val footer_note_bg_color: String? = null,
     val footer_note_text_color: String? = null,
+    /** An opaque panel behind the whole pinned group (`cta` section), with rounded top corners. */
+    val pinned_panel_color: String? = null,
+    val pinned_panel_radius: Float? = null,
     /** A features section bound to the SELECTED plan's `features`: `included` / `excluded`. Absent = as authored. */
     val plan_filter: String? = null,
     /** A features section's rows as pills (`chips`) instead of the check list; with their text colour and size. */
@@ -1935,6 +1938,8 @@ internal object PaywallConfigParser {
                 footer_note_icon = d.str(SURFACE, path, "footer_note_icon"),
                 footer_note_bg_color = d.str(SURFACE, path, "footer_note_bg_color"),
                 footer_note_text_color = d.str(SURFACE, path, "footer_note_text_color"),
+                pinned_panel_color = d.str(SURFACE, path, "pinned_panel_color"),
+                pinned_panel_radius = d.num(SURFACE, path, "pinned_panel_radius")?.toFloat(),
                 plan_filter = d.str(SURFACE, path, "plan_filter"),
                 layout_type = d.str(SURFACE, path, "layout_type"),
                 show_selected_price = d.bool(SURFACE, path, "show_selected_price"),

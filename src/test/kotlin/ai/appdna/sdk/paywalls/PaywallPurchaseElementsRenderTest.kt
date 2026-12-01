@@ -341,4 +341,26 @@ class PaywallPurchaseElementsRenderTest {
         assertEquals("one line", 1, results.first().lineCount)
         assertTrue("not cut", !results.first().hasVisualOverflow)
     }
+
+    private fun panelPixels(): Int {
+        val img = compose.onRoot().captureToImage().asAndroidBitmap()
+        var n = 0
+        for (y in 0 until img.height step 2) for (x in 0 until img.width step 2) {
+            val px = img.getPixel(x, y)
+            val r = (px shr 16) and 0xFF; val g = (px shr 8) and 0xFF; val b = px and 0xFF
+            if (kotlin.math.abs(r - 0xE8) < 6 && kotlin.math.abs(g - 0xD9) < 6 && kotlin.math.abs(b - 0xB5) < 6) n++
+        }
+        return n
+    }
+
+    @Test fun `an authored pinned panel is drawn behind the pinned group`() {
+        render(mapOf("pinned_panel_color" to "#E8D9B5", "pinned_panel_radius" to 24))
+        snap("pinned-panel")
+        assertTrue("the panel fills behind the CTA (sampled every 2 px)", panelPixels() > 5_000)
+    }
+
+    @Test fun `CONTROL without pinned_panel_color the pinned group sits on the page`() {
+        render(mapOf("cta_action" to "purchase"))
+        assertTrue("no panel colour without the key", panelPixels() < 20)
+    }
 }

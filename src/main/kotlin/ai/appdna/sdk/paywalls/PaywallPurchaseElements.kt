@@ -45,6 +45,17 @@ import androidx.compose.ui.unit.sp
  * preview. Absent keys draw exactly what was drawn before.
  */
 internal object PaywallPurchaseElements {
+    /** The space between an authored pinned panel's top edge and the first pinned row (iOS the same). */
+    const val PINNED_PANEL_TOP_INSET = 20f
+
+    /**
+     * An opaque panel behind the whole pinned group, rounded at the top: (`pinned_panel_color`, `pinned_panel_radius`
+     * default 24). Null = the page shows through, today's look.
+     */
+    fun pinnedPanel(cfg: PaywallSectionData?): Pair<String, Float>? {
+        val hex = cfg?.pinned_panel_color?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return hex to maxOf(0f, cfg.pinned_panel_radius ?: 24f)
+    }
     const val DEFAULT_CONSENT_FONT_SIZE = 13f
     const val DEFAULT_SUBTITLE_FONT_SIZE = 12f
     const val DEFAULT_DISC_SIZE = 32f

@@ -1251,7 +1251,10 @@ fun PaywallScreen(
                 }
             }
             // The page colour the body fades into above the pinned group (null for an image or a gradient page).
-            val bodyFadeColor = config.pageBackgroundHex()?.let { runCatching { parseHexColor(it) }.getOrNull() }
+            // An authored panel behind the pinned group (`pinned_panel_color` on the cta section); it replaces the fade.
+            val pinnedPanel = PaywallPurchaseElements.pinnedPanel(ctaSection?.data)
+            val bodyFadeColor = if (pinnedPanel != null) null
+                else config.pageBackgroundHex()?.let { runCatching { parseHexColor(it) }.getOrNull() }
             Box(modifier = Modifier.weight(1f)) {
             LazyColumn(
                 state = lazyListState,
@@ -1342,6 +1345,15 @@ fun PaywallScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    // An authored panel: opaque, rounded at the top, under the footer gap and the navigation bar too
+                    // (iOS the same). The group starts a little below its top edge.
+                    .then(
+                        pinnedPanel?.let { (hex, radius) ->
+                            Modifier
+                                .background(parseHexColor(hex), RoundedCornerShape(topStart = radius.dp, topEnd = radius.dp))
+                                .padding(top = PaywallPurchaseElements.PINNED_PANEL_TOP_INSET.dp)
+                        } ?: Modifier,
+                    )
                     .padding(bottom = (config.layout.footer_padding ?: 8f).dp)
                     // The pinned group's own height, which is what the cap is measured on.
                     .onSizeChanged { pinnedHeightPx = it.height },
