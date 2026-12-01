@@ -79,6 +79,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import kotlinx.coroutines.delay
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarHalf
@@ -2245,11 +2246,13 @@ internal fun RenderBlock(
      * is the measured distance from this block's SLOT to the window edge, read by
      * `onGloballyPositioned` OUTSIDE the bleed so the measurement cannot feed on its own result.
      */
-    val needsEdge = BlockFullBleed.needsMeasuredEdge(block.field_config)
+    // An image's `bleed_sides` is its own two-sided bleed (`ImageBleed`): the image fills the wider box. iOS parity.
+    val bleedConfig = ImageBleed.blockBleedConfig(block.type, block.field_config)
+    val needsEdge = BlockFullBleed.needsMeasuredEdge(bleedConfig)
     var edgeDistances by remember(block.id) { mutableStateOf(Pair(0.0, 0.0)) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val bleed = BlockFullBleed.resolve(
-        block.field_config,
+        bleedConfig,
         stepInset = BlockFullBleed.stepHorizontalInset(ai.appdna.sdk.core.surfaceColumnWidthDp().toDouble()),
         edgeTop = edgeDistances.first,
         edgeBottom = edgeDistances.second,
@@ -2948,7 +2951,8 @@ private fun ImageBlock(block: ContentBlock) {
     // box. Match iOS behaviour.
     if (block.image_url.isNullOrBlank()) return
 
-    val cr = (block.corner_radius ?: 0.0)
+    // An image bled to both side edges (`ImageBleed`) has square corners: a radius there would cut the screen edge.
+    val cr = if (ImageBleed.sides(block.field_config)) 0.0 else (block.corner_radius ?: 0.0)
     val isCircle = cr >= 9999
 
     val shapeModifier = if (block.overflow == "visible") {
@@ -3217,7 +3221,12 @@ private fun ButtonBlock(
     val bgColor = StyleEngine.parseColor(fillHex)
     // The colour the label draws in, and the spinner with it: `text_color ?: style.color ?: the variant's
     // default`, shared with iOS through [ButtonLabelColour.label] (iOS let a colourless style beat it).
-    val labelInk = StyleEngine.parseColor(ButtonLabelColour.label(block.text_color, block.style?.color, btnVariant, fillHex))
+    val labelHex = ButtonLabelColour.label(block.text_color, block.style?.color, btnVariant, fillHex)
+    val labelInk = StyleEngine.parseColor(labelHex)
+    // A library icon (`button_icon`) before the label, or after it when authored `trailing`. iOS parity.
+    val buttonIcon = ButtonIconLook.resolve(block.field_config)
+    // A chunky "3D" bottom edge (`border_bottom_width` / `border_bottom_color`). iOS parity.
+    val chunkyEdge = ChunkyEdge.button(block.field_config, fillHex)
     val cornerRadius = (block.button_corner_radius ?: 12.0).dp
     // The AUTHORED border. "Border color" and "Border width" sit on every button panel and
     // on every multi-buttons child, and nothing read either: the ring was hardcoded to 1.5dp of the
@@ -3371,6 +3380,9 @@ private fun ButtonBlock(
 
     // Gap 5: Gradient background support
     val shape = RoundedCornerShape(cornerRadius)
+    val chunkyMod: Modifier = chunkyEdge?.let {
+        Modifier.chunkyBottomEdge(it.width.dp, StyleEngine.parseColor(it.color ?: fillHex), shape)
+    } ?: Modifier
     val gradient = block.block_style?.background_gradient
     val gradientModifier = if (gradient != null) {
         val rads = gradient.angle * Math.PI / 180.0
@@ -3405,6 +3417,13 @@ private fun ButtonBlock(
             // The icon and its spacing are authored. The gap defaults to the 8dp the button
             // has always used, so a button with no icon settings lays out identically.
             val soundIconGap = ((block.field_config?.get("sound_icon_gap") as? Number)?.toFloat() ?: 8f).dp
+            if (buttonIcon != null && !buttonIcon.trailing) {
+                ai.appdna.sdk.core.IconView(
+                    ref = ButtonIconLook.reference(buttonIcon, labelHex),
+                    modifier = Modifier.padding(end = soundIconGap).testTag("appdna_button_icon_${block.id}"),
+                    defaultSize = buttonIcon.size.toFloat(),
+                )
+            }
             block.icon_emoji?.let { emoji ->
                 if (emoji.isNotEmpty()) {
                     Text(emoji, modifier = Modifier.padding(end = soundIconGap))
@@ -3471,6 +3490,13 @@ private fun ButtonBlock(
                 text = block.style.applyTransform(displayText),
                 style = effectiveStyle.copy(color = resolvedTextColor),
             )
+            if (buttonIcon != null && buttonIcon.trailing) {
+                ai.appdna.sdk.core.IconView(
+                    ref = ButtonIconLook.reference(buttonIcon, labelHex),
+                    modifier = Modifier.padding(start = soundIconGap).testTag("appdna_button_icon_${block.id}"),
+                    defaultSize = buttonIcon.size.toFloat(),
+                )
+            }
         }
         } // RefreshLoadingContent
     }
@@ -3480,7 +3506,7 @@ private fun ButtonBlock(
             // Outline variant — transparent bg, colored border + text
             OutlinedButton(
                 onClick = onClick,
-                modifier = widthMod.then(heightMod).then(pressedModifier),
+                modifier = widthMod.then(chunkyMod).then(heightMod).then(pressedModifier),
                 shape = shape,
                 border = authoredBorder,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = bgColor),
@@ -3492,7 +3518,7 @@ private fun ButtonBlock(
         "text" -> {
             TextButton(
                 onClick = onClick,
-                modifier = widthMod.then(heightMod).then(pressedModifier),
+                modifier = widthMod.then(chunkyMod).then(heightMod).then(pressedModifier),
                 shape = shape,
                 border = authoredBorder,
                 interactionSource = interactionSource,
@@ -3506,6 +3532,7 @@ private fun ButtonBlock(
                 // Gradient button: use Box with gradient background + clickable
                 Box(
                     modifier = widthMod
+                        .then(chunkyMod)
                         .then(heightMod)
                         .then(pressedModifier)
                         .clip(shape)
@@ -3519,7 +3546,7 @@ private fun ButtonBlock(
             } else {
                 Button(
                     onClick = onClick,
-                    modifier = widthMod.then(heightMod).then(pressedModifier),
+                    modifier = widthMod.then(chunkyMod).then(heightMod).then(pressedModifier),
                     shape = shape,
                     colors = ButtonDefaults.buttonColors(containerColor = bgColor),
                     border = authoredBorder,
@@ -3850,41 +3877,113 @@ private fun PasswordStrengthBlock(block: ContentBlock) {
 private fun SpeechBubbleBlock(block: ContentBlock, loc: ((String, String) -> String)? = null) {
     val bubbleColor = StyleEngine.parseColor(block.bg_color ?: "#FFFFFF")
     val textColor = StyleEngine.parseColor(block.text_color ?: "#111827")
-    val tailPos = (block.field_config?.get("bubble_tail") as? String) ?: "left"
+    // Tail side, border and type (`SpeechBubbleLook`); nothing authored draws the bubble as it always was. iOS parity.
+    val look = SpeechBubbleLook.resolve(block.field_config)
+    val tailPos = look.tail
     // Device QA — bubble interior font family (bubble_font_family; null → system) + tail geometry
     // (tail_width/tail_length; default 18×9). Parity w/ iOS speechBubbleBlock + console preview.
     val bubbleFontFamily = ai.appdna.sdk.core.FontResolver.resolve(block.field_config?.get("bubble_font_family") as? String)
-    val tailWidth = ((block.field_config?.get("tail_width") as? Number)?.toFloat() ?: 18f)
-    val tailLength = ((block.field_config?.get("tail_length") as? Number)?.toFloat() ?: 9f)
+    val tailWidth = look.tailWidth.toFloat()
+    val tailLength = look.tailLength.toFloat()
+    val border = look.borderWidth.toFloat()
+    val borderColor = StyleEngine.parseColor(look.borderColor)
     val text = loc?.invoke("block.${block.id}.text", block.text ?: "") ?: (block.text ?: "")
-    Column(modifier = Modifier.fillMaxWidth()) {
+    val style = TextStyle(
+        fontSize = look.fontSize.sp, fontWeight = FontWeight(look.fontWeight), color = textColor,
+        fontFamily = bubbleFontFamily, lineHeight = (look.fontSize + 5).sp,
+    )
+    // A `[word](color:HEX)` run colours that word, as in a heading; any other text draws exactly as before.
+    val annotated = if (ai.appdna.sdk.core.HeadingColorRuns.has(text)) parseMarkdownToAnnotatedString(text, style, textColor)
+        else androidx.compose.ui.text.AnnotatedString(text)
+    val bubbleShape = RoundedCornerShape(16.dp)
+    val bubble: @Composable (Modifier) -> Unit = { m ->
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+            modifier = m
+                .clip(bubbleShape)
                 .background(bubbleColor)
+                .then(if (border > 0f) Modifier.border(border.dp, borderColor, bubbleShape) else Modifier)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            Text(text, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = textColor, fontFamily = bubbleFontFamily, lineHeight = 20.sp)
+            Text(annotated, style = style, modifier = Modifier.testTag("appdna_bubble_text_${block.id}"))
         }
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Canvas(
-                modifier = Modifier
-                    .align(
-                        when (tailPos) {
-                            "center" -> Alignment.TopCenter
-                            "right" -> Alignment.TopEnd
-                            else -> Alignment.TopStart
-                        },
-                    )
-                    .padding(start = if (tailPos == "left") 24.dp else 0.dp, end = if (tailPos == "right") 24.dp else 0.dp)
-                    .size(width = tailWidth.dp, height = tailLength.dp),
+    }
+    if (tailPos == "leading") {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            SpeechBubbleTail(
+                leading = true, tailWidth = tailWidth, tailLength = tailLength, border = border,
+                fill = bubbleColor, stroke = borderColor,
+                modifier = Modifier.zIndex(1f).layout { m, c ->
+                    // Overlap the bubble by the border width, so the tail covers the bubble's border where they join.
+                    val p = m.measure(c)
+                    val overlap = border.dp.roundToPx()
+                    layout((p.width - overlap).coerceAtLeast(0), p.height) { p.place(0, 0) }
+                }.testTag("appdna_bubble_tail_${block.id}"),
+            )
+            bubble(Modifier.weight(1f))
+        }
+    } else {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            bubble(Modifier.fillMaxWidth())
+            Box(
+                modifier = Modifier.fillMaxWidth().layout { m, c ->
+                    // Pull the tail up by the border width (iOS `.padding(.top, -border)`), so it covers the join.
+                    val p = m.measure(c)
+                    val overlap = border.dp.roundToPx()
+                    layout(p.width, (p.height - overlap).coerceAtLeast(0)) { p.place(0, -overlap) }
+                },
             ) {
-                val p = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(0f, 0f); lineTo(size.width, 0f); lineTo(size.width / 2f, size.height); close()
-                }
-                drawPath(p, bubbleColor)
+                SpeechBubbleTail(
+                    leading = false, tailWidth = tailWidth, tailLength = tailLength, border = border,
+                    fill = bubbleColor, stroke = borderColor,
+                    modifier = Modifier
+                        .align(
+                            when (tailPos) {
+                                "center" -> Alignment.TopCenter
+                                "right" -> Alignment.TopEnd
+                                else -> Alignment.TopStart
+                            },
+                        )
+                        .padding(start = if (tailPos == "left") 24.dp else 0.dp, end = if (tailPos == "right") 24.dp else 0.dp)
+                        .testTag("appdna_bubble_tail_${block.id}"),
+                )
             }
+        }
+    }
+}
+
+/**
+ * A speech bubble's tail, filled in the bubble colour and, with a border, stroked on its two outer edges; it overlaps
+ * the bubble by the border width. `leading`: `tail_length + border` wide, `tail_width` tall, apex on the left;
+ * otherwise `tail_width` wide, `tail_length + border` tall, apex at the bottom. Mirrors iOS `SpeechBubbleTail`.
+ */
+@Composable
+private fun SpeechBubbleTail(
+    leading: Boolean,
+    tailWidth: Float,
+    tailLength: Float,
+    border: Float,
+    fill: Color,
+    stroke: Color,
+    modifier: Modifier = Modifier,
+) {
+    val reach = tailLength + border
+    Canvas(modifier = modifier.size(width = (if (leading) reach else tailWidth).dp, height = (if (leading) tailWidth else reach).dp)) {
+        val px = { v: Float -> v.dp.toPx() }
+        val tw = px(tailWidth); val tl = px(tailLength); val r = px(reach); val b = px(border)
+        val inset = if (r > 0f) (tw / 2f) * b / r else 0f
+        val p = androidx.compose.ui.graphics.Path().apply {
+            if (leading) { moveTo(r, 0f); lineTo(r, tw); lineTo(0f, tw / 2f) } else { moveTo(0f, 0f); lineTo(tw, 0f); lineTo(tw / 2f, r) }
+            close()
+        }
+        drawPath(p, fill)
+        if (b > 0f) {
+            val edge = androidx.compose.ui.graphics.Path().apply {
+                if (leading) { moveTo(tl, inset); lineTo(0f, tw / 2f); lineTo(tl, tw - inset) } else { moveTo(inset, b); lineTo(tw / 2f, r); lineTo(tw - inset, b) }
+            }
+            drawPath(
+                edge, stroke,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = b, join = androidx.compose.ui.graphics.StrokeJoin.Round),
+            )
         }
     }
 }
@@ -11972,6 +12071,16 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
                     Modifier
                 },
             )
+            // A chunky "3D" bottom edge under the card, in the card's own border colour unless authored. iOS parity.
+            .then(
+                ChunkyEdge.option(cfg, isSelected)?.let { e ->
+                    Modifier.chunkyBottomEdge(
+                        e.width.dp,
+                        e.color?.let { StyleEngine.parseColor(it) } ?: (if (isSelected) optSelBorder else optUnselBorder),
+                        RoundedCornerShape(optionCornerR),
+                    )
+                } ?: Modifier,
+            )
             .fillMaxWidth()
             .then(if (stackedMinHeight != null) Modifier.heightIn(min = stackedMinHeight.dp) else Modifier)
             .testTag("option.$oi.row.bg")
@@ -12009,13 +12118,19 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
             if (isSelected) optSelBorder else optUnselBorder,
         ),
     ) {
+        // A trailing image flush with the card, and a trailing chevron (`OptionRowLook`). Absent: the row as it was.
+        val rowLook = OptionRowLook.resolve(cfg)
+        val flushUrl = if (rowLook.trailingFlushImage) option.resolvedImageURL(isSelected)?.takeIf { it.isNotEmpty() } else null
+        androidx.compose.foundation.layout.Box {
         Row(
             // The Card's `option_height` is a MIN height, and a Card lays its content out from the top: without the
             // same min height here the label and the radio sat at the top of a taller card (world-class proof,
             // api34: "Love" top-left with an empty band below it) while iOS and the console centre them.
             modifier = Modifier.fillMaxWidth()
                 .then(if (stackedMinHeight != null) Modifier.heightIn(min = stackedMinHeight.dp) else Modifier)
-                .padding(12.dp),
+                .padding(12.dp)
+                // Room for the flush trailing image drawn over the card below.
+                .padding(end = if (flushUrl != null) rowLook.flushImageWidth.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showRadio && radioOnLeft) {
@@ -12023,7 +12138,7 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
                 Spacer(Modifier.width(8.dp))
             }
             // Per-option image (with optional selected/unselected variants).
-            option.resolvedImageURL(isSelected)?.takeIf { it.isNotEmpty() }?.let { url ->
+            option.resolvedImageURL(isSelected)?.takeIf { it.isNotEmpty() && !rowLook.trailingFlushImage }?.let { url ->
                 Box(modifier = Modifier.size((optImgSizeRaw ?: 32f).dp).clip(when (option.image_shape ?: gImageShape) { "rounded" -> RoundedCornerShape(12.dp); "square" -> RoundedCornerShape(0.dp); else -> CircleShape })) {
                     ai.appdna.sdk.core.NetworkImage(
                         url = url,
@@ -12134,6 +12249,26 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
                 Spacer(Modifier.width(8.dp))
                 SelectRadioIndicator(isSelected = isSelected, isMulti = isMulti, fillCol = checkmarkCol, radioFill = radioFill)
             }
+            if (rowLook.chevron) {
+                Spacer(Modifier.width(8.dp))
+                androidx.compose.material3.Icon(
+                    imageVector = Icons.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = optTitleColor,
+                    modifier = Modifier.size(24.dp).testTag("option.$oi.chevron"),
+                )
+            }
+        }
+        // The flush trailing image: the row's full height, cropped; the Card clips it to its own shape.
+        flushUrl?.let { url ->
+            androidx.compose.foundation.layout.Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
+                ai.appdna.sdk.core.NetworkImage(
+                    url = url,
+                    modifier = Modifier.width(rowLook.flushImageWidth.dp).fillMaxHeight().testTag("option.$oi.image"),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+        }
         }
     }
     // Per-option badge straddling the card top border (BoxScope child,

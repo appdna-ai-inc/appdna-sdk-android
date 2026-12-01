@@ -391,6 +391,7 @@ class SharedFixtureTest(
             "resolve_select_advance_confirm" -> runSelectAdvanceConfirm(action, spy)
             "resolve_cta_dependencies" -> runCtaDependencies(action, spy)
             "resolve_block_bleed" -> runBlockBleed(action, spy)
+            "resolve_block_look" -> runBlockLook(action, spy)
             "resolve_auto_advance_indicator" -> runAutoAdvanceIndicator(action, spy)
             "resolve_animated_image" -> runAnimatedImage(action, spy)
             "resolve_social_proof_variants" -> runSocialProofVariants(action, spy)
@@ -3920,6 +3921,63 @@ class SharedFixtureTest(
                 edgeBottom = c.getDouble("edge_bottom"),
             )
             listOf(r.top, r.right, r.bottom, r.left)
+        }
+    }
+
+    /**
+     * flows10 block looks ([ai.appdna.sdk.onboarding.BlockLooks]), each through the REAL block parse of a block of
+     * the case's `block_type` carrying the case's `field_config`, and the real resolver for the case's `look`.
+     */
+    private fun runBlockLook(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_block_look without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf(
+                    "id" to "fixture_step", "type" to "custom",
+                    "config" to mapOf(
+                        "content_blocks" to listOf(
+                            mapOf(
+                                "id" to "look",
+                                "type" to c.optString("block_type", "button"),
+                                "field_config" to jsonToMap(c.getJSONObject("field_config")),
+                                "text" to c.optString("text", ""),
+                            ),
+                        ),
+                    ),
+                ),
+            ) ?: error("a step did not parse")
+            val block = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            val fc = block.field_config
+            when (val look = c.getString("look")) {
+                "button_icon" -> ai.appdna.sdk.onboarding.ButtonIconLook.resolve(fc)?.let { r ->
+                    mapOf(
+                        "present" to true, "library" to r.library, "name" to r.name, "color" to (r.color ?: "label"),
+                        "size" to r.size, "position" to if (r.trailing) "trailing" else "leading",
+                    )
+                } ?: mapOf("present" to false)
+                "chunky_edge_button", "chunky_edge_option" -> (
+                    if (look == "chunky_edge_button") ai.appdna.sdk.onboarding.ChunkyEdge.button(fc, c.optString("fill", ""))
+                    else ai.appdna.sdk.onboarding.ChunkyEdge.option(fc, c.optBoolean("selected", false))
+                    )?.let { r -> mapOf("present" to true, "width" to r.width, "color" to (r.color ?: "border")) }
+                    ?: mapOf("present" to false)
+                "speech_bubble" -> ai.appdna.sdk.onboarding.SpeechBubbleLook.resolve(fc).let { r ->
+                    mapOf(
+                        "tail" to r.tail, "tail_width" to r.tailWidth, "tail_length" to r.tailLength,
+                        "border_width" to r.borderWidth, "border_color" to r.borderColor,
+                        "font_size" to r.fontSize, "font_weight" to r.fontWeight,
+                        "color_runs" to ai.appdna.sdk.core.HeadingColorRuns.has(block.text ?: ""),
+                    )
+                }
+                "image_bleed" -> ai.appdna.sdk.onboarding.BlockFullBleed.resolve(
+                    ai.appdna.sdk.onboarding.ImageBleed.blockBleedConfig(block.type, fc),
+                    stepInset = c.optDouble("step_inset", 0.0), edgeTop = 0.0, edgeBottom = 0.0,
+                ).let { r -> mapOf("sides" to ai.appdna.sdk.onboarding.ImageBleed.sides(fc), "left" to r.left, "right" to r.right) }
+                "option_row" -> ai.appdna.sdk.onboarding.OptionRowLook.resolve(fc).let { r ->
+                    mapOf("trailing_flush_image" to r.trailingFlushImage, "flush_image_width" to r.flushImageWidth, "chevron" to r.chevron)
+                }
+                else -> error("unknown look $look")
+            }
         }
     }
 
