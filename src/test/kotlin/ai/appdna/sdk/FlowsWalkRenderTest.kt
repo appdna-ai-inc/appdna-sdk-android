@@ -107,6 +107,8 @@ class FlowsWalkRenderTest(private val key: String, private val step: Int) {
         val o = JSONObject(File(dir, "$key.json").readText())
         val surface = o.getString("surface")
         val device = toAny(o.getJSONObject("device")) as Map<String, Any>
+        // The frame clock is driven by hand: an idle wait must not run it past a step's auto_advance.
+        compose.mainClock.autoAdvance = false
         compose.setContent {
             MaterialTheme(colorScheme = lightColorScheme(background = Color.White)) {
                 when (surface) {
@@ -137,6 +139,8 @@ class FlowsWalkRenderTest(private val key: String, private val step: Int) {
         // 1.2 s: long enough for entry animations, shorter than the shortest auto_advance (1.5 s) in a rebuilt flow, so an
         // auto-advancing step is captured as itself, not as the step after it.
         compose.mainClock.advanceTimeBy(1_200)
+        // Photos decode off the main thread in real time: give them real time to land (the frame clock stays put).
+        repeat(10) { Thread.sleep(150); compose.mainClock.advanceTimeByFrame() }
         compose.waitForIdle()
         val name = if (step >= 0) "%s-%02d".format(key, step + 1) else key
         val out = File(dir, "android/$name.png")
