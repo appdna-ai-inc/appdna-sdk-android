@@ -465,6 +465,7 @@ object BlockKeyTypes {
             "letter_spacing" to "number",
             "line_height" to "number",
             "opacity" to "number",
+            "text_gradient" to "any",
             "text_transform" to "string",
         ),
         "TimelineItemConfig" to mapOf(

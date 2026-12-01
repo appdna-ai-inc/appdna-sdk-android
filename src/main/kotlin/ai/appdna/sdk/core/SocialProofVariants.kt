@@ -2,6 +2,10 @@ package ai.appdna.sdk.core
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,12 +46,21 @@ import coil.compose.AsyncImage
  * `dto_parsing/social_proof_variants` (iOS `SocialProofVariants`, console `social-proof-variants.ts`).
  */
 object SocialProofVariants {
-    val VARIANTS = listOf("award", "stats", "logos")
+    val VARIANTS = listOf("award", "stats", "logos", "avatars")
 
     data class Item(val title: String?, val subtitle: String?, val imageUrl: String?)
     data class Resolved(val variant: String, val items: List<Item>)
 
-    fun maxItems(variant: String): Int = if (variant == "logos") 5 else 3
+    fun maxItems(variant: String): Int = if (variant == "logos" || variant == "avatars") 5 else 3
+
+    /** avatars: the photo diameter, `field_config.avatar_size` clamped 24..96, default 44 (console `avatarSize`). */
+    fun avatarSize(v: Any?): Float {
+        val n = (v as? Number)?.toDouble()?.takeIf { it.isFinite() } ?: 44.0
+        return n.coerceIn(24.0, 96.0).toFloat()
+    }
+
+    /** avatars: how far each photo overlaps the previous one (console `avatarOverlap`). */
+    fun avatarOverlap(size: Float): Float = Math.round(size * 12f / 44f).toFloat()
 
     private fun text(v: Any?): String? = (v as? String)?.trim()?.takeIf { it.isNotEmpty() }
 
@@ -57,9 +70,9 @@ object SocialProofVariants {
     }
 
     /**
-     * The variant and the items to draw, or null when [subType] is not award / stats / logos. Object entries only;
-     * strings trimmed, blank = absent; an image URL must be http(s); award and stats keep an item with a title, logos
-     * one with an image or a title; the first [maxItems] kept items are drawn.
+     * The variant and the items to draw, or null when [subType] is not award / stats / logos / avatars. Object entries
+     * only; strings trimmed, blank = absent; an image URL must be http(s); award and stats keep an item with a title,
+     * logos one with an image or a title, avatars one with an image; the first [maxItems] kept items are drawn.
      */
     fun resolve(subType: Any?, proofItems: Any?): Resolved? {
         val v = subType as? String ?: return null
@@ -69,7 +82,11 @@ object SocialProofVariants {
         for (entry in raw) {
             val e = entry as? Map<*, *> ?: continue
             val item = Item(text(e["title"]), text(e["subtitle"]), imageUrl(e["image_url"]))
-            val keep = if (v == "logos") item.imageUrl != null || item.title != null else item.title != null
+            val keep = when (v) {
+                "logos" -> item.imageUrl != null || item.title != null
+                "avatars" -> item.imageUrl != null
+                else -> item.title != null
+            }
             if (keep) items.add(item)
             if (items.size >= maxItems(v)) break
         }
@@ -142,6 +159,11 @@ fun SocialProofVariantRow(
     accentHex: String?,
     textHex: String?,
     modifier: Modifier = Modifier,
+    /** avatars: `field_config.avatar_size` (a block; a paywall passes null = 44). */
+    avatarSizeValue: Any? = null,
+    /** avatars: `field_config.ring_color`, else [surfaceHex] (a paywall's page), else white under dark ink / black under light. */
+    ringHex: String? = null,
+    surfaceHex: String? = null,
 ) {
     if (resolved.items.isEmpty()) return
     val base = ink.takeOrElse { LocalContentColor.current }
@@ -152,7 +174,7 @@ fun SocialProofVariantRow(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        caption?.trim()?.takeIf { it.isNotEmpty() }?.let {
+        if (resolved.variant != "avatars") caption?.trim()?.takeIf { it.isNotEmpty() }?.let {
             Text(it.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.6.sp,
                 color = fg.copy(alpha = 0.6f), textAlign = TextAlign.Center)
         }
@@ -186,6 +208,30 @@ fun SocialProofVariantRow(
                         Text(item.title ?: "", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = strong, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         item.subtitle?.let { Text(it, fontSize = 13.sp, color = fg.copy(alpha = 0.7f), textAlign = TextAlign.Center, maxLines = 2) }
                     }
+                }
+            }
+            "avatars" -> {
+                val size = SocialProofVariants.avatarSize(avatarSizeValue)
+                val ring = ringHex?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) }
+                    ?: surfaceHex?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) }
+                    ?: if (fg.luminance() < 0.5f) Color.White else Color.Black
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy((-SocialProofVariants.avatarOverlap(size)).dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    resolved.items.forEach { item ->
+                        AsyncImage(
+                            model = item.imageUrl, contentDescription = null, contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(size.dp).clip(CircleShape).background(fg.copy(alpha = 0.12f))
+                                .border(2.dp, ring, CircleShape)
+                                .testTag("social_proof.avatar_item").clearAndSetSemantics { contentDescription = item.title ?: "" },
+                        )
+                    }
+                }
+                // the caption sits BELOW the row, sentence case.
+                caption?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                    Text(it, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = fg, textAlign = TextAlign.Center,
+                        modifier = Modifier.testTag("social_proof.avatar_caption"))
                 }
             }
             else -> {
