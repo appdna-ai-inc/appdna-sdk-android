@@ -129,6 +129,32 @@ data class BackButtonStyle(
     // (close_on_first: show the dismiss "✕" in the leading slot on the first/no-history step).
     val icon: String? = null,
     val close_on_first: Boolean? = null,
+    /** flows10 — a text label beside the glyph ("Back"), its colour (default: the glyph's) and size (17). */
+    val label: String? = null,
+    val label_color: String? = null,
+    val label_size: Double? = null,
+    /** flows10 — a filled disc behind the glyph, and its diameter (40). Null draws none, as shipped. */
+    val background_color: String? = null,
+    val background_size: Double? = null,
+)
+
+/**
+ * flows10 — the trailing accessory in the onboarding nav row: a step counter, a text link with an emphasised run,
+ * a small pill, or Skip. Flow-wide in `settings.nav_accessory`; a step's own (root → layout → config) replaces it,
+ * and `type: "none"` hides it there. Resolved by [NavChrome]; shared fixture `dto_parsing/onboarding_nav_chrome`.
+ */
+@Immutable
+@androidx.annotation.Keep
+data class NavAccessory(
+    val type: String? = null,
+    val text: String? = null,
+    val emphasis_text: String? = null,
+    val text_color: String? = null,
+    val emphasis_color: String? = null,
+    val font_size: Double? = null,
+    val background_color: String? = null,
+    val action: String? = null,
+    val action_value: String? = null,
 )
 
 @Immutable
@@ -173,6 +199,13 @@ data class OnboardingSettings(
      * published flow's blocks; 2 = an unaligned block narrower than its row is centred, as iOS has always drawn it.
      */
     val placement_rules: Int? = null,
+    /** flows10 — "top" (null: the bar above the nav row) | "nav_row" (inside it) | "below_nav" (under it). */
+    val progress_placement: String? = null,
+    /** flows10 — the nav row's trailing accessory, for every step that does not author its own. */
+    val nav_accessory: NavAccessory? = null,
+    /** flows10 — a logo centred in the nav row on every step, and its height (24). */
+    val nav_logo_url: String? = null,
+    val nav_logo_height: Double? = null,
 )
 
 /**
@@ -271,6 +304,8 @@ data class OnboardingStep(
      * today's view-level pass.
      */
     val rawContentBlocks: RawContentBlocks? = null,
+    /** flows10 — this step's own nav-row accessory (root → layout → config); `type: "none"` hides the flow's here. */
+    val nav_accessory: NavAccessory? = null,
 ) {
     enum class StepType(val value: String) {
         WELCOME("welcome"),
@@ -1198,6 +1233,11 @@ internal object OnboardingConfigParser {
                 position = b.str(SURFACE, "settings.back_button_style", "position"),
                 icon = b.str(SURFACE, "settings.back_button_style", "icon"),
                 close_on_first = b.bool(SURFACE, "settings.back_button_style", "close_on_first"),
+                label = b.str(SURFACE, "settings.back_button_style", "label"),
+                label_color = b.str(SURFACE, "settings.back_button_style", "label_color"),
+                label_size = (b.num(SURFACE, "settings.back_button_style", "label_size"))?.toDouble(),
+                background_color = b.str(SURFACE, "settings.back_button_style", "background_color"),
+                background_size = (b.num(SURFACE, "settings.back_button_style", "background_size"))?.toDouble(),
             )
         }
 
@@ -1234,6 +1274,10 @@ internal object OnboardingConfigParser {
             block_spacing = (settingsMap.num(SURFACE, "settings", "block_spacing"))?.toDouble(),
             background = settingsMap.objMap(SURFACE, docPath, "background")?.let { parseBackgroundStyle(it, "$docPath.settings.background") },
             placement_rules = (settingsMap.num(SURFACE, "settings", "placement_rules"))?.toInt(),
+            progress_placement = settingsMap.str(SURFACE, "settings", "progress_placement"),
+            nav_accessory = parseNavAccessory(settingsMap.objMap(SURFACE, docPath, "nav_accessory"), "settings.nav_accessory"),
+            nav_logo_url = settingsMap.str(SURFACE, "settings", "nav_logo_url"),
+            nav_logo_height = (settingsMap.num(SURFACE, "settings", "nav_logo_height"))?.toDouble(),
         )
 
         // Every step that authors no background draws the flow's. Shared fixture:
@@ -1309,6 +1353,21 @@ internal object OnboardingConfigParser {
     internal fun parseStepForTest(map: Map<String, Any>): OnboardingStep? = try { parseStep(map) } catch (_: Exception) { null }
 
     @Suppress("UNCHECKED_CAST")
+    /** flows10 — a nav-row accessory object; every field lenient (a wrong type is null and reported). */
+    private fun parseNavAccessory(m: Map<String, Any>?, path: String): NavAccessory? = m?.let { a ->
+        NavAccessory(
+            type = a.str(SURFACE, path, "type"),
+            text = a.str(SURFACE, path, "text"),
+            emphasis_text = a.str(SURFACE, path, "emphasis_text"),
+            text_color = a.str(SURFACE, path, "text_color"),
+            emphasis_color = a.str(SURFACE, path, "emphasis_color"),
+            font_size = (a.num(SURFACE, path, "font_size"))?.toDouble(),
+            background_color = a.str(SURFACE, path, "background_color"),
+            action = a.str(SURFACE, path, "action"),
+            action_value = a.str(SURFACE, path, "action_value"),
+        )
+    }
+
     private fun parseStep(map: Map<String, Any>): OnboardingStep {
         // What a mis-typed field in this step is reported against. The step ID, because that
         // is what an author searches the console for; `?` when the step has no id, which is itself
@@ -1643,6 +1702,13 @@ internal object OnboardingConfigParser {
             // (mirrors iOS OnboardingConfig.swift LayoutFlagKeys decode).
             hide_progress = map.bool(SURFACE, path, "hide_progress") ?: configMap.bool(SURFACE, path, "hide_progress"),
             hide_back = map.bool(SURFACE, path, "hide_back") ?: configMap.bool(SURFACE, path, "hide_back"),
+            // flows10 — this step's own nav-row accessory: root, then `layout`, then `config` (iOS reads the same ladder).
+            nav_accessory = parseNavAccessory(
+                map.objMap(SURFACE, path, "nav_accessory")
+                    ?: map.objMap(SURFACE, path, "layout")?.objMap(SURFACE, "$path.layout", "nav_accessory")
+                    ?: map.objMap(SURFACE, path, "config")?.objMap(SURFACE, "$path.config", "nav_accessory"),
+                "$path.nav_accessory",
+            ),
             // Same root-then-layout ladder as the two flags above.
             request_store_review = map.bool(SURFACE, path, "request_store_review")
                 ?: configMap.bool(SURFACE, path, "request_store_review"),
@@ -2488,6 +2554,8 @@ internal object OnboardingConfigParser {
                     focused_border_color = fs.str(SURFACE, path, "focused_border_color"),
                     label_color = fs.str(SURFACE, path, "label_color"),
                     label_font_size = (fs.num(SURFACE, path, "label_font_size"))?.toDouble(),
+                    // flows10 — a name or a number (`600` → "600"), as `font_weight` is read.
+                    label_font_weight = fs.sizeStr(SURFACE, path, "label_font_weight"),
                     // Android builds FormFieldBlockStyle key by key, so
                     // adding a field to the data class is not enough: unmapped here it stays
                     // null forever and the renderer reading it can never fire. This is the
