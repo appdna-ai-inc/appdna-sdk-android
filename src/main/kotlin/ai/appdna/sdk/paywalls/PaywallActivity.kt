@@ -928,12 +928,25 @@ fun PaywallScreen(
     }
 
     // Localization helper: Template variable interpolation
+    val consentState = remember { mutableStateOf(false) }
+    /** True while the CTA section carries a consent line that is not yet ticked: every purchase path waits. */
+    val consentPending = PaywallPurchaseElements.consentText(config.sections.firstOrNull { it.type == "cta" }?.data) != null &&
+        !consentState.value
     val templateContext = ai.appdna.sdk.core.TemplateEngine.buildContext(ai.appdna.sdk.core.TemplateSurface.OTHER)
     fun loc(key: String, fallback: String): String {
         val localized = LocalizationEngine.resolve(key, config.localizations, config.default_locale, fallback)
-        return ai.appdna.sdk.core.TemplateEngine.interpolate(localized, templateContext)
+        // `{{plan.*}}` from the SELECTED plan first: the template engine reads an unknown namespace as remote
+        // config. Resolved like `effectivePlans()` below (the plans section, else the root list) — iOS `selectedPlan`.
+        val planText = if (PaywallPlanTokens.hasToken(localized)) {
+            val plans = config.sections.firstOrNull { it.type == "plans" }?.data?.plans?.takeIf { it.isNotEmpty() }
+                ?: config.plans.orEmpty()
+            PaywallPlanTokens.fill(localized, plans.firstOrNull { it.id == selectedPlanId })
+        } else localized
+        return ai.appdna.sdk.core.TemplateEngine.interpolate(planText, templateContext)
     }
 
+    // The CTA section's consent checkbox, one state for every place the CTA is drawn (iOS `consentGiven`).
+    CompositionLocalProvider(LocalPaywallConsent provides consentState) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -996,6 +1009,8 @@ fun PaywallScreen(
         fun purchaseSelectedPlan() {
             // The tap, reported before the guard decides whether it can become a purchase.
             onAction(PaywallAction.CTA_TAPPED)
+            // A consent line on the CTA section gates EVERY purchase path (sticky footer, an extra "purchase" button).
+            if (consentPending) return
             val plan = effectivePlans().firstOrNull { p -> p.id == selectedPlanId } ?: return
             isPurchasing = true
             HapticEngine.triggerIfEnabled(currentView, config.haptic?.triggers?.on_button_tap, config.haptic)
@@ -1690,6 +1705,7 @@ fun PaywallScreen(
             }
         }
     }
+    } // LocalPaywallConsent
 }
 
 /**
@@ -4674,10 +4690,25 @@ internal fun PaywallSectionView(
                 )
             }
 
+            // The consent checkbox (`consent_text`): the screen's one state when PaywallScreen provides it.
+            val consentLine = PaywallPurchaseElements.consentText(section.data)
+            val ownConsent = remember { mutableStateOf(false) }
+            val consentState = LocalPaywallConsent.current ?: ownConsent
             Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
                 if (showRestoreLink && restorePosition == "above") {
                     RestoreLink()
                     Spacer(Modifier.height(restoreGap))
+                }
+                consentLine?.let { line ->
+                    PaywallConsentRow(
+                        text = loc("cta.consent_text", line),
+                        checked = consentState.value,
+                        onCheckedChange = { consentState.value = it },
+                        cfg = section.data,
+                        accentHex = PaywallAccent.ctaHex(config) ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"),
+                        pageHex = config.pageBackgroundHex(),
+                    )
+                    Spacer(Modifier.height(8.dp))
                 }
                 // CTA Button — paints gradient if present, else solid color.
                 // Gate enabled state by both
@@ -4687,7 +4718,12 @@ internal fun PaywallSectionView(
                 // mirrors SwiftUI's auto-dim on `.disabled`. Was firing
                 // onCTATap() with no plan selected — purchase no-op'd or
                 // bought a default-fallback plan.
-                val ctaEnabled = !isPurchasing && selectedPlanId != null
+                val ctaEnabled = PaywallPurchaseElements.ctaEnabled(
+                    isPurchasing = isPurchasing,
+                    hasPlan = selectedPlanId != null,
+                    consentRequired = consentLine != null,
+                    consentGiven = consentState.value,
+                )
                 // QA-R9 — disable Compose's default M3 ripple so the CTA
                 // doesn't flash `colorScheme.primary` (purple on the default
                 // M3 dark scheme) on tap. iOS `Button` has no ripple equivalent
@@ -4699,7 +4735,11 @@ internal fun PaywallSectionView(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(ctaHeight)
+                        // A second line grows the button instead of squeezing two lines into one line's height.
+                        .then(
+                            if (PaywallPurchaseElements.ctaSubtitle(section.data) != null) Modifier.heightIn(min = ctaHeight)
+                            else Modifier.height(ctaHeight),
+                        )
                         .ctaAnimation(config.animation?.cta_animation)
                         .run { with(StyleEngine) { applyContainerStyle(section.style?.container) } }
                         // CTA corner_radius default 12 matches iOS
@@ -4777,6 +4817,7 @@ internal fun PaywallSectionView(
                             )
                         }
                     } else {
+                      Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             // iOS resolution chain.
                             // The CTA-SECTION path (this one, the common case) routes through
@@ -4841,6 +4882,18 @@ internal fun PaywallSectionView(
                             // authored black instead of white-on-white.
                             style = buttonTextStyle.copy(color = buttonTextColor),
                         )
+                        // The CTA's second line (`cta_subtitle`), as iOS `CTAButton`'s `PaywallCTALabel`.
+                        PaywallPurchaseElements.ctaSubtitle(section.data)?.let { sub ->
+                            loc("cta.subtitle", sub).trim().takeIf { it.isNotEmpty() }?.let { line ->
+                                PaywallCtaSubtitle(
+                                    text = line,
+                                    color = section.data?.cta_subtitle_color?.takeIf { it.isNotBlank() }?.let { parseHexColor(it) }
+                                        ?: buttonTextColor.copy(alpha = 0.85f),
+                                    fontSize = PaywallPurchaseElements.ctaSubtitleFontSize(section.data),
+                                )
+                            }
+                        }
+                      }
                     }
                 }
                 // Extra buttons sit between the CTA and the restore link,
@@ -5604,10 +5657,21 @@ private fun PaywallLegalSection(
  * second copy — a duplicate is how the split happened in the first place. iOS had the mirror of
  * exactly this split and is fixed the same way.
  */
+/** Whether legal text carries inline emphasis beyond plain links (which the legal parser has always drawn). */
+internal fun legalHasEmphasis(text: String): Boolean = ai.appdna.sdk.core.InlineRichText.has(
+    text.replace(Regex("""\[([^\]\n]+)\]\((?:https?://|mailto:|tel:)[^)\s]+\)""", RegexOption.IGNORE_CASE), "$1"),
+)
+
 internal fun buildAnnotatedStringWithLinks(
     text: String,
     linkColor: Color? = null,
 ): androidx.compose.ui.text.AnnotatedString {
+    // Emphasis (`**bold**`, `*italic*`, `++underline++`, `~~strike~~`, a colour run) goes through the inline rich text
+    // every other paywall string uses, links included (same "URL" annotations); a line with links alone keeps the
+    // parser below, which also takes a link target that is not http(s). Mirrors iOS `legalMarkdownLinks`.
+    if (legalHasEmphasis(text)) {
+        return ai.appdna.sdk.core.InlineRichText.annotated(text, linkColor ?: ai.appdna.sdk.core.InlineRichText.defaultLinkColor)
+    }
     val builder = androidx.compose.ui.text.AnnotatedString.Builder()
     val pattern = Regex("\\[([^]]+)]\\(([^)]+)\\)")
     var lastIndex = 0
@@ -5878,6 +5942,17 @@ private fun PaywallTimelineSection(
     // dark paywall draws exactly the pixels it drew before and a light one becomes legible.
     val ink = PaywallTextDefaults.readable(LocalPaywallPageHex.current)
     val items = section.data?.items ?: return
+    // The icon-disc look (`marker_style: icon_disc`); absent keeps the dots below exactly.
+    if (PaywallPurchaseElements.isIconDisc(section.data)) {
+        PaywallIconDiscTimeline(
+            items = items,
+            cfg = section.data,
+            pageHex = LocalPaywallPageHex.current,
+            loc = loc,
+            modifier = Modifier.run { with(StyleEngine) { applyContainerStyle(section.style?.container) } },
+        )
+        return
+    }
     val isCompact = section.data.compact ?: false
     val showLine = section.data.show_line ?: true
 
@@ -6869,10 +6944,13 @@ private fun PaywallStickyFooter(
             .run { with(StyleEngine) { applyContainerStyle(section.style?.container) } },
     ) {
         // CTA button — selected plan's per-plan cta_text overrides the footer's configured label.
+        // The CTA section's consent line gates this button too (iOS `consentPending`).
+        val consentPending = PaywallPurchaseElements.consentText(config?.sections?.firstOrNull { it.type == "cta" }?.data) != null &&
+            LocalPaywallConsent.current?.value != true
         (selectedPlanCtaText ?: section.data?.cta_text)?.let { ctaText ->
             Button(
                 onClick = onCTATap,
-                enabled = !isPurchasing,
+                enabled = !isPurchasing && !consentPending,
                 // Honor cta_height + cta_font_size
                 // matching iOS PaywallRenderer.swift:1067,1072. Was hardcoded.
                 modifier = Modifier.fillMaxWidth().height((section.data?.cta_height ?: 52f).dp),
@@ -6884,14 +6962,28 @@ private fun PaywallStickyFooter(
                 if (isPurchasing) {
                     CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
                 } else {
+                  val stickyTextColor = section.data?.cta_text_color?.let { parseHexColor(it) } ?: Color.White
+                  Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = loc("sticky_footer.cta", ctaText).let { label ->
                             config?.let { appendPlanName(label, it, selectedPlanId, loc) } ?: label
                         },
                         fontWeight = resolveCtaWeight(section.data?.cta_font_weight),
                         fontSize = (section.data?.cta_font_size ?: 17f).sp,
-                        color = section.data?.cta_text_color?.let { parseHexColor(it) } ?: Color.White,
+                        color = stickyTextColor,
                     )
+                    // The CTA's second line (`cta_subtitle`), as iOS `PaywallCTALabel`.
+                    PaywallPurchaseElements.ctaSubtitle(section.data)?.let { sub ->
+                        loc("sticky_footer.cta_subtitle", sub).trim().takeIf { it.isNotEmpty() }?.let { line ->
+                            PaywallCtaSubtitle(
+                                text = line,
+                                color = section.data?.cta_subtitle_color?.takeIf { it.isNotBlank() }?.let { parseHexColor(it) }
+                                    ?: stickyTextColor.copy(alpha = 0.85f),
+                                fontSize = PaywallPurchaseElements.ctaSubtitleFontSize(section.data),
+                            )
+                        }
+                    }
+                  }
                 }
             }
         }
