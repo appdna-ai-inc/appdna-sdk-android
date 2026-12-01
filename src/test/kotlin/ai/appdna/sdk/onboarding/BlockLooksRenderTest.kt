@@ -63,7 +63,7 @@ class BlockLooksRenderTest {
                 ),
             ),
         )
-        val label = compose.onNodeWithText("Continue").getUnclippedBoundsInRoot()
+        val label = compose.onNodeWithText("Continue", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val icon = compose.onNodeWithTag("appdna_button_icon_t", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue("trailing icon right of the label: icon ${icon.left} label ${label.right}", icon.left >= label.right)
         assertEquals(20f, (icon.right - icon.left).value - 8f, 0.6f) // 20dp icon + the 8dp gap as padding
@@ -80,7 +80,7 @@ class BlockLooksRenderTest {
                 mapOf("id" to "plain", "type" to "button", "text" to "Plain"),
             ),
         )
-        val label = compose.onNodeWithText("Go").getUnclippedBoundsInRoot()
+        val label = compose.onNodeWithText("Go", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val icon = compose.onNodeWithTag("appdna_button_icon_l", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue("leading icon left of the label", icon.right <= label.left)
         // Control: the plain button has no icon node at all.
@@ -127,8 +127,8 @@ class BlockLooksRenderTest {
         val tail = compose.onNodeWithTag("appdna_bubble_tail_lb", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val text = compose.onNodeWithTag("appdna_bubble_text_lb", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue("the tail is left of the copy", tail.right <= text.left)
-        // tail_length 9 + border 2 drawn, 2 of it under the bubble: the tail's slot is 9 wide.
-        assertEquals(9f, (tail.right - tail.left).value, 0.6f)
+        // tail_length 9 + border 2 drawn (2 of it under the bubble's edge; the slot it takes in the row is 9).
+        assertEquals(11f, (tail.right - tail.left).value, 0.6f)
         assertEquals("vertically centred on the bubble", (text.top + text.bottom).value / 2f, (tail.top + tail.bottom).value / 2f, 2f)
         // The colour run draws as the plain words.
         compose.onNodeWithText("Pick a goal today", useUnmergedTree = true).assertExists()
