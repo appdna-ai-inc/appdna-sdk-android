@@ -462,7 +462,15 @@ fun SurveyScreen(
             // drawing keeps content out of system bars while the survey
             // itself paints the background edge-to-edge.
             .imePadding()
-            .safeDrawingPadding()
+            // A bottom sheet is not under the status bar: only its bottom and sides keep clear of the system bars. The
+            // full safe-drawing padding put a status-bar-tall empty band between the grab handle and the progress bar.
+            .then(
+                if (fitContent) Modifier.windowInsetsPadding(
+                    androidx.compose.foundation.layout.WindowInsets.safeDrawing.only(
+                        androidx.compose.foundation.layout.WindowInsetsSides.Bottom + androidx.compose.foundation.layout.WindowInsetsSides.Horizontal,
+                    ),
+                ) else Modifier.safeDrawingPadding(),
+            )
             .clip(RoundedCornerShape(topStart = containerRadius, topEnd = containerRadius))
             // Prefer gradient brush when
             // theme.gradient is configured; falls back to bgColor.
@@ -471,7 +479,8 @@ fun SurveyScreen(
                 if (brush != null) mod.background(brush) else mod.background(bgColor)
             }
             .applyBlurBackdrop(theme?.blurBackdrop)
-            .padding(24.dp)
+            // In a sheet the progress bar sits just under the grab handle, as on iOS.
+            .padding(start = 24.dp, end = 24.dp, bottom = 24.dp, top = if (fitContent) 12.dp else 24.dp)
             // The survey stays ONE centred column, `min(width, 560)`, on a wide window
             // (a tablet, an unfolded foldable): one question at a time, whose answer controls (the
             // 0–10 row, stars, choices) read at phone proportions, and nothing to put beside it.
@@ -660,7 +669,9 @@ fun SurveyScreen(
         // Navigation
         if (!showCompletion) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            // A fitted sheet has no centring room above the buttons, so the last option needs its own gap (16 dp, the
+            // rhythm between options); it sat flush against Back / Next.
+            modifier = Modifier.fillMaxWidth().padding(top = if (fitContent) 16.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (currentIndex > 0) {

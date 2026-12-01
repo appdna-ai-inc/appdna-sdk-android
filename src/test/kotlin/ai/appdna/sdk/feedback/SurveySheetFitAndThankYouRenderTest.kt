@@ -88,4 +88,22 @@ class SurveySheetFitAndThankYouRenderTest {
     }
 
     private fun androidx.compose.ui.test.junit4.ComposeTestRule.onRoot() = this.onNode(androidx.compose.ui.test.isRoot())
+
+    /**
+     * #2621 — in a sheet the progress bar sits just under the grab handle (no status-bar-tall band), and the last
+     * option keeps a 16 dp gap above the Back / Next row. Red control: with `safeDrawingPadding()` and no row padding
+     * the band is ~48 dp and the gap is 0.
+     */
+    @Test fun theSheetKeepsItsRhythmAboveAndBelowTheQuestion() {
+        render(survey(4))
+        val density = compose.activity.resources.displayMetrics.density
+        val column = compose.onNodeWithTag("appdna_survey_column", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val progress = compose.onNodeWithTag(SURVEY_PROGRESS_TAG, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val last = compose.onNodeWithText("Option number 4", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val cta = compose.onNodeWithTag(SURVEY_CTA_TAG, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val bandDp = (progress.top - column.top) / density
+        assertTrue("progress ${bandDp}dp below the sheet's top edge (no status-bar band)", bandDp <= 16f)
+        val gapDp = (cta.top - last.bottom) / density
+        assertTrue("the last option ends ${gapDp}dp above the CTA row", gapDp >= 28f)
+    }
 }

@@ -7,6 +7,9 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- A bottom-sheet survey no longer leaves a status-bar-tall empty band between the grab handle and the progress bar
+  (a sheet is not under the status bar, so only its bottom and sides keep clear of the system bars), and the last option
+  keeps a 16 dp gap above Back / Next instead of sitting flush against them, as on iOS.
 - A bottom-sheet survey takes the height the question on screen needs (up to 90% of the window, then the question
   scrolls) instead of a fixed 60%, which cut a five-option question with no sign that it scrolled.
 - Every survey Submit shows a thank-you screen (with a check, or the authored Lottie) for about 1.6 s before the
