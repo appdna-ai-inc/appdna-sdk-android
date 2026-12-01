@@ -202,7 +202,16 @@ data class MeasurementConfig(
     val majorTickInterval: Int,
     val valueFontSize: Double,
     val unitFontSize: Double,
+    /**
+     * flows10 (DEFECTS calai-09) — the ruler's numeric labels under its major ticks, only when `field_config.ruler_labels`
+     * is true. The console never drew them, so an author never saw them; both SDKs now draw the console's bare ruler
+     * unless asked ([measurementRulerLabels], fixture `dto_parsing/measurement_ruler_labels`).
+     */
+    val rulerLabels: Boolean = false,
 )
+
+/** `field_config.ruler_labels`: only a real `true` draws the ruler's numeric labels. */
+fun measurementRulerLabels(cfg: Map<String, Any?>?): Boolean = cfg?.get("ruler_labels") == true
 
 private val measurementValidStyles = setOf("ruler", "gauge", "dial", "wheel", "linear")
 
@@ -319,6 +328,7 @@ fun parseMeasurementConfig(block: ContentBlock): MeasurementConfig? {
         majorTickInterval = major,
         valueFontSize = vfs,
         unitFontSize = ufs,
+        rulerLabels = measurementRulerLabels(cfg),
     )
 }
 
@@ -566,27 +576,29 @@ internal fun MeasurementWheelBlock(
             }
         }
 
-        // Segmented unit toggle — only when there's more than one unit.
+        // Unit toggle — only when there's more than one unit. A small pill that hugs its labels, the active one a
+        // filled capsule inside it, as the console and iOS draw it (DEFECTS calai-09: it was a full-width segmented bar).
         if (config.units.size > 1) {
             Row(
                 modifier = Modifier
-                    .widthIn(max = 220.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(trackColor),
+                    .clip(RoundedCornerShape(50))
+                    .background(trackColor)
+                    .padding(2.dp)
+                    .testTag("measurement.unit_toggle"),
             ) {
                 config.units.forEachIndexed { i, u ->
                     val selected = i == unitIndex
                     Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .clickable { selectUnit(i) }
+                            .clip(RoundedCornerShape(50))
                             .background(if (selected) toggleColor else Color.Transparent)
-                            .padding(vertical = 8.dp),
+                            .clickable { selectUnit(i) }
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = u.label,
-                            fontSize = 14.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = StyleEngine.parseColor(if (selected) palette.toggleActiveText else palette.toggleText),
                         )
@@ -603,7 +615,7 @@ internal fun MeasurementWheelBlock(
                 "gauge" -> MeasurementGauge(currentDisplay, currentUnit, trackColor, accentColor) { pick(it) }
                 "dial" -> MeasurementDrum(vals, currentDisplay, currentUnit, drumColors, perspective = true) { pick(it) }
                 "wheel" -> MeasurementDrum(vals, currentDisplay, currentUnit, drumColors, perspective = false) { pick(it) }
-                else -> MeasurementRuler(vals, currentDisplay, currentUnit, tickColor, accentColor, config.majorTickInterval) { pick(it) }
+                else -> MeasurementRuler(vals, currentDisplay, currentUnit, tickColor, accentColor, config.majorTickInterval, config.rulerLabels) { pick(it) }
             }
         }
     }
@@ -625,6 +637,7 @@ private fun MeasurementRuler(
     tickColor: Color,
     accentColor: Color,
     majorInterval: Int,
+    showLabels: Boolean,
     onPick: (Double) -> Unit,
 ) {
     val sel = nearestMeasurementIndex(currentDisplay, values)
@@ -666,19 +679,6 @@ private fun MeasurementRuler(
                         if (idx in values.indices) {
                             val isMajor = idx % major == 0
                             val isCenter = off == 0
-                            if (isMajor) {
-                                // Full formatted value as ONE string (not split).
-                                Text(
-                                    text = formatMeasurement(values[idx], unit),
-                                    fontSize = 10.sp,
-                                    color = tickColor,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.wrapContentWidth(unbounded = true),
-                                )
-                            } else {
-                                Spacer(Modifier.height(14.dp))
-                            }
                             Box(
                                 modifier = Modifier
                                     .width(2.dp)
@@ -686,10 +686,25 @@ private fun MeasurementRuler(
                                     .background(if (isCenter) accentColor else tickColor)
                                     .clickable { onPick(values[idx]) },
                             )
+                            // The value under a major tick only with `ruler_labels: true` (iOS draws it below too).
+                            if (isMajor && showLabels) {
+                                // Full formatted value as ONE string (not split).
+                                Text(
+                                    text = formatMeasurement(values[idx], unit),
+                                    fontSize = 10.sp,
+                                    lineHeight = 12.sp,
+                                    color = tickColor,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(top = 4.dp).wrapContentWidth(unbounded = true).testTag("measurement.ruler_label"),
+                                )
+                            } else {
+                                Spacer(Modifier.height(16.dp))
+                            }
                         } else {
                             // Out-of-range placeholder keeps the current tick centered.
-                            Spacer(Modifier.height(14.dp))
                             Spacer(Modifier.width(2.dp).height(18.dp))
+                            Spacer(Modifier.height(16.dp))
                         }
                     }
                 }

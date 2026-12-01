@@ -2771,6 +2771,8 @@ private fun StepFullScreenBackground(currentStep: OnboardingStep?) {
                             val tinted = if (op != null) color.copy(alpha = op.toFloat()) else color
                             Box(Modifier.fillMaxSize().background(tinted))
                         }
+                        // flows10 #2600 — a gradient scrim over the photo (iOS StyleEngine.backgroundView).
+                        ai.appdna.sdk.core.OverlayGradientScrim(bg.overlay_gradient, Modifier.fillMaxSize())
                     }
                 }
                 else -> {
@@ -4694,6 +4696,8 @@ private fun BlockBasedStepView(
                             val tinted = if (op != null) color.copy(alpha = op.toFloat()) else color
                             Box(Modifier.fillMaxSize().background(tinted))
                         }
+                        // flows10 #2600 — a gradient scrim over the photo (iOS StyleEngine.backgroundView).
+                        ai.appdna.sdk.core.OverlayGradientScrim(bg.overlay_gradient, Modifier.fillMaxSize())
                     }
                 }
                 "lottie" -> {
@@ -4729,6 +4733,8 @@ private fun BlockBasedStepView(
                             val tinted = if (op != null) color.copy(alpha = op.toFloat()) else color
                             Box(Modifier.fillMaxSize().background(tinted))
                         }
+                        // flows10 #2600 — a gradient scrim over the photo (iOS StyleEngine.backgroundView).
+                        ai.appdna.sdk.core.OverlayGradientScrim(bg.overlay_gradient, Modifier.fillMaxSize())
                     }
                 }
                 "rive" -> {
@@ -4755,6 +4761,8 @@ private fun BlockBasedStepView(
                             val tinted = if (op != null) color.copy(alpha = op.toFloat()) else color
                             Box(Modifier.fillMaxSize().background(tinted))
                         }
+                        // flows10 #2600 — a gradient scrim over the photo (iOS StyleEngine.backgroundView).
+                        ai.appdna.sdk.core.OverlayGradientScrim(bg.overlay_gradient, Modifier.fillMaxSize())
                     }
                 }
                 else -> {}

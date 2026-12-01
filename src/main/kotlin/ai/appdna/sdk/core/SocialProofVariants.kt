@@ -188,9 +188,12 @@ fun SocialProofVariantRow(
                         modifier = Modifier.testTag("social_proof.award_item").clearAndSetSemantics { contentDescription = label },
                     ) {
                         LaurelBranch(false, strong)
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(max = 96.dp)) {
-                            Text(item.title ?: "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = fg, textAlign = TextAlign.Center, maxLines = 2)
-                            item.subtitle?.let { Text(it, fontSize = 11.sp, color = fg.copy(alpha = 0.7f), textAlign = TextAlign.Center, maxLines = 2) }
+                        // Up to 140 wide (was 96, which wrapped a "4.8 ★★★★★" / "100K+ store ratings" award onto four lines),
+                        // and line heights of 1.2× the size: the theme's fixed 24sp line height spread an 11sp subtitle
+                        // into a column taller than the laurels (DEFECTS calai-14). iOS and the console use the same 140.
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(max = 140.dp)) {
+                            Text(item.title ?: "", fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = fg, textAlign = TextAlign.Center, maxLines = 2)
+                            item.subtitle?.let { Text(it, fontSize = 11.sp, lineHeight = 13.sp, color = fg.copy(alpha = 0.7f), textAlign = TextAlign.Center, maxLines = 2) }
                         }
                         LaurelBranch(true, strong)
                     }
@@ -205,8 +208,8 @@ fun SocialProofVariantRow(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier.weight(1f).testTag("social_proof.stat_item").clearAndSetSemantics { contentDescription = label },
                     ) {
-                        Text(item.title ?: "", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = strong, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        item.subtitle?.let { Text(it, fontSize = 13.sp, color = fg.copy(alpha = 0.7f), textAlign = TextAlign.Center, maxLines = 2) }
+                        Text(item.title ?: "", fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = strong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        item.subtitle?.let { Text(it, fontSize = 13.sp, lineHeight = 16.sp, color = fg.copy(alpha = 0.7f), textAlign = TextAlign.Center, maxLines = 2) }
                     }
                 }
             }
@@ -230,7 +233,7 @@ fun SocialProofVariantRow(
                 }
                 // the caption sits BELOW the row, sentence case.
                 caption?.trim()?.takeIf { it.isNotEmpty() }?.let {
-                    Text(it, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = fg, textAlign = TextAlign.Center,
+                    Text(it, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, color = fg, textAlign = TextAlign.Center,
                         modifier = Modifier.testTag("social_proof.avatar_caption"))
                 }
             }

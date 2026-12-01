@@ -98,4 +98,28 @@ class SliderHeadlineRenderTest {
         compose.onAllNodesWithTag("slider.stop_active", useUnmergedTree = true).assertCountEquals(0)
         compose.onNodeWithText("4 kg").fetchSemanticsNode()
     }
+
+    // DEFECTS calai-10 — the stepped Material slider dotted its track at every step (a dashed look). Red before the
+    // fix: the inactive track right of the thumb carried tick-coloured pixels.
+    @Test fun theInactiveTrackIsSolid() {
+        render(headline + mapOf("default_value" to 0.3))
+        val path = "build/tmp/slider-headline/track.png"
+        java.io.File(path).parentFile?.mkdirs()
+        compose.onRoot().captureRoboImage(path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
+        val bmp = android.graphics.BitmapFactory.decodeFile(path) ?: error("no frame")
+        // the track row: the row whose pixels near the right edge are the authored track colour #E5E7EB default
+        val x0 = (bmp.width * 0.55).toInt(); val x1 = (bmp.width * 0.88).toInt()
+        var trackRow = -1
+        for (y in bmp.height - 1 downTo 0) {
+            val c = bmp.getPixel(x1, y)
+            if (kotlin.math.abs(android.graphics.Color.red(c) - 0xE5) < 6 && kotlin.math.abs(android.graphics.Color.blue(c) - 0xEB) < 6) { trackRow = y; break }
+        }
+        assertTrue("found the inactive track", trackRow >= 0)
+        var off = 0
+        for (x in x0..x1) {
+            val c = bmp.getPixel(x, trackRow)
+            if (kotlin.math.abs(android.graphics.Color.red(c) - 0xE5) > 20) off++
+        }
+        assertEquals("no tick dots on the inactive track", 0, off)
+    }
 }

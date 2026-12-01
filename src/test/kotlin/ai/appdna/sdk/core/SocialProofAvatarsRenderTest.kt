@@ -123,4 +123,20 @@ class SocialProofAvatarsRenderTest {
         compose.onAllNodesWithTag("social_proof.avatar_item", useUnmergedTree = true).assertCountEquals(3)
         compose.onNodeWithTag("social_proof.avatar_caption", useUnmergedTree = true).fetchSemanticsNode()
     }
+
+    // DEFECTS calai-14 — an award of "4.8 ★★★★★" over "100K+ store ratings" wrapped onto four lines inside the laurel
+    // (96dp wide, 24sp theme line heights). Red before the fix: the item was ~100dp tall.
+    @Test fun anAwardTitleAndSubtitleStayWithinTheLaurel() {
+        val resolved = SocialProofVariants.resolve("award", listOf(mapOf("title" to "4.8 ★★★★★", "subtitle" to "100K+ store ratings")))!!
+        compose.setContent {
+            androidx.compose.material3.MaterialTheme {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(Color.White)) {
+                    SocialProofVariantRow(resolved, null, Color(0xFF111111), "#D08A4E", "#111111")
+                }
+            }
+        }
+        compose.waitForIdle()
+        val item = compose.onNodeWithTag("social_proof.award_item", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("the award is no taller than its 44dp laurels: ${item.bottom - item.top}", (item.bottom - item.top).value <= 46f)
+    }
 }

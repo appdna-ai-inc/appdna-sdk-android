@@ -359,6 +359,7 @@ object BlockKeyTypes {
             "label_color" to "string",
             "label_font_family" to "string",
             "label_font_size" to "number",
+            "label_font_weight" to "string",
             "label_position" to "string",
             "option_corner_radius" to "number",
             "option_font_family" to "string",

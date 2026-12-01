@@ -399,6 +399,9 @@ class SharedFixtureTest(
             "resolve_slider_headline" -> runSliderHeadline(action, spy)
             "resolve_input_trailing_button" -> runInputTrailingButton(action, spy)
             "resolve_text_gradient" -> runTextGradient(action, spy)
+            "resolve_overlay_gradient" -> runOverlayGradient(action, spy)
+            "resolve_loading_progress_rows" -> runLoadingProgressRows(action, spy)
+            "resolve_measurement_ruler_labels" -> runMeasurementRulerLabels(action, spy)
             "resolve_chart" -> runChart(action, spy)
             "resolve_chart_extras" -> runChartExtras(action, spy)
             "resolve_store_price" -> runStorePrice(action, spy)
@@ -4080,12 +4083,85 @@ class SharedFixtureTest(
         }
     }
 
+    /** flows10 — `ruler_labels` through the REAL block parse and [ai.appdna.sdk.onboarding.parseMeasurementConfig]. */
+    private fun runMeasurementRulerLabels(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_measurement_ruler_labels without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val extra = cases.getJSONObject(i).getJSONObject("extra").asMap().filterValues { it != null }.mapValues { it.value!! }
+            val block = mapOf<String, Any>("id" to "wp", "type" to "wheel_picker", "field_id" to "w",
+                "field_config" to (mapOf("measurement_type" to "weight", "measurement_style" to "ruler") + extra))
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("a step did not parse")
+            val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            (ai.appdna.sdk.onboarding.parseMeasurementConfig(b) ?: error("measurement mode must resolve")).rulerLabels
+        }
+    }
+
+    /** flows10 #2609 — progress_rows through the REAL block parse and [ai.appdna.sdk.onboarding.LoadingRows]. */
+    private fun runLoadingProgressRows(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_loading_progress_rows without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val raw = c.getJSONArray("items")
+            val items = (0 until raw.length()).map { j -> raw.getJSONObject(j).asMap().filterValues { it != null }.mapValues { it.value!! } }
+            val block = mapOf<String, Any>("id" to "ld", "type" to "animated_loading", "loading_variant" to "progress_rows", "loading_items" to items)
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("a step did not parse")
+            val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            val R = ai.appdna.sdk.onboarding.LoadingRows
+            val fr = R.fractions(c.getDouble("progress"), R.durations(b.loading_items ?: emptyList()))
+            "${ai.appdna.sdk.onboarding.AnimatedLoadingVariant.resolve(b)}|${fr.joinToString(",") { R.percent(it) }}"
+        }
+    }
+
+    /** flows10 #2600 — `overlay_gradient` on an image block and on a step's image background, through the REAL parse. */
+    private fun runOverlayGradient(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_overlay_gradient without cases")
+        fun fmt(v: Double): String {
+            val r = Math.round(v * 1000) / 1000.0
+            return java.math.BigDecimal.valueOf(if (r == 0.0) 0.0 else r).stripTrailingZeros().toPlainString()
+        }
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val og = c.optJSONObject("overlay_gradient")?.asMap()
+            val surface = c.optString("surface")
+            val raw: Any? = if (surface == "loading_bar") {
+                val fc = mutableMapOf<String, Any>()
+                og?.let { fc["loading_bar_gradient"] = it }
+                val block = mapOf<String, Any>("id" to "ld", "type" to "animated_loading", "loading_variant" to "linear", "field_config" to fc)
+                val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                    mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+                ) ?: error("a step did not parse")
+                step.config?.content_blocks?.firstOrNull()?.field_config?.get("loading_bar_gradient")
+            } else if (surface == "background") {
+                val bg = mutableMapOf<String, Any>("type" to "image", "image_url" to "https://cdn.example.com/bg.jpg")
+                og?.let { bg["overlay_gradient"] = it }
+                val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                    mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("background" to bg, "content_blocks" to emptyList<Any>())),
+                ) ?: error("a step did not parse")
+                step.config?.background?.overlay_gradient
+            } else {
+                val fc = mutableMapOf<String, Any>()
+                og?.let { fc["overlay_gradient"] = it }
+                val block = mapOf<String, Any>("id" to "im", "type" to "image", "image_url" to "https://cdn.example.com/a.jpg", "field_config" to fc)
+                val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                    mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+                ) ?: error("a step did not parse")
+                step.config?.content_blocks?.firstOrNull()?.field_config?.get("overlay_gradient")
+            }
+            val g = ai.appdna.sdk.core.TextGradient.resolve(raw, defaultAngle = if (surface == "loading_bar") 90.0 else 180.0)
+            if (g == null) "-" else "${fmt(g.angle)}|${g.stops.joinToString(",") { "${it.color}@${fmt(it.position)}@${fmt(it.opacity)}" }}"
+        }
+    }
+
     /** flows10 — a heading's `style.text_gradient` through the REAL block parse and [ai.appdna.sdk.core.TextGradient]. */
     private fun runTextGradient(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_text_gradient without cases")
         fun fmt(v: Double): String {
             val r = Math.round(v * 1000) / 1000.0
-            return java.math.BigDecimal(if (r == 0.0) 0.0 else r).stripTrailingZeros().toPlainString()
+            return java.math.BigDecimal.valueOf(if (r == 0.0) 0.0 else r).stripTrailingZeros().toPlainString()
         }
         spy.state["results"] = (0 until cases.length()).map { i ->
             val c = cases.getJSONObject(i)

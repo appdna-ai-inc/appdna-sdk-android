@@ -91,6 +91,8 @@ data class BackgroundStyleConfig(
     // (StyleEngine.swift:393-425). Rive step backgrounds rendered transparent
     // on Android because the parser dropped the field.
     val rive_url: String? = null,
+    /** flows10 #2600 — a gradient scrim over an image background, above `overlay` ([OverlayGradientScrim]). */
+    val overlay_gradient: Map<String, Any?>? = null,
 )
 
 data class GradientConfig(

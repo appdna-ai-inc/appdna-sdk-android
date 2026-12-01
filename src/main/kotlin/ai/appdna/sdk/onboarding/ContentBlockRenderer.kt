@@ -3169,6 +3169,24 @@ private fun ImageBlock(block: ContentBlock) {
         return
     }
     val aspectMod = if (aspectRatio != null) Modifier.aspectRatio(aspectRatio) else Modifier
+    // flows10 #2600 — `field_config.overlay_gradient`: a scrim over the photo, clipped with it (iOS imageBlock).
+    val scrim = block.field_config?.get("overlay_gradient")
+    if (ai.appdna.sdk.core.TextGradient.resolve(scrim, defaultAngle = 180.0) != null) {
+        Box(
+            modifier = Modifier.then(imgWidthMod).then(aspectMod).heightIn(max = imgHeightMax).then(shapeModifier)
+                .authoredImageSemantics(block.imageAccessibilityLabel),
+        ) {
+            ai.appdna.sdk.core.NetworkImage(
+                url = block.image_url,
+                modifier = Modifier.then(if (aspectRatio != null) Modifier.matchParentSize() else Modifier.fillMaxWidth()).heightIn(max = imgHeightMax),
+                contentScale = if (explicitW != null) androidx.compose.ui.layout.ContentScale.Fit else contentScale,
+                alignment = imageAlignment,
+                contentDescription = block.imageAccessibilityLabel,
+            )
+            ai.appdna.sdk.core.OverlayGradientScrim(scrim, Modifier.matchParentSize())
+        }
+        return
+    }
     ai.appdna.sdk.core.NetworkImage(
         url = block.image_url,
         modifier = Modifier
@@ -6656,6 +6674,9 @@ private fun AnimatedLoadingBlock(block: ContentBlock, onAction: (String) -> Unit
             Text(
                 text = loadingMessage,
                 fontSize = loadingTextSize,
+                // The theme's text style carries a FIXED 24sp line height, so a larger two-line message drew its
+                // lines on top of each other. A line height of 1.2× the size is the platform's natural spacing (iOS).
+                lineHeight = loadingTextSize * 1.2f,
                 fontWeight = loadingMessageWeight,
                 color = loadingMessageColor,
                 textAlign = loadingTextAlign,
@@ -6663,6 +6684,8 @@ private fun AnimatedLoadingBlock(block: ContentBlock, onAction: (String) -> Unit
             )
         }
         when (variant) {
+            // flows10 #2609 — labelled rows, each with its own % and bar, filling one after another (LoadingRows).
+            "progress_rows" -> LoadingRowsView(block, items, overallProgress, progressColor)
             "orbiting_icons" -> {
                 OrbitingIconsLoader(
                     block = block,
@@ -6838,6 +6861,7 @@ private fun AnimatedLoadingBlock(block: ContentBlock, onAction: (String) -> Unit
                             Text(
                                 text = loadingMessage,
                                 fontSize = loadingTextSize,
+                                lineHeight = loadingTextSize * 1.2f,
                                 fontWeight = loadingMessageWeight,
                                 color = loadingMessageColor,
                                 textAlign = loadingTextAlign,
@@ -6848,6 +6872,7 @@ private fun AnimatedLoadingBlock(block: ContentBlock, onAction: (String) -> Unit
                         "percent" -> Text(
                             text = LoadingPercent.text(overallProgress.toDouble()),
                             fontSize = LoadingPercent.fontSize(block.field_config).sp,
+                            lineHeight = (LoadingPercent.fontSize(block.field_config) * 1.2).sp,
                             fontWeight = FontWeight.Bold,
                             color = LoadingPercent.colorHex(block.field_config, block.text_color)?.let { StyleEngine.parseColor(it) }
                                 ?: MaterialTheme.colorScheme.onSurface,
@@ -6862,6 +6887,23 @@ private fun AnimatedLoadingBlock(block: ContentBlock, onAction: (String) -> Unit
                             )
                         }
                         "bar" -> {
+                // flows10 — `field_config.loading_bar_gradient`: the FILLED part drawn with a gradient over its own
+                // width (TextGradient shape, default left → right), on the same neutral track. iOS the same.
+                val barGradient = ai.appdna.sdk.core.TextGradient.resolve(block.field_config?.get("loading_bar_gradient"))
+                if (barGradient != null) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(loadingBarHeight)
+                            .clip(RoundedCornerShape(loadingBarHeight / 2))
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)),
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(overallProgress.coerceIn(0f, 1f)).height(loadingBarHeight)
+                                .clip(RoundedCornerShape(loadingBarHeight / 2))
+                                .background(ai.appdna.sdk.core.TextGradient.brush(barGradient))
+                                .testTag("animated_loading.bar_gradient"),
+                        )
+                    }
+                } else
                 // Material3 1.2 lambda form (see
                 // OnboardingActivity.kt:1093 for the same pre-emptive switch).
                 LinearProgressIndicator(
@@ -6909,7 +6951,7 @@ private fun AnimatedLoadingBlock(block: ContentBlock, onAction: (String) -> Unit
         // them was Android-only divergence. orbiting_icons consumes `items` as
         // the orbit icons, so it never renders a checklist either.
         val isChecklistVariant = variant !in
-            setOf("orbiting_icons", "circular", "ring", "cog", "splash_bottom", "linear")
+            setOf("orbiting_icons", "circular", "ring", "cog", "splash_bottom", "linear", "progress_rows")
         if (items.isNotEmpty() && isChecklistVariant) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -7000,6 +7042,9 @@ private fun AnimatedLoadingBlock(block: ContentBlock, onAction: (String) -> Unit
             Text(
                 text = loadingMessage,
                 fontSize = loadingTextSize,
+                // The theme's text style carries a FIXED 24sp line height, so a larger two-line message drew its
+                // lines on top of each other. A line height of 1.2× the size is the platform's natural spacing (iOS).
+                lineHeight = loadingTextSize * 1.2f,
                 fontWeight = loadingMessageWeight,
                 color = loadingMessageColor,
                 textAlign = loadingTextAlign,
@@ -13133,6 +13178,7 @@ private fun FormInputSliderBlock(
                 Text(
                     text = SliderHeadline.valueText(value.toDouble(), (if (stepVal > 0f) stepVal else 1f).toDouble(), unitStr),
                     fontSize = SliderHeadline.valueFontSize(fc).sp,
+                    lineHeight = (SliderHeadline.valueFontSize(fc) * 1.2).sp,
                     fontWeight = FontWeight.Bold,
                     color = (fc?.get("value_color") as? String)?.let { StyleEngine.parseColor(it) } ?: ink,
                     modifier = Modifier.testTag("slider.headline_value"),
@@ -13208,6 +13254,10 @@ private fun FormInputSliderBlock(
                 thumbColor = block.field_style?.thumb_color?.let { StyleEngine.parseColor(it) } ?: StyleEngine.parseColor("#FFFFFF"),
                 activeTrackColor = fillCol,
                 inactiveTrackColor = trackCol,
+                // A stepped Material slider dots its track at every step, which read as a DASHED track; iOS and the
+                // console draw a plain one (DEFECTS calai-10).
+                activeTickColor = Color.Transparent,
+                inactiveTickColor = Color.Transparent,
             ),
             modifier = Modifier.fillMaxWidth(),
         )
