@@ -128,7 +128,9 @@ class FlowsWalkRenderTest(private val key: String, private val step: Int) {
                 }
             }
         }
-        compose.mainClock.advanceTimeBy(3_000)
+        // 1.2 s: long enough for entry animations, shorter than the shortest auto_advance (1.5 s) in a rebuilt flow, so an
+        // auto-advancing step is captured as itself, not as the step after it.
+        compose.mainClock.advanceTimeBy(1_200)
         compose.waitForIdle()
         val name = if (step >= 0) "%s-%02d".format(key, step + 1) else key
         val out = File(dir, "android/$name.png")
