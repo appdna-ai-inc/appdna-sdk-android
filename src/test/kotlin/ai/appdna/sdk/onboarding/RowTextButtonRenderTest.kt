@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2655 — a centred, non-filling row of [text, auto-width 24pt text button], drawn by the REAL renderer. The text laid
+ * A centred, non-filling row of [text, auto-width 24pt text button], drawn by the REAL renderer. The text laid
  * itself out full width first and left the button 0 wide (not drawn, no accessibility node), and Material's vertical
  * content padding clipped a 24pt label. The button must be drawn, tall enough for its label, and tappable.
  */

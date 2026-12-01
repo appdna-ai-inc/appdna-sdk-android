@@ -3453,7 +3453,7 @@ private fun ButtonBlock(
         } // RefreshLoadingContent
     }
 
-    // #2655 — an authored `button_height` is the button's height; Material's default 8dp vertical content padding then left a
+    // An authored `button_height` is the button's height; Material's default 8dp vertical content padding then left a
     // 24dp-tall text button 8dp for its label (clipped to a sliver). iOS pads nothing vertically when a height is set.
     val btnPad = { h: Dp -> if (block.button_height != null) PaddingValues(horizontal = h, vertical = 0.dp) else null }
     when (btnVariant) {
@@ -8554,7 +8554,7 @@ private fun RowBlock(
                         // A fixed-width child (leading icon) wraps content + gets a small
                         // start inset so it isn't flush against the card's left border (user: "inset
                         // from the left edge"); flexible children weight/fill.
-                        // #2655 — a text / heading / rich text child that is not told to fill lays itself out full width,
+                        // A text / heading / rich text child that is not told to fill lays itself out full width,
                         // so measured first it took the whole row and left a button beside it 0 wide: not drawn, no
                         // accessibility node, a dead end. It now measures last, in what its siblings leave (never more).
                         val yieldsWidth = !childFill && (cw == null || cw.trim().lowercase() == "auto") &&
