@@ -227,7 +227,7 @@ class PaywallPurchaseElementsRenderTest {
         assertEquals(1, restored)
     }
 
-    @Test fun `a trailing stacked price draws the price over its period at the row's end, in both stack and grouped list`() {
+    @Test fun `a trailing stacked price draws the price over its period at the row's end`() {
         render2(weekPlans(mapOf("price_layout" to "trailing_stacked")), emptyMap())
         snap("price-trailing-stack")
         assertEquals(2, tagged(PaywallPurchaseElements.TAG_PRICE_TRAILING).size)
@@ -236,9 +236,16 @@ class PaywallPurchaseElementsRenderTest {
             .map { it.boundsInRoot }.filter { it.top > price.top }.minBy { it.top }
         assertTrue("end-aligned with the price", kotlin.math.abs(period.right - price.right) < 2f)
         assertTrue("the period sits under the price", period.top >= price.bottom - 1f)
+    }
+
+    // One setContent per test (Compose's rule), so the grouped list is its own test.
+    @Test fun `a trailing stacked price in the grouped list draws the period under the price`() {
         render2(weekPlans(mapOf("price_layout" to "trailing_stacked", "plan_display_style" to "grouped_list")), emptyMap())
         snap("price-trailing-grouped")
-        assertTrue(has("per week"))
+        val price = compose.onNodeWithText("\$0.60", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val period = compose.onAllNodesWithText("per week", useUnmergedTree = true).fetchSemanticsNodes()
+            .map { it.boundsInRoot }.filter { it.top > price.top }.minBy { it.top }
+        assertTrue("the period sits under the price", period.top >= price.bottom - 1f)
     }
 
     @Test fun `CONTROL the inline price has no trailing column`() {
