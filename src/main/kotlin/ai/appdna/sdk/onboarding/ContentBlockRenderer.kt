@@ -12627,14 +12627,16 @@ private fun SelectOptionStyle.SelectGridOptions(
     val chunked = options.chunked(gridCols)
     Column(verticalArrangement = Arrangement.spacedBy(optionSpacingDp)) {
         chunked.forEach { row ->
+            // One height per row: the tallest cell's. A date line that wraps in one tile and not the next drew
+            // a ragged row (a 3-column sign grid, walked on api34); iOS draws the same row level.
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(optionSpacingDp),
             ) {
                 row.forEach { option ->
                     SelectGridOptionCell(
                         option = option,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                         gridMinHeight = gridMinHeight,
                         isOptionSelected = isOptionSelected,
                         pickOption = pickOption,

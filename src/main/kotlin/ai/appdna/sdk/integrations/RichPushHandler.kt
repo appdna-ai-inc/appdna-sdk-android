@@ -70,33 +70,13 @@ object RichPushHandler {
         // and video sync-frame extract are all subject to the same
         // budget so the FCM service is never starved.
         imageUrl?.let { url ->
-            try {
-                val resolvedKind = resolveMediaKind(mediaType, url)
-                val bitmap = runBlocking {
-                    withTimeoutOrNull(BITMAP_TIMEOUT_MS) {
-                        withContext(Dispatchers.IO) {
-                            when (resolvedKind) {
-                                MediaKind.VIDEO -> extractVideoThumbnail(url)
-                                MediaKind.GIF -> extractGifFirstFrame(url)
-                                MediaKind.IMAGE -> downloadBitmap(url)
-                            }
-                        }
-                    }
-                }
-                if (bitmap != null) {
-                    builder.setStyle(
-                        NotificationCompat.BigPictureStyle()
-                            .bigPicture(bitmap)
-                            .bigLargeIcon(null as Bitmap?)
-                    )
-                    builder.setLargeIcon(bitmap)
-                } else {
-                    Log.warning(
-                        "RichPushHandler: rich-media fetch timed out / failed for $url ($resolvedKind)",
-                    )
-                }
-            } catch (e: Throwable) {
-                Log.warning("RichPushHandler: rich-media fetch threw: ${e.message}")
+            fetchImage(url, mediaType)?.let { bitmap ->
+                builder.setStyle(
+                    NotificationCompat.BigPictureStyle()
+                        .bigPicture(bitmap)
+                        .bigLargeIcon(null as Bitmap?)
+                )
+                builder.setLargeIcon(bitmap)
             }
         }
 
@@ -110,6 +90,30 @@ object RichPushHandler {
         }
 
         return builder
+    }
+
+    /**
+     * The push's image as a bitmap, or null when it cannot be had within [BITMAP_TIMEOUT_MS]. Decoded by kind
+     * (an image, a GIF's first frame, a video's thumbnail); never throws.
+     */
+    fun fetchImage(url: String, mediaType: String?): Bitmap? = try {
+        val resolvedKind = resolveMediaKind(mediaType, url)
+        val bitmap = runBlocking {
+            withTimeoutOrNull(BITMAP_TIMEOUT_MS) {
+                withContext(Dispatchers.IO) {
+                    when (resolvedKind) {
+                        MediaKind.VIDEO -> extractVideoThumbnail(url)
+                        MediaKind.GIF -> extractGifFirstFrame(url)
+                        MediaKind.IMAGE -> downloadBitmap(url)
+                    }
+                }
+            }
+        }
+        if (bitmap == null) Log.warning("RichPushHandler: rich-media fetch timed out / failed for $url ($resolvedKind)")
+        bitmap
+    } catch (e: Throwable) {
+        Log.warning("RichPushHandler: rich-media fetch threw: ${e.message}")
+        null
     }
 
     private const val BITMAP_TIMEOUT_MS = 8_000L

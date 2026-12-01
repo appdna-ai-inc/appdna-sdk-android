@@ -460,6 +460,7 @@ class SharedFixtureTest(
                 }
             }
             "resolve_survey_sentiment" -> runSurveySentiment(action, spy)
+            "resolve_survey_thank_you" -> runSurveyThankYou(action, spy)
             "resolve_likert_bounds" -> runLikertBounds(action, spy)
             "resolve_compact_picker_height" -> runCompactPickerHeight(action, spy)
             "resolve_flow_background" -> runFlowBackground(action, spy)
@@ -3334,6 +3335,27 @@ class SharedFixtureTest(
 
 
     /**
+     * what a submitted survey says, and how long, through the REAL `SurveyThankYou` the survey screen calls.
+     */
+    private fun runSurveyThankYou(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_survey_thank_you without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val sentiment = ai.appdna.sdk.feedback.SurveySentiment.valueOf(c.getString("sentiment").uppercase())
+            val actions = c.optJSONObject("follow_up_actions")?.let { o ->
+                ai.appdna.sdk.feedback.SurveyFollowUpActions.fromMap(jsonToMap(o))
+            }
+            ai.appdna.sdk.feedback.SurveyThankYou.text(sentiment, actions, c.optStringOrNull("thank_you_text"))
+        }
+        val holds = action.optJSONArray("hold_cases")
+        if (holds != null) {
+            spy.state["holds_ms"] = (0 until holds.length()).map { i ->
+                ai.appdna.sdk.feedback.SurveyThankYou.holdMs(holds.getJSONObject(i).optBoolean("has_animation")).toInt()
+            }
+        }
+    }
+
+    /**
      * WHICH follow-up branch a completed survey takes, through the REAL `SurveySentimentRule`.
      *
      * 🔴 Driven through the production function, not re-stated: the defect was a hard-coded emoji
@@ -6187,8 +6209,19 @@ class SharedFixtureTest(
     private fun fcmData(payload: JSONObject): Map<String, String> = payload.keys().asSequence().associateWith { k ->
         when (val v = payload.get(k)) {
             is JSONObject, is JSONArray -> v.toString()
+            // `{{fixture_image_url}}`: a real PNG this runner writes, so the push's image download is exercised
+            // (a fixture cannot name a network URL the JVM can reach).
+            "{{fixture_image_url}}" -> fixtureImageUrl()
             else -> v.toString()
         }
+    }
+
+    private fun fixtureImageUrl(): String {
+        val bmp = android.graphics.Bitmap.createBitmap(64, 32, android.graphics.Bitmap.Config.ARGB_8888)
+        bmp.eraseColor(android.graphics.Color.MAGENTA)
+        val f = java.io.File.createTempFile("fixture-push", ".png")
+        f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        return f.toURI().toString()
     }
 
     /**
@@ -6324,6 +6357,9 @@ class SharedFixtureTest(
                 shadowOf(nm).allNotifications.lastOrNull()?.let { n ->
                     spy.state["posted_title"] = n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
                     spy.state["posted_body"] = n.extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
+                    // The rich image: the expanded big picture and the collapsed thumbnail.
+                    spy.state["posted_big_picture"] = n.extras.get(android.app.Notification.EXTRA_PICTURE) != null
+                    spy.state["posted_thumbnail"] = n.getLargeIcon() != null
                 }
             }
             null -> {
