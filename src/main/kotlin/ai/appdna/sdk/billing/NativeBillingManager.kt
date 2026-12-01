@@ -463,19 +463,27 @@ class NativeBillingManager internal constructor(
         paywallMetadata: Map<String, Any> = currentPaywallMetadata,
         /** the selling paywall's content; captured by the caller with [paywallId]. */
         contentStamp: Map<String, Any> = paywallContentStampFor(paywallId),
+        /** `google_play` for the SDK's own purchases; the provider's name for a controller purchase (SPEC-557). */
+        provider: String = "google_play",
+        /** Explicit price facts (a controller purchase); null reads the price cache. */
+        priceMicros: Long? = null,
+        currency: String? = null,
     ) {
         val props = mutableMapOf<String, Any>(
             "product_id" to productId,
             "paywall_id" to (paywallId ?: ""),
             "is_trial" to isTrial,
-            "provider" to "google_play",
+            "provider" to provider,
         )
         transactionId?.takeIf { it.isNotBlank() }?.let { props["transaction_id"] = it }
         originalTransactionId?.takeIf { it.isNotBlank() }?.let { props["original_transaction_id"] = it }
         experimentId?.let { props["experiment_id"] = it }
         isConsumable?.let { props["is_consumable"] = it }
         if (quantity > 1) props["quantity"] = quantity
-        try {
+        if (priceMicros != null && currency != null) {
+            props["price"] = if (isTrial) 0.0 else priceMicros / 1_000_000.0
+            props["currency"] = currency
+        } else try {
             priceResolver.cachedPriceInfo(productId)?.let { info ->
                 props["price"] = if (isTrial) 0.0 else info.priceMicros / 1_000_000.0
                 props["currency"] = info.currencyCode
@@ -853,6 +861,9 @@ class NativeBillingManager internal constructor(
     }
 
     internal companion object {
+        /** How long a controller purchase waits for Play to read its price (best-effort; SPEC-557). */
+        const val CONTROLLER_FACTS_WAIT_MS = 5_000L
+
         // Snapshot key persisted in LocalStorage so the reconcile survives process death.
         const val KEY_LAST_SUB_SNAPSHOT = "billing_last_sub_snapshot_v1"
 
@@ -885,6 +896,8 @@ class NativeBillingManager internal constructor(
         options: PurchaseOptions? = null,
     ): PurchaseResult {
         if (!ownsTransactions) {
+            // SPEC-557: a host purchase controller buys through the host's provider.
+            controllerSource()?.let { return purchaseThroughController(it, activity, productId) }
             val message = BillingOwnership.refusalMessage(providerName)
             trackPurchaseFailed(
                 reason = "provider_not_available", debugMessage = message, productId = productId,
@@ -1135,7 +1148,10 @@ class NativeBillingManager internal constructor(
     internal suspend fun restoreDetailed(trackFailure: Boolean): RestoreDetail {
         try {
             if (!ownsTransactions) {
-                throw BillingError.ProviderNotAvailable(BillingOwnership.refusalMessage(providerName))
+                // SPEC-557: a host purchase controller restores through the host's provider.
+                val controller = controllerSource()
+                    ?: throw BillingError.ProviderNotAvailable(BillingOwnership.refusalMessage(providerName))
+                return restoreThroughController(controller)
             }
             Log.info("Restoring purchases (SUBS + INAPP)")
             val result = completion.run(PurchaseCompletion.Entry.RESTORE)
@@ -1179,6 +1195,152 @@ class NativeBillingManager internal constructor(
                 }
             }
         } catch (_: Throwable) { /* best-effort */ }
+    }
+
+    // -- SPEC-557: purchases through a host purchase controller --
+
+    /** The host controller, read at call time (a controller set after configure counts). Injectable for tests. */
+    internal var controllerSource: () -> AppDNAPurchaseController? = { PurchaseControllerRegistry.current }
+
+    /** Read-only Play facts for a controller purchase (price, product type). Injectable for tests. */
+    internal var controllerStoreFacts: suspend (String) -> ControllerStoreFacts? = { productId -> readControllerStoreFacts(productId) }
+
+    private suspend fun readControllerStoreFacts(productId: String): ControllerStoreFacts? = try {
+        val client = withTimeoutOrNull(CONTROLLER_FACTS_WAIT_MS) { connectionManager.awaitConnectedClient() }
+        if (client == null) null else {
+            val resolved = queryProductDetails(client, productId, BillingClient.ProductType.SUBS)
+                ?: queryProductDetails(client, productId, BillingClient.ProductType.INAPP)
+            resolved?.let { r ->
+                try { priceResolver.cacheFromPurchase(r.productDetails) } catch (_: Throwable) { /* best-effort */ }
+                val info = priceResolver.cachedPriceInfo(productId)
+                ControllerStoreFacts(
+                    priceMicros = info?.priceMicros,
+                    currency = info?.currencyCode,
+                    isSubscription = r.productType == BillingClient.ProductType.SUBS,
+                )
+            }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Throwable) {
+        null
+    }
+
+    /**
+     * A purchase made by the host's provider through [controller]. The SDK emits exactly what its own Play
+     * purchase emits — one `purchase_started`, then one of `purchase_completed` (+ `subscription_started`),
+     * `purchase_canceled`, `purchase_pending` or `purchase_failed` — and never acknowledges or consumes: the
+     * provider owns the purchase. A second call while one is in flight resolves `Failed("purchase_in_progress")`.
+     */
+    internal suspend fun purchaseThroughController(
+        controller: AppDNAPurchaseController,
+        activity: Activity,
+        productId: String,
+    ): PurchaseResult {
+        if (purchaseInFlight) {
+            trackPurchaseFailed(
+                reason = "purchase_in_progress", debugMessage = "A purchase is already in progress",
+                productId = productId, errorType = "unknown", paywallId = "",
+            )
+            return PurchaseResult.Failed("purchase_in_progress", "unknown")
+        }
+        purchaseInFlight = true
+        val scopeId = ++purchaseScopeSeq
+        purchaseScopeOwner = scopeId
+        pendingProductId = productId
+        val paywallId = currentPaywallId
+        AppDNA.trackBillingEvent("purchase_started", ai.appdna.sdk.core.ContentStamp.apply(mutableMapOf<String, Any>(
+            "product_id" to productId,
+            "paywall_id" to (paywallId ?: ""),
+            "experiment_id" to (currentExperimentId ?: ""),
+        ).withPaywallMetadata(), paywallContentStampFor(paywallId)))
+        try {
+            val outcome = try {
+                controller.purchase(activity, productId, AppDNAPurchaseContext(paywallId?.takeIf { it.isNotEmpty() }))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                AppDNAPurchaseOutcome.Failed(t)
+            }
+            return when (outcome) {
+                is AppDNAPurchaseOutcome.Purchased -> {
+                    val facts = controllerStoreFacts(productId)
+                    val isSubscription = facts?.isSubscription ?: false
+                    val orderId = outcome.orderId?.takeIf { it.isNotBlank() }
+                    trackPurchaseCompleted(
+                        productId = productId,
+                        isTrial = false,
+                        transactionId = orderId,
+                        isSubscription = isSubscription,
+                        originalTransactionId = orderId?.let { PurchaseCompletion.stripRenewalSuffix(it) },
+                        provider = controllerEventProvider(providerName),
+                        priceMicros = facts?.priceMicros,
+                        currency = facts?.currency,
+                    )
+                    val entitlement = Entitlement(
+                        productId = productId,
+                        store = "google_play",
+                        status = "active",
+                        expiresAt = null,
+                        isTrial = false,
+                        offerType = null,
+                    )
+                    postPurchaseDelegates(productId, ai.appdna.sdk.TransactionInfo(
+                        transactionId = orderId ?: outcome.purchaseToken ?: productId,
+                        productId = productId,
+                        purchaseDate = System.currentTimeMillis().toString(),
+                    ))
+                    PurchaseResult.Purchased(entitlement, orderId ?: outcome.purchaseToken)
+                }
+                is AppDNAPurchaseOutcome.Cancelled -> {
+                    AppDNA.trackBillingEvent("purchase_canceled", buildMap {
+                        put("paywall_id", paywallId ?: "")
+                        put("product_id", productId)
+                        putAll(paywallContentStampFor(paywallId))
+                    })
+                    PurchaseResult.Cancelled
+                }
+                is AppDNAPurchaseOutcome.Pending -> {
+                    trackPurchasePending(productId, live = true)
+                    PurchaseResult.Pending
+                }
+                is AppDNAPurchaseOutcome.Failed -> {
+                    val errorType = billingErrorType(outcome.error)
+                    val message = outcome.error.message?.takeIf { it.isNotBlank() } ?: "provider purchase failed"
+                    trackPurchaseFailed(
+                        reason = "provider_purchase_failed", debugMessage = message,
+                        productId = productId, errorType = errorType,
+                    )
+                    PurchaseResult.Failed(message, errorType)
+                }
+            }
+        } finally {
+            if (purchaseScopeOwner == scopeId) clearPurchaseScope()
+        }
+    }
+
+    /** A restore made by the host's provider through [controller]. Emits one `purchase_restored` per product. */
+    private suspend fun restoreThroughController(controller: AppDNAPurchaseController): RestoreDetail {
+        val outcome = try {
+            controller.restorePurchases()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            AppDNARestoreOutcome.Failed(t)
+        }
+        when (outcome) {
+            is AppDNARestoreOutcome.Failed -> throw outcome.error as? BillingError
+                ?: BillingError.ServerError(outcome.error.message ?: "restore failed")
+            is AppDNARestoreOutcome.Restored -> {
+                val ids = outcome.productIds.filter { it.isNotBlank() }.distinct()
+                val entitlements = ids.map {
+                    Entitlement(productId = it, store = "google_play", status = "active", expiresAt = null, isTrial = false, offerType = null)
+                }
+                for (id in ids) AppDNA.trackBillingEvent("purchase_restored", mapOf("product_id" to id))
+                fireOnRestoreCompleted(ids)
+                return RestoreDetail(entitlements, emptySet())
+            }
+        }
     }
 
     // -- Product Queries --

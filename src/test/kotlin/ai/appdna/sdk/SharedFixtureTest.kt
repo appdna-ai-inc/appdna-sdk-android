@@ -1516,6 +1516,10 @@ class SharedFixtureTest(
             spy.delegateCalls.add("onPaywallRestoreStarted" to mapOf("paywallId" to paywallId))
         }
 
+        override fun onPaywallRestoreFailed(paywallId: String, error: Throwable) {
+            spy.delegateCalls.add("onPaywallRestoreFailed" to mapOf("paywallId" to paywallId, "error" to error.message))
+        }
+
         override fun onPaywallRestoreCompleted(paywallId: String, productIds: List<String>) {
             spy.delegateCalls.add(
                 "onPaywallRestoreCompleted" to mapOf(
@@ -1603,7 +1607,82 @@ class SharedFixtureTest(
         spy.events += p.envelopes().map { it.toEventPair() }
     }
 
+    /** The fixture's host purchase controller (SPEC-557), recording into `state.controller_calls`. */
+    private class FixturePurchaseController(private val spec: JSONObject, private val spy: Spy) :
+        ai.appdna.sdk.billing.AppDNAPurchaseController {
+        @Suppress("UNCHECKED_CAST")
+        private fun record(call: Map<String, Any?>) {
+            val calls = (spy.state["controller_calls"] as? MutableList<Map<String, Any?>>) ?: mutableListOf()
+            calls.add(call)
+            spy.state["controller_calls"] = calls
+        }
+
+        override suspend fun purchase(
+            activity: android.app.Activity,
+            productId: String,
+            context: ai.appdna.sdk.billing.AppDNAPurchaseContext,
+        ): ai.appdna.sdk.billing.AppDNAPurchaseOutcome {
+            record(mapOf("method" to "purchase", "product_id" to productId, "paywall_id" to context.paywallId))
+            val o = spec.optJSONObject("purchase_outcome") ?: JSONObject()
+            return when (o.optString("type")) {
+                "purchased" -> ai.appdna.sdk.billing.AppDNAPurchaseOutcome.Purchased(orderId = o.optStringOrNull("transaction_id"))
+                "cancelled" -> ai.appdna.sdk.billing.AppDNAPurchaseOutcome.Cancelled
+                "pending" -> ai.appdna.sdk.billing.AppDNAPurchaseOutcome.Pending
+                else -> ai.appdna.sdk.billing.AppDNAPurchaseOutcome.Failed(Exception(o.optString("message", "provider error")))
+            }
+        }
+
+        override suspend fun restorePurchases(): ai.appdna.sdk.billing.AppDNARestoreOutcome {
+            record(mapOf("method" to "restorePurchases"))
+            val o = spec.optJSONObject("restore_outcome") ?: JSONObject()
+            return if (o.optString("type") == "restored") {
+                val ids = o.optJSONArray("product_ids") ?: JSONArray()
+                ai.appdna.sdk.billing.AppDNARestoreOutcome.Restored((0 until ids.length()).map { ids.getString(it) })
+            } else {
+                ai.appdna.sdk.billing.AppDNARestoreOutcome.Failed(Exception(o.optString("message", "provider error")))
+            }
+        }
+    }
+
+    private fun installFixtureController(spec: JSONObject, spy: Spy) {
+        val mgr = scenario?.mgr ?: unsupported("a purchase controller needs a billing manager")
+        spy.state["controller_calls"] = mutableListOf<Map<String, Any?>>()
+        val controller = FixturePurchaseController(spec, spy)
+        mgr.controllerSource = { controller }
+        val facts = spec.optJSONObject("store_facts")
+        mgr.controllerStoreFacts = { _ ->
+            facts?.let {
+                ai.appdna.sdk.billing.ControllerStoreFacts(
+                    priceMicros = if (it.has("price")) Math.round(it.getDouble("price") * 1_000_000) else null,
+                    currency = it.optStringOrNull("currency"),
+                    isSubscription = it.optBoolean("is_subscription", false),
+                )
+            }
+        }
+    }
+
+    /** `restore_purchases` under a provider with a host controller (SPEC-557): the REAL paywall restore path. */
+    private fun runRestoreUnderController(action: JSONObject, spy: Spy) {
+        val p = Pipeline(fixtureName).also { pipeline = it }
+        AppDNA.installEventTrackerForTest(p.tracker)
+        val provider = providerFrom(config!!.opt("billing_provider"))
+        scenario = ai.appdna.sdk.billing.BillingScenario(ctx, JSONObject(), ownsTransactions = false)
+        installFixtureController(sessionData.getJSONObject("purchase_controller"), spy)
+        AppDNA.billing.ownershipPolicy = ai.appdna.sdk.billing.BillingOwnership.policy(provider)
+        val manager = PaywallManager(
+            remoteConfigManager = RemoteConfigManager(null, p.storage, 3600L),
+            eventTracker = p.tracker,
+        )
+        manager.handleRestore(action.getString("paywall_id"), RecordingPaywallDelegate(spy))
+        repeat(10) { idle() }
+        spy.events += p.envelopes().map { it.toEventPair() }
+        AppDNA.billing.ownershipPolicy = ai.appdna.sdk.billing.BillingOwnershipPolicy.NotConfigured
+    }
+
     private fun runRestorePurchases(action: JSONObject, spy: Spy) {
+        if (config?.has("billing_provider") == true && sessionData.has("purchase_controller")) {
+            return runRestoreUnderController(action, spy)
+        }
         val p = Pipeline(fixtureName).also { pipeline = it }
         val paywallId = action.getString("paywall_id")
         val entitlements = sessionData.optJSONArray("available_entitlements")
@@ -5944,6 +6023,8 @@ class SharedFixtureTest(
         if (policy.ownsTransactions) unsupported("fails_loudly with an owning provider")
         if (provider !is BillingProvider.None) {
             scenario = ai.appdna.sdk.billing.BillingScenario(ctx, JSONObject(), ownsTransactions = false)
+            // SPEC-557: a host purchase controller, answered from the fixture; the manager stays REAL.
+            sessionData.optJSONObject("purchase_controller")?.let { installFixtureController(it, spy) }
         }
         AppDNA.billing.ownershipPolicy = policy
         val paywallId = action.getString("paywall_id")

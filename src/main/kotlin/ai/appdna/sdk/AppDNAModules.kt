@@ -502,6 +502,37 @@ class BillingModule internal constructor() {
     internal var ownershipPolicy: ai.appdna.sdk.billing.BillingOwnershipPolicy =
         ai.appdna.sdk.billing.BillingOwnershipPolicy.NotConfigured
 
+    /**
+     * Buy through the host's own purchase layer (SPEC-557).
+     *
+     * Under `BillingProvider.RevenueCat` or `Adapty` the SDK does not buy itself: the provider owns purchases.
+     * Set a controller and an AppDNA paywall's plan tap (and [purchase] / [restorePurchases]) calls it; the
+     * paywall then behaves as it does under `storeKit2` — progress, post-purchase route, events — while the
+     * provider makes and acknowledges the purchase. Without one, a tap reports `providerNotAvailable` as before.
+     * Ignored under `storeKit2`. May be called before or after `configure`; held strongly until replaced. Pass
+     * null to remove it.
+     */
+    fun setPurchaseController(controller: ai.appdna.sdk.billing.AppDNAPurchaseController?) {
+        ai.appdna.sdk.billing.PurchaseControllerRegistry.current = controller
+    }
+
+    /** The controller set with [setPurchaseController], if any. */
+    val purchaseController: ai.appdna.sdk.billing.AppDNAPurchaseController?
+        get() = ai.appdna.sdk.billing.PurchaseControllerRegistry.current
+
+    /**
+     * Can the SDK start a purchase right now? The policy's answer, or — under a provider that owns purchases —
+     * whether a host controller is set. Read at tap time.
+     */
+    internal val canPurchase: Boolean
+        get() = ownershipPolicy.sdkCanPurchase ||
+            (manager?.let { !it.ownsTransactions && it.controllerSource() != null } ?: false)
+
+    /** The restore counterpart of [canPurchase]. */
+    internal val canRestore: Boolean
+        get() = ownershipPolicy.sdkCanRestore ||
+            (manager?.let { !it.ownsTransactions && it.controllerSource() != null } ?: false)
+
     /** Check if user has active subscription. */
     fun hasActiveSubscription(): Boolean {
         return manager?.entitlementCache?.hasActiveSubscription ?: false
