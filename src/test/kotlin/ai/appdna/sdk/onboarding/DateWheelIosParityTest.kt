@@ -6,6 +6,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -69,6 +72,22 @@ class DateWheelIosParityTest {
         val month = compose.onNodeWithTag("date_wheel.month").getBoundsInRoot()
         val hour = compose.onNodeWithTag("date_wheel.hour").getBoundsInRoot()
         assertTrue("hour drum top ${hour.top} must be at or below the month drum bottom ${month.bottom}", hour.top >= month.bottom)
+    }
+
+    /**
+     * flows10 — every column's seeded row sits on the band, so the columns line up with each other. RED before: rows
+     * were sized by their text (35-41dp against a 40dp band), so the seeded rows sat a few dp apart across columns.
+     */
+    @Test fun seededRowsLineUpOnTheBand() {
+        show("date", "1995-02-18", fc = mapOf("time_format" to "24h"))
+        fun centreY(text: String, tag: String) =
+            compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(tag))).getBoundsInRoot().let { (it.top + it.bottom) / 2 }
+        val wheel = compose.onNodeWithTag("date_wheel.year").getBoundsInRoot()
+        val wheelCentre = (wheel.top + wheel.bottom) / 2
+        for ((text, tag) in listOf("Feb" to "date_wheel.month", "18" to "date_wheel.day", "1995" to "date_wheel.year")) {
+            val y = centreY(text, tag)
+            assertTrue("$text centre $y vs wheel centre $wheelCentre", kotlin.math.abs((y - wheelCentre).value) <= 1f)
+        }
     }
 
     @Test fun helpersMatchIos() {
