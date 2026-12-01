@@ -45,6 +45,19 @@ object PaywallHeaderInset {
         return 16 + box / 2 + maxOf(MIN_TOUCH_TARGET_DP, box) / 2
     }
 
+    /**
+     * whether the body reserves room at its top for the close control, because its FIRST section does not
+     * own the top of the page. A `header` reserves its own inset beside the title, and a hero `image` / video /
+     * animation is meant to sit under a floating ✕; anything else (a plan card first, on a sheet) would have the ✕
+     * drawn over its corner, covering a badge and stealing taps. Pinned by `dto_parsing/paywall_close_first_section`
+     * on both platforms; the height reserved is each platform's own control bottom ([closeControlBottom] here).
+     */
+    fun reservesTopForFirstSection(dismiss: PaywallDismiss?, firstSectionType: String?): Boolean =
+        resolve(dismiss) > 0 && firstSectionType != null && firstSectionType !in TOP_OWNING_SECTIONS
+
+    /** The sections that own the top of the page: the ✕ floats over them by design. */
+    val TOP_OWNING_SECTIONS = setOf("header", "image", "video_background", "lottie", "rive")
+
     /** Material's minimum interactive size, which `IconButton` applies to the close control. */
     private const val MIN_TOUCH_TARGET_DP = 48.0
 }

@@ -376,6 +376,8 @@ class SharedFixtureTest(
             "normalise_markdown" -> runUnfoldBlockquotes(action, spy)
             "resolve_shadow" -> runResolveShadow(action, spy)
             "resolve_header_inset" -> runHeaderCloseInset(action, spy)
+            "resolve_close_first_section" -> runCloseFirstSection(action, spy)
+            "resolve_paywall_rebuild_looks" -> runPaywallRebuildLooks(action, spy)
             "resolve_page_gradient" -> runPageGradient(action, spy)
             "resolve_default_text_colour" -> runDefaultTextColour(action, spy)
             "bottom_zone_overflows" -> runBottomZoneOverflows(action, spy)
@@ -4036,6 +4038,47 @@ class SharedFixtureTest(
         spy.state["results"] = (0 until cases.length()).map { i ->
             ai.appdna.sdk.paywalls.pageGradientFractions(cases.getJSONObject(i).optDouble("angle", 180.0))
                 .map { Math.round(it * 1000.0) / 1000.0 + 0.0 }
+        }
+    }
+
+    /** the plan card badge placement and the image bleed, through the real paywall parser and resolvers. */
+    private fun runPaywallRebuildLooks(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_rebuild_looks without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val v = cases.getJSONObject(i).getJSONObject("value")
+            if (v.has("image")) {
+                val doc = mapOf<String, Any>(
+                    "layout" to mapOf("type" to "stack", "sections" to listOf(mapOf("type" to "image", "config" to jsonToMap(v.getJSONObject("image"))))),
+                )
+                val config = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("fx", doc) ?: error("did not parse")
+                val d = config.sections.first().data
+                val r = ai.appdna.sdk.paywalls.PaywallImageBleed.resolve(d?.bleed, d?.fade_bottom, d?.corner_radius?.toDouble(), v.optDouble("layout_padding", 20.0))
+                fun n(x: Double) = if (x == Math.rint(x)) x.toInt().toString() else x.toString()
+                "image:${n(r.outdent)}|${n(r.cornerRadius)}|${r.fade}"
+            } else {
+                val raw = if (v.isNull("badge_position")) null else v.optString("badge_position")
+                "badge:${ai.appdna.sdk.paywalls.PaywallPlanBadge.cardPosition(raw)}"
+            }
+        }
+    }
+
+    /** whether the body reserves room for the close control, through the real dismiss model and rule. */
+    private fun runCloseFirstSection(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_close_first_section without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val v = cases.getJSONObject(i).getJSONObject("value")
+            val o = v.opt("dismiss").takeIf { it is JSONObject } as JSONObject?
+            val dismiss = o?.let {
+                ai.appdna.sdk.paywalls.PaywallDismiss(
+                    type = if (it.has("type")) it.getString("type") else "x_button",
+                    style = if (it.has("style")) it.getString("style") else null,
+                    allowed = if (it.has("allowed")) it.getBoolean("allowed") else true,
+                    delay_seconds = if (it.has("delay_seconds")) it.getInt("delay_seconds") else null,
+                    size = if (it.has("size")) it.getDouble("size").toFloat() else null,
+                )
+            }
+            val first = if (v.isNull("first")) null else v.optString("first")
+            ai.appdna.sdk.paywalls.PaywallHeaderInset.reservesTopForFirstSection(dismiss, first)
         }
     }
 
