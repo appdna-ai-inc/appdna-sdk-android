@@ -4115,7 +4115,8 @@ class SharedFixtureTest(
                 mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
             ) ?: error("a step did not parse")
             val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
-            (ai.appdna.sdk.onboarding.parseMeasurementConfig(b) ?: error("measurement mode must resolve")).rulerLabels
+            val mc = ai.appdna.sdk.onboarding.parseMeasurementConfig(b) ?: error("measurement mode must resolve")
+            "${mc.rulerLabels}|${mc.unitTogglePill}"
         }
     }
 

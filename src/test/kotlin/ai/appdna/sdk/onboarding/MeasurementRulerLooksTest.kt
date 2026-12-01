@@ -20,9 +20,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * DEFECTS calai-09 — the measurement ruler, RENDERED through the real [MeasurementWheelBlock]: the unit toggle is a
- * small pill that hugs its two labels (it was a bar spanning most of the width), and the ruler draws no numbers under
- * its ticks unless `ruler_labels: true` (it always drew them; the console never did). Red before the fix on both.
+ * DEFECTS calai-09 — the measurement ruler, RENDERED through the real [MeasurementWheelBlock]: with
+ * `unit_toggle_style: "pill"` the unit toggle is a small pill that hugs its two labels, and with `ruler_labels: false`
+ * the ruler draws no numbers (red before: neither key existed, so a flow could not reach the console's look).
+ * Controls: absent keys keep today's look — numbers at the major ticks and the wide segmented bar.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -44,8 +45,8 @@ class MeasurementRulerLooksTest {
         compose.waitForIdle()
     }
 
-    @Test fun theUnitToggleIsASmallPill() {
-        render(emptyMap())
+    @Test fun withThePillStyleTheUnitToggleHugsItsLabels() {
+        render(mapOf("unit_toggle_style" to "pill"))
         val root = compose.onRoot().getUnclippedBoundsInRoot()
         val t = compose.onNodeWithTag("measurement.unit_toggle", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val w = (t.right - t.left).value
@@ -53,13 +54,19 @@ class MeasurementRulerLooksTest {
         assertTrue("centred", kotlin.math.abs((t.left + t.right).value / 2 - (root.left + root.right).value / 2) < 2f)
     }
 
-    @Test fun noNumbersUnderTheRulerByDefault() {
+    @Test fun controlTheDefaultToggleIsTodaysWideBar() {
         render(emptyMap())
+        val t = compose.onNodeWithTag("measurement.unit_toggle", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("today's segmented bar: ${t.right - t.left}", (t.right - t.left).value > 200f)
+    }
+
+    @Test fun rulerLabelsFalseDrawsNoNumbers() {
+        render(mapOf("ruler_labels" to false))
         compose.onAllNodesWithTag("measurement.ruler_label", useUnmergedTree = true).assertCountEquals(0)
     }
 
-    @Test fun numbersWithRulerLabels() {
-        render(mapOf("ruler_labels" to true))
+    @Test fun controlNumbersByDefault() {
+        render(emptyMap())
         assertTrue(compose.onAllNodesWithTag("measurement.ruler_label", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
 }

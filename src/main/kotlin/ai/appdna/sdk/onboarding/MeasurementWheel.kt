@@ -203,15 +203,19 @@ data class MeasurementConfig(
     val valueFontSize: Double,
     val unitFontSize: Double,
     /**
-     * flows10 (DEFECTS calai-09) — the ruler's numeric labels under its major ticks, only when `field_config.ruler_labels`
-     * is true. The console never drew them, so an author never saw them; both SDKs now draw the console's bare ruler
-     * unless asked ([measurementRulerLabels], fixture `dto_parsing/measurement_ruler_labels`).
+     * flows10 (DEFECTS calai-09) — the ruler's numbers under its major ticks: drawn unless `field_config.ruler_labels`
+     * is `false` (absent = today's look). [measurementRulerLabels], fixture `dto_parsing/measurement_ruler_labels`.
      */
-    val rulerLabels: Boolean = false,
+    val rulerLabels: Boolean = true,
+    /** flows10 — `field_config.unit_toggle_style: "pill"`: a small hugging pill; anything else = today's segmented bar. */
+    val unitTogglePill: Boolean = false,
 )
 
-/** `field_config.ruler_labels`: only a real `true` draws the ruler's numeric labels. */
-fun measurementRulerLabels(cfg: Map<String, Any?>?): Boolean = cfg?.get("ruler_labels") == true
+/** `field_config.ruler_labels`: only a real `false` hides the ruler's numbers (absent = drawn, today's look). */
+fun measurementRulerLabels(cfg: Map<String, Any?>?): Boolean = cfg?.get("ruler_labels") != false
+
+/** `field_config.unit_toggle_style`: only `"pill"` draws the hugging pill; anything else is the segmented bar. */
+fun measurementUnitTogglePill(cfg: Map<String, Any?>?): Boolean = cfg?.get("unit_toggle_style") == "pill"
 
 private val measurementValidStyles = setOf("ruler", "gauge", "dial", "wheel", "linear")
 
@@ -329,6 +333,7 @@ fun parseMeasurementConfig(block: ContentBlock): MeasurementConfig? {
         valueFontSize = vfs,
         unitFontSize = ufs,
         rulerLabels = measurementRulerLabels(cfg),
+        unitTogglePill = measurementUnitTogglePill(cfg),
     )
 }
 
@@ -576,9 +581,10 @@ internal fun MeasurementWheelBlock(
             }
         }
 
-        // Unit toggle — only when there's more than one unit. A small pill that hugs its labels, the active one a
-        // filled capsule inside it, as the console and iOS draw it (DEFECTS calai-09: it was a full-width segmented bar).
-        if (config.units.size > 1) {
+        // Unit toggle — only when there's more than one unit. `unit_toggle_style: "pill"` draws a small pill that hugs
+        // its labels, the active one a filled capsule inside it (the console's look, DEFECTS calai-09); otherwise
+        // today's segmented bar.
+        if (config.units.size > 1 && config.unitTogglePill) {
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
@@ -599,6 +605,33 @@ internal fun MeasurementWheelBlock(
                         Text(
                             text = u.label,
                             fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = StyleEngine.parseColor(if (selected) palette.toggleActiveText else palette.toggleText),
+                        )
+                    }
+                }
+            }
+        } else if (config.units.size > 1) {
+            Row(
+                modifier = Modifier
+                    .widthIn(max = 220.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(trackColor)
+                    .testTag("measurement.unit_toggle"),
+            ) {
+                config.units.forEachIndexed { i, u ->
+                    val selected = i == unitIndex
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { selectUnit(i) }
+                            .background(if (selected) toggleColor else Color.Transparent)
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = u.label,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = StyleEngine.parseColor(if (selected) palette.toggleActiveText else palette.toggleText),
                         )
@@ -679,6 +712,20 @@ private fun MeasurementRuler(
                         if (idx in values.indices) {
                             val isMajor = idx % major == 0
                             val isCenter = off == 0
+                            // The value over a major tick unless `ruler_labels: false` (today's look by default).
+                            if (isMajor && showLabels) {
+                                // Full formatted value as ONE string (not split).
+                                Text(
+                                    text = formatMeasurement(values[idx], unit),
+                                    fontSize = 10.sp,
+                                    color = tickColor,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.wrapContentWidth(unbounded = true).testTag("measurement.ruler_label"),
+                                )
+                            } else {
+                                Spacer(Modifier.height(14.dp))
+                            }
                             Box(
                                 modifier = Modifier
                                     .width(2.dp)
@@ -686,25 +733,10 @@ private fun MeasurementRuler(
                                     .background(if (isCenter) accentColor else tickColor)
                                     .clickable { onPick(values[idx]) },
                             )
-                            // The value under a major tick only with `ruler_labels: true` (iOS draws it below too).
-                            if (isMajor && showLabels) {
-                                // Full formatted value as ONE string (not split).
-                                Text(
-                                    text = formatMeasurement(values[idx], unit),
-                                    fontSize = 10.sp,
-                                    lineHeight = 12.sp,
-                                    color = tickColor,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(top = 4.dp).wrapContentWidth(unbounded = true).testTag("measurement.ruler_label"),
-                                )
-                            } else {
-                                Spacer(Modifier.height(16.dp))
-                            }
                         } else {
                             // Out-of-range placeholder keeps the current tick centered.
+                            Spacer(Modifier.height(14.dp))
                             Spacer(Modifier.width(2.dp).height(18.dp))
-                            Spacer(Modifier.height(16.dp))
                         }
                     }
                 }
