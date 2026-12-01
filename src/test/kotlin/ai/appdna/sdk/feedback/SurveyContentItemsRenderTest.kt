@@ -69,6 +69,8 @@ class SurveyContentItemsRenderTest {
         assertTrue("a third pick is ignored", shown("2/2"))
         // The info item is authored required and still does not hold Submit: only the question's answer is needed.
         compose.onNodeWithTag(SURVEY_CTA_TAG).performClick(); compose.waitForIdle()
+        // Submit holds the thank-you screen before it completes; let it run out.
+        compose.mainClock.advanceTimeBy(SurveyThankYou.ANIMATED_HOLD_MS + 200); compose.waitForIdle()
         assertEquals("only the question is submitted, with two picks", listOf("q1"), completed?.map { it.questionId })
         @Suppress("UNCHECKED_CAST")
         assertEquals(listOf("a", "b"), completed?.first()?.answer as? List<String>)
@@ -79,6 +81,8 @@ class SurveyContentItemsRenderTest {
         assertTrue(!shown("/2", substring = true) && compose.onAllNodesWithTag("appdna_survey_selection_counter").fetchSemanticsNodes().isEmpty())
         tap("Speed"); tap("Comfort"); tap("Price")
         compose.onNodeWithTag(SURVEY_CTA_TAG).performClick(); compose.waitForIdle()
+        // Submit holds the thank-you screen before it completes; let it run out.
+        compose.mainClock.advanceTimeBy(SurveyThankYou.ANIMATED_HOLD_MS + 200); compose.waitForIdle()
         @Suppress("UNCHECKED_CAST")
         assertEquals(listOf("a", "b", "c"), completed?.first()?.answer as? List<String>)
     }

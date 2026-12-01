@@ -88,6 +88,8 @@ class SurveyPagesRenderTest {
         compose.onNodeWithTag(SURVEY_CTA_TAG).performClick(); compose.waitForIdle()
         compose.onNodeWithText("Submit").assertIsDisplayed()
         compose.onNodeWithTag(SURVEY_CTA_TAG).performClick(); compose.waitForIdle()
+        // Submit holds the thank-you screen before it completes; let it run out.
+        compose.mainClock.advanceTimeBy(SurveyThankYou.ANIMATED_HOLD_MS + 200); compose.waitForIdle()
         assertEquals("all three first-screen answers are submitted", setOf("q1", "q2", "q3"), completed?.map { it.questionId }?.toSet())
     }
 
