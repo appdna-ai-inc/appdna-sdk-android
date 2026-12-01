@@ -6,6 +6,12 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- A paywall whose body is longer than the screen draws a scroll cue just above the pinned group (the CTA and anything
+  pinned with it): a short fade in the page colour with a small down chevron. It shows only while more than 8 dp of the
+  body remain below the visible area and goes away at the end; a paywall that fits shows none. No configuration. The
+  fade alone was drawn before, with no chevron, and on a colour page only; the chevron now shows on an image page too.
+
 ### Fixed
 - A bottom-sheet survey no longer leaves a status-bar-tall empty band between the grab handle and the progress bar
   (a sheet is not under the status bar, so only its bottom and sides keep clear of the system bars), and the last option

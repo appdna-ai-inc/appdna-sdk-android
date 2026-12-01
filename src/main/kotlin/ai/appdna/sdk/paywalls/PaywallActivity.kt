@@ -64,6 +64,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material.icons.automirrored.filled.StarHalf
@@ -1232,6 +1233,20 @@ fun PaywallScreen(
             }
             // The page colour the body fades into above the pinned group (null for an image or a gradient page).
             val bodyFadeColor = config.pageBackgroundHex()?.let { runCatching { parseHexColor(it) }.getOrNull() }
+            // How much body (dp) is still below the visible area, for the overflow scroll cue (`PaywallScrollCue`).
+            val cueDensity = androidx.compose.ui.platform.LocalDensity.current
+            val showsScrollCue by remember {
+                derivedStateOf {
+                    val info = lazyListState.layoutInfo
+                    val last = info.visibleItemsInfo.lastOrNull()
+                    val remainingPx = when {
+                        last == null -> 0f
+                        last.index < info.totalItemsCount - 1 -> Float.POSITIVE_INFINITY
+                        else -> (last.offset + last.size - info.viewportEndOffset).toFloat()
+                    }
+                    PaywallScrollCue.visible((remainingPx / cueDensity.density).toDouble())
+                }
+            }
             Box(modifier = Modifier.weight(1f)) {
             LazyColumn(
                 state = lazyListState,
@@ -1292,14 +1307,33 @@ fun PaywallScreen(
             // A short fade into the page colour while the body continues below the pinned group, so the
             // row that runs under it reads as "more below" rather than as a row cut in half. iOS draws
             // the same fade on top of its pinned group.
-            if (bodyFadeColor != null && lazyListState.canScrollForward) {
+            // The overflow scroll cue: drawn only while the body continues below (`PaywallScrollCue`), with a small
+            // chevron, so a paywall whose author content outgrows one screen says so instead of looking finished.
+            androidx.compose.animation.AnimatedVisibility(
+                visible = showsScrollCue,
+                enter = androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.fadeOut(),
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .height(20.dp)
-                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bodyFadeColor.copy(alpha = 0f), bodyFadeColor))),
-                )
+                        .then(
+                            if (bodyFadeColor != null) Modifier.background(
+                                androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bodyFadeColor.copy(alpha = 0f), bodyFadeColor)),
+                            ) else Modifier,
+                        )
+                        .testTag("paywall-scroll-cue"),
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ExpandMore,
+                        contentDescription = null,
+                        tint = PaywallTextDefaults.readable(config.pageBackgroundHex()).copy(alpha = PaywallScrollCue.INK_ALPHA),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
             }
 

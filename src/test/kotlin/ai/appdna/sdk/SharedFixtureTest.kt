@@ -380,6 +380,7 @@ class SharedFixtureTest(
             "resolve_default_text_colour" -> runDefaultTextColour(action, spy)
             "bottom_zone_overflows" -> runBottomZoneOverflows(action, spy)
             "bottom_zone_degrade" -> runBottomZoneDegrade(action, spy)
+            "scroll_cue_visible" -> runPaywallScrollCue(action, spy)
             "resolve_element_container" -> runElementContainer(action, spy)
             "resolve_plan_period" -> runPlanPeriod(action, spy)
             "resolve_location_search" -> runLocationSearch(action, spy)
@@ -3827,6 +3828,14 @@ class SharedFixtureTest(
         spy.state["results"] = (0 until cases.length()).map { i ->
             val v = cases.getJSONObject(i).getJSONArray("value")
             ai.appdna.sdk.paywalls.PaywallBottomZone.overflows(v.getDouble(0), v.getDouble(1))
+        }
+    }
+
+    /** Whether the overflow scroll cue is drawn, through the REAL `PaywallScrollCue.visible`. */
+    private fun runPaywallScrollCue(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("scroll_cue_visible without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            ai.appdna.sdk.paywalls.PaywallScrollCue.visible(cases.getJSONObject(i).getDouble("value"))
         }
     }
 
