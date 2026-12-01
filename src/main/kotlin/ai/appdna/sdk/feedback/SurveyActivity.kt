@@ -251,7 +251,7 @@ fun SurveyScreen(
     // the resolved theme matches the MaterialTheme color scheme they seeded.
     isDark: Boolean = isSystemInDarkTheme(),
     /**
-     * A bottom sheet sizes to the question on screen (#2570): the survey takes its content's height and the question
+     * A bottom sheet sizes to the question on screen: the survey takes its content's height and the question
      * area scrolls only once the sheet's cap is reached. Full screen and the modal keep filling their window with the
      * question centred.
      */
@@ -696,7 +696,7 @@ fun SurveyScreen(
                             )
                         }
                         val allAnswers = visibleQuestions.mapNotNull { answers[it.id] }
-                        // EVERY submit holds a thank-you before the survey closes (#2570). Completing in the same
+                        // EVERY submit holds a thank-you before the survey closes. Completing in the same
                         // frame as `showCompletion = true` finished the Activity before the thank-you was ever
                         // drawn, so a survey with no thank-you animation closed with no acknowledgement at all.
                         val hasAnimation = config.appearance.thankyouLottieUrl != null
@@ -876,7 +876,7 @@ fun BottomSheetSurveyWrapper(
                 // The sheet is centred and no wider than the survey column plus its padding.
                 .widthIn(max = (ai.appdna.sdk.core.SurfaceColumn.MAX_WIDTH + 48f).dp)
                 .fillMaxWidth()
-                // The sheet takes the question's own height, up to 90% of the window (#2570). A fixed 60% sheet cut a
+                // The sheet takes the question's own height, up to 90% of the window. A fixed 60% sheet cut a
                 // five-option question with no sign that it scrolled, and left an empty band under a short one. The
                 // wrap comes BEFORE the clip and the fill, so the rounded top sits on the content.
                 .then(

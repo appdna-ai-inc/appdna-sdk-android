@@ -3116,7 +3116,7 @@ class SharedFixtureTest(
 
 
     /**
-     * #2570: what a submitted survey says, and how long, through the REAL `SurveyThankYou` the survey screen calls.
+     * what a submitted survey says, and how long, through the REAL `SurveyThankYou` the survey screen calls.
      */
     private fun runSurveyThankYou(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_survey_thank_you without cases")

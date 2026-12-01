@@ -16,7 +16,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * #2570, the shipping bottom-sheet survey (`BottomSheetSurveyWrapper` → `SurveyScreen`), synthetic content.
+ * The shipping bottom-sheet survey (`BottomSheetSurveyWrapper` → `SurveyScreen`), synthetic content.
  *
  * 1. The sheet takes the question's height: every option of a five-option question is on screen without a scroll
  *    (the fixed 60% sheet cut the last ones), and a short question's sheet is shorter than the old 60%.
