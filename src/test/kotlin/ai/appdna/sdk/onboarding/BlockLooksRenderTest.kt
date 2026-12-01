@@ -152,7 +152,8 @@ class BlockLooksRenderTest {
         )
         val plain = compose.onNodeWithContentDescription("plain image", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val bled = compose.onNodeWithContentDescription("bled image", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val inset = BlockFullBleed.stepHorizontalInset(ai.appdna.sdk.core.surfaceColumnWidthDp().toDouble()).toFloat()
+        // `surfaceColumnWidthDp()` is composable; the column here is the whole w390dp screen.
+        val inset = BlockFullBleed.stepHorizontalInset(390.0).toFloat()
         assertEquals("left reaches out by the step inset", plain.left.value - inset, bled.left.value, 1f)
         assertEquals("right reaches out by the step inset", plain.right.value + inset, bled.right.value, 1f)
     }
