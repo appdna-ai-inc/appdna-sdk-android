@@ -2,7 +2,9 @@ package ai.appdna.sdk.onboarding
 
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.layout.layout
 
 /**
@@ -115,7 +117,12 @@ internal fun androidx.compose.ui.Modifier.chunkyBottomEdge(
         val e = edge.roundToPx().toFloat()
         val face = androidx.compose.ui.geometry.Size(size.width, (size.height - e).coerceAtLeast(0f))
         val outline = shape.createOutline(face, layoutDirection, this)
-        translate(top = e) { drawOutline(outline, color) }
+        // Only the part of the lowered copy that is NOT under the face (a CSS hard shadow, as the console draws it), so
+        // a transparent face does not show the edge through itself. iOS parity.
+        val facePath = androidx.compose.ui.graphics.Path().apply { addOutline(outline) }
+        clipPath(facePath, androidx.compose.ui.graphics.ClipOp.Difference) {
+            translate(top = e) { drawOutline(outline, color) }
+        }
     }
     .layout { measurable, constraints ->
         val e = edge.roundToPx()
