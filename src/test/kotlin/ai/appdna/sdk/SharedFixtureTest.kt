@@ -434,6 +434,7 @@ class SharedFixtureTest(
                 }
             }
             "resolve_survey_sentiment" -> runSurveySentiment(action, spy)
+            "resolve_survey_thank_you" -> runSurveyThankYou(action, spy)
             "resolve_likert_bounds" -> runLikertBounds(action, spy)
             "resolve_compact_picker_height" -> runCompactPickerHeight(action, spy)
             "resolve_flow_background" -> runFlowBackground(action, spy)
@@ -3112,6 +3113,27 @@ class SharedFixtureTest(
         }
     }
 
+
+    /**
+     * #2570: what a submitted survey says, and how long, through the REAL `SurveyThankYou` the survey screen calls.
+     */
+    private fun runSurveyThankYou(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_survey_thank_you without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val sentiment = ai.appdna.sdk.feedback.SurveySentiment.valueOf(c.getString("sentiment").uppercase())
+            val actions = c.optJSONObject("follow_up_actions")?.let { o ->
+                ai.appdna.sdk.feedback.SurveyFollowUpActions.fromMap(jsonToMap(o))
+            }
+            ai.appdna.sdk.feedback.SurveyThankYou.text(sentiment, actions, c.optStringOrNull("thank_you_text"))
+        }
+        val holds = action.optJSONArray("hold_cases")
+        if (holds != null) {
+            spy.state["holds_ms"] = (0 until holds.length()).map { i ->
+                ai.appdna.sdk.feedback.SurveyThankYou.holdMs(holds.getJSONObject(i).optBoolean("has_animation")).toInt()
+            }
+        }
+    }
 
     /**
      * WHICH follow-up branch a completed survey takes, through the REAL `SurveySentimentRule`.
