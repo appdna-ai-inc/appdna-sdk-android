@@ -108,8 +108,15 @@ class PaywallRebuildLooksRenderTest {
         ), "bleed")
         val fade = tagged(PaywallImageBleed.FADE_TAG)
         assertEquals(1, fade.size)
-        val b = fade.first().boundsInRoot
-        assertTrue("edge to edge: ${b.left}..${b.right} of 780px", b.left <= 1f && b.right >= 779f)
+        // positionInRoot + size, not boundsInRoot: the latter is clipped to the list item, which is inset by the page
+        // padding — the very inset the image bleeds past (the frame shows it drawn 0..780).
+        val n = fade.first()
+        val left = n.positionInRoot.x
+        val right = left + n.size.width
+        assertTrue("edge to edge: $left..$right of 780px", left <= 1f && right >= 779f)
+        // And drawn there: the image (not the white page) at x = 10px, where the inset control shows the page.
+        val frame = android.graphics.BitmapFactory.decodeFile("build/tmp/rebuild-looks/bleed.png") ?: error("no frame")
+        assertTrue("the image reaches the screen edge", frame.getPixel(10, 200) != android.graphics.Color.WHITE)
     }
 
     @Test fun `CONTROL an inset image keeps its margin and has no fade`() {
@@ -118,6 +125,9 @@ class PaywallRebuildLooksRenderTest {
             plansSection(emptyMap()),
         ), "inset")
         assertEquals(0, tagged(PaywallImageBleed.FADE_TAG).size)
+        // The inset image's left edge, sampled: the page colour shows at x = 10px beside it (no bleed).
+        val frame = android.graphics.BitmapFactory.decodeFile("build/tmp/rebuild-looks/inset.png") ?: error("no frame")
+        assertEquals("the inset image leaves the page white at its side", android.graphics.Color.WHITE, frame.getPixel(10, 200))
     }
 
     private fun closeBottom(): Float =
