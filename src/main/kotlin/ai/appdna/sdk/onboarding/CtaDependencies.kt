@@ -38,17 +38,39 @@ internal object CtaDependencies {
         return null
     }
 
+    /**
+     * What the target has picked, and the options it could pick.
+     *
+     * An Agreement holding several consents stores each one FLAT, under `<field_id>.<consent_id>` as a Boolean
+     * ([ai.appdna.sdk.core.AgreementConsents.key]), and nothing under `field_id` itself. Read from `field_id` alone,
+     * nothing was ever picked, so `answered`, `all_selected` and `min_selected` never held and a CTA gated on the
+     * Agreement stayed inactive with every box ticked. Its picked values are the checked consent ids and its options
+     * all its consent ids. Every other block (a single-consent Agreement included) reads `field_id` as before.
+     */
+    internal fun answerOf(target: ContentBlock, inputValues: Map<String, Any?>): Pair<List<String>, List<String>> {
+        val fieldId = target.field_id ?: target.id
+        if (target.type == "agreement") {
+            val consents = ai.appdna.sdk.core.AgreementConsents.parse(target.field_config?.get("consents"))
+            if (consents.isNotEmpty()) {
+                val ids = consents.map { it.id }
+                val checked = ids.filter { inputValues[ai.appdna.sdk.core.AgreementConsents.key(fieldId, it)] == true }
+                return checked to ids
+            }
+        }
+        val options = target.field_options.orEmpty().map { it.value }.filter { it.isNotEmpty() }
+        return SelectAnswerFeedback.selection(inputValues[fieldId]) to options
+    }
+
     /** Whether the button is active: it has no dependencies, or every one holds. */
     fun met(button: ContentBlock, blocks: List<ContentBlock>, inputValues: Map<String, Any?>): Boolean =
         entries(button).all { holds(it, blocks, inputValues) }
 
     private fun holds(dep: Map<*, *>, blocks: List<ContentBlock>, inputValues: Map<String, Any?>): Boolean {
         val target = find(blocks, dep["block_id"] as String) ?: return true
-        val picked = SelectAnswerFeedback.selection(inputValues[target.field_id ?: target.id])
+        val (picked, options) = answerOf(target, inputValues)
         return when (dep["condition"] as? String) {
             "answered" -> picked.isNotEmpty()
             "all_selected" -> {
-                val options = target.field_options.orEmpty().map { it.value }.filter { it.isNotEmpty() }
                 if (options.isEmpty()) picked.isNotEmpty() else options.all { it in picked }
             }
             "min_selected" -> {
