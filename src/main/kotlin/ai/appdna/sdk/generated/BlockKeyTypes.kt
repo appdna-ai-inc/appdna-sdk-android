@@ -172,6 +172,7 @@ object BlockKeyTypes {
             "image_shape" to "string",
             "image_url" to "string",
             "inactive_color" to "string",
+            "inactive_dot_width" to "number",
             "inactive_rating_color" to "string",
             "inline_playback" to "bool",
             "inputs" to "object",

@@ -605,6 +605,8 @@ data class ContentBlock(
     val dot_size: Double? = null,
     val dot_spacing: Double? = null,
     val active_dot_width: Double? = null,
+    /** The width of every dot but the active one; null = `dot_size` (round dots, as shipped). */
+    val inactive_dot_width: Double? = null,
     // SPEC — page_indicator dot shape: "circle" (default) | "triangle" | "rectangle" | "star"
     // social_login fields
     // ImmutableList for Compose stability.
@@ -5054,7 +5056,6 @@ private fun PageIndicatorBlock(block: ContentBlock, currentStepIndex: Int = 0, t
     val inactiveColor = StyleEngine.parseColor(block.inactive_color ?: "#D1D5DB")
     val dotSize = (block.dot_size ?: 8.0).dp
     val dotSpacing = (block.dot_spacing ?: 8.0).dp
-    val activeDotWidth = block.active_dot_width?.dp
     // SPEC — per-dot shape (default "circle" preserves the legacy pill/circle look).
     val dotShape = ((block.field_config?.get("dot_shape") as? String) ?: "circle").lowercase()
 
@@ -5084,15 +5085,15 @@ private fun PageIndicatorBlock(block: ContentBlock, currentStepIndex: Int = 0, t
             if (i > 0) Spacer(modifier = Modifier.width(dotSpacing))
             val isActive = i == activeIndex
             val color = if (isActive) activeColor else inactiveColor
-            val w = if (isActive && activeDotWidth != null) activeDotWidth else dotSize
+            val w = PageDotWidth.width(isActive, block.dot_size ?: 8.0, block.active_dot_width, block.inactive_dot_width).dp
             when (dotShape) {
                 "rectangle" -> Box(modifier = Modifier.size(width = w, height = dotSize).clip(RectangleShape).background(color))
                 "triangle" -> Box(modifier = Modifier.size(width = w, height = dotSize).clip(TriangleDotShape).background(color))
                 "star" -> Box(modifier = Modifier.size(width = w, height = dotSize).clip(StarDotShape).background(color))
                 else -> {
                     // "circle" — legacy behaviour: active pill when active_dot_width set, else circle.
-                    if (isActive && activeDotWidth != null) {
-                        Box(modifier = Modifier.size(width = activeDotWidth, height = dotSize).clip(RoundedCornerShape(50)).background(color))
+                    if (w != dotSize) {
+                        Box(modifier = Modifier.size(width = w, height = dotSize).clip(RoundedCornerShape(50)).background(color))
                     } else {
                         Box(modifier = Modifier.size(dotSize).clip(CircleShape).background(color))
                     }

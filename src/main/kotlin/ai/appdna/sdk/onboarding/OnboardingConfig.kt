@@ -136,6 +136,8 @@ data class BackButtonStyle(
     /** flows10 — a filled disc behind the glyph, and its diameter (40). Null draws none, as shipped. */
     val background_color: String? = null,
     val background_size: Double? = null,
+    /** Draw the back control on a step with nothing to go back to (the flow's first); a tap there closes the flow. */
+    val show_on_first: Boolean? = null,
 )
 
 /**
@@ -1415,6 +1417,7 @@ internal object OnboardingConfigParser {
             label_size = (b.num(SURFACE, path, "label_size"))?.toDouble(),
             background_color = b.str(SURFACE, path, "background_color"),
             background_size = (b.num(SURFACE, path, "background_size"))?.toDouble(),
+            show_on_first = b.bool(SURFACE, path, "show_on_first"),
         )
     }
 
@@ -1429,7 +1432,8 @@ internal object OnboardingConfigParser {
             text = t.str(SURFACE, path, "text"),
             color = t.str(SURFACE, path, "color"),
             font_size = (t.num(SURFACE, path, "font_size"))?.toDouble(),
-            font_weight = t.str(SURFACE, path, "font_weight"),
+            // A name, or a weight number read as its digits (`700` → "700").
+            font_weight = t.sizeStr(SURFACE, path, "font_weight"),
         )
     }
 
@@ -2128,6 +2132,7 @@ internal object OnboardingConfigParser {
             dot_size = (bm.num(SURFACE, path, "dot_size"))?.toDouble(),
             dot_spacing = (bm.num(SURFACE, path, "dot_spacing"))?.toDouble(),
             active_dot_width = (bm.num(SURFACE, path, "active_dot_width"))?.toDouble(),
+            inactive_dot_width = (bm.num(SURFACE, path, "inactive_dot_width"))?.toDouble(),
             // social_login fields
             providers = (bm.list(SURFACE, path, "providers"))?.mapNotNull { p ->
                 if (p is Map<*, *>) {

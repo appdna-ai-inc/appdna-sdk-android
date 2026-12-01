@@ -1917,6 +1917,7 @@ internal fun OnboardingFlowHost(
             val leadingIsClose = !navBackVisible && navDismissAllowed &&
                 (flow.settings.back_button_style?.close_on_first == true)
             if (navBackVisible || navDismissAllowed || navChrome.accessory != null || navChrome.logoUrl != null || navChrome.title != null ||
+                (navChrome.backOnFirst && currentStep?.hide_back != true) ||
                 (showsProgressBar && navChrome.placement == "nav_row")) {
             // Navigation bar
             // "pushed as far as possible into the top-right corner, which makes it hard
@@ -2007,6 +2008,22 @@ internal fun OnboardingFlowHost(
                             fallbackSize = backIconSize.value.toDouble(),
                             fallbackColor = backIconColor,
                         )
+                    }
+                } else if (navChrome.backOnFirst && currentStep?.hide_back != true && currentIndex < flow.steps.size) {
+                    // `show_on_first`: the back control on a step with nothing behind it; it leaves the onboarding.
+                    val firstBackCd = stringResource(R.string.appdna_a11y_onboarding_back)
+                    Box(
+                        modifier = Modifier
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .clickable(enabled = !isProcessing) {
+                                HapticEngine.triggerIfEnabled(hostView, hapticConfig?.triggers?.on_button_tap, hapticConfig)
+                                pendingStepCompletion = null
+                                onFlowDismissed(flow.steps[currentIndex].id, currentIndex)
+                            }
+                            .semantics { contentDescription = firstBackCd },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        NavBackFace(navChrome, bbStyle?.icon ?: "\u2190", backIconColor, backIconSize)
                     }
                 } else {
                     Spacer(Modifier.size(48.dp))
