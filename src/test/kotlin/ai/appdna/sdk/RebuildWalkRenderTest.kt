@@ -43,6 +43,40 @@ class RebuildWalkRenderTest {
 
     @Before fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
 
+    /**
+     * The JVM has no network, so a remote photo would draw as its placeholder. When `<dir>/img/images.json` maps
+     * each URL the frames use to a local copy of the same image, every image request for that URL is served from
+     * the file instead: through the SDK's own loader (`AppDNAImageLoader`, used by `NetworkImage`) and Coil's default
+     * singleton (a bare `AsyncImage`). Same bytes as the console and iOS columns draw. The crossfade is off
+     * for these requests: it is timed by the system clock, which Robolectric holds still, so the frame would catch it at
+     * alpha 0; and the bitmap is a software one, which the JVM's native canvas can draw (a hardware bitmap draws black).
+     */
+    @Before fun serveImagesLocally() {
+        val manifest = dir?.let { File(it, "img/images.json") }?.takeIf { it.exists() } ?: return
+        val json = JSONObject(manifest.readText())
+        val map = json.keys().asSequence().associateWith { File(json.getString(it)) }
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val local = object : coil.intercept.Interceptor {
+            override suspend fun intercept(chain: coil.intercept.Interceptor.Chain): coil.request.ImageResult {
+                val file = (chain.request.data as? String)?.let { map[it] }
+                return if (file != null && file.exists()) chain.proceed(chain.request.newBuilder().data(file).crossfade(false).allowHardware(false).build()) else chain.proceed(chain.request)
+            }
+        }
+        val loader = coil.ImageLoader.Builder(context)
+            .components { add(local) }
+            .dispatcher(kotlinx.coroutines.Dispatchers.Unconfined)
+            .build()
+        coil.Coil.setImageLoader(loader)
+        ai.appdna.sdk.core.AppDNAImageLoader::class.java.getDeclaredField("instance").apply { isAccessible = true }
+            .set(ai.appdna.sdk.core.AppDNAImageLoader, loader)
+    }
+
+    @org.junit.After fun restoreImageLoaders() {
+        ai.appdna.sdk.core.AppDNAImageLoader::class.java.getDeclaredField("instance").apply { isAccessible = true }
+            .set(ai.appdna.sdk.core.AppDNAImageLoader, null)
+        coil.Coil.reset()
+    }
+
     private val dir: File? = System.getenv("APPDNA_REBUILD_DIR")?.let { File(it) }?.takeIf { it.isDirectory }
 
     private fun toAny(v: Any?): Any? = when (v) {
