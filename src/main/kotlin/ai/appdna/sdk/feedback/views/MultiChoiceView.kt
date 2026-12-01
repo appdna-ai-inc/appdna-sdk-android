@@ -1,5 +1,7 @@
 package ai.appdna.sdk.feedback.views
 
+import ai.appdna.sdk.feedback.SurveySelectionLimit
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
@@ -43,7 +45,7 @@ fun MultiChoiceView(
                 style = question.choiceDisplayStyle,
                 multi = true,
                 isSelected = { it in selectedIds },
-                onTap = { id -> onAnswer(SurveyAnswer(question.id, if (id in selectedIds) selectedIds - id else selectedIds + id)) },
+                onTap = { id -> onAnswer(SurveyAnswer(question.id, SurveySelectionLimit.toggle(selectedIds, id, question.maxSelections))) },
                 centered = questionTextStyle.textAlign == TextAlign.Center,
             )
         } else {
@@ -69,7 +71,8 @@ fun MultiChoiceView(
                                 value = isSelected,
                                 role = Role.Checkbox,
                                 onValueChange = { checked ->
-                                    val updated = if (checked) selectedIds + option.id else selectedIds - option.id
+                                    // #2557 — past max_selections a tap is ignored.
+                                    val updated = SurveySelectionLimit.toggle(selectedIds, option.id, question.maxSelections)
                                     onAnswer(SurveyAnswer(question.id, updated))
                                 },
                             )
@@ -97,7 +100,8 @@ fun MultiChoiceView(
                         value = isSelected,
                         role = Role.Checkbox,
                         onValueChange = { checked ->
-                            val updated = if (checked) selectedIds + option.id else selectedIds - option.id
+                            // #2557 — past max_selections a tap is ignored.
+                                    val updated = SurveySelectionLimit.toggle(selectedIds, option.id, question.maxSelections)
                             onAnswer(SurveyAnswer(question.id, updated))
                         },
                     ),
