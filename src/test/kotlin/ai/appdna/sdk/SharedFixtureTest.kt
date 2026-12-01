@@ -3832,7 +3832,7 @@ class SharedFixtureTest(
         }
     }
 
-    /** #2645 — an unstyled testimonial card's fill and stroke, through the REAL `PaywallTextDefaults.testimonialCard`. */
+    /** An unstyled testimonial card's fill and stroke, through the REAL `PaywallTextDefaults.testimonialCard`. */
     private fun runTestimonialCard(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_testimonial_card without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->

@@ -5229,7 +5229,7 @@ internal fun PaywallSectionView(
             }
             val cardModifier = if (testimonialLayout == "card") {
                 Modifier
-                    // #2645 — the card follows the page its text is read off (`PaywallTextDefaults.testimonialCard`).
+                    // The card follows the page its text is read off (`PaywallTextDefaults.testimonialCard`).
                     .background(StyleEngine.parseColor(testimonialCard.fill).copy(alpha = testimonialCard.fillAlpha.toFloat()), RoundedCornerShape(12.dp))
                     .border(1.dp, StyleEngine.parseColor(testimonialCard.border).copy(alpha = testimonialCard.borderAlpha.toFloat()), RoundedCornerShape(12.dp))
                     .padding(16.dp)

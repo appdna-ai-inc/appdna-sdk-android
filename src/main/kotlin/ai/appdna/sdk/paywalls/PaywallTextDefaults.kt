@@ -57,7 +57,7 @@ object PaywallTextDefaults {
     /** The same answer as a Compose [Color], for a renderer to apply directly. */
     fun readable(background: String?): Color = StyleEngine.parseColor(readableHex(background))
 
-    /** #2645 — an unstyled testimonial card's fill and stroke (hex + alpha); see iOS `testimonialCard(on:)`. */
+    /** An unstyled testimonial card's fill and stroke (hex + alpha); see iOS `testimonialCard(on:)`. */
     data class TestimonialCard(val fill: String, val fillAlpha: Double, val border: String, val borderAlpha: Double)
 
     /**
