@@ -7,6 +7,8 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- A paywall header below another section (a hero image, a chart) keeps the full width: the close control's footprint
+  is reserved only when the header is the first section, because below that the close floats over the section above.
 - A bottom-sheet survey no longer leaves a status-bar-tall empty band between the grab handle and the progress bar
   (a sheet is not under the status bar, so only its bottom and sides keep clear of the system bars), and the last option
   keeps a 16 dp gap above Back / Next instead of sitting flush against them, as on iOS.

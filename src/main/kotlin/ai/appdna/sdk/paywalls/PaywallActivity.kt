@@ -1258,7 +1258,8 @@ fun PaywallScreen(
                         PaywallSectionView(
                             section = section,
                             config = config,
-                            headerCloseInset = headerCloseInset,
+                            // Only the first body section sits beside the close control (iOS the same).
+                            headerCloseInset = if (index == 0) headerCloseInset else 0.dp,
                             selectedPlanId = selectedPlanId,
                             isPurchasing = isPurchasing,
                             onPlanSelect = { planId ->
