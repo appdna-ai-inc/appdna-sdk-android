@@ -4012,6 +4012,7 @@ class SharedFixtureTest(
                                 "type" to c.optString("block_type", "button"),
                                 "field_config" to jsonToMap(c.getJSONObject("field_config")),
                                 "text" to c.optString("text", ""),
+                                "field_options" to (c.optJSONArray("field_options")?.let { a -> (0 until a.length()).map { jsonToMap(a.getJSONObject(it)) } } ?: emptyList<Any>()),
                             ),
                         ),
                     ),
@@ -4037,8 +4038,28 @@ class SharedFixtureTest(
                         "border_width" to r.borderWidth, "border_color" to r.borderColor,
                         "font_size" to r.fontSize, "font_weight" to r.fontWeight,
                         "color_runs" to ai.appdna.sdk.core.HeadingColorRuns.has(block.text ?: ""),
+                        "rich" to ai.appdna.sdk.onboarding.BubbleRuns.has(block.text ?: ""),
                     )
                 }
+                "option_indicator" -> ai.appdna.sdk.onboarding.OptionIndicatorLook.resolve(fc).let { r ->
+                    mapOf("indicator" to r.indicator, "box" to r.box, "box_radius" to r.boxRadius, "box_border" to r.boxBorder)
+                }
+                "option_extras" -> {
+                    val option = block.field_options?.firstOrNull()
+                    val cornerTab = option?.badge?.position == "corner_tab"
+                    ai.appdna.sdk.onboarding.OptionIconLook.resolve(option?.icon_ref, fc)?.let { r ->
+                        mapOf(
+                            "icon" to true, "library" to r.library, "name" to r.name, "color" to (r.color ?: "title"),
+                            "size" to r.size, "disc" to (r.disc ?: "none"), "corner_tab" to cornerTab,
+                        )
+                    } ?: mapOf("icon" to false, "corner_tab" to cornerTab)
+                }
+                "button_answer" -> ai.appdna.sdk.onboarding.ButtonAnswer.resolve(fc)?.let { (f, v) ->
+                    mapOf("present" to true, "field" to f, "value" to v)
+                } ?: mapOf("present" to false)
+                "input_text_transform" -> mapOf(
+                    "value" to ai.appdna.sdk.onboarding.InputTextTransform.apply(c.optString("text", ""), fc?.get("text_transform")),
+                )
                 "image_bleed" -> ai.appdna.sdk.onboarding.BlockFullBleed.resolve(
                     ai.appdna.sdk.onboarding.ImageBleed.blockBleedConfig(block.type, fc),
                     stepInset = c.optDouble("step_inset", 0.0), edgeTop = 0.0, edgeBottom = 0.0,

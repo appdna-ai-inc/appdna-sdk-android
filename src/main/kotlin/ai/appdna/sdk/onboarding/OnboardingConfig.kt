@@ -2721,6 +2721,7 @@ internal object OnboardingConfigParser {
                                     position = bdg.str(SURFACE, "$path.badge", "position"),
                                 )
                             },
+                            icon_ref = (fm["icon_ref"] as? Map<*, *>)?.let { ai.appdna.sdk.core.resolveIcon(it) },
                         )
                     } else null
         }.orEmpty()

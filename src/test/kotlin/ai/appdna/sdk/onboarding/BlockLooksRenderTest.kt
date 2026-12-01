@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -194,5 +195,74 @@ class BlockLooksRenderTest {
         )
         assertEquals(0, compose.onAllNodesWithTag("option.0.chevron", useUnmergedTree = true).fetchSemanticsNodes().size)
         assertEquals(0, compose.onAllNodesWithTag("option.0.image", useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun roundTwoOptionLooksDrawABoxALibraryIconAndACornerTab() {
+        show(
+            blocks(
+                mapOf(
+                    "id" to "s", "type" to "input_select", "field_id" to "kit",
+                    "field_config" to mapOf("display_style" to "stacked", "radio_shape" to "square", "option_icon_disc_color" to "#F3F4F6"),
+                    "field_options" to listOf(
+                        mapOf(
+                            "id" to "a", "label" to "Alpha", "value" to "a",
+                            "icon_ref" to mapOf("library" to "lucide", "name" to "check"),
+                            "badge" to mapOf("text" to "TOP", "position" to "corner_tab"),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        compose.onNodeWithTag("select_indicator_box", useUnmergedTree = true).assertExists()
+        val icon = compose.onNodeWithTag("option.0.icon", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals("the disc is size + 16", 36f, (icon.right - icon.left).value, 0.6f)
+        val card = compose.onNodeWithTag("option.0.row.bg", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val badge = compose.onNodeWithTag("option.0.badge", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals("the tab is flush with the card's right edge", card.right.value, badge.right.value, 0.6f)
+        assertEquals("…and its top edge", card.top.value, badge.top.value, 0.6f)
+    }
+
+    @Test
+    fun aCheckIndicatorShowsOnlyOnceAnOptionIsPicked() {
+        show(
+            blocks(
+                mapOf(
+                    "id" to "s", "type" to "input_select", "field_id" to "kit",
+                    "field_config" to mapOf("display_style" to "stacked", "selection_indicator" to "check"),
+                    "field_options" to listOf(mapOf("id" to "a", "label" to "Alpha", "value" to "a"), mapOf("id" to "b", "label" to "Beta", "value" to "b")),
+                ),
+            ),
+        )
+        assertEquals(0, compose.onAllNodesWithTag("option.0.check", useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithTag("select_indicator_ring", useUnmergedTree = true).fetchSemanticsNodes().size)
+        compose.onNodeWithText("Beta", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("option.1.check", useUnmergedTree = true).assertExists()
+        assertEquals(0, compose.onAllNodesWithTag("option.0.check", useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun anAnswerButtonStoresItsValueBeforeItsAction() {
+        val values = androidx.compose.runtime.mutableStateMapOf<String, Any>()
+        var seenOnAction: Any? = null
+        val list = blocks(
+            mapOf(
+                "id" to "yes", "type" to "button", "text" to "Yes", "action" to "next",
+                "field_config" to mapOf("answer_field" to "likes_games", "answer_value" to "yes"),
+            ),
+        )
+        compose.setContent {
+            MaterialTheme(colorScheme = lightColorScheme()) {
+                ContentBlockRendererView(
+                    blocks = list, onAction = { seenOnAction = values["likes_games"] },
+                    toggleValues = mutableMapOf(), inputValues = values,
+                )
+            }
+        }
+        compose.onNodeWithText("Yes", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        assertEquals("yes", values["likes_games"])
+        assertEquals("stored BEFORE the action ran", "yes", seenOnAction)
     }
 }
