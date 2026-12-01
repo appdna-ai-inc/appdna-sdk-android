@@ -53,12 +53,29 @@ data class ChartModel(
     val smooth: Boolean,
     val animate: Boolean,
     val height: Double,
+    /** The comparison line's fractions on the shared scale; null when there is no usable comparison. */
+    val compareFractions: List<Double>? = null,
+    val compareColor: String = DEFAULT_COMPARE_COLOR,
+    val seriesLabel: String = "",
+    val compareLabel: String = "",
+    val showGrid: Boolean = false,
+    val showEndpoints: Boolean = false,
+    val showPoints: Boolean = false,
+    val highlightIcon: String = "",
+    /** Per point (bars): own colour, value label inside the bar, that label's colour; null = none. */
+    val pointColors: List<String?> = emptyList(),
+    val valueLabels: List<String?> = emptyList(),
+    val valueLabelColors: List<String?> = emptyList(),
+    val barTrackColor: String = "",
+    val barWidth: Double = DEFAULT_BAR_WIDTH,
+    val labelPosition: String = "bottom", // "bottom" | "top" (bars)
 ) {
     companion object {
         const val MAX_POINTS = 12
         const val MIN_POINTS = 2
         const val DEFAULT_COLOR = "#6366F1"
         const val DEFAULT_LABEL_COLOR = "#6B7280"
+        const val DEFAULT_COMPARE_COLOR = "#EF4444"
         const val DEFAULT_HEIGHT = 180.0
         const val MIN_HEIGHT = 80.0
         const val MAX_HEIGHT = 400.0
@@ -68,6 +85,24 @@ data class ChartModel(
         const val TOP_ROOM = 10f
         const val BOTTOM_ROOM = 6f
         const val INSET = 8f
+        /** A bar chart with label_position "top": the room each column keeps above its bar for up to 2 label lines. */
+        const val TOP_LABEL_ROOM = 40f
+        const val DEFAULT_BAR_WIDTH = 0.56
+
+        fun barWidth(raw: Any?): Double = number(raw)?.coerceIn(0.2, 0.9) ?: DEFAULT_BAR_WIDTH
+
+        /** The per-point extras (color, value_label, value_label_color) of the READABLE points, in order. */
+        private fun pointExtras(raw: Any?, key: String): List<String?> {
+            val list = raw as? List<*> ?: return emptyList()
+            val out = mutableListOf<String?>()
+            for (p in list) {
+                if (out.size >= MAX_POINTS) break
+                val m = p as? Map<*, *> ?: continue
+                number(m["value"]) ?: continue
+                out.add(text(m[key]))
+            }
+            return out
+        }
 
         fun number(raw: Any?): Double? = when (raw) {
             null, is Boolean -> null
@@ -127,11 +162,14 @@ data class ChartModel(
             val type = if (c["chart_type"] == "bar") "bar" else "line"
             val pts = points(c["points"])
             if (pts.size < MIN_POINTS) return null
+            val compare = if (type == "line") points(c["compare_points"]) else emptyList()
+            val hasCompare = compare.size == pts.size
+            val both = fractions(type, pts.map { it.second } + (if (hasCompare) compare.map { it.second } else emptyList()))
             return ChartModel(
                 type = type,
                 labels = pts.map { it.first },
                 values = pts.map { it.second },
-                fractions = fractions(type, pts.map { it.second }),
+                fractions = both.take(pts.size),
                 highlightIndex = highlightIndex(c["highlight_index"], pts.size),
                 highlightLabel = text(c["highlight_label"]) ?: "",
                 color = text(c["color"]) ?: DEFAULT_COLOR,
@@ -141,16 +179,36 @@ data class ChartModel(
                 smooth = flag(c["smooth"], true),
                 animate = flag(c["animate"], true),
                 height = height(blockHeight ?: c["height"]),
+                compareFractions = if (hasCompare) both.drop(pts.size) else null,
+                compareColor = text(c["compare_color"]) ?: DEFAULT_COMPARE_COLOR,
+                seriesLabel = text(c["series_label"]) ?: "",
+                compareLabel = text(c["compare_label"]) ?: "",
+                showGrid = flag(c["show_grid"], false),
+                showEndpoints = flag(c["show_endpoints"], false),
+                showPoints = flag(c["show_points"], false),
+                highlightIcon = text(c["highlight_icon"]) ?: "",
+                pointColors = pointExtras(c["points"], "color"),
+                valueLabels = pointExtras(c["points"], "value_label"),
+                valueLabelColors = pointExtras(c["points"], "value_label_color"),
+                barTrackColor = text(c["bar_track_color"]) ?: "",
+                barWidth = barWidth(c["bar_width"]),
+                labelPosition = if (c["label_position"] == "top") "top" else "bottom",
             )
         }
     }
 
     val hasBubble: Boolean get() = highlightIndex >= 0 && highlightLabel.isNotEmpty()
     val top: Float get() = if (hasBubble) BUBBLE_ROOM else TOP_ROOM
-    fun plotHeight(total: Float): Float = maxOf(10f, total - (if (showLabels) LABEL_ROW else 0f) - top - BOTTOM_ROOM)
+    val topLabels: Boolean get() = type == "bar" && labelPosition == "top"
+    fun plotHeight(total: Float): Float = maxOf(10f, total - (if (showLabels && !topLabels) LABEL_ROW else 0f) - top - BOTTOM_ROOM)
 
     /** The line's points in a plot `width` wide (dp units). */
-    fun linePoints(width: Float, plotHeight: Float): List<Offset> {
+    fun linePoints(width: Float, plotHeight: Float): List<Offset> = pointsOf(fractions, width, plotHeight)
+
+    /** The comparison line's points, on the same geometry (empty without a comparison). */
+    fun comparePoints(width: Float, plotHeight: Float): List<Offset> = compareFractions?.let { pointsOf(it, width, plotHeight) } ?: emptyList()
+
+    private fun pointsOf(fractions: List<Double>, width: Float, plotHeight: Float): List<Offset> {
         val n = fractions.size
         return fractions.mapIndexed { i, f ->
             val x = if (n == 1) width / 2 else INSET + i * (width - 2 * INSET) / (n - 1)
@@ -161,9 +219,10 @@ data class ChartModel(
     /** The bar rectangles (left, top, width, height) in a plot `width` wide (dp units); each at least 2 tall. */
     fun barRects(width: Float, plotHeight: Float): List<FloatArray> {
         val slot = width / fractions.size
-        val w = slot * 0.56f
+        val w = slot * barWidth.toFloat()
+        val barMax = if (topLabels && showLabels) maxOf(2f, plotHeight - TOP_LABEL_ROOM) else plotHeight
         return fractions.mapIndexed { i, f ->
-            val h = maxOf(2f, f.toFloat() * plotHeight)
+            val h = maxOf(2f, f.toFloat() * barMax)
             floatArrayOf(i * slot + (slot - w) / 2, top + plotHeight - h, w, h)
         }
     }
@@ -225,8 +284,16 @@ fun ChartView(model: ChartModel, modifier: Modifier = Modifier, progress: Float?
         val plotH = model.plotHeight(total)
         val n = model.fractions.size
         var hl: Offset? = null
+        if (model.showGrid) {
+            for (g in listOf(0f, 0.5f, 1f)) {
+                val y = (model.top + g * plotH) * s
+                drawLine(labelColor.copy(alpha = 0.35f), Offset(0f, y), Offset(width * s, y), strokeWidth = 1 * s,
+                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3 * s, 4 * s)))
+            }
+        }
         if (model.type == "line") {
             val pts = model.linePoints(width, plotH)
+            val cmp = model.comparePoints(width, plotH)
             val line = chartLinePath(pts, model.smooth, s)
             if (model.showFill) {
                 val area = chartLinePath(pts, model.smooth, s).apply {
@@ -240,36 +307,88 @@ fun ChartView(model: ChartModel, modifier: Modifier = Modifier, progress: Float?
                     alpha = shown,
                 )
             }
-            val drawn = if (shown >= 1f) line else Path().also { seg ->
-                val pm = PathMeasure().apply { setPath(line, false) }
+            fun trimmed(full: Path): Path = if (shown >= 1f) full else Path().also { seg ->
+                val pm = PathMeasure().apply { setPath(full, false) }
                 pm.getSegment(0f, pm.length * shown, seg, true)
             }
-            drawPath(drawn, color, style = Stroke(width = 3 * s, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            if (cmp.isNotEmpty()) {
+                drawPath(trimmed(chartLinePath(cmp, model.smooth, s)), StyleEngine.parseColor(model.compareColor),
+                    style = Stroke(width = 3 * s, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+            drawPath(trimmed(line), color, style = Stroke(width = 3 * s, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            val rings = if (model.showPoints) pts else if (model.showEndpoints) listOf(pts.first(), pts.last()) else emptyList()
+            run {
+                for (e in rings) {
+                    drawCircle(Color.White, radius = 5 * s, center = Offset(e.x * s, e.y * s))
+                    drawCircle(color, radius = 5 * s, center = Offset(e.x * s, e.y * s), style = Stroke(width = 2.5f * s))
+                }
+            }
+            // A line's caption: 12sp semibold, its trailing edge at the line's last x (the console's textAnchor="end").
+            fun caption(text: String, c: Color, endX: Float, baseline: Float) {
+                if (shown < 1f) return
+                val t = measurer.measure(text, TextStyle(color = c, fontSize = 12.sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
+                drawText(t, topLeft = Offset(endX * s - t.size.width, baseline * s - t.firstBaseline))
+            }
+            if (model.seriesLabel.isNotEmpty()) caption(model.seriesLabel, color, pts.last().x, pts.last().y - 10f)
+            if (model.compareLabel.isNotEmpty() && cmp.isNotEmpty()) {
+                val cl = cmp.last()
+                caption(model.compareLabel, StyleEngine.parseColor(model.compareColor), cl.x, cl.y + if (cl.y < pts.last().y) 20f else -10f)
+            }
             if (model.highlightIndex >= 0) {
                 val p = pts[model.highlightIndex]
                 hl = p
-                if (shown >= 1f) {
+                if (shown >= 1f && model.highlightIcon.isEmpty()) {
                     drawCircle(color, radius = 6 * s, center = Offset(p.x * s, p.y * s))
                     drawCircle(Color.White, radius = 6 * s, center = Offset(p.x * s, p.y * s), style = Stroke(width = 2.5f * s))
                     drawCircle(color, radius = 4.75f * s, center = Offset(p.x * s, p.y * s))
+                } else if (shown >= 1f) {
+                    drawCircle(color, radius = 12 * s, center = Offset(p.x * s, p.y * s))
+                    drawCircle(Color.White, radius = 12 * s, center = Offset(p.x * s, p.y * s), style = Stroke(width = 2f * s))
+                    val t = measurer.measure(model.highlightIcon, TextStyle(fontSize = 13.sp))
+                    drawText(t, topLeft = Offset(p.x * s - t.size.width / 2f, p.y * s - t.size.height / 2f))
                 }
             }
         } else {
             val rects = model.barRects(width, plotH)
+            val tracked = model.barTrackColor.isNotEmpty()
             rects.forEachIndexed { i, r ->
                 val dim = model.highlightIndex >= 0 && i != model.highlightIndex
                 val h = r[3] * shown
-                val radius = minOf(6f, r[2] / 2) * s
-                val path = Path().apply {
-                    addRoundRect(
-                        RoundRect(
-                            left = r[0] * s, top = (r[1] + r[3] - h) * s, right = (r[0] + r[2]) * s, bottom = (r[1] + r[3]) * s,
-                            topLeftCornerRadius = CornerRadius(radius), topRightCornerRadius = CornerRadius(radius),
-                            bottomLeftCornerRadius = CornerRadius.Zero, bottomRightCornerRadius = CornerRadius.Zero,
-                        ),
-                    )
+                val fill = model.pointColors.getOrNull(i)?.let { StyleEngine.parseColor(it) } ?: color
+                if (tracked) {
+                    val radius = minOf(12f, r[2] / 4)
+                    drawRoundRect(StyleEngine.parseColor(model.barTrackColor), topLeft = Offset(r[0] * s, model.top * s),
+                        size = Size(r[2] * s, plotH * s), cornerRadius = CornerRadius(radius * s))
+                    val rr = minOf(radius, h / 2) * s
+                    drawRoundRect(fill, topLeft = Offset(r[0] * s, (r[1] + r[3] - h) * s), size = Size(r[2] * s, h * s),
+                        cornerRadius = CornerRadius(rr), alpha = if (dim) 0.35f else 1f)
+                } else {
+                    val radius = minOf(6f, r[2] / 2) * s
+                    val path = Path().apply {
+                        addRoundRect(
+                            RoundRect(
+                                left = r[0] * s, top = (r[1] + r[3] - h) * s, right = (r[0] + r[2]) * s, bottom = (r[1] + r[3]) * s,
+                                topLeftCornerRadius = CornerRadius(radius), topRightCornerRadius = CornerRadius(radius),
+                                bottomLeftCornerRadius = CornerRadius.Zero, bottomRightCornerRadius = CornerRadius.Zero,
+                            ),
+                        )
+                    }
+                    drawPath(path, fill, alpha = if (dim) 0.35f else 1f)
                 }
-                drawPath(path, color, alpha = if (dim) 0.35f else 1f)
+                val vl = model.valueLabels.getOrNull(i)
+                if (vl != null && shown >= 1f) {
+                    val inside = r[3] >= 30f
+                    val vc = model.valueLabelColors.getOrNull(i) ?: if (inside) "#FFFFFF" else model.labelColor
+                    val t = measurer.measure(vl, TextStyle(color = StyleEngine.parseColor(vc), fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
+                    val baseline = if (inside) r[1] + r[3] - 12f else r[1] - 6f
+                    drawText(t, topLeft = Offset((r[0] + r[2] / 2) * s - t.size.width / 2f, baseline * s - t.firstBaseline))
+                }
+                if (model.topLabels && model.showLabels) {
+                    model.labels[i].split("\n").take(2).forEachIndexed { j, line ->
+                        val t = measurer.measure(line, TextStyle(color = labelColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
+                        drawText(t, topLeft = Offset((r[0] + r[2] / 2) * s - t.size.width / 2f, (model.top + 18f + 16f * j) * s - t.firstBaseline))
+                    }
+                }
             }
             if (model.highlightIndex >= 0) {
                 val r = rects[model.highlightIndex]
@@ -285,7 +404,7 @@ fun ChartView(model: ChartModel, modifier: Modifier = Modifier, progress: Float?
             val t = measurer.measure(model.highlightLabel, TextStyle(color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold))
             drawText(t, topLeft = Offset(cx * s - t.size.width / 2f, cy * s - t.size.height / 2f))
         }
-        if (model.showLabels) {
+        if (model.showLabels && !model.topLabels) {
             val xs = if (model.type == "line") model.linePoints(width, plotH).map { it.x } else (0 until n).map { (it + 0.5f) * (width / n) }
             for (i in 0 until n) {
                 val t = measurer.measure(model.labels[i], TextStyle(color = labelColor, fontSize = 11.sp), maxLines = 1)

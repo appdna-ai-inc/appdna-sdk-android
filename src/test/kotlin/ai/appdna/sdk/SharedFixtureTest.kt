@@ -394,6 +394,7 @@ class SharedFixtureTest(
             "resolve_animated_image" -> runAnimatedImage(action, spy)
             "resolve_social_proof_variants" -> runSocialProofVariants(action, spy)
             "resolve_chart" -> runChart(action, spy)
+            "resolve_chart_extras" -> runChartExtras(action, spy)
             "resolve_store_price" -> runStorePrice(action, spy)
             "resolve_plan_savings" -> runPlanSavings(action, spy)
             "resolve_plan_pack" -> runPlanPack(action, spy)
@@ -4002,7 +4003,29 @@ class SharedFixtureTest(
             val block = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
             check(block.type == "chart") { "the block type parses as chart" }
             val m = ai.appdna.sdk.core.ChartModel.from(block.field_config, block.height)
-            if (m == null) listOf("none", 0, -1, emptyList<Double>()) else listOf(m.type, m.fractions.size, m.highlightIndex, m.fractions)
+            if (m == null) listOf("none", 0, -1, emptyList<Double>()) else listOf(m.type, m.fractions.size, m.highlightIndex, m.fractions) + listOfNotNull(m.compareFractions)
+        }
+    }
+
+    /** the chart's optional styling keys and per-point extras, through the REAL block parse and ChartModel. */
+    private fun runChartExtras(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_chart_extras without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf(
+                    "id" to "fixture_step", "type" to "custom",
+                    "config" to mapOf(
+                        "content_blocks" to listOf(
+                            mapOf("id" to "chart", "type" to "chart", "field_config" to plainJson(c.getJSONObject("field_config"))),
+                        ),
+                    ),
+                ),
+            ) ?: error("a step did not parse")
+            val block = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            val m = ai.appdna.sdk.core.ChartModel.from(block.field_config, block.height) ?: error("a case did not resolve to a chart")
+            listOf(m.barWidth, m.labelPosition, m.showPoints, m.showEndpoints, m.showGrid, m.highlightIcon, m.barTrackColor,
+                m.compareColor, m.seriesLabel, m.compareLabel, m.pointColors, m.valueLabels, m.valueLabelColors)
         }
     }
 

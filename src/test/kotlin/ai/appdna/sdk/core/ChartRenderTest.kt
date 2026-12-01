@@ -166,4 +166,42 @@ class ChartRenderTest {
         val m = ChartModel.from(block(line + mapOf("highlight_index" to 1, "highlight_label" to "Goal")).field_config)!!
         assertEquals("Chart: a 0, b 10. Goal: b.", m.accessibilityLabel)
     }
+
+    private fun isGreen(c: Triple<Int, Int, Int>) = c.second > 200 && c.first < 80 && c.third < 80
+
+    @Test
+    fun aComparisonLineSharesTheScaleWithTheMainLine() {
+        // main flat at 0, comparison flat at 10: on one scale the main line runs along the bottom (y=94) in blue and
+        // the comparison along the top (y=10) in red.
+        val f = render(block(mapOf(
+            "chart_type" to "line", "color" to "#0000FF", "compare_color" to "#FF0000", "show_fill" to false, "show_labels" to false, "animate" to false,
+            "points" to listOf(mapOf("label" to "a", "value" to 0), mapOf("label" to "b", "value" to 0)),
+            "compare_points" to listOf(mapOf("value" to 10), mapOf("value" to 10)),
+        )))
+        assertTrue("the comparison line is red along the top", redNear(f, 100, 10))
+        assertTrue("control: no red along the bottom (the main line is blue there)", !redNear(f, 100, 94))
+        val plain = render(block(mapOf(
+            "chart_type" to "line", "color" to "#0000FF", "compare_color" to "#FF0000", "show_fill" to false, "show_labels" to false, "animate" to false,
+            "points" to listOf(mapOf("label" to "a", "value" to 0), mapOf("label" to "b", "value" to 0)),
+        )))
+        assertEquals("control: without compare_points nothing is red", 0, redCount(plain))
+    }
+
+    @Test
+    fun aTrackedBarSitsAtTheBottomOfItsColumn() {
+        // 2 slots of 100dp, bars 56dp wide (x 22..78, 122..178), plot y 10..94; the first bar is half height (y 52..94).
+        val f = render(block(mapOf(
+            "chart_type" to "bar", "color" to "#FF0000", "bar_track_color" to "#00FF00", "show_labels" to false, "animate" to false,
+            "points" to listOf(mapOf("label" to "a", "value" to 5), mapOf("label" to "b", "value" to 10)),
+        )))
+        assertTrue("the column shows above the short bar: ${rgb(f, 50, 30)}", isGreen(rgb(f, 50, 30)))
+        assertTrue("the short bar fills the column's bottom: ${rgb(f, 50, 80)}", isRed(rgb(f, 50, 80)))
+        assertTrue("the full bar fills its column: ${rgb(f, 150, 30)}", isRed(rgb(f, 150, 30)))
+        assertTrue("control: between the columns is white: ${rgb(f, 100, 50)}", isWhite(rgb(f, 100, 50)))
+        val untracked = render(block(mapOf(
+            "chart_type" to "bar", "color" to "#FF0000", "show_labels" to false, "animate" to false,
+            "points" to listOf(mapOf("label" to "a", "value" to 5), mapOf("label" to "b", "value" to 10)),
+        )))
+        assertTrue("control: without a track, above the short bar is white", isWhite(rgb(untracked, 50, 30)))
+    }
 }
