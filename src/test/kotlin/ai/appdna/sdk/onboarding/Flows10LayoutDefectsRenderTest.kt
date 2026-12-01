@@ -239,7 +239,7 @@ class Flows10LayoutDefectsRenderTest {
     }
 
     /**
-     * #2655 — a centred, non-filling row of [text, auto text button]: the text laid itself out full width first, so the
+     * A centred, non-filling row of [text, auto text button]: the text laid itself out full width first, so the
      * button was 0 wide — not drawn, no accessibility node, a dead end. The button must be drawn AND tappable.
      */
     @Test
