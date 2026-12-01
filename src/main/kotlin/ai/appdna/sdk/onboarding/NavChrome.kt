@@ -44,6 +44,8 @@ internal data class NavChrome(
     val backLabelSize: Double,
     /** The back glyph's authored colour (a step's own over the flow's); null = the host's ink for the step. */
     val backIconColor: String? = null,
+    /** The back control is drawn on a step with nothing to go back to, and closes the flow there. */
+    val backOnFirst: Boolean = false,
     val backDiscColor: String?,
     val backDiscSize: Double,
     val accessory: Accessory?,
@@ -79,7 +81,7 @@ internal data class NavChrome(
             } ?: "-"
             val logo = logoUrl?.let { "$it@${fmt(logoHeight)}" } ?: "-"
             val t = title?.let { "${it.text}@${fmt(it.fontSize)}/${it.fontWeight}${it.color?.let { c -> "/c=$c" } ?: ""}" } ?: "-"
-            return listOf(placement, fmt(progressHeight), back, acc, logo, t, "ink:${backIconColor ?: "-"},${backLabelColor ?: "-"}").joinToString("|")
+            return listOf(placement, fmt(progressHeight), back, acc, logo, t, "ink:${backIconColor ?: "-"},${backLabelColor ?: "-"}").joinToString("|") + (if (backOnFirst) "|first" else "")
         }
 
     companion object {
@@ -153,6 +155,7 @@ internal data class NavChrome(
                 label_color = own?.label_color ?: fb?.label_color, label_size = own?.label_size ?: fb?.label_size,
                 background_color = own?.background_color ?: fb?.background_color,
                 background_size = own?.background_size ?: fb?.background_size,
+                show_on_first = own?.show_on_first ?: fb?.show_on_first,
             )
             return NavChrome(
                 placement = if (p == "nav_row" || p == "below_nav") p else "top",
@@ -161,6 +164,7 @@ internal data class NavChrome(
                 backLabelColor = nonBlank(bbs.label_color),
                 backLabelSize = positive(bbs.label_size, DEFAULT_BACK_LABEL_SIZE),
                 backIconColor = nonBlank(bbs.icon_color),
+                backOnFirst = bbs.show_on_first == true,
                 backDiscColor = nonBlank(bbs.background_color),
                 backDiscSize = positive(bbs.background_size, DEFAULT_BACK_DISC_SIZE),
                 accessory = resolveAccessory(step?.nav_accessory ?: settings.nav_accessory, stepIndex, totalSteps),
@@ -170,10 +174,20 @@ internal data class NavChrome(
             )
         }
 
+        /** 400 and below → regular, 500 → medium, 600 → semibold, 700 and above → bold. */
+        fun titleWeightOfNumber(n: Int): String = when {
+            n >= 700 -> "bold"
+            n >= 600 -> "semibold"
+            n >= 500 -> "medium"
+            else -> "regular"
+        }
+
         /** a blank text draws no title, so a step can hide the flow's with `{ "text": "" }`. */
         fun resolveTitle(raw: NavTitle?, stepIndex: Int, totalSteps: Int): Title? {
             val text = nonBlank(raw?.text) ?: return null
-            val w = nonBlank(raw?.font_weight)?.takeIf { it in listOf("regular", "medium", "semibold", "bold") }
+            val w = nonBlank(raw?.font_weight)?.let { v ->
+                v.toIntOrNull()?.let { titleWeightOfNumber(it) } ?: v.takeIf { it in listOf("regular", "medium", "semibold", "bold") }
+            }
             return Title(
                 text = text.replace("{current}", (stepIndex + 1).toString()).replace("{total}", maxOf(totalSteps, 1).toString()),
                 color = nonBlank(raw?.color),
@@ -287,8 +301,14 @@ internal fun NavLogo(url: String, height: Double, modifier: Modifier = Modifier)
 /** the title centred in the nav row. */
 @Composable
 internal fun NavTitleText(title: NavChrome.Title, fallbackColor: Color, modifier: Modifier = Modifier) {
+    // Resolved as a step's own text is (`{{responses.name | friend}}`, the fallback after `|` when unanswered).
+    val text = if (title.text.contains("{{")) {
+        ai.appdna.sdk.core.TemplateEngine.interpolate(
+            title.text, ai.appdna.sdk.core.TemplateEngine.buildContext(ai.appdna.sdk.core.TemplateSurface.ONBOARDING),
+        )
+    } else title.text
     Text(
-        text = title.text,
+        text = text,
         fontSize = title.fontSize.sp,
         fontWeight = when (title.fontWeight) {
             "regular" -> FontWeight.Normal
@@ -366,5 +386,17 @@ internal data class StepPresentation(
             if (dx < 0) return "next"
             return if (canGoBack) "back" else null
         }
+    }
+}
+
+/**
+ * A page indicator dot's width: the active one `active_dot_width` (else `dot_size`), every other one
+ * `inactive_dot_width` (else `dot_size`). A non-positive width is unset. Twin of iOS `PageDotWidth` and the console's
+ * `pageDotWidth`; shared fixture `dto_parsing/page_indicator_widths`.
+ */
+internal object PageDotWidth {
+    fun width(isActive: Boolean, dotSize: Double, activeWidth: Double?, inactiveWidth: Double?): Double {
+        val w = if (isActive) activeWidth else inactiveWidth
+        return if (w != null && w.isFinite() && w > 0) w else dotSize
     }
 }

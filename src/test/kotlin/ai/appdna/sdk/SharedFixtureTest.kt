@@ -468,6 +468,7 @@ class SharedFixtureTest(
             "resolve_calendar_month" -> runCalendarMonth(action, spy)
             "resolve_toggle_label_style" -> runToggleLabelStyle(action, spy)
             "resolve_step_presentation" -> runStepPresentation(action, spy)
+            "resolve_page_dot_widths" -> runPageDotWidths(action, spy)
             "resolve_guarantee_icon" -> runGuaranteeIcon(action, spy)
             "resolve_icon_name" -> runIconName(action, spy)
             "resolve_warning_banner_chrome" -> runWarningBannerChrome(action, spy)
@@ -5635,6 +5636,24 @@ class SharedFixtureTest(
     }
 
     /** every step through the REAL flow parser and the REAL StepPresentation, plus its swipe decision. */
+    /** Each page_indicator block through the REAL step parser, then the REAL PageDotWidth for each of its dots. */
+    private fun runPageDotWidths(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_page_dot_widths without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            @Suppress("UNCHECKED_CAST")
+            val block = (cases.getJSONObject(i).optJSONObject("block") ?: unsupported("case without block")).asMap()
+                .filterValues { it != null } as Map<String, Any>
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "s", "type" to "custom", "layout" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("the step did not parse")
+            val b = step.config.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            (0 until (b.dot_count ?: 0)).joinToString(",") { d ->
+                val w = ai.appdna.sdk.onboarding.PageDotWidth.width(d == b.active_index, b.dot_size ?: 8.0, b.active_dot_width, b.inactive_dot_width)
+                if (w == kotlin.math.floor(w)) w.toLong().toString() else w.toString()
+            }
+        }
+    }
+
     private fun runStepPresentation(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_step_presentation without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
