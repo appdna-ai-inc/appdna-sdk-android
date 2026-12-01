@@ -4118,7 +4118,7 @@ class SharedFixtureTest(
         spy.state["results"] = (0 until cases.length()).map { i ->
             val extra = cases.getJSONObject(i).getJSONObject("extra").asMap().filterValues { it != null }.mapValues { it.value!! }
             val block = mapOf<String, Any>("id" to "wp", "type" to "wheel_picker", "field_id" to "w",
-                "field_config" to (mapOf("measurement_type" to "weight", "measurement_style" to "ruler") + extra))
+                "field_config" to (mapOf("measurement_type" to "weight", "measurement_style" to "ruler", "units" to listOf(mapOf("id" to "kg", "label" to "kg", "min" to 30, "max" to 200, "step" to 0.1, "decimals" to 1, "factor" to 1, "offset" to 0), mapOf("id" to "lb", "label" to "lb", "min" to 66, "max" to 441, "step" to 0.2, "decimals" to 1, "factor" to 2.20462, "offset" to 0))) + extra))
             val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
                 mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
             ) ?: error("a step did not parse")
