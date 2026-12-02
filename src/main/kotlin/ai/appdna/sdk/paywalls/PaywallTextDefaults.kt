@@ -61,13 +61,14 @@ object PaywallTextDefaults {
     data class TestimonialCard(val fill: String, val fillAlpha: Double, val border: String, val borderAlpha: Double)
 
     /**
-     * The card's text is [readable] on the page, so the card follows the same answer: the light card where that ink is
-     * dark, a faint white tint otherwise (a dark, unknown, image or gradient page). Shared fixture
-     * `dto_parsing/paywall_testimonial_card`.
+     * The card's text is [readable] on the page, so the card is a faint tint of that same ink: on a light page dark ink
+     * at 3% with a 12% stroke (a near-white card), on a dark, unknown, image or gradient page white at 8% with a 16%
+     * stroke. Derived from the ink, so no colour is invented here. Shared fixture `dto_parsing/paywall_testimonial_card`.
      */
-    fun testimonialCard(page: String?): TestimonialCard =
-        if (readableHex(page) == DARK) TestimonialCard("#F9FAFB", 1.0, "#E5E7EB", 1.0)
-        else TestimonialCard("#FFFFFF", 0.08, "#FFFFFF", 0.16)
+    fun testimonialCard(page: String?): TestimonialCard {
+        val ink = readableHex(page)
+        return if (ink == DARK) TestimonialCard(ink, 0.03, ink, 0.12) else TestimonialCard(ink, 0.08, ink, 0.16)
+    }
 
     /**
      * The alpha a DECORATIVE control takes when nobody authored its colour.
