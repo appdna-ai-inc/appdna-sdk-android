@@ -30,6 +30,11 @@ internal object NamedIcon {
      * `IconView`'s lucide arm falls back to the emoji table and then to a visible placeholder —
      * whereas the emoji arm would print the name as prose, which is the defect.
      */
+    /** Whether a name is one the shared tables map (lucide or material), as [reference] decides it. */
+    fun isKnownName(name: String): Boolean =
+        LucideIconMapping.toMaterial.containsKey(name) || LucideIconMapping.toEmoji.containsKey(name) ||
+            MaterialIconMapping.resolve(name) != null || MaterialIconMapping.toEmoji.containsKey(name)
+
     fun reference(raw: String?, color: String? = null, size: Float? = null): IconReference? {
         val name = raw?.trim().orEmpty()
         if (name.isEmpty()) return null
@@ -41,5 +46,19 @@ internal object NamedIcon {
             return IconReference("material", name, color, size)
         }
         return IconReference("lucide", name, color, size)
+    }
+}
+
+/**
+ * What an icon-grid item's `icon` is, the same on iOS and in the console preview (shared fixture
+ * `dto_parsing/icon_grid_icon`): an emoji, a name the shared tables know (drawn through [NamedIcon], as the features list
+ * draws it), or anything else, which keeps the grid's SF Symbol path.
+ */
+internal object IconGridIcon {
+    fun kind(raw: String?): String? {
+        val name = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        if (isEmojiGlyph(name)) return "emoji"
+        if (NamedIcon.isKnownName(name)) return "named"
+        return "symbol"
     }
 }
