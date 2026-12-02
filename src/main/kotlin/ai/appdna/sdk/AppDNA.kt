@@ -739,7 +739,7 @@ object AppDNA {
             this.environment = environment
             this.options = options
             Log.level = options.logLevel
-            // SPEC-557 §7.3 — reported on sdk_initialized / session_start; set before the first session starts.
+            // reported on sdk_initialized / session_start; set before the first session starts.
             ai.appdna.sdk.billing.BillingSetupReport.requestedProvider = options.billingProvider.type
             // Pin host-supplied icon for AppDNAMessagingService
             // / RichPushHandler. `0` keeps fallback resolution active.
