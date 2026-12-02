@@ -1295,6 +1295,7 @@ fun PaywallScreen(
                             config = config,
                             // Only the first body section sits beside the close control (iOS the same).
                             headerCloseInset = if (index == 0) headerCloseInset else 0.dp,
+                            headerTopInset = PaywallHeaderInset.topInset(isFirstSection = index == 0).dp,
                             selectedPlanId = selectedPlanId,
                             isPurchasing = isPurchasing,
                             onPlanSelect = { planId ->
@@ -1489,7 +1490,7 @@ fun PaywallScreen(
                         .semantics { contentDescription = dismissCd },
                 ) {
                     Text(
-                        text = loc("dismiss.text", config.dismiss?.text ?: "No thanks"),
+                        text = loc("dismiss.text", PaywallPurchaseElements.textLinkDismissText(config.dismiss?.text)),
                         // The authored dismiss colour; else read off the pinned panel it sits on; else off the page.
                         color = PaywallPurchaseElements.textLinkDismissInk(config.dismiss?.color, ctaSection?.data).let { (kind, hex) ->
                             when (kind) {
@@ -2222,6 +2223,8 @@ internal fun PaywallSectionView(
      * paywall-level config that is not its own section's.
      */
     headerCloseInset: Dp = 0.dp,
+    /** The space above a header's title: 40 as the first body section, 0 below another (`PaywallHeaderInset.topInset`). */
+    headerTopInset: Dp = 40.dp,
 ) {
     val onAction = LocalPaywallAction.current   // the host's onPaywallAction
     /*
@@ -2239,14 +2242,14 @@ internal fun PaywallSectionView(
     CompositionLocalProvider(LocalPaywallPageHex provides config.pageBackgroundHex()) {
     when (section.type) {
         "header" -> {
-            // Mirror iOS HeaderSection.swift:54 — `.padding(.top, 40)` gives
-            // the title breathing room from the safe-area / nav bar.
+            // 40dp above the title as the first body section (breathing room under the close control and the top of
+            // the page); 0 below another section, where the section spacing separates them (iOS / console same).
             // applyContainerStyle runs after so author overrides still win.
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 40.dp)
+                    .padding(top = headerTopInset)
                     // The dismiss control's footprint, reserved on BOTH sides. Computed by
                     // the caller (`headerCloseInset`), the way iOS does it, so this branch names no
                     // paywall-level config of its own.

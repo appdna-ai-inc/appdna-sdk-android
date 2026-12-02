@@ -188,6 +188,9 @@ internal object PaywallPurchaseElements {
     fun carouselCardLayout(cfg: PaywallSectionData?): String =
         if (cfg?.carousel_card_layout?.trim()?.lowercase()?.replace("-", "_") == "name_row") "name_row" else "stacked"
 
+    /** The `text_link` dismiss's words: the authored `dismiss.text` (trimmed), else "No thanks". iOS / console same. */
+    fun textLinkDismissText(text: String?): String = nonBlank(text) ?: "No thanks"
+
     /** A `minimal` testimonial's author pill colour (`author_bg_color`), or null for the "— name" caption. */
     fun testimonialAuthorPill(cfg: PaywallSectionData?): String? = nonBlank(cfg?.author_bg_color)
 

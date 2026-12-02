@@ -233,4 +233,11 @@ class PaywallLayoutCausesRenderTest {
         assertEquals(0, bounds(TAG_CAROUSEL_NAME_ROW).size)
         assertTrue(compose.onAllNodesWithText("\$59.99", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
+
+    @Test fun `a text_link draws its authored dismiss text`() {
+        render(listOf(plansSection(emptyMap()), mapOf("id" to "c", "type" to "cta", "data" to emptyMap<String, Any>())),
+            dismiss = mapOf("allowed" to true, "type" to "text_link", "style" to "text_link", "text" to "NO THANKS"))
+        assertTrue(compose.onAllNodesWithText("NO THANKS", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(compose.onAllNodesWithText("No thanks", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+    }
 }
