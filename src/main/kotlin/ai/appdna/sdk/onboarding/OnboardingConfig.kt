@@ -173,6 +173,12 @@ data class OnboardingSettings(
      * published flow's blocks; 2 = an unaligned block narrower than its row is centred, as iOS has always drawn it.
      */
     val placement_rules: Int? = null,
+    /**
+     * Whether Android shades the top of a photo or dark step behind the status bar ([StatusBarScrim]). Null or true
+     * keeps the shade Android has always drawn; false draws the step's background to the top edge with nothing over
+     * it, as iOS always has (iOS draws no shade, so the key changes nothing there).
+     */
+    val status_bar_scrim: Boolean? = null,
 )
 
 /**
@@ -1234,6 +1240,7 @@ internal object OnboardingConfigParser {
             block_spacing = (settingsMap.num(SURFACE, "settings", "block_spacing"))?.toDouble(),
             background = settingsMap.objMap(SURFACE, docPath, "background")?.let { parseBackgroundStyle(it, "$docPath.settings.background") },
             placement_rules = (settingsMap.num(SURFACE, "settings", "placement_rules"))?.toInt(),
+            status_bar_scrim = settingsMap.bool(SURFACE, "settings", "status_bar_scrim"),
         )
 
         // Every step that authors no background draws the flow's. Shared fixture:
