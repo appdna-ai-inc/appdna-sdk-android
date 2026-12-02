@@ -7682,8 +7682,9 @@ internal fun DateWheelPickerBlock(
     val dayListState = rememberLazyListState(initialFirstVisibleItemIndex = (seedDay - 1).coerceIn(0, 30))
     val monthListState = rememberLazyListState(initialFirstVisibleItemIndex = (seedMonth - 1).coerceIn(0, 11))
     val yearListState = rememberLazyListState(initialFirstVisibleItemIndex = years.indexOf(seedYear).coerceAtLeast(0))
-    val hourListState = rememberLazyListState(initialFirstVisibleItemIndex = seedHour.coerceIn(0, 23))
-    val minuteListState = rememberLazyListState(initialFirstVisibleItemIndex = seedMinute.coerceIn(0, 59))
+    // The hour and minute drums loop ([CyclicWheel]): they open on the middle copy of the seeded value.
+    val hourListState = rememberLazyListState(initialFirstVisibleItemIndex = CyclicWheel.middleRow(seedHour.coerceIn(0, 23), 24))
+    val minuteListState = rememberLazyListState(initialFirstVisibleItemIndex = CyclicWheel.middleRow(seedMinute.coerceIn(0, 59), 60))
 
     // Viewport-center math instead of
     // `firstVisibleItemIndex == index`. Without this, only the literal
@@ -7702,8 +7703,11 @@ internal fun DateWheelPickerBlock(
     val monthCentered by remember { derivedStateOf { centeredIndexOf(monthListState) } }
     val dayCentered by remember { derivedStateOf { centeredIndexOf(dayListState) } }
     val yearCentered by remember { derivedStateOf { centeredIndexOf(yearListState) } }
-    val hourCentered by remember { derivedStateOf { centeredIndexOf(hourListState) } }
-    val minuteCentered by remember { derivedStateOf { centeredIndexOf(minuteListState) } }
+    // The ROW in the band of each looping drum, and the hour or minute that row shows.
+    val hourRowCentered by remember { derivedStateOf { centeredIndexOf(hourListState) } }
+    val minuteRowCentered by remember { derivedStateOf { centeredIndexOf(minuteListState) } }
+    val hourCentered = CyclicWheel.valueIndex(hourRowCentered, 24)
+    val minuteCentered = CyclicWheel.valueIndex(minuteRowCentered, 60)
 
     // SPEC — persist the centered value on SCROLL-settle, not just on tap. iOS's
     // native DatePicker(.wheel) and the sibling WheelPickerBlock both persist on
@@ -7743,20 +7747,28 @@ internal fun DateWheelPickerBlock(
         if (dayCentered != selectedDay - 1) dayListState.animateScrollToItem(selectedDay - 1)
         if (monthCentered != selectedMonth - 1) monthListState.animateScrollToItem(selectedMonth - 1)
         years.indexOf(selectedYear).takeIf { it >= 0 && it != yearCentered }?.let { yearListState.animateScrollToItem(it) }
-        if (showTime && hourCentered != selectedHour) hourListState.animateScrollToItem(selectedHour.coerceIn(0, 23))
-        if (showTime && minuteCentered != selectedMinute) minuteListState.animateScrollToItem(selectedMinute.coerceIn(0, 59))
+        if (showTime && hourCentered != selectedHour) hourListState.animateScrollToItem(CyclicWheel.nearestRow(selectedHour.coerceIn(0, 23), hourRowCentered, 24))
+        if (showTime && minuteCentered != selectedMinute) minuteListState.animateScrollToItem(CyclicWheel.nearestRow(selectedMinute.coerceIn(0, 59), minuteRowCentered, 60))
     }
-    LaunchedEffect(hourCentered, hourListState.isScrollInProgress) {
-        if (hourListState.isScrollInProgress) hasUserInteracted = true
-        else if (hasUserInteracted && showTime && hourCentered in 0..23 && hourCentered != selectedHour) {
+    // At rest, a looping drum moves silently to the middle copy of the row in its band: the rows are identical, so
+    // nothing on screen changes, and there is a full set of rows either side again.
+    suspend fun recentre(state: androidx.compose.foundation.lazy.LazyListState, row: Int, count: Int) {
+        val middle = CyclicWheel.recentred(row, count)
+        if (middle != row) state.scrollToItem(state.firstVisibleItemIndex + (middle - row), state.firstVisibleItemScrollOffset)
+    }
+    LaunchedEffect(hourRowCentered, hourListState.isScrollInProgress) {
+        if (hourListState.isScrollInProgress) { hasUserInteracted = true; return@LaunchedEffect }
+        if (hasUserInteracted && showTime && hourCentered != selectedHour) {
             selectedHour = hourCentered; emit()
         }
+        if (showTime) recentre(hourListState, hourRowCentered, 24)
     }
-    LaunchedEffect(minuteCentered, minuteListState.isScrollInProgress) {
-        if (minuteListState.isScrollInProgress) hasUserInteracted = true
-        else if (hasUserInteracted && showTime && minuteCentered in 0..59 && minuteCentered != selectedMinute) {
+    LaunchedEffect(minuteRowCentered, minuteListState.isScrollInProgress) {
+        if (minuteListState.isScrollInProgress) { hasUserInteracted = true; return@LaunchedEffect }
+        if (hasUserInteracted && showTime && minuteCentered != selectedMinute) {
             selectedMinute = minuteCentered; emit()
         }
+        if (showTime) recentre(minuteListState, minuteRowCentered, 60)
     }
 
     // Outer Column carries the block-level label + validation message; the wheel honors
@@ -7955,8 +7967,10 @@ internal fun DateWheelPickerBlock(
         }
         } // Close if (showDate)
 
-        // Hour + minute columns for picker_mode datetime/time (was day/month/year only).
+        // Hour + minute columns for picker_mode datetime/time (was day/month/year only). Both loop ([CyclicWheel]).
         if (showTime) {
+            val hourLabels = remember { CyclicWheel.timeLabels("hour") }
+            val minuteLabels = remember { CyclicWheel.timeLabels("minute") }
             // Hour column (00–23). Tagged and described like the date columns, so TalkBack reads the value in the band.
             Box(modifier = Modifier.weight(1f).testTag("date_wheel.hour").semantics { stateDescription = String.format(java.util.Locale.US, "%02d", hourCentered) }) {
                 LazyColumn(
@@ -7966,10 +7980,11 @@ internal fun DateWheelPickerBlock(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     flingBehavior = rememberSnapFlingBehavior(lazyListState = hourListState),
                 ) {
-                    items(24) { index ->
-                        val isCenter = hourCentered == index
+                    items(CyclicWheel.rowCount(24)) { row ->
+                        val index = CyclicWheel.valueIndex(row, 24)
+                        val isCenter = hourRowCentered == row
                         Text(
-                            text = String.format(java.util.Locale.US, "%02d", index),
+                            text = hourLabels[index],
                             fontSize = if (isCenter) 18.sp else 14.sp,
                             fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Normal,
                             color = if (isCenter) highlightColor else wheelTextColor,
@@ -7996,10 +8011,11 @@ internal fun DateWheelPickerBlock(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     flingBehavior = rememberSnapFlingBehavior(lazyListState = minuteListState),
                 ) {
-                    items(60) { index ->
-                        val isCenter = minuteCentered == index
+                    items(CyclicWheel.rowCount(60)) { row ->
+                        val index = CyclicWheel.valueIndex(row, 60)
+                        val isCenter = minuteRowCentered == row
                         Text(
-                            text = String.format(java.util.Locale.US, "%02d", index),
+                            text = minuteLabels[index],
                             fontSize = if (isCenter) 18.sp else 14.sp,
                             fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Normal,
                             color = if (isCenter) highlightColor else wheelTextColor,

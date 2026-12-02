@@ -5560,6 +5560,24 @@ class SharedFixtureTest(
                         }
                     }
                 }
+                // The looping hour and minute drums, through the model the renderer draws its rows from. The Android wheel's
+                // hour column is 24-hour, so a 12-hour case is not one it can be asked.
+                "cyclic_rows", "cyclic_layout", "cyclic_recentre" -> {
+                    if (c.optInt("hour_cycle", 24) != 24) unsupported("resolve_date_wheel 12-hour column")
+                    val cw = ai.appdna.sdk.onboarding.CyclicWheel
+                    val column = c.getString("column")
+                    val labels = cw.timeLabels(column)
+                    when (c.getString("op")) {
+                        "cyclic_layout" -> listOf(labels.size, cw.cycles(labels.size), cw.rowCount(labels.size))
+                        "cyclic_recentre" -> cw.recentred(c.getInt("row"), labels.size)
+                        else -> {
+                            val value = if (column == "minute") c.getInt("minute") else c.getInt("hour")
+                            val opening = cw.middleRow(value, labels.size)
+                            val radius = c.optInt("radius", 3)
+                            (opening - radius..opening + radius).map { labels[cw.valueIndex(it, labels.size)] }
+                        }
+                    }
+                }
                 else -> unsupported("resolve_date_wheel op")
             }
         }
