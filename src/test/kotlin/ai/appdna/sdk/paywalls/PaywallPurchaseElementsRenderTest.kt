@@ -399,6 +399,23 @@ class PaywallPurchaseElementsRenderTest {
         assertTrue("not cut", !results.first().hasVisualOverflow)
     }
 
+    @Test fun `a footer note too long for the row shrinks to at most 0_8 then ellipsizes, never clips`() {
+        render2(weekPlans(), mapOf("show_restore" to true, "restore_text" to "Restore purchase", "restore_position" to "footer_row",
+            "footer_note_text" to "Use an eligible benefits card"))
+        settle()
+        snap("footer-note-long")
+        val node = compose.onNodeWithText("Use an eligible benefits card", useUnmergedTree = true).fetchSemanticsNode()
+        val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        val layout = results.first()
+        val size = layout.layoutInput.style.fontSize.value
+        assertTrue("never below 0.8 of 14sp: ${size}sp", size >= 14f * 0.8f - 0.01f)
+        assertEquals("one line", 1, layout.lineCount)
+        assertTrue("fits at its scale, or ends in an ellipsis: ${size}sp, ${layout.size.width}px for ${layout.multiParagraph.width}px",
+            !layout.didOverflowWidth || layout.isLineEllipsized(0))
+        assertTrue("Restore stays on its one line beside it", has("Restore purchase"))
+    }
+
     private fun panelPixels(): Int {
         val img = compose.onRoot().captureToImage().asAndroidBitmap()
         var n = 0
@@ -419,5 +436,29 @@ class PaywallPurchaseElementsRenderTest {
     @Test fun `CONTROL without pinned_panel_color the pinned group sits on the page`() {
         render(mapOf("cta_action" to "purchase"))
         assertTrue("no panel colour without the key", panelPixels() < 20)
+    }
+
+    private fun colourPixels(r0: Int, g0: Int, b0: Int): Int {
+        val img = capturedBitmap()
+        var n = 0
+        for (y in 0 until img.height step 2) for (x in 0 until img.width step 2) {
+            val px = img.getPixel(x, y)
+            val r = (px shr 16) and 0xFF; val g = (px shr 8) and 0xFF; val b = px and 0xFF
+            if (kotlin.math.abs(r - r0) < 8 && kotlin.math.abs(g - g0) < 8 && kotlin.math.abs(b - b0) < 8) n++
+        }
+        return n
+    }
+
+    @Test fun `a grouped list whose border is the card fill still shows the selected check`() {
+        render2(weekPlans(mapOf("plan_display_style" to "grouped_list", "selected_border_color" to "#3A3740",
+            "unselected_bg_color" to "#3A3740", "selected_text_color" to "#00C853")), mapOf("cta_action" to "purchase"))
+        snap("grouped-check-on-fill")
+        assertTrue("the selected check is drawn, in selected_text_color (sampled every 2 px)", colourPixels(0x00, 0xC8, 0x53) > 30)
+    }
+
+    @Test fun `CONTROL a grouped list with a distinct border draws the check in it`() {
+        render2(weekPlans(mapOf("plan_display_style" to "grouped_list", "selected_border_color" to "#FF00FF",
+            "unselected_bg_color" to "#3A3740", "selected_text_color" to "#00C853")), mapOf("cta_action" to "purchase"))
+        assertTrue("the authored border is the check colour", colourPixels(0xFF, 0x00, 0xFF) > 30)
     }
 }

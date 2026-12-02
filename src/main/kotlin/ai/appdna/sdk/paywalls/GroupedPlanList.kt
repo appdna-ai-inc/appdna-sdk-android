@@ -34,6 +34,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** Test tags the grouped-list render tests read. */
+/**
+ * A grouped plan list's selected-check colour for an authored `selected_border_color` [border]: the border, unless it
+ * is the card's own fill (an author hiding the border), when the check would vanish into the card; then
+ * `selected_text_color`, else the card's readable ink. iOS `GroupedPlanListView.checkHex`.
+ */
+internal fun groupedCheckHex(border: String, selectedText: String?, fillHex: String, inkHex: String): String {
+    val b = border.trim()
+    if (!b.equals(fillHex.trim(), ignoreCase = true)) return b
+    return selectedText?.trim()?.takeIf { it.isNotEmpty() } ?: inkHex
+}
+
 object GroupedPlanListTags {
     const val LIST = "paywall.plans.grouped_list"
     const val ROW = "paywall.plans.grouped_row"

@@ -4048,7 +4048,10 @@ internal fun PaywallSectionView(
                             loc = loc,
                             cardFill = StyleEngine.parseColor(fillHex),
                             ink = PaywallTextDefaults.readable(fillHex),
-                            accent = section.data?.selected_border_color?.let { parseHexColor(it) } ?: ai.appdna.sdk.AppDNA.brandAccentColor(),
+                            // A border authored as the card's own fill would hide the check: see `groupedCheckHex` (iOS same).
+                            accent = section.data?.selected_border_color?.takeIf { it.isNotBlank() }?.let {
+                                parseHexColor(groupedCheckHex(it, section.data.selected_text_color, fillHex, PaywallTextDefaults.readableHex(fillHex)))
+                            } ?: ai.appdna.sdk.AppDNA.brandAccentColor(),
                             hairline = section.data?.unselected_border_color?.let { parseHexColor(it) } ?: Color.Black.copy(alpha = 0.1f),
                             radius = cardRadius,
                             pad = cardPad,

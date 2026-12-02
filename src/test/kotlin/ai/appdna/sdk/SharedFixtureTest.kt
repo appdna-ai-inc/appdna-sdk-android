@@ -3146,6 +3146,12 @@ class SharedFixtureTest(
             if (type == "header_top") return@map n(ai.appdna.sdk.paywalls.PaywallHeaderInset.topInset(c.optBoolean("first_section", true)))
             if (type == "text_link_text") return@map e.textLinkDismissText(c.optString("dismiss_text").takeIf { c.has("dismiss_text") })
             if (type == "text_link_ink") return@map e.textLinkDismissInk(c.optString("dismiss_color").takeIf { c.has("dismiss_color") }, d).let { (k, hex) -> "$k|${hex ?: ""}" }
+            if (type == "grouped_check") {
+                val fill = d?.unselected_bg_color ?: "#FFFFFF"
+                return@map d?.selected_border_color?.takeIf { it.isNotBlank() }?.let {
+                    ai.appdna.sdk.paywalls.groupedCheckHex(it, d.selected_text_color, fill, ai.appdna.sdk.paywalls.PaywallTextDefaults.readableHex(fill))
+                } ?: "#6366F1"
+            }
             if (type == "pinned_panel") return@map e.pinnedPanel(d)?.let { "${it.first}|${it.second.toInt()}" } ?: ""
             if (type == "cta_restore") return@map "${e.restorePlacement(d)}|${e.hasFooterRow(d)}|${e.footerNoteText(d) ?: ""}"
             if (type == "plans") return@map "${ai.appdna.sdk.paywalls.PaywallPlanBadge.cardPosition(d?.badge_position)}|${e.isTrailingStackedPrice(d?.price_layout)}"
