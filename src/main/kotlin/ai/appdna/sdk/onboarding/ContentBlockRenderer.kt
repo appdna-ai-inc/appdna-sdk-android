@@ -3453,6 +3453,9 @@ private fun ButtonBlock(
         } // RefreshLoadingContent
     }
 
+    // An authored `button_height` is the button's height; Material's default 8dp vertical content padding then left a
+    // 24dp-tall text button 8dp for its label (clipped to a sliver). iOS pads nothing vertically when a height is set.
+    val btnPad = { h: Dp -> if (block.button_height != null) PaddingValues(horizontal = h, vertical = 0.dp) else null }
     when (btnVariant) {
         "outline" -> {
             // Outline variant — transparent bg, colored border + text
@@ -3462,6 +3465,7 @@ private fun ButtonBlock(
                 shape = shape,
                 border = authoredBorder,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = bgColor),
+                contentPadding = btnPad(24.dp) ?: ButtonDefaults.ContentPadding,
                 interactionSource = interactionSource,
             ) {
                 ButtonContent()
@@ -3473,6 +3477,7 @@ private fun ButtonBlock(
                 modifier = widthMod.then(heightMod).then(pressedModifier),
                 shape = shape,
                 border = authoredBorder,
+                contentPadding = btnPad(12.dp) ?: ButtonDefaults.TextButtonContentPadding,
                 interactionSource = interactionSource,
             ) {
                 ButtonContent()
@@ -3501,6 +3506,7 @@ private fun ButtonBlock(
                     shape = shape,
                     colors = ButtonDefaults.buttonColors(containerColor = bgColor),
                     border = authoredBorder,
+                    contentPadding = btnPad(24.dp) ?: ButtonDefaults.ContentPadding,
                     // Flat like iOS/SwiftUI buttons. Material's default ~1dp elevation
                     // casts a drop shadow that, on dark gradient steps, reads as a dark band below
                     // the CTA ("gap below the button" vs iOS where the gradient flows flat under it).
@@ -8564,8 +8570,14 @@ private fun RowBlock(
                         // A fixed-width child (leading icon) wraps content + gets a small
                         // start inset so it isn't flush against the card's left border (user: "inset
                         // from the left edge"); flexible children weight/fill.
+                        // A text / heading / rich text child that is not told to fill lays itself out full width,
+                        // so measured first it took the whole row and left a button beside it 0 wide: not drawn, no
+                        // accessibility node, a dead end. It now measures last, in what its siblings leave (never more).
+                        val yieldsWidth = !childFill && (cw == null || cw.trim().lowercase() == "auto") &&
+                            child.type in setOf("text", "heading", "rich_text")
                         val childMod = if (cw != null && cw.endsWith("px")) Modifier.padding(start = 12.dp)
                             else if (cwFractional) Modifier
+                            else if (yieldsWidth) Modifier.weight(1f, fill = false)
                             else if (childFill) Modifier.weight(1f) else Modifier
                         val overflowMod = if (child.overflow == "visible") childMod.zIndex(1f) else childMod
                         // Apply per-child element_height (px width handled above);
