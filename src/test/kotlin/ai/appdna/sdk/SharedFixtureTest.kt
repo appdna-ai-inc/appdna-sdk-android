@@ -417,6 +417,7 @@ class SharedFixtureTest(
             "resolve_features_list_layout" -> runFeaturesListLayout(action, spy)
             "resolve_image_phone_frame" -> runImagePhoneFrame(action, spy)
             "resolve_header_badge" -> runHeaderBadge(action, spy)
+            "resolve_image_top_bleed" -> runImageTopBleed(action, spy)
             "resolve_store_price" -> runStorePrice(action, spy)
             "resolve_plan_savings" -> runPlanSavings(action, spy)
             "resolve_plan_pack" -> runPlanPack(action, spy)
@@ -4618,6 +4619,22 @@ class SharedFixtureTest(
             )))["p"] ?: error("the paywall did not parse")
             val section = pw.sections.firstOrNull { it.type == "features" } ?: error("the features section did not parse")
             ai.appdna.sdk.paywalls.PaywallPurchaseElements.featuresListLayout(section.data)
+        }
+    }
+
+    /** #2735 — how far a hero reaches up under the status bar, through the REAL paywall parse and the resolver. */
+    private fun runImageTopBleed(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_image_top_bleed without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            @Suppress("UNCHECKED_CAST")
+            val cfg = plainJson(c.getJSONObject("config")) as Map<String, Any?>
+            val pw = PaywallConfigParser.parsePaywalls(mapOf("p" to mapOf(
+                "id" to "p", "name" to "P", "layout" to mapOf("type" to "stack"),
+                "sections" to listOf(mapOf("type" to "image", "id" to "i", "config" to cfg)),
+            )))["p"] ?: error("the paywall did not parse")
+            val d = pw.sections.firstOrNull { it.type == "image" }?.data
+            ai.appdna.sdk.paywalls.PaywallImageTopBleed.resolve(d?.bleed_top, c.getBoolean("first"), c.getDouble("layout_padding"), c.getDouble("status_inset"))
         }
     }
 

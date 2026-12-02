@@ -1044,6 +1044,10 @@ fun PaywallScreen(
         val fullscreenPresentation = ai.appdna.sdk.core.ResolvedSurfacePresentation.resolve(
             config.layout.presentation, dismissible = config.dismiss?.allowed ?: true,
         ).isFullscreen
+        // #2735 — the first body section is a `bleed_top` hero: the body starts at the top edge, under the status bar.
+        val heroBleedsTop = PaywallImageTopBleed.applies(
+            config.sections.firstOrNull { it.type != "cta" && it.type != "sticky_footer" && it.zone != "bottom" },
+        )
         var viewportHeightPx by remember { mutableStateOf(0) }
         // How far the pinned group has degraded ([PaywallBottomZone.nextLevel]); latched upwards.
         var bottomZoneLevel by remember { mutableStateOf(0) }
@@ -1087,10 +1091,11 @@ fun PaywallScreen(
                     top = if (paywallSplit && PaywallHeaderInset.closeControlBottom(config.dismiss) > 0) {
                         WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
                             PaywallHeaderInset.closeControlBottom(config.dismiss).dp + 8.dp
-                    } else if (fullscreenPresentation) {
+                    } else if (fullscreenPresentation && !(heroBleedsTop && !paywallSplit)) {
                         // Full screen, the content starts BELOW the status bar, as iOS's safe area
                         // does. The window is edge to edge so the BACKGROUND paints under the bar; the
                         // sections did too, so a hero image or a header drew under the clock.
+                        // #2735: unless the first section is a `bleed_top` hero, which reaches up under it.
                         WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
                     } else 0.dp,
                 )
@@ -1281,7 +1286,12 @@ fun PaywallScreen(
                 state = lazyListState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding((config.layout.padding ?: 20f).dp),
+                    // #2735: a `bleed_top` hero first takes the top padding (the list clips above its own top).
+                    .padding(
+                        start = (config.layout.padding ?: 20f).dp, end = (config.layout.padding ?: 20f).dp,
+                        bottom = (config.layout.padding ?: 20f).dp,
+                        top = if (heroBleedsTop && !paywallSplit) 0.dp else (config.layout.padding ?: 20f).dp,
+                    ),
             ) {
                 // the close control floats over the top corner; when the first section does not own the top
                 // (a plan card first, on a sheet), the body starts below the control instead of under it.
@@ -1315,6 +1325,10 @@ fun PaywallScreen(
                             // Only the first body section sits beside the close control (iOS the same).
                             headerCloseInset = if (index == 0) headerCloseInset else 0.dp,
                             headerTopInset = PaywallHeaderInset.topInset(isFirstSection = index == 0).dp,
+                            imageTopOutdent = if (heroBleedsTop && !paywallSplit) PaywallImageTopBleed.resolve(
+                                section.data?.bleed_top, isFirstBodySection = index == 0, layoutPadding = pagePaddingOf(config),
+                                statusInset = if (fullscreenPresentation) WindowInsets.statusBars.asPaddingValues().calculateTopPadding().value.toDouble() else 0.0,
+                            ).dp else 0.dp,
                             selectedPlanId = selectedPlanId,
                             isPurchasing = isPurchasing,
                             onPlanSelect = { planId ->
@@ -2271,6 +2285,8 @@ internal fun PaywallSectionView(
     headerCloseInset: Dp = 0.dp,
     /** The space above a header's title: 40 as the first body section, 0 below another (`PaywallHeaderInset.topInset`). */
     headerTopInset: Dp = 40.dp,
+    /** #2735 — how far a `bleed_top` hero reaches up past its slot (the page's top padding + the status bar); 0 = none. */
+    imageTopOutdent: Dp = 0.dp,
 ) {
     val onAction = LocalPaywallAction.current   // the host's onPaywallAction
     /*
@@ -5651,7 +5667,8 @@ internal fun PaywallSectionView(
                 section.data?.bleed, section.data?.fade_bottom, section.data?.corner_radius?.toDouble(),
                 pagePaddingOf(config),
             )
-            val imageHeight = (section.data?.height ?: 240f).dp
+            // #2735 — a `bleed_top` hero grows by how far it reaches up (its slot already starts at the top edge).
+            val imageHeight = (section.data?.height ?: 240f).dp + imageTopOutdent
             Box(
                 modifier = Modifier
                     .then(
@@ -5663,7 +5680,8 @@ internal fun PaywallSectionView(
                         } else Modifier,
                     )
                     .fillMaxWidth()
-                    .height(imageHeight),
+                    .height(imageHeight)
+                    .testTag(PaywallImageTopBleed.HERO_TAG),
             ) {
                 ai.appdna.sdk.core.NetworkImage(
                     url = section.data?.image_url,
@@ -5684,7 +5702,7 @@ internal fun PaywallSectionView(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .height(imageHeight * 0.4f)
+                            .height((section.data?.height ?: 240f).dp * 0.4f)
                             .testTag(PaywallImageBleed.FADE_TAG)
                             .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(page.copy(alpha = 0f), page))),
                     )

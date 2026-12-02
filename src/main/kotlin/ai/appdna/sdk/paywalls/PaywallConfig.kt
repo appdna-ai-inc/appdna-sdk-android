@@ -267,6 +267,8 @@ data class PaywallSectionData(
     val bleed: Boolean? = null,
     /** with [bleed], the photo fades into the page at its foot so a following header can overlap it. */
     val fade_bottom: Boolean? = null,
+    /** #2735 — as the first body section, the image runs up under the status bar ([PaywallImageTopBleed]). */
+    val bleed_top: Boolean? = null,
     /** #2731 — `image_frame: "phone"`: the image as a phone's screen in a device frame ([PaywallPhoneFrame]). */
     val image_frame: String? = null,
     /** #2731 — the framed device's width, % of the column (40–100, default 80). */
@@ -1643,6 +1645,7 @@ internal object PaywallConfigParser {
                 corner_radius = d.num(SURFACE, path, "corner_radius")?.toFloat(),
                 bleed = d.bool(SURFACE, path, "bleed"),
                 fade_bottom = d.bool(SURFACE, path, "fade_bottom"),
+                bleed_top = d.bool(SURFACE, path, "bleed_top"),
                 image_frame = d.str(SURFACE, path, "image_frame"),
                 image_frame_width = d.num(SURFACE, path, "image_frame_width")?.toDouble(),
                 image_frame_color = d.str(SURFACE, path, "image_frame_color"),
@@ -2332,6 +2335,23 @@ object PaywallImageBleed {
     const val FADE_TAG = "paywall.image.fade"
 }
 
+
+/**
+ * #2735 — how far an image section reaches up past its slot: the page's top padding plus the status bar's height
+ * (`layoutPadding + statusInset`) when `bleed_top` is true and the image is the first body section, so a hero runs to
+ * the top edge with no band above it; else 0 (the image as it shipped). Negative insets count as 0. iOS
+ * `PaywallImageTopBleed`, console `imageTopBleed`; fixture `dto_parsing/paywall_image_top_bleed`.
+ */
+object PaywallImageTopBleed {
+    /** The image section's own box (both with and without `bleed_top`), for tests. */
+    const val HERO_TAG = "paywall.image.box"
+
+    fun resolve(bleedTop: Boolean?, isFirstBodySection: Boolean, layoutPadding: Double, statusInset: Double): Double =
+        if (bleedTop != true || !isFirstBodySection) 0.0 else maxOf(0.0, layoutPadding) + maxOf(0.0, statusInset)
+
+    /** Whether [first] (the first body section) is a hero that bleeds up under the status bar. */
+    fun applies(first: PaywallSection?): Boolean = first?.type == "image" && first.data?.bleed_top == true
+}
 
 /**
  * #2731 — the device an `image_frame: "phone"` image section is drawn in, for a column [columnWidth] wide: null for no
