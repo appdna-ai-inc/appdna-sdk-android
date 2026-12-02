@@ -7,6 +7,8 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- A `segmented_toggle` plans section takes `segmented_width`: `hug` sizes the control to its plan names and centres it;
+  `fill`, the default, spans the row as before.
 - A `button` can carry an icon from an icon library (`field_config.button_icon`, before or after the label with `button_icon_position`). See [Onboarding](https://docs.appdna.ai/sdks/android/onboarding).
 - A chunky "3D" bottom edge under a button and under stacked select option cards (`border_bottom_width`, `border_bottom_color`, `selected_border_bottom_color`).
 - A speech bubble's tail can sit on its leading side (`bubble_tail: "leading"`), with a border (`bubble_border_width`, `bubble_border_color`), text size and weight (`bubble_font_size`, `bubble_font_weight`), and `[word](color:HEX)` colour runs.
@@ -14,6 +16,11 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A stacked select option can show its image flush on the trailing edge (`option_image_position: "trailing_flush"`) and a trailing chevron (`option_accessory: "chevron"`).
 
 ### Fixed
+- A paywall `testimonial` with `layout: "minimal"` draws its attribution (`— name`) on its own line under the quote, in
+  the `author_name` element style, as iOS does. It was appended to the quote's last line in the quote's style.
+- A `segmented_toggle` with any of `selected_bg_color` / `selected_text_color` / `selected_border_color` /
+  `unselected_bg_color` draws the capsule track with a selected pill that iOS draws, instead of the Material segmented
+  row. The selected segment no longer draws a check mark before its name on either control (iOS draws none).
 - **The time wheel's hour and minute columns loop.** A `date_wheel_picker` in `time` or `datetime` mode drew them as
   lists that started at 12 (or 00) and 00, so a wheel at noon or midnight had nothing above the band and could not be
   scrolled from 12 to 11 or from 00 to 59. They now wheel round as the system time picker's do, in 12- and 24-hour

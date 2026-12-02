@@ -1,5 +1,6 @@
 package ai.appdna.sdk.paywalls
 
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -314,6 +315,62 @@ class PaywallPurchaseElementsRenderTest {
     @Test fun `CONTROL the segmented toggle draws its price line by default`() {
         render2(weekPlans(mapOf("plan_display_style" to "segmented_toggle")), emptyMap())
         assertTrue(has("\$0.60 / per week"))
+    }
+
+    // ── segmented toggle: the coloured capsule control iOS draws, its width, and no check mark ──
+
+    private val colouredToggle = mapOf("plan_display_style" to "segmented_toggle", "selected_bg_color" to "#3C3A3B",
+        "selected_text_color" to "#FFFFFF", "unselected_bg_color" to "#F5F0EC", "show_selected_price" to false)
+
+    private fun labelCentreX(text: String) =
+        compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().first().boundsInRoot.center.x
+
+    @Test fun `a coloured segmented toggle is the capsule control, one segment per plan, and a tap selects`() {
+        render2(weekPlans(colouredToggle), emptyMap())
+        snap("segmented-capsule")
+        assertEquals("the custom control draws", 1, tagged(SEGMENTED_CUSTOM_TAG).size)
+        assertEquals(2, tagged(SEGMENTED_SEGMENT_TAG).size)
+        val before = labelCentreX("Weekly")
+        compose.onNodeWithText("Weekly", useUnmergedTree = true).performClick(); settle()
+        val selected = tagged(SEGMENTED_SEGMENT_TAG).filter { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Selected) == true }
+        assertEquals(1, selected.size)
+        assertTrue("the tapped segment is the selected one", selected.single().boundsInRoot.contains(
+            androidx.compose.ui.geometry.Offset(before, selected.single().boundsInRoot.center.y)))
+        assertEquals("no check mark pushes the newly selected name aside", before, labelCentreX("Weekly"), 0.5f)
+    }
+
+    /** One render per test (a compose rule takes one `setContent`), so each width is measured against the window. */
+    private fun capsuleShare(extra: Map<String, Any>): Pair<Float, Float> {
+        render2(weekPlans(colouredToggle + extra), emptyMap())
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val c = tagged(SEGMENTED_CUSTOM_TAG).single().boundsInRoot
+        return Pair(c.width / root.width, c.center.x - root.center.x)
+    }
+
+    @Test fun `segmented_width hug sizes the capsule to its names and centres it`() {
+        val (share, offCentre) = capsuleShare(mapOf("segmented_width" to "hug"))
+        snap("segmented-capsule-hug")
+        assertTrue("the hugging capsule takes $share of the window", share < 0.6f)
+        assertEquals("centred", 0f, offCentre, 2f)
+    }
+
+    @Test fun `CONTROL without segmented_width the capsule spans the row`() {
+        val (share, _) = capsuleShare(emptyMap())
+        assertTrue("the filling capsule takes $share of the window", share > 0.8f)
+    }
+
+    @Test fun `CONTROL an uncoloured segmented toggle keeps the Material row and draws no capsule`() {
+        render2(weekPlans(mapOf("plan_display_style" to "segmented_toggle", "show_selected_price" to false)), emptyMap())
+        assertEquals(0, tagged(SEGMENTED_CUSTOM_TAG).size)
+        assertTrue(has("Weekly") && has("Annually"))
+    }
+
+    /** The Material row's selected segment drew a check mark before its name, which iOS's native picker never draws. */
+    @Test fun `an uncoloured segmented toggle draws no check mark - selecting a name does not move it`() {
+        render2(weekPlans(mapOf("plan_display_style" to "segmented_toggle", "show_selected_price" to false)), emptyMap())
+        val before = labelCentreX("Weekly")
+        compose.onNodeWithText("Weekly", useUnmergedTree = true).performClick(); settle()
+        assertEquals(before, labelCentreX("Weekly"), 0.5f)
     }
 
     @Test fun `a card section draws its console fill, text colour and body`() {

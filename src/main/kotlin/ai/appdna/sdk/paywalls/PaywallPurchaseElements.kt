@@ -113,6 +113,12 @@ internal object PaywallPurchaseElements {
     fun hasFooterRow(cfg: PaywallSectionData?): Boolean =
         footerNoteText(cfg) != null || (restorePlacement(cfg) == "footer_row" && cfg?.show_restore == true)
 
+    /**
+     * `segmented_toggle`'s width: `hug` sizes the control to its plan names and centres it, anything else (or nothing)
+     * is `fill`, the full row it has always taken. Pinned by `dto_parsing/paywall_purchase_elements` (`segmented_width`).
+     */
+    fun segmentedWidth(cfg: PaywallSectionData?): String = if (cfg?.segmented_width?.trim()?.lowercase() == "hug") "hug" else "fill"
+
     /** `price_layout: trailing_stacked` (plans section): the price at the row's trailing edge, its period beneath. */
     fun isTrailingStackedPrice(layout: String?): Boolean = layout?.trim()?.lowercase()?.replace("-", "_") == "trailing_stacked"
 
@@ -525,5 +531,70 @@ internal object PaywallSegmentedLook {
             selectedTextHex = text,
             borderHex = border ?: accent,
         )
+    }
+}
+
+/** Test tag on each segment of the custom segmented control, and on the control itself. */
+internal const val SEGMENTED_SEGMENT_TAG = "paywall.plans.segment"
+internal const val SEGMENTED_CUSTOM_TAG = "paywall.plans.segmented_custom"
+
+/**
+ * The custom segmented control the section's colour keys ask for, drawn as iOS `PaywallSegmentedControl` draws it: plan
+ * names on a capsule track (`unselected_bg_color`, else clear with a faint edge), the selected one on a capsule pill
+ * (`selected_bg_color`, else the accent at 20%) with a 1dp `selected_border_color` edge (else the accent), 3dp inside the
+ * track, 9dp above and below each name. No check mark: neither iOS nor the console draws one. With `hug` each name is
+ * padded 18dp either side and the control is as wide as the names; otherwise the segments share the row equally.
+ */
+@Composable
+internal fun PaywallSegmentedCapsule(
+    names: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    look: PaywallSegmentedLook.Resolved,
+    pageBackgroundHex: String?,
+    hug: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val trackHex = look.trackHex?.takeUnless { it.equals("transparent", ignoreCase = true) }
+    val under = trackHex ?: pageBackgroundHex
+    val pillSurface = if (look.pillAlpha < 1.0) PaywallTextDefaults.composite(look.pillHex, under, look.pillAlpha) ?: look.pillHex else look.pillHex
+    val selectedInk = look.selectedTextHex?.let { StyleEngine.parseColor(it) } ?: PaywallTextDefaults.readable(pillSurface)
+    val ink = PaywallTextDefaults.readable(under)
+    val pillColor = StyleEngine.parseColor(look.pillHex).let { it.copy(alpha = it.alpha * look.pillAlpha.toFloat()) }
+    Row(
+        modifier = modifier
+            .then(if (hug) Modifier else Modifier.fillMaxWidth())
+            .testTag(SEGMENTED_CUSTOM_TAG)
+            .clip(CircleShape)
+            .background(trackHex?.let { StyleEngine.parseColor(it) } ?: Color.Transparent, CircleShape)
+            .then(if (trackHex == null) Modifier.border(1.dp, ink.copy(alpha = 0.15f), CircleShape) else Modifier)
+            .padding(3.dp),
+    ) {
+        names.forEachIndexed { idx, name ->
+            val selected = idx == selectedIndex
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .then(if (hug) Modifier else Modifier.weight(1f))
+                    .clip(CircleShape)
+                    .then(
+                        if (selected) Modifier.background(pillColor, CircleShape).border(1.dp, StyleEngine.parseColor(look.borderHex), CircleShape)
+                        else Modifier,
+                    )
+                    .semantics { this.selected = selected; role = Role.Tab }
+                    .clickable { onSelect(idx) }
+                    .testTag(SEGMENTED_SEGMENT_TAG)
+                    .padding(horizontal = if (hug) 18.dp else 0.dp, vertical = 9.dp),
+            ) {
+                Text(
+                    text = name,
+                    color = if (selected) selectedInk else ink.copy(alpha = 0.8f),
+                    fontSize = 15.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
