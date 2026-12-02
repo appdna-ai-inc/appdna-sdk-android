@@ -80,6 +80,10 @@ fun GroupedPlanList(
     /** `radio_color` / `radio_unselected_color`; null = the accent / the faded ink, as before. */
     radioSelected: Color? = null,
     radioUnselected: Color? = null,
+    /** #2728 — the drawn indicator (`radio_style` / `radio_unselected_style` / `radio_size`); null = the icon circle. */
+    indicator: PaywallPlanIndicator? = null,
+    /** The drawn check's ink: readable on the selected colour. */
+    indicatorCheckInk: Color = Color.White,
 ) {
     val radioLeading = radioPosition == "leading"
     val shape = RoundedCornerShape(radius)
@@ -110,6 +114,10 @@ fun GroupedPlanList(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val circle: @Composable () -> Unit = {
+                    if (indicator != null) {
+                        PlanIndicator(indicator, selected, radioSelected ?: accent, radioUnselected ?: ink.copy(alpha = 0.25f), indicatorCheckInk,
+                            Modifier.testTag(if (radioLeading) GroupedPlanListTags.CIRCLE_LEADING else GroupedPlanListTags.CIRCLE))
+                    } else
                     Icon(
                         imageVector = if (selected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
                         contentDescription = null,

@@ -4082,6 +4082,13 @@ internal fun PaywallSectionView(
                             radioPosition = PaywallPurchaseElements.radioPosition(section.data),
                             radioSelected = PaywallPurchaseElements.radioColors(section.data).first?.let { parseHexColor(it) },
                             radioUnselected = PaywallPurchaseElements.radioColors(section.data).second?.let { parseHexColor(it) },
+                            indicator = PaywallPlanIndicator.resolve(section.data),
+                            // The drawn check reads on the selected colour (iOS / console same).
+                            indicatorCheckInk = PaywallTextDefaults.readable(
+                                PaywallPurchaseElements.radioColors(section.data).first
+                                    ?: section.data?.selected_border_color?.takeIf { it.isNotBlank() }?.let {
+                                        groupedCheckHex(it, section.data.selected_text_color, fillHex, PaywallTextDefaults.readableHex(fillHex))
+                                    } ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1")),
                         )
                     }
                     "grid" -> {
@@ -4423,6 +4430,12 @@ internal fun PaywallSectionView(
                             val radioTint = PaywallPurchaseElements.radioColors(section.data)
                             val radioColor = if (isSelected) (radioTint.first?.let { parseHexColor(it) } ?: selectedTextColor ?: selBorder)
                                 else (radioTint.second?.let { parseHexColor(it) } ?: unselBorder)
+                            // #2728 — an authored indicator look draws the indicator in these colours; its check reads on the selected one.
+                            val indicatorLook = PaywallPlanIndicator.resolve(section.data)
+                            val indicatorSel = radioTint.first?.let { parseHexColor(it) } ?: selectedTextColor ?: selBorder
+                            val indicatorUnsel = radioTint.second?.let { parseHexColor(it) } ?: unselBorder
+                            val indicatorCheckInk = PaywallTextDefaults.readable(radioTint.first ?: section.data?.selected_text_color?.takeIf { it.isNotBlank() }
+                                ?: section.data?.selected_border_color?.takeIf { it.isNotBlank() } ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"))
                             /*
                              * THE TILE AND ITS TEXT MOVE TOGETHER, or one of them is wrong.
                              *
@@ -4517,7 +4530,10 @@ internal fun PaywallSectionView(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         // `radio_position: leading`: the selection circle before the plan's text (iOS / console same).
-                                        if (radioLeading && plan.packQuantity == null) {
+                                        if (radioLeading && plan.packQuantity == null && indicatorLook != null) {
+                                            PlanIndicator(indicatorLook, isSelected, indicatorSel, indicatorUnsel, indicatorCheckInk,
+                                                Modifier.padding(end = 12.dp).testTag(PLAN_SELECTION_CIRCLE_LEADING_TAG))
+                                        } else if (radioLeading && plan.packQuantity == null) {
                                             Icon(
                                                 imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
                                                 contentDescription = null,
@@ -4796,7 +4812,10 @@ internal fun PaywallSectionView(
                                         }
                                         // iOS PlanCard.swift:182-184 — trailing radio indicator.
                                         // a pack card shows its selection by its border and tint alone.
-                                        if (radioPos == "trailing" && plan.packQuantity == null) {
+                                        if (radioPos == "trailing" && plan.packQuantity == null && indicatorLook != null) {
+                                            PlanIndicator(indicatorLook, isSelected, indicatorSel, indicatorUnsel, indicatorCheckInk,
+                                                Modifier.padding(start = 12.dp).testTag(PLAN_SELECTION_CIRCLE_TAG))
+                                        } else if (radioPos == "trailing" && plan.packQuantity == null) {
                                             Icon(
                                                 imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
                                                 contentDescription = null,

@@ -793,3 +793,70 @@ internal object PointedCtaShape : androidx.compose.ui.graphics.Shape {
     }
 }
 
+
+/**
+ * #2728 — the plan selection indicator's drawn look on `vertical_stack` and `grouped_list`: `radio_style` `check` (a
+ * filled disc with a check, today's look) or `dot` (a ring with a centre dot); `radio_unselected_style` `ring` (today)
+ * or `filled` (a filled disc in the unselected colour, which a selected `dot` sits on); `radio_size` 12-48 (default 22).
+ * Null when none of the three is authored, and each layout draws its Material icon circle as before. iOS
+ * `PaywallPlanIndicator` and the console `planIndicator` resolve the same; pinned by
+ * `dto_parsing/paywall_purchase_elements` (`plans_indicator`).
+ */
+internal data class PaywallPlanIndicator(
+    val style: String,       // "check" | "dot"
+    val unselected: String,  // "ring" | "filled"
+    val size: Float,
+    /** The ring's stroke: max(1.5, round(size / 5) / 2). */
+    val ring: Float,
+    /** The centre dot's diameter: size / 2. */
+    val dot: Float,
+) {
+    /** What one plan's indicator draws: a filled `disc`, a stroked `ring`, the centre `dot`, and the `check`'s ink. */
+    data class Parts<T>(val disc: T?, val ring: T?, val dot: T?, val check: T?)
+
+    fun <T> parts(selected: Boolean, sel: T, unsel: T, checkInk: T): Parts<T> {
+        val filled = unselected == "filled"
+        if (!selected) return if (filled) Parts(unsel, null, null, null) else Parts(null, unsel, null, null)
+        if (style == "check") return Parts(sel, null, null, checkInk)
+        return if (filled) Parts(unsel, null, sel, null) else Parts(null, sel, sel, null)
+    }
+
+    companion object {
+        /** The check's polyline in a 100 x 100 box over the disc (stroke size x 0.1, round caps). iOS / console same. */
+        val CHECK_POINTS = listOf(28f to 52f, 44f to 67f, 73f to 36f)
+
+        fun resolve(cfg: PaywallSectionData?): PaywallPlanIndicator? {
+            val st = cfg?.radio_style?.trim()?.lowercase()
+            val un = cfg?.radio_unselected_style?.trim()?.lowercase()
+            val style = when (st) { "dot" -> "dot"; "check" -> "check"; else -> null }
+            val unselected = when (un) { "filled" -> "filled"; "ring" -> "ring"; else -> null }
+            val raw = cfg?.radio_size?.takeIf { it.isFinite() }
+            if (style == null && unselected == null && raw == null) return null
+            val size = (raw ?: 22f).coerceIn(12f, 48f)
+            return PaywallPlanIndicator(style ?: "check", unselected ?: "ring", size,
+                maxOf(1.5f, Math.round(size / 5f) / 2f), size / 2f)
+        }
+    }
+}
+
+/** The indicator [PaywallPlanIndicator] describes, drawn at its size. */
+@Composable
+internal fun PlanIndicator(look: PaywallPlanIndicator, selected: Boolean, sel: Color, unsel: Color, checkInk: Color, modifier: Modifier = Modifier) {
+    val p = look.parts(selected, sel, unsel, checkInk)
+    androidx.compose.foundation.Canvas(modifier = modifier.size(look.size.dp)) {
+        val s = size.minDimension
+        val unit = s / look.size
+        val r = s / 2f
+        p.disc?.let { drawCircle(it, radius = r) }
+        p.ring?.let { val w = look.ring * unit; drawCircle(it, radius = r - w / 2f, style = androidx.compose.ui.graphics.drawscope.Stroke(width = w)) }
+        p.dot?.let { drawCircle(it, radius = look.dot * unit / 2f) }
+        p.check?.let { ink ->
+            val path = androidx.compose.ui.graphics.Path()
+            PaywallPlanIndicator.CHECK_POINTS.forEachIndexed { i, (x, y) ->
+                if (i == 0) path.moveTo(x * s / 100f, y * s / 100f) else path.lineTo(x * s / 100f, y * s / 100f)
+            }
+            drawPath(path, ink, style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = s * 0.1f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        }
+    }
+}

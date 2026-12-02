@@ -3143,6 +3143,12 @@ class SharedFixtureTest(
             if (type == "features_look") return@map "${e.featuresTitle(d) ?: ""}|${e.isChipsLayout(d)}"
             if (type == "segmented") return@map "${d?.show_selected_price != false}"
             if (type == "segmented_width") return@map e.segmentedWidth(d)
+            if (type == "plans_indicator") {
+                val look = ai.appdna.sdk.paywalls.PaywallPlanIndicator.resolve(d) ?: return@map "none"
+                fun enc(p: ai.appdna.sdk.paywalls.PaywallPlanIndicator.Parts<String>) =
+                    listOf("disc" to p.disc, "ring" to p.ring, "dot" to p.dot, "check" to p.check).mapNotNull { (k, v) -> v?.let { "$k=$it" } }.joinToString(",")
+                return@map "${look.style}|${look.unselected}|${n(look.size)}|${n(look.ring)}|${n(look.dot)}|${enc(look.parts(true, "S", "U", "K"))}|${enc(look.parts(false, "S", "U", "K"))}"
+            }
             if (type == "plans_radio") return@map e.radioColors(d).let { (sel, unsel) -> "${e.radioPosition(d)}|${sel ?: ""}|${unsel ?: ""}" }
             if (type == "testimonial") return@map e.testimonialAuthorPill(d) ?: ""
             if (type == "plans_carousel") return@map e.carouselCardLayout(d)

@@ -515,6 +515,10 @@ data class PaywallSectionData(
     /** The selected circle's fill (`radio_color`) and the unselected ring (`radio_unselected_color`). Unset = today's colours. */
     val radio_color: String? = null,
     val radio_unselected_color: String? = null,
+    /** #2728 — the indicator's look: `radio_style` check | dot, `radio_unselected_style` ring | filled, `radio_size` 12-48. Unset = today's circle. */
+    val radio_style: String? = null,
+    val radio_unselected_style: String? = null,
+    val radio_size: Float? = null,
     /** `carousel_cards`: `name_row` leads each card with the plan's image (else icon) beside a large name. */
     val carousel_card_layout: String? = null,
     /** Border color when card IS selected. */
@@ -1937,6 +1941,9 @@ internal object PaywallConfigParser {
                 radio_position = d.str(SURFACE, path, "radio_position"),
                 radio_color = d.str(SURFACE, path, "radio_color"),
                 radio_unselected_color = d.str(SURFACE, path, "radio_unselected_color"),
+                radio_style = d.str(SURFACE, path, "radio_style"),
+                radio_unselected_style = d.str(SURFACE, path, "radio_unselected_style"),
+                radio_size = d.num(SURFACE, path, "radio_size")?.toFloat(),
                 carousel_card_layout = d.str(SURFACE, path, "carousel_card_layout"),
                 selected_border_color = d.str(SURFACE, path, "selected_border_color"),
                 selected_bg_color = d.str(SURFACE, path, "selected_bg_color"),
