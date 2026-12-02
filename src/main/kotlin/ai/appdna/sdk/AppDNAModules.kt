@@ -503,7 +503,7 @@ class BillingModule internal constructor() {
         ai.appdna.sdk.billing.BillingOwnershipPolicy.NotConfigured
 
     /**
-     * Buy through the host's own purchase layer (SPEC-557).
+     * Buy through the host's own purchase layer.
      *
      * Under `BillingProvider.RevenueCat` or `Adapty` the SDK does not buy itself: the provider owns purchases.
      * Set a controller and an AppDNA paywall's plan tap (and [purchase] / [restorePurchases]) calls it; the

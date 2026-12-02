@@ -463,7 +463,7 @@ class NativeBillingManager internal constructor(
         paywallMetadata: Map<String, Any> = currentPaywallMetadata,
         /** the selling paywall's content; captured by the caller with [paywallId]. */
         contentStamp: Map<String, Any> = paywallContentStampFor(paywallId),
-        /** `google_play` for the SDK's own purchases; the provider's name for a controller purchase (SPEC-557). */
+        /** `google_play` for the SDK's own purchases; the provider's name for a controller purchase. */
         provider: String = "google_play",
         /** Explicit price facts (a controller purchase); null reads the price cache. */
         priceMicros: Long? = null,
@@ -861,7 +861,7 @@ class NativeBillingManager internal constructor(
     }
 
     internal companion object {
-        /** How long a controller purchase waits for Play to read its price (best-effort; SPEC-557). */
+        /** How long a controller purchase waits for Play to read its price (best-effort; ). */
         const val CONTROLLER_FACTS_WAIT_MS = 5_000L
 
         // Snapshot key persisted in LocalStorage so the reconcile survives process death.
@@ -896,7 +896,7 @@ class NativeBillingManager internal constructor(
         options: PurchaseOptions? = null,
     ): PurchaseResult {
         if (!ownsTransactions) {
-            // SPEC-557: a host purchase controller buys through the host's provider.
+            // a host purchase controller buys through the host's provider.
             controllerSource()?.let { return purchaseThroughController(it, activity, productId) }
             val message = BillingOwnership.refusalMessage(providerName)
             trackPurchaseFailed(
@@ -1148,7 +1148,7 @@ class NativeBillingManager internal constructor(
     internal suspend fun restoreDetailed(trackFailure: Boolean): RestoreDetail {
         try {
             if (!ownsTransactions) {
-                // SPEC-557: a host purchase controller restores through the host's provider.
+                // a host purchase controller restores through the host's provider.
                 val controller = controllerSource()
                     ?: throw BillingError.ProviderNotAvailable(BillingOwnership.refusalMessage(providerName))
                 return restoreThroughController(controller)
@@ -1197,7 +1197,7 @@ class NativeBillingManager internal constructor(
         } catch (_: Throwable) { /* best-effort */ }
     }
 
-    // -- SPEC-557: purchases through a host purchase controller --
+    // -- purchases through a host purchase controller --
 
     /** The host controller, read at call time (a controller set after configure counts). Injectable for tests. */
     internal var controllerSource: () -> AppDNAPurchaseController? = { PurchaseControllerRegistry.current }
