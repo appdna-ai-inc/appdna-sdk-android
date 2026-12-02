@@ -415,6 +415,7 @@ class SharedFixtureTest(
             "resolve_chart_stacked_pair" -> runChartStackedPair(action, spy)
             "resolve_features_layout" -> runFeaturesLayout(action, spy)
             "resolve_features_list_layout" -> runFeaturesListLayout(action, spy)
+            "resolve_image_phone_frame" -> runImagePhoneFrame(action, spy)
             "resolve_store_price" -> runStorePrice(action, spy)
             "resolve_plan_savings" -> runPlanSavings(action, spy)
             "resolve_plan_pack" -> runPlanPack(action, spy)
@@ -4616,6 +4617,23 @@ class SharedFixtureTest(
             )))["p"] ?: error("the paywall did not parse")
             val section = pw.sections.firstOrNull { it.type == "features" } ?: error("the features section did not parse")
             ai.appdna.sdk.paywalls.PaywallPurchaseElements.featuresListLayout(section.data)
+        }
+    }
+
+    /** #2731 — an image section's phone frame, through the REAL paywall parse and the renderer's resolver. */
+    private fun runImagePhoneFrame(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_image_phone_frame without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            @Suppress("UNCHECKED_CAST")
+            val cfg = plainJson(c.getJSONObject("config")) as Map<String, Any?>
+            val pw = PaywallConfigParser.parsePaywalls(mapOf("p" to mapOf(
+                "id" to "p", "name" to "P", "layout" to mapOf("type" to "stack"),
+                "sections" to listOf(mapOf("type" to "image", "id" to "i", "config" to cfg)),
+            )))["p"] ?: error("the paywall did not parse")
+            val d = pw.sections.firstOrNull { it.type == "image" }?.data
+            val f = ai.appdna.sdk.paywalls.PaywallPhoneFrame.resolve(d?.image_frame, d?.image_frame_width, d?.image_frame_color, c.getDouble("column_width"))
+            if (f == null) "none" else listOf(f.width, f.bezel, f.outerRadius, f.screenRadius, f.pillWidth, f.pillHeight, f.color)
         }
     }
 

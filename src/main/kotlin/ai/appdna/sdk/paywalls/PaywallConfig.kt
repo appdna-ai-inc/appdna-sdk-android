@@ -267,6 +267,12 @@ data class PaywallSectionData(
     val bleed: Boolean? = null,
     /** with [bleed], the photo fades into the page at its foot so a following header can overlap it. */
     val fade_bottom: Boolean? = null,
+    /** #2731 — `image_frame: "phone"`: the image as a phone's screen in a device frame ([PaywallPhoneFrame]). */
+    val image_frame: String? = null,
+    /** #2731 — the framed device's width, % of the column (40–100, default 80). */
+    val image_frame_width: Double? = null,
+    /** #2731 — the bezel's colour (default #111111). */
+    val image_frame_color: String? = null,
 
     // Discrete media heights mirroring iOS
     // PaywallConfig.swift:133,136. Console-authored `lottie_height: 250` /
@@ -1633,6 +1639,9 @@ internal object PaywallConfigParser {
                 corner_radius = d.num(SURFACE, path, "corner_radius")?.toFloat(),
                 bleed = d.bool(SURFACE, path, "bleed"),
                 fade_bottom = d.bool(SURFACE, path, "fade_bottom"),
+                image_frame = d.str(SURFACE, path, "image_frame"),
+                image_frame_width = d.num(SURFACE, path, "image_frame_width")?.toDouble(),
+                image_frame_color = d.str(SURFACE, path, "image_frame_color"),
                 lottie_height = d.num(SURFACE, path, "lottie_height")?.toFloat(),
                 video_height = d.num(SURFACE, path, "video_height")?.toFloat(),
                 spacer_height = d.num(SURFACE, path, "spacer_height")?.toFloat(),
@@ -2316,6 +2325,40 @@ object PaywallImageBleed {
     const val FADE_TAG = "paywall.image.fade"
 }
 
+
+/**
+ * #2731 — the device an `image_frame: "phone"` image section is drawn in, for a column [columnWidth] wide: null for no
+ * frame (absent, or any other value: the image as it shipped). `image_frame_width` is the device's width as % of the
+ * column (40–100, default 80); the bezel, corner radii and top pill are whole dp from that width; `image_frame_color` is
+ * the bezel (default #111111). iOS `PaywallPhoneFrame`, console `resolvePhoneFrame`; fixture
+ * `dto_parsing/paywall_image_phone_frame`.
+ */
+object PaywallPhoneFrame {
+    data class Resolved(
+        val width: Double, val bezel: Double, val outerRadius: Double, val screenRadius: Double,
+        val pillWidth: Double, val pillHeight: Double, val color: String,
+    )
+
+    const val DEFAULT_WIDTH = 80.0
+    const val DEFAULT_COLOR = "#111111"
+    const val DEVICE_TAG = "paywall.image.phone_device"
+    const val PILL_TAG = "paywall.image.phone_pill"
+
+    fun isPhone(frame: String?): Boolean = frame?.trim()?.lowercase() == "phone"
+
+    fun resolve(frame: String?, widthPercent: Double?, color: String?, columnWidth: Double): Resolved? {
+        if (!isPhone(frame)) return null
+        val pct = (widthPercent ?: DEFAULT_WIDTH).coerceIn(40.0, 100.0)
+        val width = Math.round(maxOf(0.0, columnWidth) * pct / 100).toDouble()
+        val bezel = maxOf(4.0, Math.round(width * 0.035).toDouble())
+        val outer = Math.round(width * 0.15).toDouble()
+        return Resolved(
+            width = width, bezel = bezel, outerRadius = outer, screenRadius = maxOf(0.0, outer - bezel),
+            pillWidth = Math.round(width * 0.3).toDouble(), pillHeight = maxOf(8.0, Math.round(width * 0.03).toDouble()),
+            color = color?.trim()?.takeIf { it.isNotEmpty() } ?: DEFAULT_COLOR,
+        )
+    }
+}
 
 /** A paywall spacer's height: `spacer_height`, else `height` (what the console editor writes), else 24 dp. Mirrors iOS
  *  `PaywallSpacerHeight`; shared fixture `paywall_section_key_fallbacks`. */

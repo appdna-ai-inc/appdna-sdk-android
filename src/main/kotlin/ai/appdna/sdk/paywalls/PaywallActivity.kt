@@ -29,6 +29,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -5610,7 +5611,49 @@ internal fun PaywallSectionView(
             }
         }
         // Missing sections
-        "image" -> {
+        "image" -> if (PaywallPhoneFrame.isPhone(section.data?.image_frame) && !section.data?.image_url.isNullOrBlank()) {
+            // #2731 — the image as a phone's screen in a device frame, the device cut at the section's foot.
+            val sectionHeight = (section.data?.height ?: 240f).dp
+            androidx.compose.foundation.layout.BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth().height(sectionHeight).clipToBounds()
+                    .run { with(StyleEngine) { applyContainerStyle(section.style?.container) } },
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                val f = PaywallPhoneFrame.resolve(section.data?.image_frame, section.data?.image_frame_width,
+                    section.data?.image_frame_color, maxWidth.value.toDouble())
+                if (f != null) {
+                    val ink = StyleEngine.parseColor(f.color)
+                    Box(
+                        modifier = Modifier
+                            .wrapContentHeight(Alignment.Top, unbounded = true)
+                            .width(f.width.dp)
+                            .height(sectionHeight + f.outerRadius.dp)
+                            .testTag(PaywallPhoneFrame.DEVICE_TAG)
+                            .background(ink, RoundedCornerShape(f.outerRadius.dp))
+                            .padding(start = f.bezel.dp, end = f.bezel.dp, top = f.bezel.dp),
+                    ) {
+                        ai.appdna.sdk.core.NetworkImage(
+                            url = section.data?.image_url,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(f.screenRadius.dp))
+                                .background(Color.White)
+                                .then(Modifier.authoredImageSemantics(PaywallImageAccessibility.label(section.data))),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            alignment = Alignment.TopCenter,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .width(f.pillWidth.dp)
+                                .height(f.pillHeight.dp)
+                                .testTag(PaywallPhoneFrame.PILL_TAG)
+                                .background(ink, RoundedCornerShape(bottomStart = f.pillHeight.dp, bottomEnd = f.pillHeight.dp)),
+                        )
+                    }
+                }
+            }
+        } else {
             // `bleed`: edge to edge (the page's side padding cancelled, no radius), optionally fading into the page.
             val bleed = PaywallImageBleed.resolve(
                 section.data?.bleed, section.data?.fade_bottom, section.data?.corner_radius?.toDouble(),
