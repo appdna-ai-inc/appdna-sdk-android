@@ -21,9 +21,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.awt.image.BufferedImage
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import java.io.File
-import javax.imageio.ImageIO
 
 /**
  * Plan-card and pinned-group layouts found by rebuilding real paywalls, RENDERED through the real `PaywallScreen`:
@@ -71,20 +71,20 @@ class PaywallLayoutCausesRenderTest {
         compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().first().boundsInRoot
 
     /** The Roborazzi frame of the whole screen, read back as pixels. */
-    private fun frame(name: String): BufferedImage {
+    private fun frame(name: String): Bitmap {
         val path = "build/tmp/paywall-layout-causes/$name.png"
         File(path).parentFile?.mkdirs()
         compose.onRoot().captureRoboImage(path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
-        return ImageIO.read(File(path))
+        return BitmapFactory.decodeFile(path) ?: error("no frame at $path")
     }
 
     /** How many pixels inside [r] are within [tol] of [hex] on every channel. */
-    private fun count(img: BufferedImage, r: Rect, hex: String, tol: Int = 40): Int {
+    private fun count(img: Bitmap, r: Rect, hex: String, tol: Int = 40): Int {
         val want = Integer.parseInt(hex.removePrefix("#"), 16)
         var n = 0
         for (y in r.top.toInt().coerceAtLeast(0) until r.bottom.toInt().coerceAtMost(img.height))
             for (x in r.left.toInt().coerceAtLeast(0) until r.right.toInt().coerceAtMost(img.width)) {
-                val p = img.getRGB(x, y)
+                val p = img.getPixel(x, y)
                 if (Math.abs(((p shr 16) and 255) - ((want shr 16) and 255)) <= tol &&
                     Math.abs(((p shr 8) and 255) - ((want shr 8) and 255)) <= tol &&
                     Math.abs((p and 255) - (want and 255)) <= tol) n++
