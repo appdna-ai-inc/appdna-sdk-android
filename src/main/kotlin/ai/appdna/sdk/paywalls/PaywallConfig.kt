@@ -605,6 +605,9 @@ data class PaywallSectionData(
     val show_selected_price: Boolean? = null,
     /** `segmented_toggle`: `hug` sizes the control to its plan names and centres it; `fill` (the default) spans the row. */
     val segmented_width: String? = null,
+    /** #2736 — the segmented capsule control's height (24-64) and plan-name size (10-24); unset = today's size. */
+    val segmented_height: Float? = null,
+    val segmented_font_size: Float? = null,
     /** The `card` section's console keys: fill, text colour, radius and body (`text` stays the older spelling). */
     val card_bg_color: String? = null,
     val card_text_color: String? = null,
@@ -2020,6 +2023,8 @@ internal object PaywallConfigParser {
                 layout_type = d.str(SURFACE, path, "layout_type"),
                 show_selected_price = d.bool(SURFACE, path, "show_selected_price"),
                 segmented_width = d.str(SURFACE, path, "segmented_width"),
+                segmented_height = d.num(SURFACE, path, "segmented_height")?.toFloat(),
+                segmented_font_size = d.num(SURFACE, path, "segmented_font_size")?.toFloat(),
                 card_bg_color = d.str(SURFACE, path, "card_bg_color"),
                 card_text_color = d.str(SURFACE, path, "card_text_color"),
                 card_border_radius = d.num(SURFACE, path, "card_border_radius")?.toFloat(),

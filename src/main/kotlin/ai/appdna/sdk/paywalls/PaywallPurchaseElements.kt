@@ -178,6 +178,14 @@ internal object PaywallPurchaseElements {
      */
     fun segmentedWidth(cfg: PaywallSectionData?): String = if (cfg?.segmented_width?.trim()?.lowercase() == "hug") "hug" else "fill"
 
+    /**
+     * #2736 — the segmented capsule control's size: `segmented_height` 24-64 (the whole control; each segment fills it
+     * inside the 3dp track inset) and `segmented_font_size` 10-24 (the plan names). Null each when unset. The Material
+     * row is not resized. iOS / console same; pinned by `paywall_purchase_elements` (`segmented_size`).
+     */
+    fun segmentedSize(cfg: PaywallSectionData?): Pair<Float?, Float?> =
+        cfg?.segmented_height?.takeIf { it.isFinite() }?.coerceIn(24f, 64f) to cfg?.segmented_font_size?.takeIf { it.isFinite() }?.coerceIn(10f, 24f)
+
     /** `price_layout: trailing_stacked` (plans section): the price at the row's trailing edge, its period beneath. */
     fun isTrailingStackedPrice(layout: String?): Boolean = layout?.trim()?.lowercase()?.replace("-", "_") == "trailing_stacked"
 
@@ -677,6 +685,9 @@ internal fun PaywallSegmentedCapsule(
     pageBackgroundHex: String?,
     hug: Boolean,
     modifier: Modifier = Modifier,
+    /** #2736 — `segmented_height` / `segmented_font_size`; null = 9dp above and below a 15sp name. */
+    height: Float? = null,
+    fontSize: Float? = null,
 ) {
     val trackHex = look.trackHex?.takeUnless { it.equals("transparent", ignoreCase = true) }
     val under = trackHex ?: pageBackgroundHex
@@ -707,12 +718,13 @@ internal fun PaywallSegmentedCapsule(
                     .semantics { this.selected = selected; role = Role.Tab }
                     .clickable { onSelect(idx) }
                     .testTag(SEGMENTED_SEGMENT_TAG)
-                    .padding(horizontal = if (hug) 18.dp else 0.dp, vertical = 9.dp),
+                    .then(if (height != null) Modifier.height((height - 6f).coerceAtLeast(0f).dp) else Modifier)
+                    .padding(horizontal = if (hug) 18.dp else 0.dp, vertical = if (height != null) 0.dp else 9.dp),
             ) {
                 Text(
                     text = name,
                     color = if (selected) selectedInk else ink.copy(alpha = 0.8f),
-                    fontSize = 15.sp,
+                    fontSize = (fontSize ?: 15f).sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,

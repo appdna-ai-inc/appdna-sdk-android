@@ -3143,6 +3143,7 @@ class SharedFixtureTest(
             if (type == "features_look") return@map "${e.featuresTitle(d) ?: ""}|${e.isChipsLayout(d)}"
             if (type == "segmented") return@map "${d?.show_selected_price != false}"
             if (type == "segmented_width") return@map e.segmentedWidth(d)
+            if (type == "segmented_size") return@map e.segmentedSize(d).let { (h, f) -> "${h?.let { n(it) } ?: ""}|${f?.let { n(it) } ?: ""}" }
             if (type == "plans_indicator") {
                 val look = ai.appdna.sdk.paywalls.PaywallPlanIndicator.resolve(d) ?: return@map "none"
                 fun enc(p: ai.appdna.sdk.paywalls.PaywallPlanIndicator.Parts<String>) =

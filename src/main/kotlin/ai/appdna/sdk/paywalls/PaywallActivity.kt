@@ -3720,6 +3720,8 @@ internal fun PaywallSectionView(
                                 look = segLook,
                                 pageBackgroundHex = config.pageBackgroundHex(),
                                 hug = segHug,
+                                height = PaywallPurchaseElements.segmentedSize(section.data).first,
+                                fontSize = PaywallPurchaseElements.segmentedSize(section.data).second,
                             )
                         } else {
                         SingleChoiceSegmentedButtonRow(
