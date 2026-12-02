@@ -4057,6 +4057,7 @@ class SharedFixtureTest(
                                 "field_config" to jsonToMap(c.getJSONObject("field_config")),
                                 "text" to c.optString("text", ""),
                                 "field_options" to (c.optJSONArray("field_options")?.let { a -> (0 until a.length()).map { jsonToMap(a.getJSONObject(it)) } } ?: emptyList<Any>()),
+                                "providers" to (c.optJSONArray("providers")?.let { a -> (0 until a.length()).map { jsonToMap(a.getJSONObject(it)) } } ?: emptyList<Any>()),
                             ),
                         ),
                     ),
@@ -4086,7 +4087,10 @@ class SharedFixtureTest(
                     )
                 }
                 "option_indicator" -> ai.appdna.sdk.onboarding.OptionIndicatorLook.resolve(fc).let { r ->
-                    mapOf("indicator" to r.indicator, "box" to r.box, "box_radius" to r.boxRadius, "box_border" to r.boxBorder)
+                    mapOf(
+                        "indicator" to r.indicator, "box" to r.box, "box_radius" to r.boxRadius, "box_border" to r.boxBorder,
+                        "unselected_fill" to (r.unselectedFill ?: "none"),
+                    )
                 }
                 "option_extras" -> {
                     val option = block.field_options?.firstOrNull()
@@ -4107,6 +4111,12 @@ class SharedFixtureTest(
                     )
                     mapOf("mode" to mode, "yields" to ai.appdna.sdk.onboarding.RowChildSizing.yieldsWidth(c.optString("child_type", ""), mode))
                 }
+                "cta_unmet_display" -> mapOf("display" to ai.appdna.sdk.onboarding.CtaUnmetDisplay.resolve(fc))
+                "social_provider_icon" -> mapOf(
+                    "glyphs" to block.providers.orEmpty().map { ai.appdna.sdk.onboarding.SocialProviderGlyph.resolve(it.type, it.show_icon) },
+                )
+                "orbit" -> ai.appdna.sdk.onboarding.OrbitLook.resolve(fc).let { r -> mapOf("still" to r.still, "progress_line" to r.progressLine) }
+                "input_text_align" -> mapOf("align" to (ai.appdna.sdk.onboarding.InputTextAlign.resolve(fc) ?: "default"))
                 "input_text_transform" -> mapOf(
                     "value" to ai.appdna.sdk.onboarding.InputTextTransform.apply(c.optString("text", ""), fc?.get("text_transform")),
                 )

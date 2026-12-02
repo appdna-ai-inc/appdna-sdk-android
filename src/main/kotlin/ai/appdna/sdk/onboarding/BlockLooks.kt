@@ -211,7 +211,14 @@ internal object OptionRowLook {
  * default `#374151`; filled in the check-mark colour with a white ✓ when selected). Mirrors iOS `OptionIndicatorLook`.
  */
 internal object OptionIndicatorLook {
-    data class Resolved(val indicator: String, val box: Boolean, val boxRadius: Double, val boxBorder: String)
+    data class Resolved(
+        val indicator: String,
+        val box: Boolean,
+        val boxRadius: Double,
+        val boxBorder: String,
+        /** `radio_unselected_fill_color`: an unselected round indicator is a solid 22dp disc; a box fills inside its outline. */
+        val unselectedFill: String? = null,
+    )
 
     fun resolve(fc: Map<String, Any?>?): Resolved {
         val raw = fc?.get("selection_indicator") as? String ?: "radio"
@@ -222,6 +229,7 @@ internal object OptionIndicatorLook {
             box = shape == "square" || shape == "rounded",
             boxRadius = if (shape == "rounded") 6.0 else 0.0,
             boxBorder = BlockLooks.string(fc?.get("radio_border_color")) ?: "#374151",
+            unselectedFill = BlockLooks.string(fc?.get("radio_unselected_fill_color")),
         )
     }
 }
@@ -253,6 +261,63 @@ internal object ButtonAnswer {
         val field = BlockLooks.string(fc?.get("answer_field"))?.trim() ?: return null
         val value = BlockLooks.string(fc?.get("answer_value")) ?: return null
         return field to value
+    }
+}
+
+/**
+ * A `button` with `cta_dependencies`: `field_config.cta_unmet_display` says how it looks while they do not hold.
+ * `disabled` (default, anything else too): drawn inactive, as before. `hidden`: not drawn at all (its space is kept, so
+ * nothing moves when it appears) and not read by TalkBack, until the dependencies hold. Mirrors iOS `CtaUnmetDisplay`
+ * and the console's `resolveCtaUnmetDisplay`.
+ */
+internal object CtaUnmetDisplay {
+    fun resolve(fc: Map<String, Any?>?): String = if (fc?.get("cta_unmet_display") == "hidden") "hidden" else "disabled"
+}
+
+/**
+ * A `social_login` provider's glyph, from its `type` and its own `show_icon`: false draws no glyph at all (a custom
+ * `icon_url` included); true on the `email` provider draws an envelope, which email otherwise omits; anything else
+ * keeps the provider's default (its brand mark, or its `icon_url`). Mirrors iOS `SocialProviderGlyph` and the console's
+ * `socialProviderGlyph`.
+ */
+internal object SocialProviderGlyph {
+    fun resolve(type: String, showIcon: Boolean?): String = when {
+        showIcon == false -> "none"
+        type == "email" -> if (showIcon == true) "envelope" else "none"
+        else -> "default"
+    }
+}
+
+/**
+ * An `orbiting_icons` loader: `orbit_duration_ms` 0 (or below) keeps the icons still at their authored
+ * `icon_orbit_angle`s (any positive value is the period of one turn, default 6000), and `show_progress_line: true`
+ * draws a thin progress line above the orbit — a 2dp track in `ring_color` (default #D1D5DB), filled in the loader's
+ * `progress_color` as it runs. Mirrors iOS `OrbitLook` and the console's `resolveOrbitLook`.
+ */
+internal object OrbitLook {
+    data class Resolved(val still: Boolean, val progressLine: Boolean)
+
+    fun resolve(fc: Map<String, Any?>?): Resolved {
+        val duration = BlockLooks.number(fc?.get("orbit_duration_ms"))
+        return Resolved(still = duration != null && duration <= 0.0, progressLine = fc?.get("show_progress_line") == true)
+    }
+}
+
+/**
+ * `field_config.input_text_align` on a text-like input (text, email, phone, URL, password, location): `left`, `center`
+ * or `right` aligns the placeholder and the typed text. Anything else: null, the field's own default (the reading
+ * direction's start). Mirrors iOS `InputTextAlign` and the console's `resolveInputTextAlign`.
+ */
+internal object InputTextAlign {
+    fun resolve(fc: Map<String, Any?>?): String? =
+        (fc?.get("input_text_align") as? String)?.takeIf { it == "left" || it == "center" || it == "right" }
+
+    /** The Compose alignment for a block's `field_config`; `TextAlign.Unspecified` keeps the field's default. */
+    fun textAlign(fc: Map<String, Any?>?): androidx.compose.ui.text.style.TextAlign = when (resolve(fc)) {
+        "left" -> androidx.compose.ui.text.style.TextAlign.Left
+        "center" -> androidx.compose.ui.text.style.TextAlign.Center
+        "right" -> androidx.compose.ui.text.style.TextAlign.Right
+        else -> androidx.compose.ui.text.style.TextAlign.Unspecified
     }
 }
 

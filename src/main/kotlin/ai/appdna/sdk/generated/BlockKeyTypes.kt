@@ -456,6 +456,7 @@ object BlockKeyTypes {
             "icon_style" to "string",
             "icon_url" to "string",
             "label" to "string",
+            "show_icon" to "bool",
             "text_color" to "string",
             "type" to "string",
         ),
@@ -597,6 +598,7 @@ object BlockKeyTypes {
             "image_shape" to "string",
             "indicator_active_color" to "string",
             "indicator_color" to "string",
+            "input_text_align" to "string",
             "input_text_size" to "number",
             "keyboard_appearance" to "string",
             "label_above" to "string",
@@ -672,6 +674,7 @@ object BlockKeyTypes {
             "progress_label_color" to "string",
             "radio_border_color" to "string",
             "radio_shape" to "string",
+            "radio_unselected_fill_color" to "string",
             "route_casing_color" to "string",
             "route_color" to "string",
             "route_show" to "bool",
@@ -717,6 +720,7 @@ object BlockKeyTypes {
         ),
         "button" to mapOf(
             "cta_dependencies" to "any",
+            "cta_unmet_display" to "string",
         ),
         "input_select" to mapOf(
             "advance_confirm" to "bool",
