@@ -7,6 +7,9 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `settings.status_bar_scrim` on an onboarding flow. Unset or `true` keeps the shade Android has always drawn behind the
+  status bar on a step with a photo, a dark gradient or a dark colour as its background. `false` draws the background to
+  the top edge with nothing over it, as iOS does.
 - Keep RevenueCat or Adapty for purchases and let AppDNA run the paywall: `AppDNA.billing.setPurchaseController(...)`
   takes an `AppDNAPurchaseController` (or `AppDNACallbackPurchaseController` for callback-style code). Under
   `RevenueCat` / `Adapty`, a paywall plan tap and the restore button call it, and the paywall routes, dismisses and emits
