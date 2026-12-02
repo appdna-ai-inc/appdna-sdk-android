@@ -551,6 +551,7 @@ object BlockKeyTypes {
             "button_icon" to "any",
             "button_icon_position" to "string",
             "button_text_align" to "string",
+            "button_underline" to "bool",
             "buttons_per_row" to "number",
             "calendar_bg_color" to "string",
             "calendar_opacity" to "number",

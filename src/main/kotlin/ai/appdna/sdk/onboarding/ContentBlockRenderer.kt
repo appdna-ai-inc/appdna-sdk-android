@@ -3599,7 +3599,13 @@ private fun ButtonBlock(
                 // string. R17 covered Heading/Text/Timeline; ButtonBlock
                 // was missed.
                 text = block.style.applyTransform(displayText),
-                style = effectiveStyle.copy(color = resolvedTextColor),
+                // #2780 — `button_underline` underlines the LABEL (never the icon), on every variant ([ButtonUnderline]).
+                style = effectiveStyle.copy(
+                    color = resolvedTextColor,
+                    textDecoration = if (ButtonUnderline.resolve(block.field_config)) {
+                        androidx.compose.ui.text.style.TextDecoration.Underline
+                    } else effectiveStyle.textDecoration,
+                ),
             )
             if (buttonIcon != null && buttonIcon.trailing) {
                 ai.appdna.sdk.core.IconView(

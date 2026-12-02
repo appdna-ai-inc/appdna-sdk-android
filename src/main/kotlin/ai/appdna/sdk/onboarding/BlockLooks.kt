@@ -298,6 +298,18 @@ internal object PasswordRevealToggle {
     }
 }
 
+/**
+ * #2780 — a button's label drawn underlined (a link-style "log in"). `field_config.button_underline` true (or the string
+ * "true") underlines the label on every variant; unset or anything else draws it as before. The icon is never
+ * underlined. iOS `ButtonUnderline`, console `resolveButtonUnderline`; shared fixture `dto_parsing/block_look_button_underline`.
+ */
+internal object ButtonUnderline {
+    fun resolve(fc: Map<String, Any?>?): Boolean {
+        val v = fc?.get("button_underline")
+        return v == true || v == "true"
+    }
+}
+
 internal object CtaUnmetDisplay {
     fun resolve(fc: Map<String, Any?>?): String = if (fc?.get("cta_unmet_display") == "hidden") "hidden" else "disabled"
 }
