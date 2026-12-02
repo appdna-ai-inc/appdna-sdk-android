@@ -11802,7 +11802,8 @@ internal fun SelectOptionIndicator(
     val unselectedFill = look.unselectedFill?.takeIf { !isSelected }?.let { StyleEngine.parseColor(it) }
     if (!look.box) {
         if (unselectedFill != null) {
-            Box(modifier = Modifier.size(22.dp).testTag("select_indicator_disc").background(unselectedFill, CircleShape))
+            // #2797 — the authored ring's size (`radio_size`), so the disc matches the selected ring; else 22.
+            Box(modifier = Modifier.size((ring?.size ?: 22.0).dp).testTag("select_indicator_disc").background(unselectedFill, CircleShape))
             return
         }
         // #2738 — `radio_size` / `radio_stroke_width`: the authored ring (iOS `RadioRingView` + console parity). An emoji

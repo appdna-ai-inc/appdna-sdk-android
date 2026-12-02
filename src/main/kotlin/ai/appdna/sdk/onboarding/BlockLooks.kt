@@ -652,3 +652,15 @@ internal object RatingAlignLook {
         else -> androidx.compose.ui.Alignment.CenterHorizontally
     }
 }
+
+/**
+ * #2797 — the diameter of a round indicator's unselected disc (`radio_unselected_fill_color`): the authored ring's size
+ * (`RadioRingLook`) so disc and selected ring match, else 22 as before; null when no unselected fill is authored. iOS
+ * `RadioDiscLook`, console `resolveRadioDiscSize`; shared fixture `dto_parsing/block_look_radio_disc`.
+ */
+internal object RadioDiscLook {
+    fun size(fc: Map<String, Any?>?): Double? {
+        if (BlockLooks.string(fc?.get("radio_unselected_fill_color")) == null) return null
+        return RadioRingLook.resolve(fc)?.size ?: 22.0
+    }
+}
