@@ -3,10 +3,11 @@ package ai.appdna.sdk.onboarding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
+import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -50,6 +51,8 @@ class StatusBarScrimRenderTest {
             ),
         )
         assertEquals(scrim, flow.settings.status_bar_scrim)
+        // The frame clock is driven by hand, as the flow walk does: an idle wait never settles while a step animates.
+        compose.mainClock.autoAdvance = false
         compose.setContent {
             MaterialTheme(colorScheme = lightColorScheme(background = Color.White)) {
                 OnboardingFlowHost(
@@ -59,9 +62,13 @@ class StatusBarScrimRenderTest {
             }
         }
         compose.mainClock.advanceTimeBy(1_000)
-        compose.waitForIdle()
-        val map = compose.onRoot().captureToImage().toPixelMap()
-        return map[map.width / 2, 2]
+        // captureToImage forces a redraw and waits on a frame the hand-driven clock never produces; Roborazzi reads
+        // the frame already drawn, as BannerToggleRenderTest does.
+        val path = "build/tmp/status-bar-scrim/${scrim}.png"
+        java.io.File(path).parentFile?.mkdirs()
+        compose.onRoot().captureRoboImage(path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
+        val bmp = android.graphics.BitmapFactory.decodeFile(path) ?: error("no frame")
+        return Color(bmp.getPixel(bmp.width / 2, 2))
     }
 
     private fun near(a: Color, b: Color) =

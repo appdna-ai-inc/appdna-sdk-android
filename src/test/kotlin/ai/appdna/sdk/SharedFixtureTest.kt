@@ -6100,7 +6100,7 @@ class SharedFixtureTest(
         val cases = action.optJSONArray("cases")?.takeIf { it.length() > 0 } ?: unsupported("status_bar_scrim without action.cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
             val c = cases.getJSONObject(i)
-            val flow = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseFlowForTest("f", jsonToMap(c.getJSONObject("flow")))
+            val flow = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseFlowForTest("f", c.getJSONObject("flow").asMap().filterValues { it != null } as Map<String, Any>)
             val step = flow.steps.first()
             mapOf(
                 "name" to c.getString("name"),
