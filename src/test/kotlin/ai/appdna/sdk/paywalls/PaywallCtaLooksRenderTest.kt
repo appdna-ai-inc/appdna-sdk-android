@@ -31,6 +31,7 @@ import java.io.File
  *   - #2729 `cta_subtitle_position: below`: the second line under the button, outside it.
  *   - #2733 `border_bottom_width` / `border_bottom_color`: the onboarding button's chunky bottom edge, on the CTA.
  *   - #2734 `dismiss.font_weight` on a `text_link` and `extra_buttons[].font_weight`: a bold "NO THANKS".
+ *   - #2597 `cta_shape: pointed`: a hexagon button, its ends points 14dp deep.
  *
  * Every check carries its control. Synthetic products and copy.
  */
@@ -196,6 +197,43 @@ class PaywallCtaLooksRenderTest {
         val bold = magentaInk()
         assertTrue("CONTROL the harness sees the label ($medium)", medium > 50)
         assertTrue("bold ink $bold vs medium $medium", bold > medium * 1.08)
+    }
+
+    // ── #2597 ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+    /** Leftmost black x on the button's second row and on its middle row, in px. */
+    private fun ends(): Pair<Int, Int> {
+        val img = compose.onRoot().captureToImage().asAndroidBitmap()
+        val (top, bottom) = rows(0, 0, 0, minRun = 300) ?: error("no button drawn")
+        fun left(y: Int) = (0 until img.width).first { x ->
+            val px = img.getPixel(x, y); ((px shr 16) and 0xFF) < 14 && ((px shr 8) and 0xFF) < 14 && (px and 0xFF) < 14
+        }
+        return left(top + 1) to left((top + bottom) / 2)
+    }
+
+    @Test fun `a pointed button's ends are points 14dp deep, and it still buys`() {
+        render(mapOf("cta_shape" to "pointed"), ctaStyle = mapOf("corner_radius" to 0, "text_color" to "#000000"))
+        snap("cta-pointed")
+        val (top, mid) = ends()
+        // xhdpi = 2 px per dp: 14dp = 28 px.
+        assertTrue("the top edge starts ~28 px in from the point (top $top, mid $mid)", (top - mid) in 24..32)
+        tapCta()
+        assertEquals(listOf("y"), bought)
+    }
+
+    @Test fun `CONTROL a rounded square button has straight ends`() {
+        render(emptyMap(), ctaStyle = mapOf("corner_radius" to 0, "text_color" to "#000000"))
+        val (top, mid) = ends()
+        assertTrue("radius 0: the top row starts where the middle does (top $top, mid $mid)", kotlin.math.abs(top - mid) <= 1)
+    }
+
+    @Test fun `a pointed button's chunky edge follows the points`() {
+        render(mapOf("cta_shape" to "pointed", "border_bottom_width" to 6, "border_bottom_color" to "#FF00FF"),
+            ctaStyle = mapOf("corner_radius" to 0, "text_color" to "#000000"))
+        snap("cta-pointed-edge")
+        val face = rows(0, 0, 0, minRun = 300) ?: error("no face")
+        val edge = rows(0xFF, 0x00, 0xFF, minRun = 100) ?: error("no edge")
+        assertTrue("the edge shows below the face (face $face, edge $edge)", edge.second > face.second)
     }
 }
 

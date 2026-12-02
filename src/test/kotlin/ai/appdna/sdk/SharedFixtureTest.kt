@@ -3146,6 +3146,7 @@ class SharedFixtureTest(
             if (type == "header_wrap") return@map ai.appdna.sdk.paywalls.PaywallHeaderInset.textWrap(d?.text_wrap)
             if (type == "header_top") return@map n(ai.appdna.sdk.paywalls.PaywallHeaderInset.topInset(c.optBoolean("first_section", true)))
             if (type == "cta_subtitle_position") return@map e.ctaSubtitlePosition(d)
+            if (type == "cta_shape") return@map "${e.ctaShape(d)}|${n(e.ctaPointDepth(c.optDouble("width", 0.0).toFloat(), c.optDouble("height", 0.0).toFloat()))}"
             if (type == "text_weight") return@map e.fontWeightValue(c.optString("font_weight").takeIf { c.has("font_weight") }, c.optInt("fallback", 400)).toString()
             if (type == "cta_chunky_edge") return@map e.ctaChunkyEdge(d, c.optString("fill"), c.optBoolean("disabled", false))?.let { "${n(it.width)}|${it.color ?: ""}" } ?: ""
             if (type == "text_link_text") return@map e.textLinkDismissText(c.optString("dismiss_text").takeIf { c.has("dismiss_text") })

@@ -5065,7 +5065,9 @@ internal fun PaywallSectionView(
                 // shape from the same source used for bg/text (iOS CTAButton.swift:47
                 // resolvedCornerRadius, PaywallPreview.tsx:1363), else a non-default
                 // slider value rendered on iOS/preview but always 12 on Android.
-                val ctaShape: androidx.compose.ui.graphics.Shape = RoundedCornerShape((
+                // #2597 — `cta_shape: pointed` is the hexagon outline instead.
+                val ctaShape: androidx.compose.ui.graphics.Shape = if (PaywallPurchaseElements.ctaShape(section.data) == "pointed") PointedCtaShape
+                else RoundedCornerShape((
                     section.data?.cta?.corner_radius?.toFloat()
                         ?: (ctaStyleMap?.get("corner_radius") as? Number)?.toFloat()
                         ?: (sectionCtaStyleMap?.get("corner_radius") as? Number)?.toFloat()

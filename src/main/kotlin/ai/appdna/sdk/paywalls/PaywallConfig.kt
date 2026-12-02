@@ -605,6 +605,8 @@ data class PaywallSectionData(
     /** #2733 — the CTA's chunky bottom edge, the onboarding button's keys (`PaywallPurchaseElements.ctaChunkyEdge`). */
     val border_bottom_width: Double? = null,
     val border_bottom_color: String? = null,
+    /** #2597 — `rounded` (unset) or `pointed` (`PaywallPurchaseElements.ctaShape`). */
+    val cta_shape: String? = null,
     /** Timeline: `icon_disc` draws icons in filled discs joined by a solid or gradient connector. Else today's dots. */
     val marker_style: String? = null,
     val disc_size: Float? = null,
@@ -2004,6 +2006,7 @@ internal object PaywallConfigParser {
                 cta_subtitle_position = d.str(SURFACE, path, "cta_subtitle_position"),
                 border_bottom_width = d.num(SURFACE, path, "border_bottom_width"),
                 border_bottom_color = d.str(SURFACE, path, "border_bottom_color"),
+                cta_shape = d.str(SURFACE, path, "cta_shape"),
                 marker_style = d.str(SURFACE, path, "marker_style"),
                 disc_size = d.num(SURFACE, path, "disc_size")?.toFloat(),
                 connector_color = d.str(SURFACE, path, "connector_color"),

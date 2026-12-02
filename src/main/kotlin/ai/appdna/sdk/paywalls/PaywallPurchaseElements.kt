@@ -123,6 +123,21 @@ internal object PaywallPurchaseElements {
     const val TEXT_LINK_DISMISS_WEIGHT = 400
 
     /**
+     * #2597 — the `cta` section button's outline: `pointed` (trimmed, any case) is a hexagon whose ends are points at half
+     * its height, [ctaPointDepth] in from each side; anything else, or unset, is `rounded` (its corner radius, today's).
+     * iOS `PaywallPurchaseElements.ctaShape`, console `ctaShape`.
+     */
+    fun ctaShape(cfg: PaywallSectionData?): String =
+        if (cfg?.cta_shape?.trim()?.lowercase() == "pointed") "pointed" else "rounded"
+
+    /** How far in from each side a pointed end's point sits, in dp. */
+    const val CTA_POINT_DEPTH = 14f
+
+    /** A pointed end's depth for a button this size: [max] (14 dp), never more than half its height or a quarter of its width. */
+    fun ctaPointDepth(width: Float, height: Float, max: Float = CTA_POINT_DEPTH): Float =
+        minOf(max, height / 2f, width / 4f).coerceAtLeast(0f)
+
+    /**
      * #2733 — the `cta` section button's chunky "3D" bottom edge, by the onboarding button's own rule
      * (`ChunkyEdge.button`): `border_bottom_width` (> 0, clamped to 16) in `border_bottom_color`, else the fill darkened
      * 20%; disabled = flat, in the fill colour. Null = the flat button. iOS / console the same.
@@ -741,3 +756,29 @@ internal fun PaywallNameRowPlanCard(
         }
     }
 }
+
+/**
+ * #2597 — the pointed CTA outline: a hexagon whose left and right ends are points at half the height,
+ * [PaywallPurchaseElements.ctaPointDepth] in from each side. The fill, a gradient and a chunky edge all draw it.
+ * iOS `PaywallCTAShape`.
+ */
+internal object PointedCtaShape : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(
+        size: androidx.compose.ui.geometry.Size,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        density: androidx.compose.ui.unit.Density,
+    ): androidx.compose.ui.graphics.Outline {
+        val d = PaywallPurchaseElements.ctaPointDepth(size.width, size.height, with(density) { PaywallPurchaseElements.CTA_POINT_DEPTH.dp.toPx() })
+        val p = androidx.compose.ui.graphics.Path().apply {
+            moveTo(d, 0f)
+            lineTo(size.width - d, 0f)
+            lineTo(size.width, size.height / 2f)
+            lineTo(size.width - d, size.height)
+            lineTo(d, size.height)
+            lineTo(0f, size.height / 2f)
+            close()
+        }
+        return androidx.compose.ui.graphics.Outline.Generic(p)
+    }
+}
+
