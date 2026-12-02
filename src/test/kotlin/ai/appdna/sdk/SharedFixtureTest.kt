@@ -4255,6 +4255,9 @@ class SharedFixtureTest(
                         "cards" to r.cards, "card_color" to (r.cardColor ?: ""), "card_radius" to r.cardRadius,
                         "current_border" to (r.currentBorderColor ?: ""), "line_width" to r.lineWidth,
                     )
+                "radio_ring" -> ai.appdna.sdk.onboarding.RadioRingLook.resolve(fc)?.let { r ->
+                    mapOf("present" to true, "size" to r.size, "stroke" to r.stroke, "color" to r.color)
+                } ?: mapOf("present" to false)
                 "date_wheel_columns" -> ai.appdna.sdk.onboarding.DateWheelColumnsLook.resolve(fc).let { r ->
                     mapOf("columns" to (r.order ?: emptyList()), "full_month_names" to r.fullMonthNames)
                 }

@@ -548,3 +548,25 @@ internal object DateWheelColumnsLook {
         return Resolved(order, month == "full")
     }
 }
+
+/**
+ * #2738 — a select option's round radio drawn as an authored ring. `field_config.radio_size` (diameter, default 22,
+ * clamped 12–40) and `field_config.radio_stroke_width` (default 2, clamped 0.5–6); once either is set the unselected
+ * ring takes `radio_border_color` (default `#9CA3AF`) and a selected one is drawn in the option's fill colour. Neither
+ * set: null, the radio as before. iOS `RadioRingLook`, console `resolveRadioRing`; shared fixture
+ * `dto_parsing/block_look_radio_ring`.
+ */
+internal object RadioRingLook {
+    data class Resolved(val size: Double, val stroke: Double, val color: String)
+
+    fun resolve(fc: Map<String, Any?>?): Resolved? {
+        val size = BlockLooks.number(fc?.get("radio_size"))
+        val stroke = BlockLooks.number(fc?.get("radio_stroke_width"))
+        if (size == null && stroke == null) return null
+        return Resolved(
+            size = size?.let { BlockLooks.clamp(it, 12.0, 40.0) } ?: 22.0,
+            stroke = stroke?.let { BlockLooks.clamp(it, 0.5, 6.0) } ?: 2.0,
+            color = BlockLooks.string(fc?.get("radio_border_color")) ?: "#9CA3AF",
+        )
+    }
+}

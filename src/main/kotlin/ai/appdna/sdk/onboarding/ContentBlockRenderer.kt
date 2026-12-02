@@ -11782,12 +11782,20 @@ internal fun SelectOptionIndicator(
     fillCol: Color,
     radioFill: String,
     look: OptionIndicatorLook.Resolved,
+    ring: RadioRingLook.Resolved? = null,
 ) {
     // `radio_unselected_fill_color`: an unselected round indicator is a solid disc (no ring). iOS + console parity.
     val unselectedFill = look.unselectedFill?.takeIf { !isSelected }?.let { StyleEngine.parseColor(it) }
     if (!look.box) {
         if (unselectedFill != null) {
             Box(modifier = Modifier.size(22.dp).testTag("select_indicator_disc").background(unselectedFill, CircleShape))
+            return
+        }
+        // #2738 — `radio_size` / `radio_stroke_width`: the authored ring (iOS `RadioRingView` + console parity). An emoji
+        // `radio_fill` keeps its glyph.
+        val emoji = radioFill.length <= 2 && radioFill.isNotEmpty() && radioFill.all { it.code > 127 }
+        if (ring != null && !emoji) {
+            RadioRing(ring, isSelected, check = isMulti || radioFill == "checkmark", fill = fillCol)
             return
         }
         SelectRadioIndicator(isSelected, isMulti, fillCol, radioFill)
@@ -11805,6 +11813,33 @@ internal fun SelectOptionIndicator(
         if (isSelected) {
             Icon(imageVector = Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
         }
+    }
+}
+
+/**
+ * The ring `RadioRingLook` resolves: unselected, a ring in its colour; selected, a ring and a dot half its size in the
+ * option's fill (single), or a filled disc with a white check (multi-select / `radio_fill: "checkmark"`). iOS `RadioRingView`.
+ */
+@Composable
+internal fun RadioRing(look: RadioRingLook.Resolved, isSelected: Boolean, check: Boolean, fill: Color) {
+    val size = look.size.dp
+    if (isSelected && check) {
+        Box(
+            modifier = Modifier.size(size).testTag("select_indicator_authored_ring_selected").background(fill, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(imageVector = Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(size * 0.6f))
+        }
+        return
+    }
+    Box(
+        modifier = Modifier
+            .size(size)
+            .testTag(if (isSelected) "select_indicator_authored_ring_selected" else "select_indicator_authored_ring")
+            .border(look.stroke.dp, if (isSelected) fill else StyleEngine.parseColor(look.color), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (isSelected) Box(modifier = Modifier.size(size * 0.5f).background(fill, CircleShape))
     }
 }
 
@@ -12673,7 +12708,7 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showRadio && radioOnLeft) {
-                SelectOptionIndicator(isSelected = isSelected, isMulti = isMulti, fillCol = checkmarkCol, radioFill = radioFill, look = indicatorLook)
+                SelectOptionIndicator(isSelected = isSelected, isMulti = isMulti, fillCol = checkmarkCol, radioFill = radioFill, look = indicatorLook, ring = RadioRingLook.resolve(cfg))
                 Spacer(Modifier.width(8.dp))
             }
             // Per-option image (with optional selected/unselected variants).
@@ -12791,7 +12826,7 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
             }
             if (showRadio && !radioOnLeft) {
                 Spacer(Modifier.width(8.dp))
-                SelectOptionIndicator(isSelected = isSelected, isMulti = isMulti, fillCol = checkmarkCol, radioFill = radioFill, look = indicatorLook)
+                SelectOptionIndicator(isSelected = isSelected, isMulti = isMulti, fillCol = checkmarkCol, radioFill = radioFill, look = indicatorLook, ring = RadioRingLook.resolve(cfg))
             }
             if (indicatorLook.indicator == "check" && isSelected) {
                 Spacer(Modifier.width(8.dp))

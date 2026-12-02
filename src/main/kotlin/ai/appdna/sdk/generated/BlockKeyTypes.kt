@@ -681,6 +681,8 @@ object BlockKeyTypes {
             "provider_layout" to "string",
             "radio_border_color" to "string",
             "radio_shape" to "string",
+            "radio_size" to "number",
+            "radio_stroke_width" to "number",
             "radio_unselected_fill_color" to "string",
             "rotation" to "number",
             "route_casing_color" to "string",
