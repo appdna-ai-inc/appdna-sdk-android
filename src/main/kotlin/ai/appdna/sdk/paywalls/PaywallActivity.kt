@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -1265,7 +1266,9 @@ fun PaywallScreen(
             // The page colour the body fades into above the pinned group (null for an image or a gradient page).
             // An authored panel behind the pinned group (`pinned_panel_color` on the cta section); it replaces the fade.
             val pinnedPanel = PaywallPurchaseElements.pinnedPanel(ctaSection?.data)
-            val bodyFadeColor = if (pinnedPanel != null) null
+            // #2776 — an authored fade into the pinned group (its colour behind the group, a fade above it).
+            val pinnedFade = PaywallPurchaseElements.pinnedFade(ctaSection?.data, ctaSection?.looks)
+            val bodyFadeColor = if (pinnedPanel != null || pinnedFade != null) null
                 else config.pageBackgroundHex()?.let { runCatching { parseHexColor(it) }.getOrNull() }
             // How much body (dp) is still below the visible area, for the overflow scroll cue (`PaywallScrollCue`).
             val cueDensity = androidx.compose.ui.platform.LocalDensity.current
@@ -1413,6 +1416,20 @@ fun PaywallScreen(
                             Modifier
                                 .background(parseHexColor(hex), RoundedCornerShape(topStart = radius.dp, topEnd = radius.dp))
                                 .padding(top = PaywallPurchaseElements.PINNED_PANEL_TOP_INSET.dp)
+                        } ?: pinnedFade?.let { (hex, h) ->
+                            val c = parseHexColor(hex)
+                            Modifier
+                                .testTag(PaywallPurchaseElements.TAG_PINNED_FADE)
+                                // Drawn behind the group and ABOVE it (outside its bounds, over the body's last rows).
+                                .drawBehind {
+                                    val fadePx = h.dp.toPx()
+                                    drawRect(
+                                        brush = Brush.verticalGradient(listOf(c.copy(alpha = 0f), c), startY = -fadePx, endY = 0f),
+                                        topLeft = Offset(0f, -fadePx),
+                                        size = androidx.compose.ui.geometry.Size(size.width, fadePx),
+                                    )
+                                }
+                                .background(c)
                         } ?: Modifier,
                     )
                     .padding(bottom = (config.layout.footer_padding ?: 8f).dp)

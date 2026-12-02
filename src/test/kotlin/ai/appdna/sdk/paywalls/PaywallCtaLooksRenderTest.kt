@@ -321,4 +321,28 @@ class PaywallCtaLooksRenderTest {
         val box = compose.onNodeWithTag(PaywallPurchaseElements.TAG_CONSENT_BOX, useUnmergedTree = true).getBoundsInRoot()
         assertEquals(22f, (box.right - box.left).value, 0.5f)
     }
+
+    // ── #2776 ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+    @Test fun `pinned_fade_color paints the group and fades the body above it, and the CTA still buys`() {
+        render(mapOf("pinned_fade_color" to "#0000FF", "pinned_fade_height" to 100))
+        snap("pinned-fade")
+        val zone = compose.onNodeWithTag(PaywallPurchaseElements.TAG_PINNED_FADE, useUnmergedTree = true).getBoundsInRoot()
+        val img = compose.onRoot().captureToImage().asAndroidBitmap()
+        val x = img.width / 2
+        fun blue(yDp: Float) = img.getPixel(x, (yDp * 2).toInt()) and 0xFF
+        fun red(yDp: Float) = (img.getPixel(x, (yDp * 2).toInt()) shr 16) and 0xFF
+        // Inside the group, beside the CTA: the authored colour. 50dp above it: halfway from the white page to blue.
+        assertTrue("the group sits on blue", red(zone.top.value + 4) < 30 && blue(zone.top.value + 4) > 220)
+        val mid = red(zone.top.value - 50)
+        assertTrue("half-faded 50dp above (red $mid)", mid in 90..170)
+        assertTrue("white well above the fade", red(zone.top.value - 110) > 240)
+        tapCta()
+        assertEquals(listOf("y"), bought)
+    }
+
+    @Test fun `CONTROL unset draws no fade`() {
+        render(emptyMap())
+        assertEquals(0, tagged(PaywallPurchaseElements.TAG_PINNED_FADE).size)
+    }
 }

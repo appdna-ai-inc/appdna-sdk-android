@@ -62,6 +62,16 @@ internal object PaywallPurchaseElements {
         val hex = cfg?.pinned_panel_color?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         return hex to maxOf(0f, cfg.pinned_panel_radius ?: 24f)
     }
+    /**
+     * #2776 — a fade into the pinned group: `pinned_fade_color` (trimmed, non-blank) paints the group on that colour, and
+     * a fade from transparent to it over `pinned_fade_height` (16-200 dp, default 64) is drawn ABOVE the group, over the
+     * body's last rows. An authored panel wins (null). iOS `PaywallPurchaseElements.pinnedFade`, console `pinnedFade`.
+     */
+    fun pinnedFade(cfg: PaywallSectionData?, looks: PaywallSectionLooks?): Pair<String, Float>? {
+        val hex = looks?.pinned_fade_color?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        if (pinnedPanel(cfg) != null) return null
+        return hex to (looks.pinned_fade_height ?: 64f).coerceIn(16f, 200f)
+    }
     const val DEFAULT_CONSENT_FONT_SIZE = 13f
     const val DEFAULT_SUBTITLE_FONT_SIZE = 12f
     const val DEFAULT_DISC_SIZE = 32f
@@ -69,6 +79,8 @@ internal object PaywallPurchaseElements {
 
     /** Test tags the render tests read. */
     const val TAG_CONSENT_BOX = "appdna_paywall_consent_box"
+    /** #2776 — the pinned group when it carries an authored fade. */
+    const val TAG_PINNED_FADE = "appdna_paywall_pinned_fade"
     /** #2774 — the close / back glyph's backing box. */
     const val TAG_DISMISS_GLYPH = "appdna_paywall_dismiss_glyph"
     const val TAG_CONSENT_TEXT = "appdna_paywall_consent_text"
