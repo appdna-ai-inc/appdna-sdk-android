@@ -20,7 +20,7 @@ import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 
 /**
- * Drives `tap_paywall_back` (`delegate_contracts/*paywall_back*`): the paywall's separate Back button.
+ * Drives `tap_paywall_back` (the two `paywall_back` fixtures in `delegate_contracts`): the paywall's separate Back button.
  *
  *  - `presented_by: host` — `setup.config.paywall` parsed by the platform's own config parser, presented by the
  *    REAL [PaywallManager.present] with a recording host listener, and Back tapped through the launched
