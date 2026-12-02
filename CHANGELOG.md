@@ -19,6 +19,8 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade alone was drawn before, with no chevron, and on a colour page only; the chevron now shows on an image page too.
 
 ### Fixed
+- A paywall `testimonial` with `layout: "minimal"` draws its attribution (`— name`) on its own line under the quote, in
+  the `author_name` element style, as iOS does. It was appended to the quote's last line in the quote's style.
 - An unstyled `testimonial` card on a dark paywall is a faint white tint instead of a near-white card, so its quote and
   attribution (drawn in the page's light text colour) are readable. A light page keeps the light grey card.
 - **The time wheel's hour and minute columns loop.** A `date_wheel_picker` in `time` or `datetime` mode drew them as

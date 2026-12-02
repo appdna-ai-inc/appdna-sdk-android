@@ -5253,13 +5253,32 @@ internal fun PaywallSectionView(
                     )
                 }
                 if (testimonialLayout == "minimal") {
-                    // Inline "\u2014 Author Name" caption
-                    val author = section.data?.author_name?.let { " \u2014 $it" } ?: ""
+                    /*
+                     * The quote, then "\u2014 name" on its OWN line 12dp under it, as iOS and the console draw it.
+                     * The name used to be appended to the quote in the quote's style, so it read as the quote's last
+                     * words and the `author_name` element's text style and container drew nowhere on this layout.
+                     */
                     Text(
-                        text = loc("testimonial.quote", section.data?.quote ?: section.data?.testimonial ?: "") + author,
+                        text = loc("testimonial.quote", section.data?.quote ?: section.data?.testimonial ?: ""),
                         style = quoteStyle,
                         modifier = quoteElementModifier,
                     )
+                    section.data?.author_name?.takeIf { it.isNotBlank() }?.let { name ->
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = "\u2014 " + loc("testimonial.author_name", name),
+                            style = StyleEngine.applyTextStyle(
+                                TextStyle(
+                                    color = testimonialInk.copy(alpha = 0.7f),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    textAlign = TextAlign.Center,
+                                ),
+                                section.style?.elements?.get("author_name")?.text_style,
+                            ),
+                            modifier = authorNameElementModifier.testTag(TESTIMONIAL_MINIMAL_AUTHOR_TAG),
+                        )
+                    }
                 } else {
                     Text(
                         text = loc("testimonial.quote", section.data?.quote ?: section.data?.testimonial ?: ""),
@@ -6959,3 +6978,6 @@ internal fun selectedPlanTileFill(customSelectedBg: Color?, selectedTileHex: Str
     customSelectedBg
         ?: selectedTileHex?.let { StyleEngine.parseColor(it) }
         ?: ai.appdna.sdk.AppDNA.brandAccentColor().copy(alpha = 0.1f)
+
+/** Test tag on the `minimal` testimonial's attribution line ("— name"), drawn on its own line under the quote. */
+internal const val TESTIMONIAL_MINIMAL_AUTHOR_TAG = "paywall.testimonial.minimal_author"
