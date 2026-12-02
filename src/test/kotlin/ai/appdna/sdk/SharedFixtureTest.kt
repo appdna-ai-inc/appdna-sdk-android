@@ -381,6 +381,8 @@ class SharedFixtureTest(
             "bottom_zone_overflows" -> runBottomZoneOverflows(action, spy)
             "bottom_zone_degrade" -> runBottomZoneDegrade(action, spy)
             "scroll_cue_visible" -> runPaywallScrollCue(action, spy)
+            "split_plan_price" -> runSplitPlanPrice(action, spy)
+            "resolve_plan_offer_colours" -> runPlanOfferColours(action, spy)
             "resolve_testimonial_card" -> runTestimonialCard(action, spy)
             "resolve_element_container" -> runElementContainer(action, spy)
             "resolve_plan_period" -> runPlanPeriod(action, spy)
@@ -3839,6 +3841,27 @@ class SharedFixtureTest(
             val c = cases.getJSONObject(i)
             val t = ai.appdna.sdk.paywalls.PaywallTextDefaults.testimonialCard(if (c.isNull("value")) null else c.getString("value"))
             mapOf("fill" to t.fill, "fill_alpha" to t.fillAlpha, "border" to t.border, "border_alpha" to t.borderAlpha)
+        }
+    }
+
+    /** How a plan row splits its price, through the REAL `PlanPriceLines.split`. */
+    private fun runSplitPlanPrice(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("split_plan_price without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val l = ai.appdna.sdk.paywalls.PlanPriceLines.split(if (c.isNull("value")) null else c.getString("value"))
+            mapOf("primary" to l.primary, "secondary" to (l.secondary ?: JSONObject.NULL))
+        }
+    }
+
+    /** The trial / savings line colours, through the REAL `PlanOfferColours.resolve`. */
+    private fun runPlanOfferColours(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_plan_offer_colours without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            fun opt(k: String): String? = if (c.isNull(k)) null else c.getString(k)
+            val r = ai.appdna.sdk.paywalls.PlanOfferColours.resolve(opt("trial_text_color"), opt("savings_text_color"), opt("accent") ?: "")
+            mapOf("trial" to r.trial, "savings" to r.savings)
         }
     }
 

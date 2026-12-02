@@ -13,6 +13,12 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade alone was drawn before, with no chevron, and on a colour page only; the chevron now shows on an image page too.
 
 ### Fixed
+- The `radio_list` plan style draws each plan as a rounded row: the selected row on `selected_bg_color` with a 2dp
+  `selected_border_color` border (it was the brand accent whatever was authored), the plan name and badge, the trial
+  line, the price large and bold (a second price after ` · ` in `price_display` goes on its own smaller line), and the
+  savings line.
+- New `trial_text_color` and `savings_text_color` on the plans section colour the trial line and the savings line on
+  every plan style. Unset, they keep the paywall accent and green.
 - The paywall scroll cue's chevron is drawn on a strip of solid page colour below its fade, so it no longer sits on
   top of the text of a body line the pinned group cuts.
 - An unstyled `testimonial` card on a dark paywall is a faint white tint instead of a near-white card, so its quote and

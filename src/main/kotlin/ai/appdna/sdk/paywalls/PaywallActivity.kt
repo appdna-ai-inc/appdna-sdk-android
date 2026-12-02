@@ -2634,8 +2634,15 @@ internal fun PaywallSectionView(
             // Base color = brand accent so an authored trial_label color wins when present
             // (applyTextStyle overrides base color only when the element style sets one),
             // matching iOS PlanCard + the console preview (getElementStyle spread after accent).
+            // The trial and savings lines' colours (`PlanOfferColours`): the section's trial_text_color /
+            // savings_text_color, else the paywall accent and green. A Style-tab trial_label colour still wins.
+            val offerColours = PlanOfferColours.resolve(
+                section.data?.trial_text_color,
+                section.data?.savings_text_color,
+                PaywallAccent.ctaHex(config) ?: ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1",
+            )
             val trialStyle = StyleEngine.applyTextStyle(
-                TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = paywallAccent(config)),
+                TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = parseHexColor(offerColours.trial)),
                 section.style?.elements?.get("trial_label")?.text_style
             )
 
@@ -3248,7 +3255,7 @@ internal fun PaywallSectionView(
                                 val savingsColor = if (isSelected && selectedTextColor != null) {
                                     selectedTextColor
                                 } else {
-                                    Color(0xFF22C55E)
+                                    parseHexColor(offerColours.savings)
                                 }
                                 Text(
                                     text = loc("plan.$planIdx.savings", plan.savings_text),
@@ -3588,67 +3595,82 @@ internal fun PaywallSectionView(
                         }
                     }
                     "radio_list" -> {
-                        // Column with radio buttons
+                        /*
+                         * One row per plan, the same on iOS and in the console preview: the selected row on a
+                         * `selected_bg_color` tint with a 2dp `selected_border_color` border (it was the brand accent
+                         * whatever was authored), the others with a 1dp subtle border; the name with its badge, the
+                         * trial line in `trial_text_color`, the price large and bold with its second price
+                         * (`PlanPriceLines`) or its billing period under it, and the savings line in
+                         * `savings_text_color` (`PlanOfferColours`).
+                         */
+                        val rlAccent = customSelectedBorder ?: paywallAccent(config)
                         plans.forEachIndexed { planIdx, plan ->
                             val isSelected = selectedPlanId == plan.id
+                            val rowTileHex = if (isSelected) (section.data?.selected_bg_color ?: config.pageBackgroundHex())
+                                else (section.data?.unselected_bg_color ?: config.pageBackgroundHex())
+                            val rowInk = if (isSelected) (selectedTextColor ?: PaywallTextDefaults.readable(rowTileHex))
+                                else PaywallTextDefaults.readable(rowTileHex)
+                            val flipped = isSelected && selectedTextColor != null
+                            val lines = PlanPriceLines.split(loc("plan.$planIdx.price", plan.displayPrice))
+                            val secondary = lines.secondary ?: plan.displayPeriod?.let { "/ $it" }
+                            val rowFill = if (isSelected) (customSelectedBg ?: rlAccent.copy(alpha = 0.1f))
+                                else (section.data?.unselected_bg_color?.let { parseHexColor(it) } ?: Color.Transparent)
+                            val rowBorder = if (isSelected) rlAccent
+                                else (section.data?.unselected_border_color?.let { parseHexColor(it) } ?: planInk.copy(alpha = 0.15f))
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = cardGap / 2)
                                     .clip(cardShape)
-                                    .background(
-                                        if (isSelected) ai.appdna.sdk.AppDNA.brandAccentColor().copy(alpha = 0.1f) else Color.Transparent,
-                                        cardShape,
-                                    )
-                                    .border(
-                                        if (isSelected) 2.dp else 1.dp,
-                                        // The unselected row's only edge. White at 20%
-                                        // over a white page is a plan the author cannot see.
-                                        if (isSelected) ai.appdna.sdk.AppDNA.brandAccentColor()
-                                        else planSubtleInk.copy(alpha = 0.2f),
-                                        cardShape,
-                                    )
+                                    .background(rowFill, cardShape)
+                                    .border(if (isSelected) 2.dp else 1.dp, rowBorder, cardShape)
                                     .clickable { onPlanSelect(plan.id) }
                                     .padding(cardPad),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                androidx.compose.material3.RadioButton(
-                                    selected = isSelected,
-                                    onClick = { onPlanSelect(plan.id) },
-                                    colors = androidx.compose.material3.RadioButtonDefaults.colors(
-                                        selectedColor = ai.appdna.sdk.AppDNA.brandAccentColor(),
-                                        // The unselected radio ring, read off the page.
-                                        unselectedColor = planInk.copy(alpha = 0.5f),
-                                    ),
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                /*
-                                 * This row's text, read off the PAGE.
-                                 *
-                                 * Both rows draw onto the page: the unselected one is transparent
-                                 * and the selected one is the brand accent at 10%, which over a
-                                 * light page is still a light surface. `planNameStyle` and
-                                 * `priceStyle` default to white, so the measured capture showed
-                                 * the selected plan's name and price legible only by their
-                                 * antialiasing and the unselected plan's not at all. An authored
-                                 * `selected_text_color` still wins on the selected row.
-                                 */
-                                val rowInk = if (isSelected) (selectedTextColor ?: planInk) else planInk
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .border(2.dp, if (isSelected) rlAccent else rowInk.copy(alpha = 0.35f), CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (isSelected) Box(Modifier.size(12.dp).clip(CircleShape).background(rlAccent))
+                                }
+                                Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = loc("plan.$planIdx.name", plan.displayName), style = planNameStyle.copy(color = rowInk), modifier = planNameElementModifier)
-                                    plan.displayPeriod?.let {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
-                                            text = loc("plan.$planIdx.period", it),
-                                            style = periodStyle.copy(color = rowInk.copy(alpha = 0.7f)),
-                                            modifier = periodElementModifier,
+                                            text = loc("plan.$planIdx.name", plan.displayName),
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = rowInk,
+                                            modifier = planNameElementModifier,
+                                        )
+                                        plan.badge?.let {
+                                            Spacer(Modifier.width(6.dp))
+                                            BadgeView(loc("plan.$planIdx.badge", it))
+                                        }
+                                    }
+                                    plan.trialLabel?.let { trialText ->
+                                        Text(
+                                            text = loc("plan.$planIdx.trial", trialText),
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = if (flipped) rowInk else parseHexColor(offerColours.trial),
                                         )
                                     }
                                 }
+                                Spacer(Modifier.width(8.dp))
                                 Column(horizontalAlignment = Alignment.End) {
-                                    Text(text = loc("plan.$planIdx.price", plan.displayPrice), style = priceStyle.copy(color = rowInk), modifier = priceElementModifier)
-                                    plan.badge?.let {
-                                        Spacer(Modifier.height(4.dp))
-                                        BadgeView(loc("plan.$planIdx.badge", it))
+                                    Text(text = lines.primary, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = rowInk, modifier = priceElementModifier)
+                                    secondary?.let { Text(text = it, fontSize = 13.sp, color = rowInk.copy(alpha = 0.7f)) }
+                                    if (showSavings && !plan.savings_text.isNullOrBlank()) {
+                                        Text(
+                                            text = loc("plan.$planIdx.savings", plan.savings_text),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (flipped) rowInk else parseHexColor(offerColours.savings),
+                                        )
                                     }
                                 }
                             }
