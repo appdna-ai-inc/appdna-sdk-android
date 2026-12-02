@@ -357,7 +357,9 @@ private fun PaywallLegalSection(section: ScreenSection, context: SectionContext)
             else -> TextAlign.Center
         }
         (section.data["text"] as? String)?.let { legalText ->
-            val annotated = ai.appdna.sdk.paywalls.buildAnnotatedStringWithLinks(legalText, accent)
+            val annotated = ai.appdna.sdk.paywalls.buildAnnotatedStringWithLinks(
+                legalText, accent, ai.appdna.sdk.onboarding.LinkUnderline.resolveValue(section.data["link_underline"]),
+            )
             androidx.compose.foundation.text.ClickableText(
                 text = annotated,
                 style = androidx.compose.ui.text.TextStyle(

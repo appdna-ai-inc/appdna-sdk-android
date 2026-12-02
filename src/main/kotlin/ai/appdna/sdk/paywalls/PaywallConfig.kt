@@ -198,6 +198,12 @@ data class PaywallSection(
      * (the same keys as the chart content block's `field_config`), not by [PaywallSectionData].
      */
     val config: Map<String, Any?>? = null,
+    /**
+     * #2720 — a `legal` section's `link_underline` (`false` or "false" draws its links with no underline; unset keeps
+     * them underlined), read raw by [ai.appdna.sdk.onboarding.LinkUnderline]. It lives here and not on
+     * [PaywallSectionData] because that class is already past the JVM's 255-slot limit on its defaults constructor.
+     */
+    val link_underline: Any? = null,
 )
 
 // @Stable rather than @Immutable: the legacy `style: Any?`
@@ -2077,6 +2083,7 @@ internal object PaywallConfigParser {
             collapse_on_scroll = map.bool(SURFACE, sectionPath, "collapse_on_scroll"),
             zone = map.str(SURFACE, sectionPath, "zone"),
             config = if (type == "chart") dataMap else null,
+            link_underline = if (type == "legal") dataMap?.get("link_underline") else null,
         )
     }
 

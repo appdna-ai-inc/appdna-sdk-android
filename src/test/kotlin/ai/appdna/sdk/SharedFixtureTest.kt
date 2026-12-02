@@ -478,6 +478,7 @@ class SharedFixtureTest(
             "resolve_likert_bounds" -> runLikertBounds(action, spy)
             "resolve_compact_picker_height" -> runCompactPickerHeight(action, spy)
             "resolve_nav_back_glyph" -> runNavBackGlyph(action, spy)
+            "resolve_link_underline" -> runLinkUnderline(action, spy)
             "resolve_number_wheel_rows" -> runNumberWheelRows(action, spy)
             "resolve_flow_background" -> runFlowBackground(action, spy)
             "resolve_nav_chrome" -> runNavChrome(action, spy)
@@ -3932,6 +3933,70 @@ class SharedFixtureTest(
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_nav_back_glyph without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
             ai.appdna.sdk.onboarding.NavBackGlyph.resolve(cases.getJSONObject(i).optStringOrNull("icon"))
+        }
+    }
+
+    /**
+     * #2720 — each case drawn through the REAL markdown function its renderer calls (onboarding
+     * `parseMarkdownToAnnotatedString`, paywall legal `buildAnnotatedStringWithLinks`), with the flag the REAL resolver
+     * returns from the REAL parse (`LinkUnderline` over the parsed block / section), then the drawn links, the links
+     * drawn underlined, and whether any non-link text is underlined counted.
+     */
+    private fun runLinkUnderline(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_link_underline without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val drawn = if (c.optString("surface") == "paywall_legal") {
+                @Suppress("UNCHECKED_CAST")
+                val cfg = jsonValueToKotlin(c.getJSONObject("config")) as Map<String, Any>
+                val pw = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall(
+                    "pw_link_underline",
+                    mapOf(
+                        "id" to "pw_link_underline", "name" to "Link underline", "type" to "custom", "version" to 1,
+                        "layout" to mapOf("sections" to emptyList<Any>()),
+                        "sections" to listOf(mapOf("id" to "legal_1", "type" to "legal", "data" to cfg)),
+                        "plans" to emptyList<Any>(), "cta" to emptyMap<String, Any>(),
+                    ),
+                ) ?: error("the paywall did not parse")
+                val legal = pw.sections.first { it.type == "legal" }
+                val data = legal.data ?: error("the legal section did not parse")
+                ai.appdna.sdk.paywalls.buildAnnotatedStringWithLinks(
+                    data.text ?: "", androidx.compose.ui.graphics.Color.Blue,
+                    ai.appdna.sdk.onboarding.LinkUnderline.resolveValue(legal.link_underline),
+                )
+            } else {
+                val type = c.optString("block_type", "rich_text")
+                val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                    mapOf(
+                        "id" to "fixture_step", "type" to "custom",
+                        "config" to mapOf(
+                            "content_blocks" to listOf(
+                                mapOf("id" to "lu", "type" to type, "field_config" to jsonToMap(c.optJSONObject("field_config") ?: JSONObject())),
+                            ),
+                        ),
+                    ),
+                ) ?: error("a step did not parse")
+                val block = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+                ai.appdna.sdk.onboarding.parseMarkdownToAnnotatedString(
+                    c.optString("markdown"), androidx.compose.ui.text.TextStyle.Default, androidx.compose.ui.graphics.Color.Blue,
+                    underlineMarkers = type == "rich_text",
+                    linkUnderline = ai.appdna.sdk.onboarding.LinkUnderline.resolve(block.field_config),
+                )
+            }
+            val underlined = BooleanArray(drawn.length)
+            drawn.spanStyles.forEach { r ->
+                if (r.item.textDecoration?.contains(androidx.compose.ui.text.style.TextDecoration.Underline) == true) {
+                    for (k in r.start until r.end) underlined[k] = true
+                }
+            }
+            val urls = drawn.getStringAnnotations("URL", 0, drawn.length)
+            val inLink = BooleanArray(drawn.length)
+            urls.forEach { a -> for (k in a.start until a.end) inLink[k] = true }
+            mapOf(
+                "links" to urls.size,
+                "underlined_links" to urls.count { a -> (a.start until a.end).any { underlined[it] } },
+                "underlined_plain" to drawn.text.indices.any { underlined[it] && !inLink[it] && !drawn.text[it].isWhitespace() },
+            )
         }
     }
 

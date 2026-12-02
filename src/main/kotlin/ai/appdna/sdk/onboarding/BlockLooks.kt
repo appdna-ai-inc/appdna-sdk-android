@@ -585,3 +585,15 @@ internal object RowPaddingLook {
         return Resolved(if ((BlockLooks.number(fc?.get("border_width")) ?: 0.0) > 0.0) 12.0 else 0.0, false)
     }
 }
+
+/**
+ * #2720 — whether a markdown link is underlined: in an onboarding text block (`rich_text`, a `heading` with a link, an
+ * `agreement`'s copy, read from `field_config.link_underline`) and a paywall `legal` section (`config.link_underline`).
+ * `false` (or the string "false") draws the link in its colour with no underline; unset or anything else keeps today's
+ * underlined link. `++text++` still underlines. iOS `LinkUnderline`, console `resolveLinkUnderline`; shared fixture
+ * `dto_parsing/link_underline`.
+ */
+internal object LinkUnderline {
+    fun resolveValue(v: Any?): Boolean = !(v == false || v == "false")
+    fun resolve(fc: Map<String, Any?>?): Boolean = resolveValue(fc?.get("link_underline"))
+}

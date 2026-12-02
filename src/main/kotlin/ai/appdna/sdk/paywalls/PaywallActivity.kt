@@ -6098,7 +6098,9 @@ private fun PaywallLegalSection(
             // Pass the authored link colour through (accent_color, which the
             // console's Link Color now maps onto at the sync boundary).
             val legalLinkColor = section.data?.accent_color?.let { parseHexColor(it) }
-            val annotated = buildAnnotatedStringWithLinks(text, legalLinkColor)
+            val annotated = buildAnnotatedStringWithLinks(
+                text, legalLinkColor, ai.appdna.sdk.onboarding.LinkUnderline.resolveValue(section.link_underline),
+            )
             // The `text` element, which the console's Style tab offers for this section and
             // NEITHER half of which was read on either platform: not the text style, not the
             // container. An author styling the legal paragraph got nothing at all.
@@ -6178,12 +6180,14 @@ internal fun legalHasEmphasis(text: String): Boolean = ai.appdna.sdk.core.Inline
 internal fun buildAnnotatedStringWithLinks(
     text: String,
     linkColor: Color? = null,
+    // #2720 — a legal section's `link_underline: false` draws its links with no underline.
+    linkUnderline: Boolean = true,
 ): androidx.compose.ui.text.AnnotatedString {
     // Emphasis (`**bold**`, `*italic*`, `++underline++`, `~~strike~~`, a colour run) goes through the inline rich text
     // every other paywall string uses, links included (same "URL" annotations); a line with links alone keeps the
     // parser below, which also takes a link target that is not http(s). Mirrors iOS `legalMarkdownLinks`.
     if (legalHasEmphasis(text)) {
-        return ai.appdna.sdk.core.InlineRichText.annotated(text, linkColor ?: ai.appdna.sdk.core.InlineRichText.defaultLinkColor)
+        return ai.appdna.sdk.core.InlineRichText.annotated(text, linkColor ?: ai.appdna.sdk.core.InlineRichText.defaultLinkColor, linkUnderline)
     }
     val builder = androidx.compose.ui.text.AnnotatedString.Builder()
     val pattern = Regex("\\[([^]]+)]\\(([^)]+)\\)")
@@ -6201,7 +6205,7 @@ internal fun buildAnnotatedStringWithLinks(
                 // unconditionally the brand accent, so the console's "Link Color" was ignored even
                 // once its value finally reached the device. iOS honours it via `.tint(linkColor)`.
                 color = linkColor ?: ai.appdna.sdk.AppDNA.brandAccentColor(),
-                textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                textDecoration = if (linkUnderline) androidx.compose.ui.text.style.TextDecoration.Underline else null,
             )
         )
         builder.append(label)

@@ -616,6 +616,7 @@ object BlockKeyTypes {
             "leading_icon_color" to "string",
             "line_width" to "number",
             "link_color" to "string",
+            "link_underline" to "bool",
             "loading_bar_height" to "number",
             "loading_item_size" to "number",
             "loading_order" to "any",

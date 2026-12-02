@@ -2553,7 +2553,7 @@ private fun HeadingBlock(block: ContentBlock, loc: ((String, String) -> String)?
      */
     val annotated = if (ai.appdna.sdk.core.HeadingColorRuns.has(shown)) {
         val linkColor = StyleEngine.parseColor(block.link_color ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"))
-        parseMarkdownToAnnotatedString(shown, styleWithAlign, linkColor)
+        parseMarkdownToAnnotatedString(shown, styleWithAlign, linkColor, linkUnderline = LinkUnderline.resolve(block.field_config))
     } else {
         androidx.compose.ui.text.AnnotatedString(shown)
     }
@@ -6264,7 +6264,8 @@ private fun RichTextBlock(block: ContentBlock, loc: ((String, String) -> String)
         legalDefault
     }
 
-    val annotatedString = parseMarkdownToAnnotatedString(content, baseTextStyle, linkColor)
+    // #2720 — field_config.link_underline: false draws the links with no underline (`++text++` still underlines).
+    val annotatedString = parseMarkdownToAnnotatedString(content, baseTextStyle, linkColor, linkUnderline = LinkUnderline.resolve(block.field_config))
 
     // TalkBack link semantics. iOS Text with
     // markdown AttributedString announces "[link text], link" via inherent
@@ -6298,6 +6299,7 @@ private fun RichTextBlock(block: ContentBlock, loc: ((String, String) -> String)
  * monospaced face, backslash escapes, an image's alt text, and every link form iOS's markdown parser
  * follows ([MarkdownLinks.find]) → SpanStyle(color = linkColor, underline) + URL annotation.
  * `++underline++` is drawn when [underlineMarkers] is set (rich text; an agreement's copy does not).
+ * #2720 — [linkUnderline] false draws the links with no underline ([LinkUnderline]); `++text++` still underlines.
  *
  * `internal` so the shared-fixture runner reads what THIS draws.
  */
@@ -6306,13 +6308,14 @@ internal fun parseMarkdownToAnnotatedString(
     baseStyle: TextStyle,
     linkColor: Color,
     underlineMarkers: Boolean = true,
+    linkUnderline: Boolean = true,
 ): androidx.compose.ui.text.AnnotatedString {
     val runs = MarkdownInline.draw(markdown, underlineMarkers)
     fun spanStyle(run: MarkdownInline.Run): SpanStyle? {
         val runColor = run.url?.let { MarkdownColorRun.hex(it) }?.let { StyleEngine.parseColor("#$it") }
         val link = run.url != null && runColor == null
         val decorations = listOfNotNull(
-            androidx.compose.ui.text.style.TextDecoration.Underline.takeIf { link || run.underline },
+            androidx.compose.ui.text.style.TextDecoration.Underline.takeIf { (link && linkUnderline) || run.underline },
             androidx.compose.ui.text.style.TextDecoration.LineThrough.takeIf { run.strike },
         )
         if (runColor == null && !link && !run.bold && !run.italic && !run.code && decorations.isEmpty()) return null
@@ -13949,7 +13952,7 @@ private fun ConsentRow(
     var checked by remember(key) { mutableStateOf((inputValues[key] as? Boolean) ?: consent.defaultChecked) }
     androidx.compose.runtime.LaunchedEffect(key) { if (inputValues[key] !is Boolean) inputValues[key] = checked }
     val baseTextStyle = TextStyle(fontSize = 13.sp, color = textColor)
-    val annotated = parseMarkdownToAnnotatedString(consent.text, baseTextStyle, linkColor, underlineMarkers = false)
+    val annotated = parseMarkdownToAnnotatedString(consent.text, baseTextStyle, linkColor, underlineMarkers = false, linkUnderline = LinkUnderline.resolve(block.field_config))
     // The box AND the words toggle (users tap the words first); a link inside the words opens the link instead
     // (the label's onClick below).
     val toggle: () -> Unit = { checked = !checked; inputValues[key] = checked }
@@ -14007,7 +14010,7 @@ private fun SingleConsentAgreement(
 
     val baseTextStyle = TextStyle(fontSize = 13.sp, color = textColor)
     // An agreement's copy draws no `++underline++`, as on iOS.
-    val annotatedString = parseMarkdownToAnnotatedString(agreementText, baseTextStyle, linkColor, underlineMarkers = false)
+    val annotatedString = parseMarkdownToAnnotatedString(agreementText, baseTextStyle, linkColor, underlineMarkers = false, linkUnderline = LinkUnderline.resolve(block.field_config))
 
     // The box and the words toggle; a link inside the words opens the link instead.
     val toggle: () -> Unit = { checked = !checked; inputValues[fieldId] = checked }
