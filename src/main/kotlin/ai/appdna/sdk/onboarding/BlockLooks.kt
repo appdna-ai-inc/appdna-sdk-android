@@ -307,12 +307,12 @@ internal object RowChildFill {
         return own != null && own <= SMALL_MARK_MAX
     }
 
-    fun resolve(row: ContentBlock): Boolean {
-        row.row_child_fill?.let { return it }
-        if ((row.row_direction ?: "horizontal") == "vertical") return true
-        val ratios = (row.field_config?.get("column_ratios") as? String) ?: row.column_ratios ?: ""
+    fun resolve(block: ContentBlock): Boolean {
+        block.row_child_fill?.let { return it }
+        if ((block.row_direction ?: "horizontal") == "vertical") return true
+        val ratios = (block.field_config?.get("column_ratios") as? String) ?: block.column_ratios ?: ""
         if (ratios.isNotBlank()) return true
-        val kids = row.children?.takeIf { it.isNotEmpty() } ?: row.stack_children ?: emptyList()
+        val kids = block.children?.takeIf { it.isNotEmpty() } ?: block.stack_children ?: emptyList()
         if (kids.size < 2) return true
         val isText = { k: ContentBlock -> k.type in setOf("text", "heading", "rich_text") }
         val onlyMarkAndText = kids.all { isSmallMark(it) || isText(it) }
