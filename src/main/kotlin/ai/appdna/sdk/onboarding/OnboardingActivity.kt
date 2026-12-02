@@ -1653,32 +1653,16 @@ internal fun OnboardingFlowHost(
             )
         }
 
-        // Top status-bar scrim, matching iOS. iOS darkens the status-bar region on
-        // dark/photo/gradient steps for legibility; without a matching scrim, Android's full-bleed
-        // bg shows a LIGHTER band at the very top (the gradient's #213359 stop, or the photo) — the
-        // user-reported "top a different colour than the centre". A dark→transparent vertical
-        // gradient over the top ~140dp reproduces it. Painted OVER the bg, UNDER the safe-area
-        // content so chrome/text stay legible.
-        // Correctness — GATE the scrim to dark/photo/gradient backgrounds. Painting
-        // it UNCONDITIONALLY smudged a dark band over light `color`-type steps (white/pastel) where
-        // iOS shows none. Skip for light solid-color (and light default/theme) backgrounds.
-        fun lumaOf(c: Color) = 0.2126 * c.red + 0.7152 * c.green + 0.0722 * c.blue
-        val stepBg = currentStep?.config?.background
-        val showTopScrim = when (stepBg?.type) {
-            // A gradient whose every stop is light takes no scrim, as it takes dark ink: the scrim drew a dark band over
-            // the top of a pale gradient (shared fixture unstyled_ink_on_gradient decides "light" the same way).
-            "gradient" -> !GoogleMapsAttribution.gradientIsLight(stepBg.gradient)
-            "image" -> true
-            "color" -> stepBg.color?.let { lumaOf(ai.appdna.sdk.core.StyleEngine.parseColor(it)) < 0.5 } ?: false
-            null -> {
-                val base = currentStep?.config?.chat_config?.style?.background_color
-                    ?.let { ai.appdna.sdk.core.StyleEngine.parseColor(it) }
-                    ?: if (currentStep?.type == OnboardingStep.StepType.INTERACTIVE_CHAT) Color(0xFF0F172A)
-                       else bgColorForStatusBar
-                lumaOf(base) < 0.5
-            }
-            else -> lumaOf(bgColorForStatusBar) < 0.5 // lottie/rive → neutral theme base
-        }
+        // The top status-bar shade, which iOS does not draw: kept by default as it shipped, off when the flow authors
+        // `settings.status_bar_scrim: false` ([StatusBarScrim] holds the rule). Painted OVER the bg, UNDER the safe-area
+        // content so chrome and text stay legible.
+        val showTopScrim = StatusBarScrim.shows(
+            authored = flow.settings.status_bar_scrim,
+            background = currentStep?.config?.background,
+            isChat = currentStep?.type == OnboardingStep.StepType.INTERACTIVE_CHAT,
+            chatBackground = currentStep?.config?.chat_config?.style?.background_color,
+            themeBackground = bgColorForStatusBar,
+        )
         if (showTopScrim && pageSheet == null && hostPresentation.headerBand == null) {
             Box(
                 modifier = Modifier

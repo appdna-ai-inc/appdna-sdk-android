@@ -9,6 +9,9 @@ the project uses [Semantic Versioning](https://semver.org/).
 ### Added
 - A `segmented_toggle` plans section takes `segmented_width`: `hug` sizes the control to its plan names and centres it;
   `fill`, the default, spans the row as before.
+- `settings.status_bar_scrim` on an onboarding flow. Unset or `true` keeps the shade Android has always drawn behind the
+  status bar on a step with a photo, a dark gradient or a dark colour as its background. `false` draws the background to
+  the top edge with nothing over it, as iOS does.
 - A `button` can carry an icon from an icon library (`field_config.button_icon`, before or after the label with `button_icon_position`). See [Onboarding](https://docs.appdna.ai/sdks/android/onboarding).
 - A chunky "3D" bottom edge under a button and under stacked select option cards (`border_bottom_width`, `border_bottom_color`, `selected_border_bottom_color`).
 - A speech bubble's tail can sit on its leading side (`bubble_tail: "leading"`), with a border (`bubble_border_width`, `bubble_border_color`), text size and weight (`bubble_font_size`, `bubble_font_weight`), and `[word](color:HEX)` colour runs.
