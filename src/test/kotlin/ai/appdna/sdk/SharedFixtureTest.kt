@@ -4111,6 +4111,7 @@ class SharedFixtureTest(
                     )
                     mapOf("mode" to mode, "yields" to ai.appdna.sdk.onboarding.RowChildSizing.yieldsWidth(c.optString("child_type", ""), mode))
                 }
+                "social_layout" -> ai.appdna.sdk.onboarding.SocialLayoutLook.resolve(fc).let { r -> mapOf("icon_row" to r.iconRow, "size" to r.size) }
                 "cta_unmet_display" -> mapOf("display" to ai.appdna.sdk.onboarding.CtaUnmetDisplay.resolve(fc))
                 "social_provider_icon" -> mapOf(
                     "glyphs" to block.providers.orEmpty().map { ai.appdna.sdk.onboarding.SocialProviderGlyph.resolve(it.type, it.show_icon) },

@@ -5157,6 +5157,9 @@ private fun SocialLoginBlock(
         ?.takeIf { it.isNotEmpty() }?.let { StyleEngine.parseColor(it) }
     val dividerPosition = (block.field_config?.get("divider_position") as? String) ?: "bottom"
     val textAlign = (block.field_config?.get("button_text_align") as? String) ?: "center"
+    // `provider_layout: "icon_row"`: round icon-only buttons in one centred row (`SocialLayoutLook`). iOS + console parity.
+    val socialLayout = SocialLayoutLook.resolve(block.field_config)
+    val iconOnly = socialLayout.iconRow
 
     // Match iOS ContentBlockRendererView.swift:684-715
     // `email_login_placement: "below_inputs"`: pull the email provider
@@ -5270,6 +5273,13 @@ private fun SocialLoginBlock(
                 } else Color.Transparent  // iOS socialLoginBorderColor returns .clear for non-outlined (filled/minimal); stroke still drawn when border_width>0 so an authored border_color renders
             // OB-2 — per-provider corner_radius + border_width overrides.
             val providerCorner = (provider.corner_radius ?: block.button_corner_radius?.toFloat() ?: 12f).dp
+            // Icon-only: a circle `icon_button_size` across, named by its label. Else the full-width button as before.
+            val sizeMod: Modifier = if (iconOnly) {
+                Modifier.size(socialLayout.size.dp).testTag("social_login_icon_button_$index")
+                    .semantics { contentDescription = displayLabel }
+            } else Modifier.fillMaxWidth().height(buttonHeight)
+            val providerShape: androidx.compose.ui.graphics.Shape =
+                if (iconOnly) CircleShape else RoundedCornerShape(providerCorner)
             // Match iOS ContentBlockRendererView.swift:738-741
             // outlined-button default 1.5dp stroke; non-outlined defaults 0
             // (border invisible on filled/minimal anyway). Was hardcoded 1f.
@@ -5360,8 +5370,10 @@ private fun SocialLoginBlock(
                     // / preview `px-4` (Material's filled-button content padding is ~24dp).
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(if (textAlign == "leading") Modifier.padding(start = 16.dp) else Modifier),
-                    horizontalArrangement = if (textAlign == "leading") Arrangement.Start else Arrangement.Center,
+                        .then(if (textAlign == "leading" && !iconOnly) Modifier.padding(start = 16.dp) else Modifier)
+                        // Icon-only: the glyph's trailing 8dp gap balanced on its leading side, so it sits centred.
+                        .then(if (iconOnly) Modifier.padding(start = 8.dp) else Modifier),
+                    horizontalArrangement = if (textAlign == "leading" && !iconOnly) Arrangement.Start else Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val customIcon = provider.icon_url
@@ -5476,12 +5488,14 @@ private fun SocialLoginBlock(
                     // Per-provider label size. 17sp is what this rendered at before the
                     // field existed, so an unset value is byte-identical to the previous behaviour
                     // rather than a silent restyle of every existing flow. Mirrors iOS.
-                    Text(
-                        displayLabel,
-                        fontSize = (provider.font_size ?: 17f).sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = textColor,
-                    )
+                    if (!iconOnly) {
+                        Text(
+                            displayLabel,
+                            fontSize = (provider.font_size ?: 17f).sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = textColor,
+                        )
+                    }
                 }
             }
             // Parity — pressed style (scale/opacity) for social
@@ -5515,9 +5529,9 @@ private fun SocialLoginBlock(
                 "outlined" -> {
                     OutlinedButton(
                         onClick = socialClick,
-                        modifier = Modifier.fillMaxWidth().height(buttonHeight).then(pressedModifier),
+                        modifier = sizeMod.then(pressedModifier),
                         interactionSource = pressedInteractionSource,
-                        shape = RoundedCornerShape(providerCorner),
+                        shape = providerShape,
                         border = androidx.compose.foundation.BorderStroke(providerBorderWidth, borderColor),
                         colors = ButtonDefaults.outlinedButtonColors(
                             // Honor an authored provider.bg_color on
@@ -5543,11 +5557,11 @@ private fun SocialLoginBlock(
                         // stroke to minimal too (iOS + preview draw the stroke on ALL
                         // styles, not just outlined). Default minimal border_width is 0,
                         // so a plain minimal button stays borderless.
-                        modifier = Modifier.fillMaxWidth().height(buttonHeight)
-                            .then(if (providerBorderWidth > 0.dp) Modifier.border(providerBorderWidth, borderColor, RoundedCornerShape(providerCorner)) else Modifier)
+                        modifier = sizeMod
+                            .then(if (providerBorderWidth > 0.dp) Modifier.border(providerBorderWidth, borderColor, providerShape) else Modifier)
                             .then(pressedModifier),
                         interactionSource = pressedInteractionSource,
-                        shape = RoundedCornerShape(providerCorner),
+                        shape = providerShape,
                         colors = ButtonDefaults.textButtonColors(
                             // Same authored-bg_color honor as outlined
                             // (iOS applies bgColor to minimal too); TRANSPARENT default
@@ -5569,8 +5583,8 @@ private fun SocialLoginBlock(
                         // stroke to filled too (iOS + preview draw the stroke on ALL
                         // styles, not just outlined). Default filled border_width is 0,
                         // so a plain filled button stays borderless.
-                        modifier = Modifier.fillMaxWidth().height(buttonHeight)
-                            .then(if (providerBorderWidth > 0.dp) Modifier.border(providerBorderWidth, borderColor, RoundedCornerShape(providerCorner)) else Modifier)
+                        modifier = sizeMod
+                            .then(if (providerBorderWidth > 0.dp) Modifier.border(providerBorderWidth, borderColor, providerShape) else Modifier)
                             .then(pressedModifier),
                         interactionSource = pressedInteractionSource,
                         // Was
@@ -5579,7 +5593,7 @@ private fun SocialLoginBlock(
                         // the default style (block.button_style ?: "filled")
                         // so this affected every social_login block authored
                         // without explicit outlined/minimal opt-in.
-                        shape = RoundedCornerShape(providerCorner),
+                        shape = providerShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = bgColor,
                             contentColor = textColor,
@@ -5652,6 +5666,19 @@ private fun SocialLoginBlock(
             "after" -> ((block.field_config?.get("divider_after_index") as? Number)?.toInt() ?: 0)
                 .plus(1).coerceIn(0, topGroup.size)
             else -> topGroup.size
+        }
+
+        if (iconOnly) {
+            if (showDivider && dividerPosition == "top") dividerRow()
+            Row(
+                modifier = Modifier.fillMaxWidth().testTag("social_login_icon_row"),
+                horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                providers.forEachIndexed { idx, provider -> renderProvider(idx, provider) }
+            }
+            if (showDivider && dividerPosition != "top") dividerRow()
+            return@Column
         }
 
         if (showDivider && dividerSlot == 0) dividerRow()

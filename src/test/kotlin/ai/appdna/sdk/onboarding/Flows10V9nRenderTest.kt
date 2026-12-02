@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -267,6 +268,39 @@ class Flows10V9nRenderTest {
             if (r - g > 40 && b - g > 40) n++
         }
         return n
+    }
+
+    // ── social_login provider_layout: icon_row ─────────────────────────────
+
+    private fun socialRow(fc: Map<String, Any>): Map<String, Any> = mapOf(
+        "id" to "sr", "type" to "social_login", "button_style" to "filled", "spacing" to 16, "field_config" to fc,
+        "providers" to listOf(
+            mapOf("type" to "facebook", "label" to "Facebook", "enabled" to true, "bg_color" to "#FF00FF"),
+            mapOf("type" to "google", "label" to "Google", "enabled" to true, "bg_color" to "#FF00FF"),
+        ),
+    )
+
+    @Test
+    fun anIconRowDrawsRoundIconOnlyButtonsSideBySide() {
+        show(blocks(socialRow(emptyMap())))
+        assertEquals("control: no icon row", 0, compose.onAllNodesWithTag("social_login_icon_row", useUnmergedTree = true).fetchSemanticsNodes().size)
+        compose.onNodeWithText("Google", useUnmergedTree = true).assertExists()
+
+        show(blocks(socialRow(mapOf("provider_layout" to "icon_row", "icon_button_size" to 48))))
+        val a = compose.onNodeWithTag("social_login_icon_button_0", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val b = compose.onNodeWithTag("social_login_icon_button_1", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals("48dp across", 48f, (a.right - a.left).value, 0.6f)
+        assertEquals("48dp tall", 48f, (a.bottom - a.top).value, 0.6f)
+        assertEquals("side by side, spacing 16 apart", 16f, (b.left - a.right).value, 0.6f)
+        assertEquals("same row", a.top.value, b.top.value, 0.6f)
+        val mid = (a.left.value + b.right.value) / 2f
+        assertEquals("centred in the 342dp content width (24dp inset)", 24f + 171f, mid, 1f)
+        assertEquals("no label drawn", 0, compose.onAllNodesWithText("Google", useUnmergedTree = true).fetchSemanticsNodes().size)
+        // Round: the frame's corner pixel of the button is not the fill.
+        val f = frame()
+        val d = compose.density.density
+        assertTrue("the circle's corner is outside it", !isMagenta(f.getPixel(((a.left.value + 2) * d).toInt(), ((a.top.value + 2) * d).toInt())))
+        assertTrue("…and its edge-middle inside it", isMagenta(f.getPixel(((a.left.value + 3) * d).toInt(), (((a.top + a.bottom).value / 2f) * d).toInt())))
     }
 }
 

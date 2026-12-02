@@ -275,6 +275,21 @@ internal object CtaUnmetDisplay {
 }
 
 /**
+ * A `social_login` block's `field_config.provider_layout`: `icon_row` draws every provider as a round, icon-only button
+ * (its label is the accessibility name) in one centred row, `icon_button_size` across (default 44, clamped 32–72),
+ * spaced by the block's `spacing`. `stack` or anything else: one full-width labelled button per provider. Mirrors iOS
+ * `SocialLayoutLook` and the console's `resolveSocialLayout`.
+ */
+internal object SocialLayoutLook {
+    data class Resolved(val iconRow: Boolean, val size: Double)
+
+    fun resolve(fc: Map<String, Any?>?): Resolved = Resolved(
+        iconRow = fc?.get("provider_layout") == "icon_row",
+        size = BlockLooks.number(fc?.get("icon_button_size"))?.let { BlockLooks.clamp(it, 32.0, 72.0) } ?: 44.0,
+    )
+}
+
+/**
  * A `social_login` provider's glyph, from its `type` and its own `show_icon`: false draws no glyph at all (a custom
  * `icon_url` included); true on the `email` provider draws an envelope, which email otherwise omits; anything else
  * keeps the provider's default (its brand mark, or its `icon_url`). Mirrors iOS `SocialProviderGlyph` and the console's
