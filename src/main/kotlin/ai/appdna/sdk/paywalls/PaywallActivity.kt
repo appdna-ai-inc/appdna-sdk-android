@@ -1832,10 +1832,13 @@ fun PaywallScreen(
                         // Drawn at 2 × glyph inside the button, as iOS draws it and as the header's
                         // side reserve (PaywallHeaderInset.resolve) assumes. Clipped on the button
                         // itself, the circle took the button's 48dp minimum touch target as its size.
-                        PaywallTopControlCircle(sizeDp = glyphSize * 2) {
+                        // #2774 — the authored backing (disc / ring / none) and, for close, the glyph (✕ or ⋯).
+                        PaywallTopControlCircle(sizeDp = glyphSize * 2,
+                            backing = PaywallPurchaseElements.dismissGlyphBackground(config.dismiss?.glyph_background), ink = glyphColor) {
                             Text(
                                 // ✕ for close, ‹ for back — the glyph is the only visual difference.
-                                text = if (dismissType == "back_button") "\u2039" else "\u2715",
+                                text = if (dismissType == "back_button") "\u2039"
+                                    else if (PaywallPurchaseElements.dismissGlyph(config.dismiss?.glyph) == "ellipsis") "\u22EF" else "\u2715",
                                 color = glyphColor,
                                 fontSize = glyphSize.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -1905,12 +1908,19 @@ private fun appendPlanName(
  */
 /** The translucent circle a paywall's top-corner control (✕ or Back) is drawn in, [sizeDp] wide. */
 @Composable
-private fun PaywallTopControlCircle(sizeDp: Float, content: @Composable () -> Unit) {
+private fun PaywallTopControlCircle(sizeDp: Float, backing: String = "disc", ink: Color = Color.Unspecified, content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
             .size(sizeDp.dp)
-            .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.3f)),
+            .testTag(PaywallPurchaseElements.TAG_DISMISS_GLYPH)
+            .then(
+                // #2774 — `disc` (today's translucent circle), `ring` (an outline in the glyph's ink), `none` (bare).
+                when (backing) {
+                    "none" -> Modifier
+                    "ring" -> Modifier.border(PaywallPurchaseElements.DISMISS_RING_WIDTH.dp, ink, CircleShape)
+                    else -> Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.3f))
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) { content() }
 }

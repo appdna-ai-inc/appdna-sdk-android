@@ -998,6 +998,12 @@ data class PaywallDismiss(
     val size: Float? = null,
     /** The Back button is its OWN control, configured independently of Close. */
     val back: PaywallBackButton? = null,
+    /**
+     * #2774 — the shape behind the X / chevron (`disc` unset, `ring`, `none`) and the close glyph (`x` unset,
+     * `ellipsis`); resolved by [PaywallPurchaseElements.dismissGlyphBackground] / [PaywallPurchaseElements.dismissGlyph].
+     */
+    val glyph_background: String? = null,
+    val glyph: String? = null,
 )
 
 /** The second dismissal affordance. iOS parity: `PaywallBackButton`. */
@@ -1358,6 +1364,8 @@ internal object PaywallConfigParser {
                 position = it.str(SURFACE, "dismiss", "position"),
                 color = it.str(SURFACE, "dismiss", "color"),
                 size = (it.num(SURFACE, "dismiss", "size"))?.toFloat(),
+                glyph_background = it.str(SURFACE, "dismiss", "glyph_background"),
+                glyph = it.str(SURFACE, "dismiss", "glyph"),
                 // The Back button's own config.
                 back = (it.objMap(SURFACE, docPath, "back"))?.let { b ->
                     PaywallBackButton(

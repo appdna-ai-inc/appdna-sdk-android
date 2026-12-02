@@ -3135,8 +3135,12 @@ class SharedFixtureTest(
             val type = c.getString("type")
             @Suppress("UNCHECKED_CAST")
             val cfg = c.getJSONObject("config").asMap().filterValues { it != null } as Map<String, Any>
-            val doc = mapOf<String, Any>("id" to "p", "name" to "p", "layout" to mapOf("type" to "stack", "sections" to listOf(mapOf("id" to "s", "type" to type, "config" to cfg))))
-            val d = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("p", doc)?.sections?.firstOrNull()?.data
+            val doc = mutableMapOf<String, Any>("id" to "p", "name" to "p", "layout" to mapOf("type" to "stack", "sections" to listOf(mapOf("id" to "s", "type" to type, "config" to cfg))))
+            // #2774 — a case's `dismiss` object rides on the document, decoded as the paywall's own.
+            c.optJSONObject("dismiss")?.let { doc["dismiss"] = it.asMap().filterValues { v -> v != null }.mapValues { kv -> kv.value!! } }
+            val parsed = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("p", doc)
+            val d = parsed?.sections?.firstOrNull()?.data
+            if (type == "dismiss_look") return@map "${e.dismissGlyphBackground(parsed?.dismiss?.glyph_background)}|${e.dismissGlyph(parsed?.dismiss?.glyph)}"
             if (type == "segmented_look") {
                 val r = ai.appdna.sdk.paywalls.PaywallSegmentedLook.resolve(d, "#6366F1")
                 return@map "${r.custom}|${r.trackHex ?: ""}|${r.pillHex}@${n(r.pillAlpha)}|${r.selectedTextHex ?: ""}|${r.borderHex}"

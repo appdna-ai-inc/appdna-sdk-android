@@ -5,6 +5,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -257,5 +258,44 @@ class PaywallCtaLooksRenderTest {
         render(emptyMap())
         val face = rows(0, 0, 0, minRun = 300) ?: error("no button drawn")
         assertTrue("unset = 56dp, ~112px (got ${face.second - face.first + 1})", (face.second - face.first + 1) in 108..116)
+    }
+
+    // ── #2774 ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+    /** Pixels inside the close glyph's backing box near the colour (xhdpi: 2px per dp). */
+    private fun glyphBoxCount(r0: Int, g0: Int, b0: Int, tol: Int = 20): Int {
+        val bx = compose.onNodeWithTag(PaywallPurchaseElements.TAG_DISMISS_GLYPH, useUnmergedTree = true).getBoundsInRoot()
+        val img = compose.onRoot().captureToImage().asAndroidBitmap()
+        var n = 0
+        for (y in (bx.top.value * 2).toInt() until (bx.bottom.value * 2).toInt().coerceAtMost(img.height))
+            for (x in (bx.left.value * 2).toInt() until (bx.right.value * 2).toInt().coerceAtMost(img.width)) {
+                val px = img.getPixel(x, y)
+                if (kotlin.math.abs(((px shr 16) and 0xFF) - r0) < tol && kotlin.math.abs(((px shr 8) and 0xFF) - g0) < tol && kotlin.math.abs((px and 0xFF) - b0) < tol) n++
+            }
+        return n
+    }
+    private val close = mapOf("allowed" to true, "style" to "x_button", "color" to "#FF00FF", "size" to 16)
+
+    @Test fun `CONTROL unset draws the translucent disc behind the X`() {
+        render(emptyMap(), dismiss = close)
+        // Black at 30% over white: ~(179,179,179). The harness can SEE the disc, so its absence below means something.
+        assertTrue("the disc is drawn", glyphBoxCount(179, 179, 179) > 200)
+    }
+
+    @Test fun `glyph_background none draws the bare glyph and the close still dismisses`() {
+        render(emptyMap(), dismiss = close + ("glyph_background" to "none"))
+        snap("dismiss-none")
+        assertEquals("no disc pixels", 0, glyphBoxCount(179, 179, 179, tol = 10))
+        assertTrue("the magenta X is drawn", glyphBoxCount(0xFF, 0x00, 0xFF) > 10)
+        compose.onNodeWithTag(PaywallPurchaseElements.TAG_DISMISS_GLYPH, useUnmergedTree = true).performClick(); settle()
+        assertEquals(1, dismissed)
+    }
+
+    @Test fun `glyph_background ring draws an outline in the glyph colour, no fill`() {
+        render(emptyMap(), dismiss = close + ("glyph_background" to "ring") + ("glyph" to "ellipsis"))
+        snap("dismiss-ring-ellipsis")
+        assertEquals("no disc pixels", 0, glyphBoxCount(179, 179, 179, tol = 10))
+        assertTrue("the ring and dots are magenta", glyphBoxCount(0xFF, 0x00, 0xFF) > 60)
+        assertEquals("the ellipsis glyph, not the X", 1, compose.onAllNodesWithText("\u22EF", useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 }

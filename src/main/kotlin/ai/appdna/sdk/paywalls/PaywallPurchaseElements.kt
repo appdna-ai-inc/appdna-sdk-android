@@ -69,6 +69,8 @@ internal object PaywallPurchaseElements {
 
     /** Test tags the render tests read. */
     const val TAG_CONSENT_BOX = "appdna_paywall_consent_box"
+    /** #2774 — the close / back glyph's backing box. */
+    const val TAG_DISMISS_GLYPH = "appdna_paywall_dismiss_glyph"
     const val TAG_CONSENT_TEXT = "appdna_paywall_consent_text"
     const val TAG_CTA_SUBTITLE = "appdna_paywall_cta_subtitle"
     const val TAG_CTA_SUBTITLE_BELOW = "appdna_paywall_cta_subtitle_below"
@@ -129,6 +131,19 @@ internal object PaywallPurchaseElements {
      */
     fun ctaShape(cfg: PaywallSectionData?): String =
         if (cfg?.cta_shape?.trim()?.lowercase() == "pointed") "pointed" else "rounded"
+
+    /**
+     * #2774 — the close / back control's backing shape: `ring` or `none` (trimmed, any case), else `disc` (today's).
+     * iOS `PaywallPurchaseElements.dismissGlyphBackground`, console `dismissGlyphBackground`.
+     */
+    fun dismissGlyphBackground(raw: String?): String =
+        raw?.trim()?.lowercase().let { if (it == "ring" || it == "none") it else "disc" }
+
+    /** #2774 — the close glyph: `ellipsis` (trimmed, any case), else `x`. */
+    fun dismissGlyph(raw: String?): String = if (raw?.trim()?.lowercase() == "ellipsis") "ellipsis" else "x"
+
+    /** The ring's stroke width, in dp. */
+    const val DISMISS_RING_WIDTH = 1.5f
 
     /**
      * #2773 — the `cta` section button's face height, `cta_height` clamped to 36-80 dp (a chunky edge adds below it; a
