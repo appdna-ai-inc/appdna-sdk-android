@@ -6182,6 +6182,8 @@ class SharedFixtureTest(
         spy.state["results"] = (0 until cases.length()).map { i ->
             val c = cases.getJSONObject(i)
             when (c.getString("op")) {
+                // An authored highlight colour draws a number wheel's band at the wheel band opacity (iOS: `DateWheelBand`).
+                "number_band" -> ai.appdna.sdk.onboarding.WheelBand.OPACITY
                 "columns" -> m.dateColumns(java.util.Locale.forLanguageTag(c.getString("locale")))
                 "days" -> m.daysInMonth(c.getInt("year"), c.getInt("month"))
                 "clamp" -> {

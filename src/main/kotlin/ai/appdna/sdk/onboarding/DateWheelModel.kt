@@ -4,6 +4,11 @@ import java.util.Calendar
 import java.util.GregorianCalendar
 import java.util.Locale
 
+/** The selection band of a wheel (date or number) is its highlight colour at this opacity, as on iOS (`DateWheelBand`). */
+internal object WheelBand {
+    const val OPACITY = 0.1
+}
+
 /** The date logic of the themed wheel: what exists and may be picked, the same rules iOS answers. */
 internal object DateWheelModel {
     data class Ymd(val year: Int, val month: Int, val day: Int) : Comparable<Ymd> {
