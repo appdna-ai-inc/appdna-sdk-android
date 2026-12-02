@@ -240,4 +240,19 @@ class PaywallLayoutCausesRenderTest {
         assertTrue(compose.onAllNodesWithText("NO THANKS", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         assertTrue(compose.onAllNodesWithText("No thanks", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
     }
+
+    // ── header top inset ───────────────────────────────────────────────────────────────────────────────────────
+
+    private fun headerGap(headerFirst: Boolean): Float {
+        val spacer = mapOf("id" to "s", "type" to "spacer", "data" to mapOf("spacer_height" to 100))
+        val header = mapOf("id" to "h", "type" to "header", "data" to mapOf("title" to "A synthetic headline"))
+        render(if (headerFirst) listOf(header, spacer, plansSection(emptyMap())) else listOf(spacer, header, plansSection(emptyMap())))
+        return textBounds("A synthetic headline").top
+    }
+
+    @Test fun `a header below another section draws no 40dp band above its title`() {
+        val below = headerGap(headerFirst = false)
+        // The title sits at spacer (100dp) + the layout spacing, not + 40dp more: well under 100 + 40 + 24 dp at xhdpi.
+        assertTrue("title top ${below}px", below < (100f + 40f + 20f) * 2f)
+    }
 }

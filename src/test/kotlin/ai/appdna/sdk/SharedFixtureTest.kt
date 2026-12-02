@@ -3049,6 +3049,7 @@ class SharedFixtureTest(
             if (type == "plans_radio") return@map e.radioColors(d).let { (sel, unsel) -> "${e.radioPosition(d)}|${sel ?: ""}|${unsel ?: ""}" }
             if (type == "testimonial") return@map e.testimonialAuthorPill(d) ?: ""
             if (type == "plans_carousel") return@map e.carouselCardLayout(d)
+            if (type == "header_top") return@map n(ai.appdna.sdk.paywalls.PaywallHeaderInset.topInset(c.optBoolean("first_section", true)))
             if (type == "text_link_text") return@map e.textLinkDismissText(c.optString("dismiss_text").takeIf { c.has("dismiss_text") })
             if (type == "text_link_ink") return@map e.textLinkDismissInk(c.optString("dismiss_color").takeIf { c.has("dismiss_color") }, d).let { (k, hex) -> "$k|${hex ?: ""}" }
             if (type == "pinned_panel") return@map e.pinnedPanel(d)?.let { "${it.first}|${it.second.toInt()}" } ?: ""
