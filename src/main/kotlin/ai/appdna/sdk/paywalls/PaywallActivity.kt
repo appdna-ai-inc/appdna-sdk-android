@@ -845,15 +845,15 @@ fun PaywallScreen(
     }
     val currentView = LocalView.current
 
-    fun triggerDismiss() {
+    fun triggerDismiss(reason: DismissReason = DismissReason.DISMISSED) {
         if (config.animation?.dismiss_animation != null) {
             isDismissing = true
             coroutineScope.launch {
                 kotlinx.coroutines.delay(350)
-                onDismiss(DismissReason.DISMISSED)
+                onDismiss(reason)
             }
         } else {
-            onDismiss(DismissReason.DISMISSED)
+            onDismiss(reason)
         }
     }
 
@@ -1603,7 +1603,8 @@ fun PaywallScreen(
         // PaywallRenderer.swift `backAffordance`.
         config.dismiss?.back?.let { back ->
             if (back.enabled == true && showBack) {
-                val backCd = stringResource(R.string.appdna_a11y_paywall_close)
+                // TalkBack announces "Back", not "Close": this control is not the close.
+                val backCd = stringResource(R.string.appdna_a11y_back)
                 val backSize = back.size ?: 16f
                 // The chevron is drawn on the PAGE.
                 val backColor = back.color?.let { parseHexColor(it) }
@@ -1611,7 +1612,7 @@ fun PaywallScreen(
                 val backOnLeft = (back.position ?: "top_left") == "top_left"
                 if ((back.style ?: "chevron") == "text_link") {
                     TextButton(
-                        onClick = { triggerDismiss() },
+                        onClick = { triggerDismiss(DismissReason.BACK) },
                         modifier = Modifier
                             .align(if (backOnLeft) Alignment.TopStart else Alignment.TopEnd)
                             .statusBarsPadding()
@@ -1626,7 +1627,7 @@ fun PaywallScreen(
                     }
                 } else {
                     IconButton(
-                        onClick = { triggerDismiss() },
+                        onClick = { triggerDismiss(DismissReason.BACK) },
                         modifier = Modifier
                             .align(if (backOnLeft) Alignment.TopStart else Alignment.TopEnd)
                             .statusBarsPadding()

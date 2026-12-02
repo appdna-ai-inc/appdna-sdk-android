@@ -1250,6 +1250,14 @@ internal fun OnboardingFlowHost(
             onDismissedWithoutPurchase = {
                 routeOutcome(onDismissTarget, legacyDismissDefault, "paywall_dismissed")
             },
+            // Back returns the user to the step that opened the paywall. That step never left the screen
+            // (the paywall is an activity over this one), but advancing into the paywall pushed it onto the
+            // history as the step being LEFT; take that entry back off, or the step's own back arrow would
+            // "go back" to itself.
+            onBack = {
+                val here = flow.steps.getOrNull(currentIndex)?.id
+                OnboardingPaywallBack.restoreHistory(navigationHistory, here)
+            },
         )
         val activity = activityCtx as? android.app.Activity
         if (activity != null) {

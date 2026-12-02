@@ -5,7 +5,7 @@
 
 package ai.appdna.sdk.generated
 
-/** 13 paywall lifecycle methods incl. purchase, restore lifecycle (started/completed/failed), post-purchase deep-link/next-step. */
+/** 14 paywall lifecycle methods incl. purchase, Back, restore lifecycle (started/completed/failed), post-purchase deep-link/next-step. */
 interface AppDNAPaywallDelegate {
     fun onPaywallPresented(paywallId: String) = Unit
 
@@ -25,6 +25,9 @@ interface AppDNAPaywallDelegate {
     fun onPaywallRestoreFailed(paywallId: String, error: Throwable) = Unit
 
     fun onPaywallDismissed(paywallId: String) = Unit
+
+    /** The user tapped the paywall's Back button (`dismiss.back`), not its close. Fires before onPaywallDismissed. Inside an onboarding flow the user returns to the step that opened the paywall; shown on its own, the paywall closes. */
+    fun onPaywallBack(paywallId: String) = Unit
 
     /** Validate a user-entered promo code. Return true to accept, false to reject. Routed via sync_callbacks; defaults to reject on no-delegate/timeout. */
     suspend fun onPromoCodeSubmit(paywallId: String, code: String): Boolean = false

@@ -1032,7 +1032,11 @@ enum class DismissReason(val value: String) {
     // `paywall_close { dismiss_reason: "restore_success" }`; Android was
     // collapsing into PURCHASED → "purchased", which contaminated dashboards
     // filtering MTPU vs restore segmentation.
-    RESTORE_SUCCESS("restore_success")
+    RESTORE_SUCCESS("restore_success"),
+    // The paywall's separate Back button (`dismiss.back`), which is not its close. It emits
+    // `paywall_back` instead of `paywall_close` and calls `onPaywallBack` before `onPaywallDismissed`.
+    // Inside an onboarding flow it returns the user to the step that opened the paywall.
+    BACK("back"),
 }
 
 /**
@@ -1105,6 +1109,13 @@ interface AppDNAPaywallDelegate {
         onPaywallPurchaseFailed(paywallId, error, errorType)
     }
     fun onPaywallDismissed(paywallId: String) {}
+    /**
+     * The user tapped the paywall's Back button (`dismiss.back`), not its close. Fires BEFORE
+     * [onPaywallDismissed], which still follows because the paywall still leaves the screen. Inside an
+     * onboarding flow the user returns to the step that opened the paywall (the flow's
+     * `on_dismiss_target` is not taken); shown on its own, the paywall closes.
+     */
+    fun onPaywallBack(paywallId: String) {}
     // Validate a promo code entered by the user. Call the completion handler with `true` if valid, `false` otherwise.
     fun onPromoCodeSubmit(paywallId: String, code: String, completion: (Boolean) -> Unit) { completion(false) }
 

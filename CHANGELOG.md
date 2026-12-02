@@ -6,6 +6,16 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (source-breaking)
+- **The paywall's Back button (`dismiss.back`) is its own action, not the close.** A Back tap emits `paywall_back`
+  (no `paywall_close`), calls the new `AppDNAPaywallDelegate.onPaywallBack(paywallId)` before `onPaywallDismissed`, and
+  TalkBack announces it as "Back" (it said "Close paywall"). Shown on its own the paywall still closes; shown from an
+  onboarding flow it returns the user to the step that opened it instead of taking the flow's `on_dismiss_target`, and
+  that step's back arrow still leads where it did. `DismissReason` gains `BACK` (wire value `"back"`): **an exhaustive
+  `when` over `DismissReason` without `else` no longer compiles** until it handles `BACK`. `onPaywallBack` has a default
+  empty body, so existing listeners compile unchanged. The close control, including its `back_button` (chevron) style,
+  and the system Back gesture are unchanged and still report a close.
+
 ### Added
 - `settings.status_bar_scrim` on an onboarding flow. Unset or `true` keeps the shade Android has always drawn behind the
   status bar on a step with a photo, a dark gradient or a dark colour as its background. `false` draws the background to
