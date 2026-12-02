@@ -7,6 +7,14 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Plan cards (`vertical_stack`) and `grouped_list` rows take `radio_position` (`leading` puts the selection circle
+  before the plan's text, `none` draws none; `trailing` stays the default) and `radio_color` / `radio_unselected_color`.
+- `badge_position: trailing` draws a plan's badge in its name row at the trailing edge, inside the card.
+- The console can now author a `text_link` dismiss's words (`dismiss.text`, "No thanks" when unset), which the SDK
+  already drew; it is trimmed, and a blank value falls back to "No thanks".
+- `carousel_cards` takes `carousel_card_layout: name_row`: the plan's image beside a large name and its description,
+  left-aligned, with no price line or selection circle.
+- A `minimal` testimonial takes `author_bg_color`: the author's name on a capsule of that colour, without the dash.
 - A `segmented_toggle` plans section takes `segmented_width`: `hug` sizes the control to its plan names and centres it;
   `fill`, the default, spans the row as before.
 - `settings.status_bar_scrim` on an onboarding flow. Unset or `true` keeps the shade Android has always drawn behind the
@@ -19,6 +27,12 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A stacked select option can show its image flush on the trailing edge (`option_image_position: "trailing_flush"`) and a trailing chevron (`option_accessory: "chevron"`).
 
 ### Fixed
+- A paywall header draws its 40pt space above the title only as the first section (it drew it under a hero or a chart
+  too, leaving a ~56pt band). New: a header's `text_wrap: "balance"` wraps its title and subtitle balanced (no orphan word).
+- The `text_link` dismiss ("No thanks") is inked for what it is drawn on: an authored `pinned_panel_color` panel (it was
+  read off the page, so a dark page drew it white on a white panel), or the dismiss `color` when set.
+- A footer-row Restore beside a long note chip keeps its whole one line; the chip gives way and ends in an ellipsis
+  (Restore was cut to "Restore purchas").
 - A paywall `testimonial` with `layout: "minimal"` draws its attribution (`— name`) on its own line under the quote, in
   the `author_name` element style, as iOS does. It was appended to the quote's last line in the quote's style.
 - A `segmented_toggle` with any of `selected_bg_color` / `selected_text_color` / `selected_border_color` /

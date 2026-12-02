@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -165,6 +166,43 @@ internal object PaywallPurchaseElements {
     fun drawsTextLinkDismiss(style: String?, config: PaywallConfig): Boolean =
         style == "text_link" &&
             config.sections.filter { it.type == "cta" }.none { s -> s.data?.extra_buttons.orEmpty().any { it.action == "dismiss" } }
+
+    /**
+     * Plans `radio_position`: `leading` draws the selection circle before the plan's text, centred on the row, in the
+     * layouts that draw it at a row end (`vertical_stack`, `grouped_list`); `none` draws none (the card shows the
+     * selection); anything else trails, as before. iOS / console same.
+     */
+    fun radioPosition(cfg: PaywallSectionData?): String = when (cfg?.radio_position?.trim()?.lowercase()) {
+        "leading" -> "leading"
+        "none" -> "none"
+        else -> "trailing"
+    }
+
+    /** The circle's authored colours: `radio_color` fills the selected one, `radio_unselected_color` rings the rest. */
+    fun radioColors(cfg: PaywallSectionData?): Pair<String?, String?> = nonBlank(cfg?.radio_color) to nonBlank(cfg?.radio_unselected_color)
+
+    /**
+     * `carousel_cards` `carousel_card_layout: name_row`: the plan's image (else icon) beside a large name, its description
+     * under them, left-aligned; no price and no selection circle. Anything else is the centred `stacked` card.
+     */
+    fun carouselCardLayout(cfg: PaywallSectionData?): String =
+        if (cfg?.carousel_card_layout?.trim()?.lowercase()?.replace("-", "_") == "name_row") "name_row" else "stacked"
+
+    /** The `text_link` dismiss's words: the authored `dismiss.text` (trimmed), else "No thanks". iOS / console same. */
+    fun textLinkDismissText(text: String?): String = nonBlank(text) ?: "No thanks"
+
+    /** A `minimal` testimonial's author pill colour (`author_bg_color`), or null for the "— name" caption. */
+    fun testimonialAuthorPill(cfg: PaywallSectionData?): String? = nonBlank(cfg?.author_bg_color)
+
+    /**
+     * Where the `text_link` dismiss ink comes from: the authored `dismiss.color` ("authored" to it); else, with a pinned
+     * panel on the cta section, read off that PANEL ("panel" to its colour); else off the page ("page" to null).
+     */
+    fun textLinkDismissInk(dismissColor: String?, cta: PaywallSectionData?): Pair<String, String?> {
+        nonBlank(dismissColor)?.let { return "authored" to it }
+        pinnedPanel(cta)?.let { return "panel" to it.first }
+        return "page" to null
+    }
 
     /** A features section's heading ("What's included"), or null for none. */
     fun featuresTitle(cfg: PaywallSectionData?): String? = nonBlank(cfg?.title)
@@ -450,8 +488,9 @@ internal fun PaywallFooterNoteChip(text: String, cfg: PaywallSectionData?, pageH
         ai.appdna.sdk.core.NamedIcon.reference(cfg?.footer_note_icon, hexOf(textColor), 16f)?.let {
             ai.appdna.sdk.core.IconView(ref = it, defaultSize = 16f)
         }
-        // One line that hugs its text; it never wraps or truncates (the row's spacer gives way instead).
-        Text(text = text, color = textColor, fontSize = 14.sp, maxLines = 1, softWrap = false)
+        // One line that hugs its text; beside a footer Restore it gives way first, ending in an ellipsis.
+        Text(text = text, color = textColor, fontSize = 14.sp, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -595,6 +634,52 @@ internal fun PaywallSegmentedCapsule(
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
+        }
+    }
+}
+
+
+/** Test tag on each `name_row` carousel card. */
+internal const val TAG_CAROUSEL_NAME_ROW = "appdna_paywall_carousel_name_row"
+
+/**
+ * A `carousel_cards` card with `carousel_card_layout: name_row`: the plan's image (else its icon) beside a large name,
+ * the description under them, left-aligned, in the card's selected / unselected fill and border. iOS / console same.
+ */
+@Composable
+internal fun PaywallNameRowPlanCard(
+    name: String, description: String?, imageUrl: String?, icon: String?, selected: Boolean,
+    cfg: PaywallSectionData?, pageHex: String?, nameSize: Float?, onClick: () -> Unit,
+) {
+    val pageInk = PaywallTextDefaults.readable(pageHex)
+    val ink = if (selected) cfg?.selected_text_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: pageInk else pageInk
+    val fill = (if (selected) cfg?.selected_bg_color else cfg?.unselected_bg_color)?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: Color.Transparent
+    val border = (if (selected) cfg?.selected_border_color else cfg?.unselected_border_color)?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) }
+        ?: if (selected) ai.appdna.sdk.AppDNA.brandAccentColor() else Color.Black.copy(alpha = 0.13f)
+    val shape = RoundedCornerShape((cfg?.card_corner_radius ?: 16f).dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp)
+            .testTag(TAG_CAROUSEL_NAME_ROW)
+            .clip(shape)
+            .background(fill, shape)
+            .border(if (selected) 2.dp else 1.dp, border, shape)
+            .clickable(onClick = onClick)
+            .padding((cfg?.card_padding ?: 16f).dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!imageUrl.isNullOrBlank()) {
+                ai.appdna.sdk.core.NetworkImage(url = imageUrl, modifier = Modifier.size(32.dp),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+            } else if (!icon.isNullOrBlank()) {
+                ai.appdna.sdk.core.IconView(ref = ai.appdna.sdk.core.IconReference(library = "material", name = icon, size = 28f))
+            }
+            Text(text = name, color = ink, fontSize = (nameSize ?: 26f).sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+        if (!description.isNullOrBlank()) {
+            Spacer(Modifier.height(6.dp))
+            Text(text = description, color = ink.copy(alpha = 0.7f), fontSize = 13.sp)
         }
     }
 }

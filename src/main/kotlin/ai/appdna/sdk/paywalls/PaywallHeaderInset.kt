@@ -16,6 +16,26 @@ package ai.appdna.sdk.paywalls
  * the title reflows the moment the button appears.
  */
 object PaywallHeaderInset {
+    /**
+     * With `text_wrap: balance`, a header title / subtitle wraps BALANCED (`LineBreak.Heading`): its lines come out close to equal, so a two-line
+     * title does not leave one word alone on the second line. iOS (`BalancedWrap`) and the console (`text-wrap: balance`) same.
+     */
+    val BALANCED_WRAP = androidx.compose.ui.text.TextStyle(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading)
+
+    /** Header `text_wrap`: `balance` (trimmed, any case) wraps balanced; anything else is the greedy default. */
+    fun textWrap(raw: String?): String = if (raw?.trim()?.lowercase() == "balance") "balance" else "greedy"
+
+    /** The style to merge for [textWrap]: [BALANCED_WRAP] when balanced, nothing otherwise. */
+    fun wrapStyle(raw: String?): androidx.compose.ui.text.TextStyle =
+        if (textWrap(raw) == "balance") BALANCED_WRAP else androidx.compose.ui.text.TextStyle()
+
+    /**
+     * The space above a header's title, in dp: 40 when the header is the FIRST body section (it clears the close control
+     * and the top of the page), 0 below another section (a hero, a chart, a spacer), where the section spacing alone
+     * separates them. It was 40 everywhere, so a headline under its hero sat ~56dp below it. iOS / console same.
+     */
+    fun topInset(isFirstSection: Boolean): Double = if (isFirstSection) 40.0 else 0.0
+
     /** The horizontal padding a centred header title needs on BOTH sides, in dp. */
     /**
      * [isFirstSection] false: the header sits below another section (a hero image, a chart), so the close control
