@@ -265,6 +265,21 @@ internal object ButtonAnswer {
 }
 
 /**
+ * A `button` drawn inactive (its `cta_dependencies` unmet, or a consent CTA in its `cta_disabled_bg_color`):
+ * `field_config.cta_disabled_text_color` is the ink of its label and its button icon until it turns active. Trimmed,
+ * non-blank; anything else keeps the label's own colour. Mirrors iOS `CtaDisabledInk` and the console's
+ * `resolveCtaDisabledText`.
+ */
+internal object CtaDisabledInk {
+    fun resolve(fc: Map<String, Any?>?): String? = (fc?.get("cta_disabled_text_color") as? String)?.trim()?.takeIf { it.isNotEmpty() }
+
+    /** The button icon drawn inactive takes the disabled ink over its own colour; otherwise [ButtonIconLook.reference]. */
+    fun icon(r: ButtonIconLook.Resolved, labelHex: String, disabledInk: String?): ai.appdna.sdk.core.IconReference =
+        if (disabledInk == null) ButtonIconLook.reference(r, labelHex)
+        else ai.appdna.sdk.core.IconReference(r.library, r.name, disabledInk, r.size.toFloat())
+}
+
+/**
  * A `button` with `cta_dependencies`: `field_config.cta_unmet_display` says how it looks while they do not hold.
  * `disabled` (default, anything else too): drawn inactive, as before. `hidden`: not drawn at all (its space is kept, so
  * nothing moves when it appears) and not read by TalkBack, until the dependencies hold. Mirrors iOS `CtaUnmetDisplay`

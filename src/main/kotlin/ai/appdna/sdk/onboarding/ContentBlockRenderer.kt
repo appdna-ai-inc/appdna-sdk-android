@@ -3311,6 +3311,8 @@ private fun ButtonBlock(
     val drawsDisabled = (hasDependencies && !dependenciesMet) || (ctaDisabledHex != null && fillHex == ctaDisabledHex &&
         ctaDisabledHex != (ctaEnabledHex ?: block.bg_color ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1")))
     val chunkyEdge = ChunkyEdge.button(block.field_config, fillHex, drawsDisabled)
+    // Drawn inactive, the label and its icon take `cta_disabled_text_color` ([CtaDisabledInk]); unset keeps the label's colour. iOS parity.
+    val disabledInk: String? = if (drawsDisabled && !hidesUnmet) CtaDisabledInk.resolve(block.field_config) else null
     val cornerRadius = (block.button_corner_radius ?: 12.0).dp
     // The AUTHORED border. "Border color" and "Border width" sit on every button panel and
     // on every multi-buttons child, and nothing read either: the ring was hardcoded to 1.5dp of the
@@ -3515,7 +3517,7 @@ private fun ButtonBlock(
             val soundIconGap = ((block.field_config?.get("sound_icon_gap") as? Number)?.toFloat() ?: 8f).dp
             if (buttonIcon != null && !buttonIcon.trailing) {
                 ai.appdna.sdk.core.IconView(
-                    ref = ButtonIconLook.reference(buttonIcon, labelHex),
+                    ref = CtaDisabledInk.icon(buttonIcon, labelHex, disabledInk),
                     modifier = Modifier.padding(end = soundIconGap).testTag("appdna_button_icon_${block.id}"),
                     defaultSize = buttonIcon.size.toFloat(),
                 )
@@ -3574,7 +3576,7 @@ private fun ButtonBlock(
              * on the two platforms, and 250 lines above this one `colouredStyle` was applying the
              * correct rule only for this `.copy(color = …)` to overwrite it.
              */
-            val resolvedTextColor = labelInk
+            val resolvedTextColor = disabledInk?.let { StyleEngine.parseColor(it) } ?: labelInk
             Text(
                 // Apply
                 // style.text_transform (uppercase/lowercase) matching iOS
@@ -3588,7 +3590,7 @@ private fun ButtonBlock(
             )
             if (buttonIcon != null && buttonIcon.trailing) {
                 ai.appdna.sdk.core.IconView(
-                    ref = ButtonIconLook.reference(buttonIcon, labelHex),
+                    ref = CtaDisabledInk.icon(buttonIcon, labelHex, disabledInk),
                     modifier = Modifier.padding(start = soundIconGap).testTag("appdna_button_icon_${block.id}"),
                     defaultSize = buttonIcon.size.toFloat(),
                 )

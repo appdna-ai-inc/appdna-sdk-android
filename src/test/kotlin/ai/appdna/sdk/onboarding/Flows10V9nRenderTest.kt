@@ -259,6 +259,26 @@ class Flows10V9nRenderTest {
         assertTrue("picked: the button is drawn", countMagenta(frame()) > 200)
     }
 
+    // ── cta_disabled_text_color: the inactive label's ink ─────────────────
+
+    @Test
+    fun anInactiveButtonDrawsItsLabelInTheDisabledInkUntilThePick() {
+        // A grey disabled fill and a white label; the disabled ink is magenta so it is the only magenta on screen.
+        val grey = mapOf<String, Any>("cta_disabled_bg_color" to "#808080")
+        val values = androidx.compose.runtime.mutableStateMapOf<String, Any>()
+        show(blocks(*gated(grey).map { if (it["id"] == "go") it + ("bg_color" to "#202020") else it }.toTypedArray()), values)
+        assertEquals("control: unset, the label keeps its own (white) colour", 0, countMagenta(frame()))
+
+        show(blocks(*gated(grey + ("cta_disabled_text_color" to "#FF00FF")).map { if (it["id"] == "go") it + ("bg_color" to "#202020") else it }.toTypedArray()), values)
+        compose.onNodeWithTag("cta-inactive", useUnmergedTree = true).assertExists()
+        val inked = countMagenta(frame())
+        assertTrue("inactive: the label is drawn in the disabled ink ($inked px)", inked > 20)
+
+        compose.onNodeWithText("Alpha", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        assertEquals("picked: active again, the label is back in its own colour", 0, countMagenta(frame()))
+    }
+
     /** Any pixel with a magenta cast, faded or not (the inactive look is the fill at reduced alpha over white). */
     private fun countMagentaish(f: android.graphics.Bitmap): Int {
         var n = 0

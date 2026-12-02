@@ -722,6 +722,7 @@ object BlockKeyTypes {
         ),
         "button" to mapOf(
             "cta_dependencies" to "any",
+            "cta_disabled_text_color" to "string",
             "cta_unmet_display" to "string",
         ),
         "input_select" to mapOf(
