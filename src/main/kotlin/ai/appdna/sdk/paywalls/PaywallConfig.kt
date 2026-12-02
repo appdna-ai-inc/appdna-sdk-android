@@ -219,6 +219,8 @@ data class PaywallSectionData(
     // subtitle_style at PaywallConfig.swift:88-89. Renderer prefers data-
     // level over section-level `style.elements["title"].text_style`.
     val title_style: ai.appdna.sdk.core.TextStyleConfig? = null,
+    /** Header `text_wrap`: `balance` wraps the title and subtitle balanced; unset is greedy. */
+    val text_wrap: String? = null,
     val subtitle_style: ai.appdna.sdk.core.TextStyleConfig? = null,
 
     // Features
@@ -1558,6 +1560,7 @@ internal object PaywallConfigParser {
                 // Data-level title_style /
                 // subtitle_style decoded from text-style maps.
                 title_style = parseDataTextStyle(d["title_style"], "$path.title_style"),
+                text_wrap = d.str(SURFACE, path, "text_wrap"),
                 subtitle_style = parseDataTextStyle(d["subtitle_style"], "$path.subtitle_style"),
                 // Wrap features/plans as ImmutableList.
                 features = (d.list(SURFACE, path, "features"))?.filterIsInstance<String>()?.toImmutableList(),

@@ -259,7 +259,7 @@ class PaywallLayoutCausesRenderTest {
     // ── balanced header wrap ───────────────────────────────────────────────────────────────────────────────────
 
     @Test fun `a two-line header title wraps balanced, not with one word alone on the second line`() {
-        render(listOf(mapOf("id" to "h", "type" to "header", "data" to mapOf("title" to "Take control of every dollar")), plansSection(emptyMap())))
+        render(listOf(mapOf("id" to "h", "type" to "header", "data" to mapOf("title" to "Take control of every dollar", "text_wrap" to "balance")), plansSection(emptyMap())))
         val node = compose.onAllNodesWithText("Take control of every dollar", useUnmergedTree = true).fetchSemanticsNodes().first()
         val results = mutableListOf<TextLayoutResult>()
         node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)

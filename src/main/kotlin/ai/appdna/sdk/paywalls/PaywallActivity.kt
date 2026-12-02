@@ -2293,7 +2293,7 @@ internal fun PaywallSectionView(
                         // the setting that decided it, so the background decides instead.
                         TextStyle(color = PaywallTextDefaults.readable(config.pageBackgroundHex()), fontWeight = FontWeight.Bold, fontSize = 28.sp, textAlign = TextAlign.Center),
                         section.data.title_style ?: section.style?.elements?.get("title")?.text_style
-                    ).merge(PaywallHeaderInset.BALANCED_WRAP)
+                    ).merge(PaywallHeaderInset.wrapStyle(section.data.text_wrap))
                     ai.appdna.sdk.core.RichText(
                         text = loc("section-header.title", it),
                         style = titleStyle,
@@ -2320,7 +2320,7 @@ internal fun PaywallSectionView(
                         // legible on both light and dark backgrounds.
                         TextStyle(color = Color(0xFF6B7280), fontSize = 16.sp, textAlign = TextAlign.Center),
                         section.data.subtitle_style ?: section.style?.elements?.get("subtitle")?.text_style
-                    ).merge(PaywallHeaderInset.BALANCED_WRAP)
+                    ).merge(PaywallHeaderInset.wrapStyle(section.data.text_wrap))
                     ai.appdna.sdk.core.RichText(
                         text = loc("section-header.subtitle", it),
                         style = subtitleStyle,
