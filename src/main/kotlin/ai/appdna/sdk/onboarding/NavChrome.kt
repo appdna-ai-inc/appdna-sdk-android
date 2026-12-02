@@ -333,6 +333,8 @@ internal data class StepPresentation(
     val swipeAdvances: Boolean,
     val pageSheet: Sheet?,
     val headerBand: Band?,
+    /** #2796 — `content_on_nav_row`: the step's content starts at the top of the chrome rows, which are drawn over it. */
+    val contentOnNavRow: Boolean = false,
 ) {
     data class Sheet(val backdropColor: String, val topInset: Double, val cornerRadius: Double, val peek: Boolean, val peekColor: String?)
     data class Band(val color: String, val bottomPadding: Double)
@@ -342,7 +344,7 @@ internal data class StepPresentation(
             fun fmt(n: Double): String = if (n == kotlin.math.floor(n)) n.toLong().toString() else n.toString()
             val s = pageSheet?.let { "${it.backdropColor}@${fmt(it.topInset)}/r${fmt(it.cornerRadius)}/peek:${if (it.peek) it.peekColor ?: "default" else "off"}" } ?: "-"
             val b = headerBand?.let { "${it.color}@${fmt(it.bottomPadding)}" } ?: "-"
-            return "swipe:${if (swipeAdvances) 1 else 0}|sheet:$s|band:$b"
+            return "swipe:${if (swipeAdvances) 1 else 0}|sheet:$s|band:$b${if (contentOnNavRow) "|onnav" else ""}"
         }
 
     companion object {
@@ -373,6 +375,7 @@ internal data class StepPresentation(
                     )
                 },
                 headerBand = bandColor?.let { Band(it, nonNegative(band?.bottom_padding, DEFAULT_BAND_PADDING)) },
+                contentOnNavRow = step?.content_on_nav_row == true,
             )
         }
 

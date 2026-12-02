@@ -357,6 +357,8 @@ data class OnboardingStep(
     /** This step's own `back_button_style` (overrides the flow's key by key) and `hide_nav_logo`. Root → layout → config. */
     val back_button_style: BackButtonStyle? = null,
     val hide_nav_logo: Boolean? = null,
+    /** #2796 — the step's content starts on the nav row, the chrome drawn over it. Root → layout → config. */
+    val content_on_nav_row: Boolean? = null,
 ) {
     enum class StepType(val value: String) {
         WELCOME("welcome"),
@@ -1811,6 +1813,9 @@ internal object OnboardingConfigParser {
             hide_nav_logo = map.bool(SURFACE, path, "hide_nav_logo")
                 ?: map.objMap(SURFACE, path, "layout")?.bool(SURFACE, "$path.layout", "hide_nav_logo")
                 ?: map.objMap(SURFACE, path, "config")?.bool(SURFACE, "$path.config", "hide_nav_logo"),
+            content_on_nav_row = map.bool(SURFACE, path, "content_on_nav_row")
+                ?: map.objMap(SURFACE, path, "layout")?.bool(SURFACE, "$path.layout", "content_on_nav_row")
+                ?: map.objMap(SURFACE, path, "config")?.bool(SURFACE, "$path.config", "content_on_nav_row"),
             swipe_advances = map.bool(SURFACE, path, "swipe_advances")
                 ?: map.objMap(SURFACE, path, "layout")?.bool(SURFACE, "$path.layout", "swipe_advances")
                 ?: map.objMap(SURFACE, path, "config")?.bool(SURFACE, "$path.config", "swipe_advances"),

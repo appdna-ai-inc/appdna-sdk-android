@@ -39,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -849,6 +851,8 @@ internal fun OnboardingFlowHost(
     // amendment `.stay(message:)`). Mirrors the existing error banner pair.
     var successMessage by remember { mutableStateOf<String?>(null) }
     var showSuccess by remember { mutableStateOf(false) }
+    // #2796 — the chrome rows' height in px: a `content_on_nav_row` step's content is pulled up beneath them by it.
+    var navChromeHeightPx by remember { mutableStateOf(0) }
     // Read from VM so onBeforeStepRender
     // overrides survive Activity recreation. Was composable-scoped
     // `remember` which reset on rotation/locale/dark-mode toggle while
@@ -1916,6 +1920,9 @@ internal fun OnboardingFlowHost(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    // #2796 — measured, and drawn over the content on a `content_on_nav_row` step.
+                    .onSizeChanged { navChromeHeightPx = it.height }
+                    .zIndex(if (chromePresentation.contentOnNavRow) 1f else 0f)
                     .then(chromePresentation.headerBand?.let { Modifier.background(ai.appdna.sdk.core.StyleEngine.parseColor(it.color)).padding(bottom = it.bottomPadding.dp) } ?: Modifier),
             ) {
             if (showsProgressBar && navChrome.placement == "top") {
@@ -2144,6 +2151,8 @@ internal fun OnboardingFlowHost(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
+                        // #2796 — `content_on_nav_row`: the content starts at the top of the chrome rows, under them.
+                        .then(if (chromePresentation.contentOnNavRow) Modifier.pullUnder(navChromeHeightPx) else Modifier)
                         .pointerInput(currentIndex) {
                             awaitEachGesture {
                                 /*
@@ -5674,3 +5683,20 @@ internal fun systemBarsUseDarkIcons(behind: GoogleMapsAttribution.Backdrop, them
 internal object OnboardingSystemBack {
     @Volatile var stepBack: (() -> Unit)? = null
 }
+
+/**
+ * #2796 — `content_on_nav_row`: lays the content out `px` taller and `px` higher, so it starts at the top of the chrome
+ * rows above it (which are drawn over it) and still reaches the same bottom edge. iOS pulls the content up with a
+ * negative top padding of the same height; the console draws the chrome in no height over the content.
+ */
+internal fun Modifier.pullUnder(px: Int): Modifier = this.then(
+    Modifier.layout { measurable, constraints ->
+        val grow = px.coerceAtLeast(0)
+        val c = if (constraints.hasBoundedHeight) {
+            constraints.copy(minHeight = constraints.minHeight + grow, maxHeight = constraints.maxHeight + grow)
+        } else constraints
+        val placeable = measurable.measure(c)
+        val h = (placeable.height - grow).coerceAtLeast(0)
+        layout(placeable.width, h) { placeable.place(0, -grow) }
+    },
+)
