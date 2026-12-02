@@ -21,6 +21,8 @@ the project uses [Semantic Versioning](https://semver.org/).
 ### Fixed
 - A paywall `testimonial` with `layout: "minimal"` draws its attribution (`— name`) on its own line under the quote, in
   the `author_name` element style, as iOS does. It was appended to the quote's last line in the quote's style.
+- A `segmented_toggle` plans section no longer draws a check mark before the selected plan's name (iOS and the
+  console draw none); the name stays centred in its segment when the selection changes.
 - An unstyled `testimonial` card on a dark paywall is a faint white tint instead of a near-white card, so its quote and
   attribution (drawn in the page's light text colour) are readable. A light page keeps the light grey card.
 - **The time wheel's hour and minute columns loop.** A `date_wheel_picker` in `time` or `datetime` mode drew them as
