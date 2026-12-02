@@ -4270,6 +4270,7 @@ class SharedFixtureTest(
                         "cards" to r.cards, "card_color" to (r.cardColor ?: ""), "card_radius" to r.cardRadius,
                         "current_border" to (r.currentBorderColor ?: ""), "line_width" to r.lineWidth,
                     )
+                }
                 "row_padding" -> ai.appdna.sdk.onboarding.RowPaddingLook.resolve(fc).let { r -> mapOf("padding" to r.padding, "clip" to r.clip) }
                 "radio_ring" -> ai.appdna.sdk.onboarding.RadioRingLook.resolve(fc)?.let { r ->
                     mapOf("present" to true, "size" to r.size, "stroke" to r.stroke, "color" to r.color)
