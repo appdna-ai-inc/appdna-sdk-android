@@ -45,6 +45,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A footer-row Restore beside a long note chip keeps its whole one line; the chip gives way and ends in an ellipsis
   (Restore was cut to "Restore purchas").
 - A vertical `wheel_picker` that authors `visible_items` draws rows 34 dp apart in a `visible_items × 34` drum, with a one-row selection band, as iOS does. Its rows used to be their text height plus 8 dp above and below (the selected value about 40 dp from its neighbours) in a drum 44 dp per row.
+- **An icon + label row no longer splits into equal halves.** A `row` with `row_child_fill` unset whose children are
+  only a small mark (an `icon`, or an `image` / `lottie` at most 64 dp) and text drew the icon centred in the left half
+  and its label in the right half, ~140 dp apart. It is now content-sized, as if `row_child_fill: false`; an authored
+  `true` / `false` or `column_ratios` keeps its meaning (#2703).
 - A paywall `testimonial` with `layout: "minimal"` draws its attribution (`— name`) on its own line under the quote, in
   the `author_name` element style, as iOS does. It was appended to the quote's last line in the quote's style.
 - A `segmented_toggle` with any of `selected_bg_color` / `selected_text_color` / `selected_border_color` /

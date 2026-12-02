@@ -283,3 +283,39 @@ internal object RowChildSizing {
     fun yieldsWidth(type: String, mode: String): Boolean =
         type in setOf("text", "heading", "rich_text") && (mode == "content" || mode == "hug")
 }
+
+/**
+ * #2703 — the `row_child_fill` a row draws with. Authored true / false keep their meaning. UNSET, a horizontal row (no
+ * `column_ratios`) whose children are only a small mark (an `icon`, or an `image` / `lottie` at most 64 dp wide or,
+ * unsized, at most 64 dp tall) and text (`text` / `heading` / `rich_text`), with at least one of each, is content-sized
+ * (false): an equal share drew a 24 dp icon in the left half and its label in the right half, ~140 dp apart. Every
+ * other unset row keeps the old default, true. iOS `RowChildFill`, console `resolveRowChildFill`; shared fixture
+ * `dto_parsing/row_child_fill_default`.
+ */
+internal object RowChildFill {
+    const val SMALL_MARK_MAX = 64.0
+
+    fun isSmallMark(c: ContentBlock): Boolean {
+        if (c.type == "icon") return true
+        if (c.type != "image" && c.type != "lottie") return false
+        when (val w = parseSizeValue(c.element_width)) {
+            is SizeValue.Px -> return w.value.toDouble() <= SMALL_MARK_MAX
+            is SizeValue.Percent, SizeValue.Fill -> return false
+            SizeValue.Auto, null -> Unit
+        }
+        val own = if (c.type == "lottie") (c.lottie_width ?: c.lottie_height ?: c.height) else c.height
+        return own != null && own <= SMALL_MARK_MAX
+    }
+
+    fun resolve(row: ContentBlock): Boolean {
+        row.row_child_fill?.let { return it }
+        if ((row.row_direction ?: "horizontal") == "vertical") return true
+        val ratios = (row.field_config?.get("column_ratios") as? String) ?: row.column_ratios ?: ""
+        if (ratios.isNotBlank()) return true
+        val kids = row.children?.takeIf { it.isNotEmpty() } ?: row.stack_children ?: emptyList()
+        if (kids.size < 2) return true
+        val isText = { k: ContentBlock -> k.type in setOf("text", "heading", "rich_text") }
+        val onlyMarkAndText = kids.all { isSmallMark(it) || isText(it) }
+        return !(onlyMarkAndText && kids.any(::isSmallMark) && kids.any(isText))
+    }
+}

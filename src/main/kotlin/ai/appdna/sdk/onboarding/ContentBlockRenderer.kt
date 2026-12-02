@@ -8658,7 +8658,8 @@ private fun RowBlock(
     val rowGap = (block.spacing ?: block.gap ?: 8.0).dp
     val direction = block.row_direction ?: "horizontal"
     val distribution = block.row_distribution ?: "start"
-    val childFill = block.row_child_fill ?: true
+    // #2703 — unset, an icon / small mark + text row is content-sized (`RowChildFill`).
+    val childFill = RowChildFill.resolve(block)
 
     // Column ratios (e.g. "1:2") for proportional widths.
     // iOS prefers field_config["column_ratios"] then top-level
