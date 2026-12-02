@@ -715,6 +715,7 @@ data class SurveyAppearance(
                     ctaHeight = (raw["cta_height"] as? Number)?.toDouble(),
                     subtitleFontSize = (raw["subtitle_font_size"] as? Number)?.toDouble(),
                     subtitleColor = raw["subtitle_color"] as? String,
+                    textWrap = raw["text_wrap"] as? String,
                 )
             }
 
@@ -870,6 +871,8 @@ data class SurveyTheme(
     /** The question subtitle's size (default 15sp) and colour (default the derived INK-2). */
     val subtitleFontSize: Double? = null,
     val subtitleColor: String? = null,
+    /** #2704 — the question titles' line breaks: `balance` wraps them balanced ([ai.appdna.sdk.core.TextWrap]). */
+    val textWrap: String? = null,
 ) : ai.appdna.sdk.core.SparseMergeable<SurveyTheme> {
     /** The question subtitle's size: the authored size clamped to 10..24, else 15. */
     val resolvedSubtitleFontSize: Double
@@ -911,6 +914,7 @@ data class SurveyTheme(
         ctaHeight = ctaHeight ?: baseline.ctaHeight,
         subtitleFontSize = subtitleFontSize ?: baseline.subtitleFontSize,
         subtitleColor = subtitleColor ?: baseline.subtitleColor,
+        textWrap = textWrap ?: baseline.textWrap,
     )
 }
 

@@ -2525,8 +2525,10 @@ private fun HeadingBlock(block: ContentBlock, loc: ((String, String) -> String)?
     // the fallback when `style.alignment` is unset. `effectiveStyle` already
     // carries the style-derived textAlign, so we re-derive from alignSource.
     val alignSource = block.style?.alignment ?: block.horizontal_align
-    val styleWithAlign = horizontalTextAlign(alignSource)
-        ?.let { effectiveStyle.copy(textAlign = it) } ?: effectiveStyle
+    // `field_config.text_wrap: "balance"` (#2704): the lines come out close to equal, as iOS `BalancedWrap`; unset is the greedy wrap.
+    val styleWithAlign = (horizontalTextAlign(alignSource)
+        ?.let { effectiveStyle.copy(textAlign = it) } ?: effectiveStyle)
+        .merge(ai.appdna.sdk.core.TextWrap.style(block.field_config?.get("text_wrap") as? String))
     val resolved = loc?.invoke("block.${block.id}.text", text) ?: text
     // Apply `style.text_transform` (uppercase/lowercase).
     // iOS does this via `.textCase` in StyleEngine.swift:194-198. Compose

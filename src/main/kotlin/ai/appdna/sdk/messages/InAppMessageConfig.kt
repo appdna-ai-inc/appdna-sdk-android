@@ -128,6 +128,8 @@ data class MessageContent(
     val close_button_style: String? = null,
     /** Which top corner the close control sits in: `leading` (top start), else trailing (top end). */
     val close_button_position: String? = null,
+    /** #2704 — the title's line breaks: `balance` wraps it balanced ([ai.appdna.sdk.core.TextWrap]); unset is greedy. */
+    val text_wrap: String? = null,
     // Sparse dark-mode overrides
     val dark: MessageContentDark? = null,
     /** A modal drawn as a centred card (the default) or a bottom sheet, with its backdrop. */
@@ -411,6 +413,7 @@ internal object MessageConfigParser {
             cta_height = (contentMap["cta_height"] as? Number)?.toDouble(),
             close_button_style = (contentMap["close_button_style"] as? String)?.let { if (it == "plain") "plain" else "disc" },
             close_button_position = contentMap["close_button_position"] as? String,
+            text_wrap = contentMap["text_wrap"] as? String,
             presentation = ai.appdna.sdk.core.SurfacePresentationConfig.fromMap(contentMap["presentation"]),
             // One bad block costs that block, not the message.
             content_blocks = (contentMap["content_blocks"] as? List<*>).orEmpty().mapNotNull { raw ->
