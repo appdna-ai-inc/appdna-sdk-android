@@ -33,7 +33,10 @@ import java.io.File
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w393dp-h852dp-xxhdpi")
+// h860dp: Robolectric keeps 56dp of the screen for its system bars, so this is an 804dp window, the window a 393x852
+// gesture-navigation phone gives an app (852 less a 24dp status bar and a 24dp gesture bar). h852dp gave 796dp, 8dp short,
+// so a step that fits a real phone by a few dp drew its copy under the pinned CTA (PinnedBottomZoneOverflowRenderTest).
+@Config(sdk = [34], qualifiers = "w393dp-h860dp-xxhdpi")
 class FlowsWalkRenderTest(private val key: String, private val step: Int) {
     companion object {
         private val DIR: File? = System.getenv("APPDNA_FLOWS_DIR")?.let { File(it) }?.takeIf { it.isDirectory }
@@ -86,6 +89,9 @@ class FlowsWalkRenderTest(private val key: String, private val step: Int) {
             .set(ai.appdna.sdk.core.AppDNAImageLoader, loader)
     }
 
+    private val defaultLocale: java.util.Locale = java.util.Locale.getDefault()
+    @org.junit.After fun restoreLocale() { java.util.Locale.setDefault(defaultLocale) }
+
     @org.junit.After fun restoreImageLoaders() {
         ai.appdna.sdk.core.AppDNAImageLoader::class.java.getDeclaredField("instance").apply { isAccessible = true }
             .set(ai.appdna.sdk.core.AppDNAImageLoader, null)
@@ -107,6 +113,17 @@ class FlowsWalkRenderTest(private val key: String, private val step: Int) {
         val o = JSONObject(File(dir, "$key.json").readText())
         val surface = o.getString("surface")
         val device = toAny(o.getJSONObject("device")) as Map<String, Any>
+        // The original app's region, when the walk file names one. A date wheel orders its columns as the device locale
+        // writes a date (shared fixture date_wheel_model), and Robolectric's default locale is en-US, so without this
+        // every flow drew month/day/year, whatever region the original was shot in. The step's own entry in the
+        // harness-only `android_locale_by_step` map wins (one English locale cannot give both day/month/year and an
+        // upper-case "PM", so a flow can need two); else the top-level `locale` (`"en_GB"`), the key the iOS
+        // FlowsWalkTests reads; else the default. Restored after each frame.
+        val stepId = if (step >= 0) (device["steps"] as? List<*>)?.getOrNull(step)?.let { (it as? Map<*, *>)?.get("id") as? String } else null
+        (stepId?.let { o.optJSONObject("android_locale_by_step")?.optString(it) }?.takeIf { it.isNotBlank() }
+            ?: o.optString("locale").takeIf { it.isNotBlank() })?.let {
+            java.util.Locale.setDefault(java.util.Locale.forLanguageTag(it.replace('_', '-')))
+        }
         // The frame clock is driven by hand: an idle wait must not run it past a step's auto_advance.
         compose.mainClock.autoAdvance = false
         compose.setContent {
