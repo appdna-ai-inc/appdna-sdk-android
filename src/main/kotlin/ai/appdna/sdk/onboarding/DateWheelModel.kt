@@ -162,3 +162,44 @@ internal object DateWheelModel {
         return result
     }
 }
+
+/**
+ * The hour and minute columns loop, as the system time wheel's do: their rows repeat, the wheel opens on the middle
+ * copy, and after each settle it moves silently back to the middle copy of the same value, so there are always rows
+ * above and below the band and scrolling past 59 or 23 wraps round. Year, month and day stay finite. iOS `CyclicWheel`.
+ */
+internal object CyclicWheel {
+    /** Rows a looping column holds at least, so no single fling can reach either end before the column recentres. */
+    const val MINIMUM_ROWS = 240
+
+    /** Copies of a [count]-row cycle: odd, so one sits in the middle, and at least three. */
+    fun cycles(count: Int): Int {
+        if (count <= 0) return 1
+        val n = maxOf(3, (MINIMUM_ROWS + count - 1) / count)
+        return if (n % 2 == 0) n + 1 else n
+    }
+
+    /** How many rows a looping column of [count] values draws. */
+    fun rowCount(count: Int): Int = count * cycles(count)
+
+    /** The index in one cycle that [row] shows. */
+    fun valueIndex(row: Int, count: Int): Int = if (count > 0) ((row % count) + count) % count else 0
+
+    /** The row of the middle copy that shows [valueIndex]: where a column opens. */
+    fun middleRow(valueIndex: Int, count: Int): Int = count * (cycles(count) / 2) + valueIndex
+
+    /** The middle copy of whatever [row] shows: the same value, drawn identically, with a full set of rows either side. */
+    fun recentred(row: Int, count: Int): Int = middleRow(valueIndex(row, count), count)
+
+    /** The row showing [valueIndex] nearest to [near], so a tapped row glides the short way into the band. */
+    fun nearestRow(valueIndex: Int, near: Int, count: Int): Int {
+        if (count <= 0) return 0
+        val base = near - valueIndex(near, count) + valueIndex
+        return listOf(base - count, base, base + count).filter { it in 0 until rowCount(count) }
+            .minByOrNull { kotlin.math.abs(it - near) } ?: middleRow(valueIndex, count)
+    }
+
+    /** One cycle of the hour (00-23) or minute (00-59) column's labels, as the wheel draws them. */
+    fun timeLabels(column: String): List<String> =
+        (0 until if (column == "hour") 24 else 60).map { String.format(Locale.US, "%02d", it) }
+}

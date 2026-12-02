@@ -7,6 +7,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- **The time wheel's hour and minute columns loop.** A `date_wheel_picker` in `time` or `datetime` mode drew them as
+  lists that started at 00, so a wheel at midnight had nothing above the band and could not be scrolled from 00 to 23
+  or 59. They now wheel round as the system time picker's do, and a tapped row glides the short way into the band.
+  The year, month and day columns stay finite, and the stored answer is unchanged.
 - A bottom-sheet survey no longer leaves a status-bar-tall empty band between the grab handle and the progress bar
   (a sheet is not under the status bar, so only its bottom and sides keep clear of the system bars), and the last option
   keeps a 16 dp gap above Back / Next instead of sitting flush against them, as on iOS.
