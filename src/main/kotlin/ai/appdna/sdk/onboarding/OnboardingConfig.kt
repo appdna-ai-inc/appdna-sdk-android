@@ -179,6 +179,24 @@ data class OnboardingSettings(
      * it, as iOS always has (iOS draws no shade, so the key changes nothing there).
      */
     val status_bar_scrim: Boolean? = null,
+    /**
+     * the progress bar's colours in dark appearance, a sparse pair over the light ones: a key left out
+     * is the light value, so a flow without `dark` draws exactly as before. Read through [progressColors].
+     */
+    val dark: OnboardingSettingsDark? = null,
+) {
+    /** The progress bar's fill and track for the device appearance: the dark half where it sets one, else the light. */
+    fun progressColors(isDark: Boolean): Pair<String?, String?> {
+        val d = if (isDark) dark else null
+        return Pair(d?.progress_color ?: progress_color, d?.progress_track_color ?: progress_track_color)
+    }
+}
+
+/** `settings.dark` — the flow's dark-appearance colours. Each key is optional and falls back to light. */
+@androidx.annotation.Keep
+data class OnboardingSettingsDark(
+    val progress_color: String? = null,
+    val progress_track_color: String? = null,
 )
 
 /**
@@ -1228,6 +1246,12 @@ internal object OnboardingConfigParser {
             particle_effect = particleEffect,
             progress_color = settingsMap.str(SURFACE, "settings", "progress_color"),
             progress_track_color = settingsMap.str(SURFACE, "settings", "progress_track_color"),
+            dark = settingsMap.objMap(SURFACE, "settings", "dark")?.let { d ->
+                OnboardingSettingsDark(
+                    progress_color = d.str(SURFACE, "settings.dark", "progress_color")?.takeIf { it.isNotEmpty() },
+                    progress_track_color = d.str(SURFACE, "settings.dark", "progress_track_color")?.takeIf { it.isNotEmpty() },
+                )
+            },
             progress_height = (settingsMap.num(SURFACE, "settings", "progress_height"))?.toDouble(),
             progress_gradient_colors = (settingsMap.list(SURFACE, docPath, "progress_gradient_colors"))?.mapNotNull { it as? String },
             progress_skip_label = settingsMap.str(SURFACE, "settings", "progress_skip_label"),

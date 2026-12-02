@@ -213,3 +213,7 @@ internal fun PaywallConfig.applyingStoreFacts(
         .applyingStoreTrials(facts.mapNotNull { (id, f) -> f.trialIso?.let { id to it } }.toMap())
         .applyingStoreAmounts(facts.mapNotNull { (id, f) -> f.amount?.let { id to it } }.toMap())
         .applyingSavings()
+        // 🔴 The dark variant is a second config that every copy above carried over UNCHANGED, so a
+        // dark-mode device drew the authored prices while a light one drew the store's. It gets the same substitution;
+        // its own `darkVariant` is null, so this does not recurse further.
+        .let { out -> out.copy(darkVariant = darkVariant?.applyingStoreFacts(facts)) }

@@ -301,10 +301,12 @@ class SharedFixtureTest(
             "decode_polyline" -> runDecodePolyline(action, spy)
             // An in-app message's start_date / end_date, through the REAL MessageManager reader.
             "parse_window_date" -> runParseWindowDate(action, spy)
+            // a flow's and a paywall's dark appearance (DarkVariantFixtureDriver.kt).
+            "resolve_dark_variant" -> spy.state["results"] = DarkVariantFixtureDriver.run(action)
             // An in-app message CTA, through the REAL message parser and the link a tap opens.
             "decode_message_cta" -> runDecodeMessageCta(action, spy)
             "decode_message_hero" -> runDecodeMessageHero(action, spy)
-            // SPEC-552 §7.4 — the design system's light/dark pairs.
+            // the design system's light/dark pairs.
             "resolve_dark_pairs" -> runResolveDarkPairs(action, spy)
             "decode_pending_delivery" -> runDecodePendingDelivery(action, spy)
             // The ids the journey in-app message listener follows, through the REAL follow().
@@ -4100,7 +4102,7 @@ class SharedFixtureTest(
     }
 
     /**
-     * SPEC-552 §7.4 — the light/dark pairs a message and a survey draw: the REAL
+     * the light/dark pairs a message and a survey draw: the REAL
      * `MessageConfigParser.parseSingleMessage` → `MessageContent.resolved(isDark)`, and the REAL
      * `SurveyAppearance.fromMap` → `resolveTheme(isDark)` (what SurveyActivity draws from).
      */

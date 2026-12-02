@@ -1639,10 +1639,12 @@ internal fun OnboardingFlowHost(
                 // is M3 default purple (`#D0BCFF`) and on lightColorScheme()
                 // is `#6750A4`. Same flow with no author override now matches
                 // iOS on both light + dark mode.
-                val progressColor = (stepProgressColor ?: flow.settings.progress_color)?.let {
+                // the flow's dark pair in dark appearance, the light colours otherwise.
+                val (schemeFill, schemeTrack) = flow.settings.progressColors(isSystemInDarkTheme())
+                val progressColor = (stepProgressColor ?: schemeFill)?.let {
                     ai.appdna.sdk.core.StyleEngine.parseColor(it)
                 } ?: ai.appdna.sdk.AppDNA.brandAccentColor()
-                val progressTrackColor = flow.settings.progress_track_color?.let {
+                val progressTrackColor = schemeTrack?.let {
                     ai.appdna.sdk.core.StyleEngine.parseColor(it)
                 } ?: Color.Gray.copy(alpha = 0.2f)
                 // Dynamic color flash on step-advance: briefly animate the fill to flash_color then back.
