@@ -61,7 +61,7 @@ object GroupedPlanListTags {
  * the same.
  */
 @Composable
-fun GroupedPlanList(
+internal fun GroupedPlanList(
     plans: List<PaywallPlan>,
     selectedPlanId: String?,
     onSelect: (String) -> Unit,

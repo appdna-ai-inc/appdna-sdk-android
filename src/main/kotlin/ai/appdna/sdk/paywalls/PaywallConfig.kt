@@ -2035,7 +2035,7 @@ internal object PaywallConfigParser {
                 cta_subtitle_color = d.str(SURFACE, path, "cta_subtitle_color"),
                 cta_subtitle_font_size = d.num(SURFACE, path, "cta_subtitle_font_size")?.toFloat(),
                 cta_subtitle_position = d.str(SURFACE, path, "cta_subtitle_position"),
-                border_bottom_width = d.num(SURFACE, path, "border_bottom_width"),
+                border_bottom_width = d.num(SURFACE, path, "border_bottom_width")?.toDouble(),
                 border_bottom_color = d.str(SURFACE, path, "border_bottom_color"),
                 cta_shape = d.str(SURFACE, path, "cta_shape"),
                 marker_style = d.str(SURFACE, path, "marker_style"),
@@ -2407,7 +2407,7 @@ object PaywallPhoneFrame {
  * it; `badge_gap` (0–120, default 8) between it and the title. iOS `PaywallHeaderBadge`, console `resolveHeaderBadge`;
  * fixture `dto_parsing/paywall_header_badge`.
  */
-object PaywallHeaderBadge {
+internal object PaywallHeaderBadge {
     data class Resolved(
         val text: String, val position: String, val fontSize: Double, val italic: Boolean, val textColor: String,
         val fill: PaywallBadgeFill.Resolved, val gap: Double, val padV: Double, val padH: Double,
