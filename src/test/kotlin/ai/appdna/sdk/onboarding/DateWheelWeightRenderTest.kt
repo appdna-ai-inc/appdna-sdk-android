@@ -45,14 +45,22 @@ class DateWheelWeightRenderTest {
 
     private class Ink(val bandMass: Int, val bandHeight: Int, val aboveHeight: Int)
 
+    /** The wheel on screen; a test that reads several looks swaps it here (a compose rule takes one setContent). */
+    private val shown = androidx.compose.runtime.mutableStateOf<ContentBlock?>(null)
+
     private fun read(fontSize: Double?, fc: Map<String, Any>): Ink {
         val block = ContentBlock(id = "wheel", type = "date_wheel_picker", field_id = "born", picker_mode = "date",
             default_date_value = "2000-01-15", min_date = "1950-01-01", max_date = "2025-12-31", highlight_color = "#00FF00",
             wheel_height = 200.0, font_size = fontSize,
             field_config = mapOf("wheel_text_color" to "#0000FF", "picker_variant" to "wheel", "wheel_column_order" to "dmy") + fc)
-        compose.setContent {
-            Box(Modifier.fillMaxWidth().background(Color.White).padding(vertical = 40.dp)) {
-                DateWheelPickerBlock(block, mutableMapOf())
+        val first = shown.value == null
+        shown.value = block
+        if (first) compose.setContent {
+            val current = shown.value
+            if (current != null) androidx.compose.runtime.key(current) {
+                Box(Modifier.fillMaxWidth().background(Color.White).padding(vertical = 40.dp)) {
+                    DateWheelPickerBlock(current, mutableMapOf())
+                }
             }
         }
         compose.mainClock.advanceTimeBy(500)

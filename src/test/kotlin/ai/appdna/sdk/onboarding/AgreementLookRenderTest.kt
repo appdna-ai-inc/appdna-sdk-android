@@ -44,25 +44,34 @@ class AgreementLookRenderTest {
 
     private var frame = 0
 
-    private fun show(fc: Map<String, Any>) {
-        val list = OnboardingConfigParser.parseStepForTest(
-            mapOf(
-                "id" to "s", "type" to "custom",
-                "content_blocks" to listOf(
-                    mapOf(
-                        "id" to "ag", "type" to "agreement", "field_id" to "consent",
-                        "field_config" to mapOf(
-                            "consents" to listOf(mapOf("id" to "news", "text" to "Send me news", "required" to false)),
-                            "checkbox_border_color" to "#FF00FF", "text_color" to "#000000",
-                        ) + fc,
-                    ),
+    /** The authored keys on screen; a test that reads two looks swaps them here (a compose rule takes one setContent). */
+    private val shown = androidx.compose.runtime.mutableStateOf<Map<String, Any>?>(null)
+
+    private fun blocks(fc: Map<String, Any>) = OnboardingConfigParser.parseStepForTest(
+        mapOf(
+            "id" to "s", "type" to "custom",
+            "content_blocks" to listOf(
+                mapOf(
+                    "id" to "ag", "type" to "agreement", "field_id" to "consent",
+                    "field_config" to mapOf(
+                        "consents" to listOf(mapOf("id" to "news", "text" to "Send me news", "required" to false)),
+                        "checkbox_border_color" to "#FF00FF", "text_color" to "#000000",
+                    ) + fc,
                 ),
             ),
-        )?.config?.content_blocks ?: error("blocks did not parse")
-        compose.setContent {
-            MaterialTheme(colorScheme = lightColorScheme()) {
-                Box(Modifier.fillMaxSize().background(Color.White).padding(24.dp)) {
-                    ContentBlockRendererView(blocks = list, onAction = {}, toggleValues = mutableMapOf())
+        ),
+    )?.config?.content_blocks ?: error("blocks did not parse")
+
+    private fun show(fc: Map<String, Any>) {
+        val first = shown.value == null
+        shown.value = fc
+        if (first) compose.setContent {
+            val current = shown.value ?: emptyMap()
+            androidx.compose.runtime.key(current) {
+                MaterialTheme(colorScheme = lightColorScheme()) {
+                    Box(Modifier.fillMaxSize().background(Color.White).padding(24.dp)) {
+                        ContentBlockRendererView(blocks = blocks(current), onAction = {}, toggleValues = mutableMapOf())
+                    }
                 }
             }
         }
