@@ -7984,7 +7984,13 @@ internal fun DateWheelPickerBlock(
 
     // Simple day/month/year selectors
     val locale = java.util.Locale.getDefault()
-    val months = remember(locale) { java.text.DateFormatSymbols.getInstance(locale).shortMonths.take(12) }
+    // #2737 — `wheel_column_order` fixes the date columns' order (unset: the locale's) and `wheel_month_format: "full"`
+    // names the months in full (unset: short), as iOS `ThemedDateWheel` (`DateWheelColumnsLook`).
+    val wheelLook = remember(block.field_config) { DateWheelColumnsLook.resolve(block.field_config) }
+    val months = remember(locale, wheelLook.fullMonthNames) {
+        val symbols = java.text.DateFormatSymbols.getInstance(locale)
+        (if (wheelLook.fullMonthNames) symbols.months else symbols.shortMonths).take(12)
+    }
     // SPEC — seed initial selection from a prior saved answer or the authored
     // default_date_value ("today"/"-18y"/ISO) instead of always opening on
     // Jan / 01 / 2000. seedCal is null only when there is neither a saved
@@ -8229,6 +8235,9 @@ internal fun DateWheelPickerBlock(
                         text = months[index],
                         fontSize = if (isCenter) 18.sp else 14.sp,
                         fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Normal,
+                        // A full month name ("September") stays on its row.
+                        maxLines = 1,
+                        softWrap = false,
                         // DateWheelPicker
                         // non-center text uses theme onSurface.alpha(0.6)
                         // matching iOS .secondary (was Color.Gray, illegible
@@ -8329,7 +8338,7 @@ internal fun DateWheelPickerBlock(
             }
         }
         }
-        for (column in if (mode == "year") listOf("year") else DateWheelModel.dateColumns(locale)) {
+        for (column in if (mode == "year") listOf("year") else (wheelLook.order ?: DateWheelModel.dateColumns(locale))) {
             when (column) {
                 "month" -> monthColumn()
                 "day" -> dayColumn()

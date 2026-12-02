@@ -528,3 +528,23 @@ internal object BlockTransform {
         offsetY = BlockLooks.number(fc?.get("stack_offset_y"))?.let { BlockLooks.clamp(it, -200.0, 200.0) } ?: 0.0,
     )
 }
+/**
+ * #2737 — a date wheel's columns. `field_config.wheel_column_order` `dmy` / `mdy` / `ymd` fixes the order of the day,
+ * month and year columns; unset (or anything else) keeps the locale's order (`DateWheelModel.dateColumns`).
+ * `field_config.wheel_month_format: "full"` names the months in full; unset keeps the short names. iOS
+ * `DateWheelColumnsLook`, console `resolveDateWheelColumns`; shared fixture `dto_parsing/block_look_date_wheel_columns`.
+ */
+internal object DateWheelColumnsLook {
+    data class Resolved(val order: List<String>?, val fullMonthNames: Boolean)
+
+    fun resolve(fc: Map<String, Any?>?): Resolved {
+        val order = when (BlockLooks.string(fc?.get("wheel_column_order"))?.trim()?.lowercase()) {
+            "dmy" -> listOf("day", "month", "year")
+            "mdy" -> listOf("month", "day", "year")
+            "ymd" -> listOf("year", "month", "day")
+            else -> null
+        }
+        val month = BlockLooks.string(fc?.get("wheel_month_format"))?.trim()?.lowercase()
+        return Resolved(order, month == "full")
+    }
+}

@@ -4255,6 +4255,8 @@ class SharedFixtureTest(
                         "cards" to r.cards, "card_color" to (r.cardColor ?: ""), "card_radius" to r.cardRadius,
                         "current_border" to (r.currentBorderColor ?: ""), "line_width" to r.lineWidth,
                     )
+                "date_wheel_columns" -> ai.appdna.sdk.onboarding.DateWheelColumnsLook.resolve(fc).let { r ->
+                    mapOf("columns" to (r.order ?: emptyList()), "full_month_names" to r.fullMonthNames)
                 }
                 "social_provider_icon" -> mapOf(
                     "glyphs" to block.providers.orEmpty().map { ai.appdna.sdk.onboarding.SocialProviderGlyph.resolve(it.type, it.show_icon) },
