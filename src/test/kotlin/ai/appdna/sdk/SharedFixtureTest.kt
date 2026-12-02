@@ -382,6 +382,7 @@ class SharedFixtureTest(
             "bottom_zone_degrade" -> runBottomZoneDegrade(action, spy)
             "scroll_cue_visible" -> runPaywallScrollCue(action, spy)
             "resolve_testimonial_card" -> runTestimonialCard(action, spy)
+            "resolve_list_marker_ink" -> runListMarkerInk(action, spy)
             "resolve_element_container" -> runElementContainer(action, spy)
             "resolve_plan_period" -> runPlanPeriod(action, spy)
             "resolve_location_search" -> runLocationSearch(action, spy)
@@ -3909,6 +3910,17 @@ class SharedFixtureTest(
         spy.state["results"] = (0 until cases.length()).map { i ->
             val v = cases.getJSONObject(i).getJSONArray("value")
             ai.appdna.sdk.paywalls.PaywallBottomZone.overflows(v.getDouble(0), v.getDouble(1))
+        }
+    }
+
+    /** A list marker's colour and strength, through the REAL `ListMarkerInk.resolve`. */
+    private fun runListMarkerInk(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_list_marker_ink without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            fun opt(k: String): String? = if (c.isNull(k)) null else c.getString(k)
+            val m = ai.appdna.sdk.onboarding.ListMarkerInk.resolve(opt("style"), opt("text_color"), opt("check_color"))
+            mapOf("color" to (m.color ?: JSONObject.NULL), "alpha" to m.alpha)
         }
     }
 
