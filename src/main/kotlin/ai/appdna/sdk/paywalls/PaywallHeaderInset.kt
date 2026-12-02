@@ -16,18 +16,12 @@ package ai.appdna.sdk.paywalls
  * the title reflows the moment the button appears.
  */
 object PaywallHeaderInset {
-    /**
-     * With `text_wrap: balance`, a header title / subtitle wraps BALANCED (`LineBreak.Heading`): its lines come out close to equal, so a two-line
-     * title does not leave one word alone on the second line. iOS (`BalancedWrap`) and the console (`text-wrap: balance`) same.
-     */
-    val BALANCED_WRAP = androidx.compose.ui.text.TextStyle(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading)
+    /** Header `text_wrap`, through the shared rule ([ai.appdna.sdk.core.TextWrap]). */
+    val BALANCED_WRAP = ai.appdna.sdk.core.TextWrap.BALANCED
 
-    /** Header `text_wrap`: `balance` (trimmed, any case) wraps balanced; anything else is the greedy default. */
-    fun textWrap(raw: String?): String = if (raw?.trim()?.lowercase() == "balance") "balance" else "greedy"
+    fun textWrap(raw: String?): String = ai.appdna.sdk.core.TextWrap.resolve(raw)
 
-    /** The style to merge for [textWrap]: [BALANCED_WRAP] when balanced, nothing otherwise. */
-    fun wrapStyle(raw: String?): androidx.compose.ui.text.TextStyle =
-        if (textWrap(raw) == "balance") BALANCED_WRAP else androidx.compose.ui.text.TextStyle()
+    fun wrapStyle(raw: String?): androidx.compose.ui.text.TextStyle = ai.appdna.sdk.core.TextWrap.style(raw)
 
     /**
      * The space above a header's title, in dp: 40 when the header is the FIRST body section (it clears the close control
