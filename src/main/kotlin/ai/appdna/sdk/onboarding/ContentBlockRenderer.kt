@@ -8271,7 +8271,7 @@ internal fun DateWheelPickerBlock(
                 .fillMaxWidth()
                 .height(DATE_WHEEL_ROW_DP.dp)
                 .align(Alignment.Center)
-                .background(highlightColor.copy(alpha = 0.1f), RoundedCornerShape(8.dp))
+                .background(highlightColor.copy(alpha = WheelBand.OPACITY.toFloat()), RoundedCornerShape(8.dp))
                 // Authored selection-line top/bottom rules (parity with preview's
                 // borderTop/borderBottom + iOS). Only when a line color is set.
                 .then(
@@ -10037,7 +10037,7 @@ private fun WheelPickerBlock(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(40.dp)
-                        .background(highlightColor.copy(alpha = 0.1f), RoundedCornerShape(8.dp)),
+                        .background(highlightColor.copy(alpha = WheelBand.OPACITY.toFloat()), RoundedCornerShape(8.dp)),
                 )
 
                 // Vertical wheel needs
