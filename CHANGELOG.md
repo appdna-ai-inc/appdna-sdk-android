@@ -28,6 +28,8 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A button gated on an Agreement that holds several consents (`cta_dependencies` with `all_selected`, `answered` or
   `min_selected`) now turns active as its consents are ticked. Each consent is stored under `<field_id>.<consent_id>`, and
   the gate read `field_id` alone, so the button stayed inactive with every box ticked and the step could not be passed.
+- A paywall header below another section (a hero image, a chart) keeps the full width: the close control's footprint
+  is reserved only when the header is the first section, because below that the close floats over the section above.
 - A bottom-sheet survey no longer leaves a status-bar-tall empty band between the grab handle and the progress bar
   (a sheet is not under the status bar, so only its bottom and sides keep clear of the system bars), and the last option
   keeps a 16 dp gap above Back / Next instead of sitting flush against them, as on iOS.

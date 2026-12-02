@@ -3986,8 +3986,9 @@ class SharedFixtureTest(
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_header_inset without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
             val v = cases.getJSONObject(i).opt("value")
+            val first = cases.getJSONObject(i).optBoolean("first_section", true)
             if (v == null || v == JSONObject.NULL) {
-                ai.appdna.sdk.paywalls.PaywallHeaderInset.resolve(null)
+                ai.appdna.sdk.paywalls.PaywallHeaderInset.resolve(null, isFirstSection = first)
             } else {
                 val o = v as JSONObject
                 val dismiss = ai.appdna.sdk.paywalls.PaywallDismiss(
@@ -3997,7 +3998,7 @@ class SharedFixtureTest(
                     delay_seconds = if (o.has("delay_seconds")) o.getInt("delay_seconds") else null,
                     size = if (o.has("size")) o.getDouble("size").toFloat() else null,
                 )
-                ai.appdna.sdk.paywalls.PaywallHeaderInset.resolve(dismiss)
+                ai.appdna.sdk.paywalls.PaywallHeaderInset.resolve(dismiss, isFirstSection = first)
             }
         }
     }
