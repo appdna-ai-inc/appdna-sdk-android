@@ -2692,16 +2692,26 @@ private fun CarouselBlock(
         ?: StyleEngine.parseColor(ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1")
     val inactiveColor = (block.field_config?.get("indicator_color") as? String)?.let { StyleEngine.parseColor(it) }
         ?: Color(0xFF4B5563)
+    // #2739 — `peek` narrows every page so the next one shows at the trailing edge, `spacing` apart ([CarouselLook]):
+    // the end padding is peek + spacing, so a page is `width - peek - spacing` wide, as on iOS. Unset = one full page.
+    val look = CarouselLook.resolve(block.field_config)
     Column(modifier = Modifier.fillMaxWidth()) {
         androidx.compose.foundation.pager.HorizontalPager(
             state = pagerState,
             modifier = Modifier.fillMaxWidth().height((block.height ?: 240.0).dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(end = (look.peek + look.spacing).dp),
+            pageSpacing = look.spacing.dp,
         ) { page ->
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
+            Box(
+                modifier = Modifier.fillMaxSize().then(
+                    if (look.peek > 0 || look.spacing > 0) Modifier.clipToBounds() else Modifier,
+                ),
+                contentAlignment = Alignment.TopStart,
+            ) {
                 RenderBlock(pages[page], onAction, toggleValues, inputValues, loc, stepBlocks = stepBlocks)
             }
         }
-        Row(
+        if (look.indicators) Row(
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             horizontalArrangement = Arrangement.Center,
         ) {

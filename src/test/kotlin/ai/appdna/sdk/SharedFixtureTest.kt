@@ -4243,6 +4243,9 @@ class SharedFixtureTest(
                 "cta_unmet_display" -> mapOf("display" to ai.appdna.sdk.onboarding.CtaUnmetDisplay.resolve(fc))
                 "cta_disabled_text" -> mapOf("ink" to (ai.appdna.sdk.onboarding.CtaDisabledInk.resolve(fc) ?: ""))
                 "password_reveal_toggle" -> mapOf("toggle" to ai.appdna.sdk.onboarding.PasswordRevealToggle.resolve(fc))
+                "carousel" -> ai.appdna.sdk.onboarding.CarouselLook.resolve(fc).let { r ->
+                    mapOf("peek" to r.peek, "spacing" to r.spacing, "indicators" to r.indicators)
+                }
                 "social_provider_icon" -> mapOf(
                     "glyphs" to block.providers.orEmpty().map { ai.appdna.sdk.onboarding.SocialProviderGlyph.resolve(it.type, it.show_icon) },
                 )

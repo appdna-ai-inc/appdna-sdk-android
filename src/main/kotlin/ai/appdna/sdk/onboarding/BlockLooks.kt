@@ -426,3 +426,25 @@ internal object RowChildFill {
         return !(onlyMarkAndText && kids.any(::isSmallMark) && kids.any(isText))
     }
 }
+
+// ─── flows10 v12 — cards ────────────────────────────────────────────
+
+/**
+ * #2739 — a `carousel` block's page geometry. `field_config.peek` (0–120, default 0) narrows every page so that much
+ * of the next one shows at the trailing edge; `field_config.spacing` (0–48, default 0) is the gap between pages;
+ * `field_config.show_indicators: false` draws no dots. Unset keeps one full-width page and the dots. A page is
+ * `width - peek - spacing` wide. iOS `CarouselLook`, console `resolveCarouselLook`; shared fixture
+ * `dto_parsing/block_look_carousel`.
+ */
+internal object CarouselLook {
+    data class Resolved(val peek: Double, val spacing: Double, val indicators: Boolean)
+
+    fun resolve(fc: Map<String, Any?>?): Resolved {
+        val ind = fc?.get("show_indicators")
+        return Resolved(
+            peek = BlockLooks.number(fc?.get("peek"))?.let { BlockLooks.clamp(it, 0.0, 120.0) } ?: 0.0,
+            spacing = BlockLooks.number(fc?.get("spacing"))?.let { BlockLooks.clamp(it, 0.0, 48.0) } ?: 0.0,
+            indicators = !(ind == false || ind == "false"),
+        )
+    }
+}
