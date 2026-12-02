@@ -1146,21 +1146,125 @@ class DeepLinksModule internal constructor() {
     private val vetoScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
 
     /**
-     * Handle an incoming deep link URL.
-     * Parses the URL, extracts parameters, and notifies the listener.
+     * Links that arrived while nobody could receive them (#2759), oldest first.
+     *
+     * 🔴 The cold-start case: a push tapped while the app is not running reaches [handleURL] / [route] from the host's
+     * `handlePushTap(intent)` in `onCreate`, often before the host has set its deep-link delegate, and a Flutter / RN
+     * app's listener attaches later still. `listener?.onDeepLinkReceived` went to null and the link was lost, while
+     * `deep_link_handled` was still recorded as if it had been handled. Now it is held and delivered the moment a
+     * delegate is set, and the event records only a delivered link.
+     */
+    private data class Held(
+        val url: String,
+        val at: Long,
+        /** `appdna_source` of an SDK-routed link ([route]); null for the host's own [handleURL]. */
+        val source: String?,
+        /** Open with the OS when the grace runs out (SDK-routed links only: a [handleURL] link came FROM the OS). */
+        val fallsBackToSystem: Boolean,
+    )
+    private val pending = ArrayDeque<Held>()
+    private val pendingLock = Any()
+
+    /** Clock seam for the max-age and grace tests. */
+    internal var now: () -> Long = { System.currentTimeMillis() }
+    /** When `configure` set the SDK up; null before. Links routed within [COLD_START_WINDOW_MS] of it may wait. */
+    @Volatile internal var configuredAt: Long? = null
+    /** The application context `configure` was given: what the OS fallback opens with. */
+    @Volatile internal var appContext: android.content.Context? = null
+    /** How the grace timer is scheduled. A seam: tests fire it by hand. */
+    internal var schedule: (Long, () -> Unit) -> Unit = { delayMs, work ->
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ work() }, delayMs)
+    }
+    /** How a link reaches the OS. Production: [ai.appdna.sdk.core.URLSafety.open] (scheme-checked, NEW_TASK). */
+    internal var systemOpen: (String) -> Unit = { url ->
+        val ctx = appContext
+        if (ctx == null) {
+            Log.warning("DeepLinksModule: no context to open a link with; nothing opened")
+        } else if (!ai.appdna.sdk.core.URLSafety.open(ctx, url, newTask = true)) {
+            Log.warning("DeepLinksModule: no deep-link delegate, and the link could not be opened")
+        }
+    }
+
+    private val hasReceiver: Boolean get() = listener != null || asyncShouldOpen != null
+
+    /**
+     * Handle an incoming deep link URL — the HOST's entry point, for a link the OS gave the host.
+     * Parses the URL, extracts parameters, and notifies the listener. With no listener yet, the link is held (see
+     * [pending]) and delivered by [setDelegate]. It is never handed back to the OS (that would loop).
      *
      * @param url The deep link URL to handle.
      */
     fun handleURL(url: String) {
         Log.info("DeepLinksModule: handling URL: $url")
+        if (!hasReceiver) {
+            hold(Held(url, now(), null, false))
+            return
+        }
+        deliver(url, null)
+    }
+
+    /**
+     * SPEC-561: the one way an author-configured link from an SDK surface reaches the host.
+     *
+     * 1. a receiver exists → `onDeepLinkReceived(url, params + appdna_source)`, through the veto;
+     * 2. none, inside the cold-start window → held; delivered when a delegate is set, else opened with the OS after
+     *    [COLD_START_GRACE_MS];
+     * 3. none otherwise → opened with the OS now (scheme-checked), so a host scheme lands in the host app.
+     */
+    fun route(url: String, source: String) {
+        val trimmed = url.trim()
+        if (trimmed.isEmpty()) return
+        val scheme = ai.appdna.sdk.core.ConfigLink.schemeOf(trimmed)
+        if (scheme != null && scheme in ai.appdna.sdk.core.ConfigLink.NEVER_SCHEMES) {
+            Log.warning("DeepLinksModule: refusing a $source link with scheme '$scheme'")
+            return
+        }
+        if (hasReceiver) {
+            deliver(trimmed, source)
+            return
+        }
+        val t = now()
+        val configured = configuredAt
+        if (configured != null && t - configured <= COLD_START_WINDOW_MS) {
+            hold(Held(trimmed, t, source, true))
+            schedule(COLD_START_GRACE_MS) { fallBackExpired() }
+            return
+        }
+        Log.info("DeepLinksModule: no deep-link delegate; opening the link with the system")
+        systemOpen(trimmed)
+    }
+
+    private fun hold(entry: Held) {
+        synchronized(pendingLock) {
+            pending.addLast(entry)
+            while (pending.size > PENDING_CAPACITY) pending.removeFirst()
+        }
+        Log.info("DeepLinksModule: no deep-link delegate yet; holding the link until one is set")
+    }
+
+    /** The grace ran out: SDK-routed links still held, with still nobody to receive them, go to the OS. */
+    private fun fallBackExpired() {
+        if (hasReceiver) { drainPending(); return }
+        val cutoff = now() - COLD_START_GRACE_MS
+        val due = synchronized(pendingLock) {
+            val out = pending.filter { it.fallsBackToSystem && it.at <= cutoff }
+            pending.removeAll { it.fallsBackToSystem && it.at <= cutoff }
+            out
+        }
+        due.forEach { systemOpen(it.url) }
+    }
+
+    private fun deliver(url: String, source: String?) {
         try {
             val uri = android.net.Uri.parse(url)
             val params = mutableMapOf<String, String>()
-            uri.queryParameterNames?.forEach { key ->
+            runCatching { uri.queryParameterNames }.getOrNull()?.forEach { key ->
                 uri.getQueryParameter(key)?.let { value ->
                     params[key] = value
                 }
             }
+            if (source != null) params[SOURCE_PARAM] = source
+            val props: Map<String, Any> = if (source != null) mapOf("url" to url, "source" to source) else mapOf("url" to url)
             // NET-NEW async `shouldOpen` veto. When set, await
             // it before processing; a `false` reply skips onDeepLinkReceived +
             // the deep_link_handled event. When null, process synchronously.
@@ -1176,21 +1280,60 @@ class DeepLinksModule internal constructor() {
                         Log.debug("DeepLinksModule: URL vetoed by host asyncShouldOpen: $url")
                         return@launch
                     }
-                    listener?.onDeepLinkReceived(url, params)
-                    track("deep_link_handled", mapOf("url" to url))
+                    deliverToListener(url, params, props)
                 }
                 return
             }
-            listener?.onDeepLinkReceived(url, params)
-            track("deep_link_handled", mapOf("url" to url))
+            deliverToListener(url, params, props)
         } catch (e: Exception) {
             Log.error("DeepLinksModule: failed to handle URL: ${e.message}")
         }
     }
 
-    /** Set a delegate for deep link events. */
+    /** The host's own sync veto (#2766), then the delegate and the event. A vetoed link emits nothing. */
+    private fun deliverToListener(url: String, params: Map<String, String>, props: Map<String, Any>) {
+        val host = listener
+        if (host != null && !host.shouldOpen(url, params)) {
+            Log.debug("DeepLinksModule: URL vetoed by the host's shouldOpen: $url")
+            return
+        }
+        host?.onDeepLinkReceived(url, params)
+        track("deep_link_handled", props)
+    }
+
+    /** Set a delegate for deep link events. A link held because nobody was listening is delivered now. */
     fun setDelegate(delegate: AppDNADeepLinkDelegate?) {
         this.listener = delegate
+        drainPending()
+    }
+
+    /** Delivers held links once a receiver exists. Called by [setDelegate], and by a wrapper after it sets [asyncShouldOpen]. */
+    fun drainPending() {
+        if (!hasReceiver) return
+        val cutoff = now() - PENDING_MAX_AGE_MS
+        val held = synchronized(pendingLock) {
+            val out = pending.filter { it.at >= cutoff }
+            pending.clear()
+            out
+        }
+        held.forEach { deliver(it.url, it.source) }
+    }
+
+    /** Test seams. */
+    internal val pendingCount: Int get() = synchronized(pendingLock) { pending.size }
+    internal fun resetPendingForTesting() = synchronized(pendingLock) { pending.clear() }
+
+    companion object {
+        /** How many held links are kept (the newest win). */
+        const val PENDING_CAPACITY = 4
+        /** A link older than this is not delivered: navigating there minutes later is not what the tap asked for. */
+        const val PENDING_MAX_AGE_MS = 60_000L
+        /** SPEC-561 D1: a cold-start link with no receiver waits this long for the host's delegate before the OS. */
+        const val COLD_START_GRACE_MS = 2_000L
+        /** How long after `configure` a routed link counts as a cold-start link. */
+        const val COLD_START_WINDOW_MS = 10_000L
+        /** The reserved param that tells the host which surface a routed link came from (SPEC-561 D3). */
+        const val SOURCE_PARAM = "appdna_source"
     }
 }
 
@@ -1271,6 +1414,11 @@ interface AppDNASurveyDelegate {
  * Delegate for deep link events.
  */
 interface AppDNADeepLinkDelegate {
+    /**
+     * Veto: return `false` to suppress a link before it is delivered (for example, defer it until the user has signed
+     * in). Asked for every link, the host's own `handleURL` ones too; the default allows (#2766).
+     */
+    fun shouldOpen(url: String, params: Map<String, String>): Boolean = true
     fun onDeepLinkReceived(url: String, params: Map<String, String>) {}
 }
 

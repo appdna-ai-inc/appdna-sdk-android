@@ -135,7 +135,8 @@ internal object PushTapRouter {
         try {
             when (action.type) {
                 "show_screen" -> AppDNA.showScreen(action.value)
-                "deep_link" -> AppDNA.deepLinks.handleURL(action.value)
+                // SPEC-561: the host's deep-link delegate first; with none, held through a cold start, else the OS.
+                "deep_link" -> AppDNA.deepLinks.route(action.value, "push")
                 "show_paywall" -> AppDNA.showPaywall(action.value)
                 "show_survey" -> AppDNA.showSurvey(action.value)
             }

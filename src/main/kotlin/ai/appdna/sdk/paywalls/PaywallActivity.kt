@@ -2079,7 +2079,7 @@ private fun PaywallExtraButtons(
                 "restore" -> onRestore()
                 "link" -> {
                     onAction(PaywallAction.LINK_TAPPED)   // tell the host before opening the link
-                    button.url?.let { ai.appdna.sdk.core.URLSafety.open(context, it) }
+                    ai.appdna.sdk.core.ConfigLink.open(context, button.url, source = "paywall")
                 }
                 "dismiss" -> onDismiss()
                 // The share sheet over the paywall, with the button's `share_text` and its
@@ -4598,7 +4598,7 @@ internal fun PaywallSectionView(
                     "dismiss" -> onDismiss()
                     "link" -> {
                         onAction(PaywallAction.LINK_TAPPED)   // tell the host before opening the link
-                        url?.let { ai.appdna.sdk.core.URLSafety.open(ctaCtx, it) }
+                        ai.appdna.sdk.core.ConfigLink.open(ctaCtx, url, source = "paywall")
                     }
                     "purchase" -> onCTATap()
                     // An unrecognised authored action still purchases, as every
@@ -4655,7 +4655,7 @@ internal fun PaywallSectionView(
                             },
                         )
                         // The restore link's authored action; unset restores.
-                        .clickable { performButtonAction(section.data?.restore_action, null, "restore") }
+                        .clickable { performButtonAction(section.data?.restore_action, section.data?.restore_url, "restore") }
                         .padding(vertical = 8.dp)
                         .semantics {
                             contentDescription = ctx.getString(R.string.appdna_a11y_paywall_restore)
@@ -4741,7 +4741,7 @@ internal fun PaywallSectionView(
                             interactionSource = ctaInteraction,
                             indication = null, // QA-R9 — no purple ripple
                         // The CTA's authored action; unset purchases.
-                        ) { performButtonAction(section.data?.cta_action, null, "purchase") },
+                        ) { performButtonAction(section.data?.cta_action, section.data?.cta_url, "purchase") },
                     contentAlignment = Alignment.Center,
                 ) {
                     if (isPurchasing) {
@@ -5508,7 +5508,7 @@ private fun PaywallLegalSection(
                         .firstOrNull()?.let { annotation ->
                             // A markdown link in a legal block is still a
                             // CONFIG-DRIVEN url. It goes through the allowlist like every other.
-                            ai.appdna.sdk.core.URLSafety.open(context, annotation.item)
+                            ai.appdna.sdk.core.ConfigLink.open(context, annotation.item, source = "paywall")
                         }
                 },
             )
@@ -5540,7 +5540,7 @@ private fun PaywallLegalSection(
                             } else if (link.url.isNotBlank()) {
                                 // allowlisted. A paywall config that names
                                 // `javascript:` or `intent:` here is refused, not opened.
-                                ai.appdna.sdk.core.URLSafety.open(context, link.url)
+                                ai.appdna.sdk.core.ConfigLink.open(context, link.url, source = "paywall")
                             }
                         },
                     )
@@ -6811,7 +6811,7 @@ private fun PaywallStickyFooter(
                     "link" -> {
                         onAction(PaywallAction.LINK_TAPPED)   // tell the host before opening the link
                         // Allowlisted, like every other config-driven URL.
-                        ai.appdna.sdk.core.URLSafety.open(context, section.data.secondary_url)
+                        ai.appdna.sdk.core.ConfigLink.open(context, section.data.secondary_url, source = "paywall")
                     }
                 }
             }) {

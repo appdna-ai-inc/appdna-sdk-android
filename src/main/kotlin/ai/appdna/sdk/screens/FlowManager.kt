@@ -162,8 +162,8 @@ internal class FlowManager(
     // into a flow config opened whatever it named. `URLSafety.open` refuses anything that is not
     // https / mailto / tel / sms / market, or a deep link back into the host's own package.
     private fun openDeepLink(url: String) {
-        val ctx = contextProvider() ?: return
-        ai.appdna.sdk.core.URLSafety.open(ctx, url, newTask = true)
+        // SPEC-561: the host's deep-link delegate first, else the OS (scheme-checked there).
+        ai.appdna.sdk.AppDNA.deepLinks.route(url, "screen")
     }
 
     private fun openExternalUrl(url: String) {
