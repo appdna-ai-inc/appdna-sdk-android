@@ -4246,6 +4246,12 @@ class SharedFixtureTest(
                 "carousel" -> ai.appdna.sdk.onboarding.CarouselLook.resolve(fc).let { r ->
                     mapOf("peek" to r.peek, "spacing" to r.spacing, "indicators" to r.indicators)
                 }
+                "timeline" -> ai.appdna.sdk.onboarding.TimelineLook.resolve(fc).let { r ->
+                    mapOf(
+                        "cards" to r.cards, "card_color" to (r.cardColor ?: ""), "card_radius" to r.cardRadius,
+                        "current_border" to (r.currentBorderColor ?: ""), "line_width" to r.lineWidth,
+                    )
+                }
                 "social_provider_icon" -> mapOf(
                     "glyphs" to block.providers.orEmpty().map { ai.appdna.sdk.onboarding.SocialProviderGlyph.resolve(it.type, it.show_icon) },
                 )

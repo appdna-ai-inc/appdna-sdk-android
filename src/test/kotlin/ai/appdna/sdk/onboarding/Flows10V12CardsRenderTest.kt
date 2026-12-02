@@ -7,7 +7,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
@@ -108,5 +111,37 @@ class Flows10V12CardsRenderTest {
         assertEquals("the first page is 50dp narrower", (full!!.width() - 50 * density), first.width().toFloat(), 3 * density)
         assertEquals("the next page starts 10dp after it", 10 * density, (next.left - first.right).toFloat(), 3 * density)
         assertEquals("…and 40dp of it shows", 40 * density, (next.width()).toFloat(), 3 * density)
+    }
+
+    // ── #2740 timeline cards ───────────────────────────────────────────────
+
+    private fun timeline(fc: Map<String, Any>): Map<String, Any> = mapOf(
+        "id" to "tl", "type" to "timeline", "completed_color" to "#00FFFF", "line_color" to "#000000", "field_config" to fc,
+        "timeline_items" to listOf(
+            mapOf("id" to "a", "title" to "First", "status" to "completed"),
+            mapOf("id" to "b", "title" to "Second", "status" to "current", "icon" to "★"),
+            mapOf("id" to "c", "title" to "Third", "status" to "upcoming"),
+        ),
+    )
+
+    @Test
+    fun aTimelineWithItemCardsDrawsCardsJoinedByAConnector() {
+        show(blocks(timeline(emptyMap())))
+        assertEquals("control: no cards", 0, compose.onAllNodesWithTag("timeline_card_0", useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertNull("control: nothing magenta", box(frame(), ::isMagenta))
+
+        show(blocks(timeline(mapOf("item_card_color" to "#FF00FF", "current_card_border_color" to "#000000", "line_width" to 6))))
+        val c0 = compose.onNodeWithTag("timeline_card_0", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val c1 = compose.onNodeWithTag("timeline_card_1", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val line = compose.onNodeWithTag("timeline_connector_0", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals("the connector is 6dp wide", 6f, (line.right - line.left).value, 0.6f)
+        assertEquals("…and fills the 20dp gap between the cards", (c1.top - c0.bottom).value, (line.bottom - line.top).value, 0.6f)
+        assertEquals("…under the disc centre", 28f, ((line.left + line.right).value / 2f) - c0.left.value, 0.6f)
+        val f = frame()
+        val cx = ((line.left + line.right).value / 2f * density).toInt()
+        val cy = ((line.top + line.bottom).value / 2f * density).toInt()
+        assertTrue("the connector below a completed item is the completed colour", isCyan(f.getPixel(cx, cy)))
+        val cardMid = ((c0.top + c0.bottom).value / 2f * density).toInt()
+        assertTrue("the card is filled", isMagenta(f.getPixel((c0.right.value * density).toInt() - 20, cardMid)))
     }
 }

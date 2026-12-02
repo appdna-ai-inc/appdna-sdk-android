@@ -448,3 +448,29 @@ internal object CarouselLook {
         )
     }
 }
+
+/**
+ * #2740 — a `timeline` block as a list of cards joined by a connector. `field_config.item_card_color` draws every item
+ * on a card of that colour (`item_card_radius`, default 8, 0–40), the current item's card outlined 2dp in
+ * `current_card_border_color`, a not-completed item's `icon` in its disc, and the connector between two cards in the
+ * completed colour below a completed item. `field_config.line_width` (1–12, default 2) is the connector's thickness on
+ * either layout. Unset keeps today's dots-and-line timeline. iOS `TimelineLook`, console `resolveTimelineLook`; shared
+ * fixture `dto_parsing/block_look_timeline`.
+ */
+internal object TimelineLook {
+    data class Resolved(
+        val cardColor: String?,
+        val cardRadius: Double,
+        val currentBorderColor: String?,
+        val lineWidth: Double,
+    ) {
+        val cards: Boolean get() = cardColor != null
+    }
+
+    fun resolve(fc: Map<String, Any?>?): Resolved = Resolved(
+        cardColor = BlockLooks.string(fc?.get("item_card_color")),
+        cardRadius = BlockLooks.number(fc?.get("item_card_radius"))?.let { BlockLooks.clamp(it, 0.0, 40.0) } ?: 8.0,
+        currentBorderColor = BlockLooks.string(fc?.get("current_card_border_color")),
+        lineWidth = BlockLooks.number(fc?.get("line_width"))?.let { BlockLooks.clamp(it, 1.0, 12.0) } ?: 2.0,
+    )
+}

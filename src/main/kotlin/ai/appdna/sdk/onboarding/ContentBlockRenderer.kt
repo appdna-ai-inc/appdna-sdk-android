@@ -6516,6 +6516,12 @@ private fun ProgressBarBlock(block: ContentBlock, loc: ((String, String) -> Stri
 @Composable
 private fun TimelineBlock(block: ContentBlock, loc: ((String, String) -> String)? = null) {
     val items = block.timeline_items ?: return
+    // #2740 — `item_card_color` draws every item on its own card ([TimelineLook]); `line_width` is the connector's width.
+    val look = TimelineLook.resolve(block.field_config)
+    if (look.cards) {
+        TimelineCardsBlock(block, items, look, loc)
+        return
+    }
     val lineColor = StyleEngine.parseColor(block.line_color ?: "#E5E7EB")
     val completedColor = StyleEngine.parseColor(block.completed_color ?: "#22C55E")
     val currentColor = StyleEngine.parseColor(block.current_color ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"))
@@ -6582,7 +6588,7 @@ private fun TimelineBlock(block: ContentBlock, loc: ((String, String) -> String)
                     if (showLine && !isLast) {
                         Box(
                             modifier = Modifier
-                                .width(2.dp)
+                                .width(look.lineWidth.dp)
                                 .height(itemSpacing)
                                 .background(lineColor),
                         )
@@ -6639,6 +6645,92 @@ private fun TimelineBlock(block: ContentBlock, loc: ((String, String) -> String)
                         } else subtitleBaseStyle
 
                         Text(text = block.subtitle_style.applyTransform(subtitleText), style = subtitleEffective)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * #2740 — the card layout of a `timeline` ([TimelineLook]): every item on its own card, the connector running between
+ * the cards under the discs (in the completed colour below a completed item), a not-completed item's `icon` in its disc.
+ * The same dimensions as iOS `timelineCardsBlock` and the console preview: 14 padding, 28 disc, 12 gap, 12 / 20 between.
+ */
+@Composable
+private fun TimelineCardsBlock(
+    block: ContentBlock,
+    items: List<TimelineItem>,
+    look: TimelineLook.Resolved,
+    loc: ((String, String) -> String)?,
+) {
+    val lineColor = StyleEngine.parseColor(block.line_color ?: "#E5E7EB")
+    val completedColor = StyleEngine.parseColor(block.completed_color ?: "#22C55E")
+    val currentColor = StyleEngine.parseColor(block.current_color ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"))
+    val upcomingColor = StyleEngine.parseColor(block.upcoming_color ?: "#D1D5DB")
+    val showLine = block.show_line ?: true
+    val gap = if (block.compact == true) 12.dp else 20.dp
+    val shape = RoundedCornerShape(look.cardRadius.dp)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        items.forEachIndexed { index, item ->
+            val statusColor = when (item.status) {
+                "completed" -> completedColor
+                "current" -> currentColor
+                else -> upcomingColor
+            }
+            val outline = if (item.status == "current") look.currentBorderColor else null
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("timeline_card_$index")
+                    .clip(shape)
+                    .background(StyleEngine.parseColor(look.cardColor ?: "#FFFFFF"))
+                    .then(if (outline != null) Modifier.border(2.dp, StyleEngine.parseColor(outline), shape) else Modifier)
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier.size(28.dp).clip(CircleShape).background(statusColor),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val icon = item.icon?.takeIf { it.isNotBlank() }
+                    if (item.status == "completed") {
+                        Icon(imageVector = Icons.Filled.Check, contentDescription = "Completed", tint = Color.White, modifier = Modifier.size(12.dp))
+                    } else if (icon != null) {
+                        Text(text = icon, fontSize = 14.sp)
+                    } else if (item.status == "current") {
+                        Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(Color.White))
+                    }
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val titleText = loc?.invoke("block.${block.id}.item.$index.title", item.title) ?: item.title
+                    val titleBase = TextStyle(
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (item.status == "upcoming") MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f) else Color.Unspecified,
+                    )
+                    val titleStyle = if (block.title_style != null) StyleEngine.applyTextStyle(titleBase, block.title_style) else titleBase
+                    Text(text = block.title_style.applyTransform(titleText), style = titleStyle)
+                    item.subtitle?.let { subtitle ->
+                        val subtitleText = loc?.invoke("block.${block.id}.item.$index.subtitle", subtitle) ?: subtitle
+                        val subBase = TextStyle(fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                        val subStyle = if (block.subtitle_style != null) StyleEngine.applyTextStyle(subBase, block.subtitle_style) else subBase
+                        Text(text = block.subtitle_style.applyTransform(subtitleText), style = subStyle)
+                    }
+                }
+            }
+            if (index < items.size - 1) {
+                Box(modifier = Modifier.fillMaxWidth().height(gap)) {
+                    if (showLine) {
+                        Box(
+                            modifier = Modifier
+                                .padding(start = (28.0 - look.lineWidth / 2).dp)
+                                .width(look.lineWidth.dp)
+                                .fillMaxHeight()
+                                .testTag("timeline_connector_$index")
+                                .background(if (item.status == "completed") completedColor else lineColor),
+                        )
                     }
                 }
             }
