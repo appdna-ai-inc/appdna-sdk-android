@@ -255,4 +255,18 @@ class PaywallLayoutCausesRenderTest {
         // The title sits at spacer (100dp) + the layout spacing, not + 40dp more: well under 100 + 40 + 24 dp at xhdpi.
         assertTrue("title top ${below}px", below < (100f + 40f + 20f) * 2f)
     }
+
+    // ── balanced header wrap ───────────────────────────────────────────────────────────────────────────────────
+
+    @Test fun `a two-line header title wraps balanced, not with one word alone on the second line`() {
+        render(listOf(mapOf("id" to "h", "type" to "header", "data" to mapOf("title" to "Take control of every dollar")), plansSection(emptyMap())))
+        val node = compose.onAllNodesWithText("Take control of every dollar", useUnmergedTree = true).fetchSemanticsNodes().first()
+        val results = mutableListOf<TextLayoutResult>()
+        node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
+        val layout = results.first()
+        assertEquals("two lines", 2, layout.lineCount)
+        val first = layout.getLineRight(0) - layout.getLineLeft(0)
+        val second = layout.getLineRight(1) - layout.getLineLeft(1)
+        assertTrue("balanced: line 2 is ${second}px against line 1 ${first}px", second >= first * 0.5f)
+    }
 }

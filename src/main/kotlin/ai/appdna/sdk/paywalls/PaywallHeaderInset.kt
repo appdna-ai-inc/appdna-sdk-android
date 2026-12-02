@@ -17,6 +17,12 @@ package ai.appdna.sdk.paywalls
  */
 object PaywallHeaderInset {
     /**
+     * A header title / subtitle wraps BALANCED (`LineBreak.Heading`): its lines come out close to equal, so a two-line
+     * title does not leave one word alone on the second line. iOS (`BalancedWrap`) and the console (`text-wrap: balance`) same.
+     */
+    val BALANCED_WRAP = androidx.compose.ui.text.TextStyle(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading)
+
+    /**
      * The space above a header's title, in dp: 40 when the header is the FIRST body section (it clears the close control
      * and the top of the page), 0 below another section (a hero, a chart, a spacer), where the section spacing alone
      * separates them. It was 40 everywhere, so a headline under its hero sat ~56dp below it. iOS / console same.
