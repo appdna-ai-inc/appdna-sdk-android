@@ -526,6 +526,7 @@ object BlockKeyTypes {
     /** Block type ("*" = any) → field_config path → class. */
     val fieldConfigKeyClasses: Map<String, Map<String, String>> = mapOf(
         "*" to mapOf(
+            "agreement_font_size" to "number",
             "agreement_text" to "string",
             "answer_field" to "string",
             "answer_value" to "string",
@@ -557,6 +558,7 @@ object BlockKeyTypes {
             "category_header" to "bool",
             "checkbox_border_color" to "string",
             "checkbox_color" to "string",
+            "checkbox_corner_radius" to "number",
             "checkmark_color" to "string",
             "color_scheme" to "string",
             "column_ratios" to "string",

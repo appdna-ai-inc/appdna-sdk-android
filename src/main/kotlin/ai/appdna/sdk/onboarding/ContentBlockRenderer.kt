@@ -13952,7 +13952,10 @@ private fun ConsentRow(
     val context = LocalContext.current
     var checked by remember(key) { mutableStateOf((inputValues[key] as? Boolean) ?: consent.defaultChecked) }
     androidx.compose.runtime.LaunchedEffect(key) { if (inputValues[key] !is Boolean) inputValues[key] = checked }
-    val baseTextStyle = TextStyle(fontSize = 13.sp, color = textColor)
+    // #2783 — the authored checkbox corner and copy size (`AgreementLook`); unset keeps 6 and 13.
+    val look = AgreementLook.resolve(block.field_config)
+    val boxShape = RoundedCornerShape(look.checkboxRadius.dp)
+    val baseTextStyle = TextStyle(fontSize = (look.fontSize ?: 13.0).sp, color = textColor)
     val annotated = parseMarkdownToAnnotatedString(consent.text, baseTextStyle, linkColor, underlineMarkers = false, linkUnderline = LinkUnderline.resolve(block.field_config))
     // The box AND the words toggle (users tap the words first); a link inside the words opens the link instead
     // (the label's onClick below).
@@ -13965,9 +13968,9 @@ private fun ConsentRow(
             modifier = Modifier
                 .padding(top = 1.dp, end = 10.dp)
                 .size(22.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .clip(boxShape)
                 .background(if (checked) checkboxColor else Color.Transparent)
-                .border(1.5.dp, if (checked) checkboxColor else borderColor, RoundedCornerShape(6.dp))
+                .border(1.5.dp, if (checked) checkboxColor else borderColor, boxShape)
                 .testTag("agreement.consent.${consent.id}")
                 .toggleable(value = checked, role = androidx.compose.ui.semantics.Role.Checkbox, onValueChange = { toggle() }),
             contentAlignment = Alignment.Center,
@@ -14009,7 +14012,10 @@ private fun SingleConsentAgreement(
         mutableStateOf((inputValues[fieldId] as? Boolean) ?: ((block.field_config?.get("default_checked") as? Boolean) ?: false))
     }
 
-    val baseTextStyle = TextStyle(fontSize = 13.sp, color = textColor)
+    // #2783 — the authored checkbox corner and copy size (`AgreementLook`); unset keeps 6 and 13.
+    val look = AgreementLook.resolve(block.field_config)
+    val boxShape = RoundedCornerShape(look.checkboxRadius.dp)
+    val baseTextStyle = TextStyle(fontSize = (look.fontSize ?: 13.0).sp, color = textColor)
     // An agreement's copy draws no `++underline++`, as on iOS.
     val annotatedString = parseMarkdownToAnnotatedString(agreementText, baseTextStyle, linkColor, underlineMarkers = false, linkUnderline = LinkUnderline.resolve(block.field_config))
 
@@ -14023,9 +14029,10 @@ private fun SingleConsentAgreement(
             modifier = Modifier
                 .padding(top = 1.dp, end = 10.dp)
                 .size(22.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .clip(boxShape)
                 .background(if (checked) checkboxColor else Color.Transparent)
-                .border(1.5.dp, if (checked) checkboxColor else borderColor, RoundedCornerShape(6.dp))
+                .border(1.5.dp, if (checked) checkboxColor else borderColor, boxShape)
+                .testTag("agreement.checkbox")
                 .toggleable(value = checked, role = androidx.compose.ui.semantics.Role.Checkbox, onValueChange = { toggle() }),
             contentAlignment = Alignment.Center,
         ) {
