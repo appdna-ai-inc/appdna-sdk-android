@@ -100,6 +100,8 @@ internal const val PLAN_SELECTION_CIRCLE_LEADING_TAG = "paywall.plan.selection_c
 internal const val PLAN_BADGE_TRAILING_TAG = "paywall.plan.badge_trailing"
 /** the spacer that keeps a first non-header section clear of the close control. */
 internal const val PAYWALL_CLOSE_RESERVE_TAG = "paywall.close_reserve"
+/** #2730 — the column of a `layout_type: centered` features list. */
+internal const val FEATURES_CENTERED_TAG = "paywall.features.centered"
 
 /**
  * Activity to render paywall UI using Jetpack Compose.
@@ -2406,10 +2408,11 @@ internal fun PaywallSectionView(
                         ?: ai.appdna.sdk.AppDNA.brandAccentHex?.takeIf { it.isNotBlank() }
                         ?: "#6366F1"
                 }
+            val featuresCentered = PaywallPurchaseElements.featuresListLayout(section.data) == "centered"
             val featureItemStyle = StyleEngine.applyTextStyle(
                 TextStyle(color = PaywallTextDefaults.readable(LocalPaywallPageHex.current), fontSize = 16.sp),
                 section.style?.elements?.get("item")?.text_style
-            )
+            ).let { if (featuresCentered) it.copy(textAlign = TextAlign.Center) else it }
             // The item's authored container, from `item_text` or its `item` alias, resolved
             // ONCE and applied at BOTH text sites below.
             //
@@ -2467,7 +2470,12 @@ internal fun PaywallSectionView(
                         pageHex = LocalPaywallPageHex.current,
                     )
                 } else
-                Column(modifier = Modifier.wrapContentWidth(Alignment.CenterHorizontally)) {
+                // #2730 — `layout_type: centered`: the column spans the section and centres every row, text centre-aligned.
+                Column(
+                    modifier = if (featuresCentered) Modifier.fillMaxWidth().testTag(FEATURES_CENTERED_TAG)
+                    else Modifier.wrapContentWidth(Alignment.CenterHorizontally),
+                    horizontalAlignment = if (featuresCentered) Alignment.CenterHorizontally else Alignment.Start,
+                ) {
                     planBound.first.forEachIndexed { index, feature ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -2546,8 +2554,9 @@ internal fun PaywallSectionView(
                         val included = item.included ?: true
                         Row(
                             // `Top`, not `CenterVertically`: with a subtitle the row is two lines,
-                            // and centring floats the icon against the gap between them.
-                            verticalAlignment = Alignment.Top,
+                            // and centring floats the icon against the gap between them. A centred
+                            // list (#2730) centres the icon on its line, as iOS's HStack does.
+                            verticalAlignment = if (featuresCentered) Alignment.CenterVertically else Alignment.Top,
                             // A RICH item row is tappable too, and this is the branch a
                             // real paywall uses: the console writes `config.items`, so the device
                             // walk found `clickable="false"` on the only rows anybody actually
@@ -2606,7 +2615,7 @@ internal fun PaywallSectionView(
                                 )
                             }
                             Spacer(Modifier.width(12.dp))
-                            Column {
+                            Column(horizontalAlignment = if (featuresCentered) Alignment.CenterHorizontally else Alignment.Start) {
                                 ai.appdna.sdk.core.RichText(
                                     text = loc("${'$'}{section.id}.items.$index", item.text ?: item.title ?: item.label ?: ""),
                                     style = featureItemStyle,
@@ -2618,6 +2627,7 @@ internal fun PaywallSectionView(
                                         text = loc("${'$'}{section.id}.items.$index.subtitle", sub),
                                         fontSize = subtitleSize,
                                         color = subtitleColor,
+                                        textAlign = if (featuresCentered) TextAlign.Center else null,
                                     )
                                 }
                             }

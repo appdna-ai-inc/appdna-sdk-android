@@ -273,7 +273,18 @@ internal object PaywallPurchaseElements {
         (cfg?.feature_columns ?: 1).coerceAtLeast(1) to (cfg?.feature_gap ?: 12f)
 
     /** `layout_type: chips`: the rows as wrapping pills. */
-    fun isChipsLayout(cfg: PaywallSectionData?): Boolean = cfg?.layout_type?.trim()?.lowercase() == "chips"
+    fun isChipsLayout(cfg: PaywallSectionData?): Boolean = featuresListLayout(cfg) == "chips"
+
+    /**
+     * #2730 — a features section's `layout_type`, trimmed and case-folded: `chips`, `centered` (also `center` /
+     * `centred`: every row centred in the section, its text centre-aligned), else `list`. iOS
+     * `PaywallPurchaseElements.featuresListLayout`; shared fixture `dto_parsing/paywall_features_list_layout`.
+     */
+    fun featuresListLayout(cfg: PaywallSectionData?): String = when (cfg?.layout_type?.trim()?.lowercase()) {
+        "chips" -> "chips"
+        "centered", "center", "centred" -> "centered"
+        else -> "list"
+    }
 
     fun isIconDisc(cfg: PaywallSectionData?): Boolean = cfg?.marker_style?.trim()?.lowercase() == "icon_disc"
 
