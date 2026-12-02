@@ -1790,7 +1790,8 @@ internal fun OnboardingFlowHost(
                 // OnboardingRenderer.swift:199, 211, 235. Was snapping per
                 // step → visible flicker on each `next`.
                 val animatedProgress by animateFloatAsState(
-                    targetValue = progress,
+                    // #2781 — a step's own `progress_override` (0–1) over the step count (`NavChrome.progressFraction`).
+                    targetValue = navChrome.progressFraction?.toFloat() ?: progress,
                     animationSpec = tween(durationMillis = 300),
                     label = "progressAnim",
                 )

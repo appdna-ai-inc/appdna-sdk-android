@@ -359,6 +359,8 @@ data class OnboardingStep(
     val hide_nav_logo: Boolean? = null,
     /** #2796 — the step's content starts on the nav row, the chrome drawn over it. Root → layout → config. */
     val content_on_nav_row: Boolean? = null,
+    /** #2781 — how full the continuous progress bar is drawn on this step (0–1), over the step count. Root → layout → config. */
+    val progress_override: Double? = null,
 ) {
     enum class StepType(val value: String) {
         WELCOME("welcome"),
@@ -1816,6 +1818,9 @@ internal object OnboardingConfigParser {
             content_on_nav_row = map.bool(SURFACE, path, "content_on_nav_row")
                 ?: map.objMap(SURFACE, path, "layout")?.bool(SURFACE, "$path.layout", "content_on_nav_row")
                 ?: map.objMap(SURFACE, path, "config")?.bool(SURFACE, "$path.config", "content_on_nav_row"),
+            progress_override = (map.num(SURFACE, path, "progress_override")
+                ?: map.objMap(SURFACE, path, "layout")?.num(SURFACE, "$path.layout", "progress_override")
+                ?: map.objMap(SURFACE, path, "config")?.num(SURFACE, "$path.config", "progress_override"))?.toDouble(),
             swipe_advances = map.bool(SURFACE, path, "swipe_advances")
                 ?: map.objMap(SURFACE, path, "layout")?.bool(SURFACE, "$path.layout", "swipe_advances")
                 ?: map.objMap(SURFACE, path, "config")?.bool(SURFACE, "$path.config", "swipe_advances"),

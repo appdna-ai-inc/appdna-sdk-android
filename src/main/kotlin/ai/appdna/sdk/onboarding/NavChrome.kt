@@ -53,6 +53,8 @@ internal data class NavChrome(
     val logoHeight: Double,
     /** a title centred in the nav row (it takes the logo's place when both are set). */
     val title: Title? = null,
+    /** #2781 — the step's own fill of the continuous bar (0–1, `progress_override`), over (index + 1) / total. */
+    val progressFraction: Double? = null,
 ) {
     data class Title(val text: String, val color: String?, val fontSize: Double, val fontWeight: String)
 
@@ -81,7 +83,8 @@ internal data class NavChrome(
             } ?: "-"
             val logo = logoUrl?.let { "$it@${fmt(logoHeight)}" } ?: "-"
             val t = title?.let { "${it.text}@${fmt(it.fontSize)}/${it.fontWeight}${it.color?.let { c -> "/c=$c" } ?: ""}" } ?: "-"
-            return listOf(placement, fmt(progressHeight), back, acc, logo, t, "ink:${backIconColor ?: "-"},${backLabelColor ?: "-"}").joinToString("|") + (if (backOnFirst) "|first" else "")
+            return listOf(placement, fmt(progressHeight), back, acc, logo, t, "ink:${backIconColor ?: "-"},${backLabelColor ?: "-"}").joinToString("|") + (if (backOnFirst) "|first" else "") +
+                (progressFraction?.let { "|progress=${fmt(it)}" } ?: "")
         }
 
     companion object {
@@ -171,8 +174,12 @@ internal data class NavChrome(
                 logoUrl = if (step?.hide_nav_logo == true) null else nonBlank(settings.nav_logo_url),
                 logoHeight = positive(settings.nav_logo_height, DEFAULT_LOGO_HEIGHT),
                 title = resolveTitle(step?.nav_title ?: settings.nav_title, stepIndex, totalSteps),
+                progressFraction = resolveProgressOverride(step?.progress_override),
             )
         }
+
+        /** #2781 — a step's `progress_override`: a finite number clamped to 0–1; null (absent or not a number) = no override. */
+        fun resolveProgressOverride(raw: Double?): Double? = raw?.takeIf { it.isFinite() }?.coerceIn(0.0, 1.0)
 
         /** 400 and below → regular, 500 → medium, 600 → semibold, 700 and above → bold. */
         fun titleWeightOfNumber(n: Int): String = when {
