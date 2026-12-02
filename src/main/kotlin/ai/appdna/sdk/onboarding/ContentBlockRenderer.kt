@@ -85,6 +85,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarHalf
 import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -101,6 +102,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -899,6 +901,8 @@ data class SocialProvider(
      * everywhere except its type.
      */
     val font_size: Float? = null,
+    /** The provider's glyph on or off ([SocialProviderGlyph]): false draws none, true gives email an envelope. */
+    val show_icon: Boolean? = null,
 )
 
 /** Countdown labels config. */
@@ -3273,6 +3277,8 @@ private fun ButtonBlock(
     // Live validation — a field the host refused (or could not answer, under "block") draws the CTA disabled.
     val remoteRefuses = LocalRemoteValidation.current?.blocksCta(stepBlocks, inputValues) ?: false
     val fadesInactive = hasDependencies && !dependenciesMet && ctaDisabledHex == null
+    // `cta_unmet_display: "hidden"`: not drawn at all (its space kept) until the dependencies hold. iOS parity.
+    val hidesUnmet = hasDependencies && !dependenciesMet && CtaUnmetDisplay.resolve(block.field_config) == "hidden"
     val fillHex = run {
         val fallback = block.bg_color ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1")
         if (hasDependencies) {
@@ -3455,6 +3461,10 @@ private fun ButtonBlock(
         Modifier.wrapContentWidth()
     }.then(refreshStateSemantics(refreshLoading, refreshTappable))
         .then(if (fadesInactive) Modifier.graphicsLayer(alpha = CtaDependencies.INACTIVE_OPACITY) else Modifier)
+        .then(
+            if (hidesUnmet) Modifier.testTag("cta-hidden").graphicsLayer(alpha = 0f).clearAndSetSemantics { }
+            else Modifier,
+        )
         .then(if (hasDependencies) Modifier.testTag(if (dependenciesMet) "cta-active" else "cta-inactive") else Modifier)
 
     // Gap 5: Gradient background support
@@ -5153,6 +5163,9 @@ private fun SocialLoginBlock(
         ?.takeIf { it.isNotEmpty() }?.let { StyleEngine.parseColor(it) }
     val dividerPosition = (block.field_config?.get("divider_position") as? String) ?: "bottom"
     val textAlign = (block.field_config?.get("button_text_align") as? String) ?: "center"
+    // `provider_layout: "icon_row"`: round icon-only buttons in one centred row (`SocialLayoutLook`). iOS + console parity.
+    val socialLayout = SocialLayoutLook.resolve(block.field_config)
+    val iconOnly = socialLayout.iconRow
 
     // Match iOS ContentBlockRendererView.swift:684-715
     // `email_login_placement: "below_inputs"`: pull the email provider
@@ -5266,6 +5279,13 @@ private fun SocialLoginBlock(
                 } else Color.Transparent  // iOS socialLoginBorderColor returns .clear for non-outlined (filled/minimal); stroke still drawn when border_width>0 so an authored border_color renders
             // OB-2 — per-provider corner_radius + border_width overrides.
             val providerCorner = (provider.corner_radius ?: block.button_corner_radius?.toFloat() ?: 12f).dp
+            // Icon-only: a circle `icon_button_size` across, named by its label. Else the full-width button as before.
+            val sizeMod: Modifier = if (iconOnly) {
+                Modifier.size(socialLayout.size.dp).testTag("social_login_icon_button_$index")
+                    .semantics { contentDescription = displayLabel }
+            } else Modifier.fillMaxWidth().height(buttonHeight)
+            val providerShape: androidx.compose.ui.graphics.Shape =
+                if (iconOnly) CircleShape else RoundedCornerShape(providerCorner)
             // Match iOS ContentBlockRendererView.swift:738-741
             // outlined-button default 1.5dp stroke; non-outlined defaults 0
             // (border invisible on filled/minimal anyway). Was hardcoded 1f.
@@ -5356,12 +5376,18 @@ private fun SocialLoginBlock(
                     // / preview `px-4` (Material's filled-button content padding is ~24dp).
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(if (textAlign == "leading") Modifier.padding(start = 16.dp) else Modifier),
-                    horizontalArrangement = if (textAlign == "leading") Arrangement.Start else Arrangement.Center,
+                        .then(if (textAlign == "leading" && !iconOnly) Modifier.padding(start = 16.dp) else Modifier)
+                        // Icon-only: the glyph's trailing 8dp gap balanced on its leading side, so it sits centred.
+                        .then(if (iconOnly) Modifier.padding(start = 8.dp) else Modifier),
+                    horizontalArrangement = if (textAlign == "leading" && !iconOnly) Arrangement.Start else Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val customIcon = provider.icon_url
-                    if (!customIcon.isNullOrBlank()) {
+                    // `show_icon` — false hides the glyph, true gives email its envelope. iOS + console parity.
+                    val glyph = SocialProviderGlyph.resolve(provider.type, provider.show_icon)
+                    if (provider.show_icon == false) {
+                        // No glyph, not even a custom icon_url.
+                    } else if (!customIcon.isNullOrBlank()) {
                         ai.appdna.sdk.core.NetworkImage(
                             url = customIcon,
                             // padding OUTSIDE the fixed size so the image is a true 20dp
@@ -5452,6 +5478,13 @@ private fun SocialLoginBlock(
                             )
                         }
                         Spacer(Modifier.width(8.dp))
+                    } else if (glyph == "envelope") {
+                        androidx.compose.material3.Icon(
+                            imageVector = Icons.Outlined.Email,
+                            contentDescription = null,
+                            tint = providerIconColor,
+                            modifier = Modifier.padding(end = 8.dp).size(20.dp).testTag("social_login_email_mark"),
+                        )
                     } else if (providerIcon.isNotBlank()) {
                         Text(providerIcon, fontSize = providerIconFontSize, fontWeight = providerIconFontWeight, modifier = Modifier.padding(end = 8.dp), color = providerIconColor)
                     }
@@ -5461,12 +5494,14 @@ private fun SocialLoginBlock(
                     // Per-provider label size. 17sp is what this rendered at before the
                     // field existed, so an unset value is byte-identical to the previous behaviour
                     // rather than a silent restyle of every existing flow. Mirrors iOS.
-                    Text(
-                        displayLabel,
-                        fontSize = (provider.font_size ?: 17f).sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = textColor,
-                    )
+                    if (!iconOnly) {
+                        Text(
+                            displayLabel,
+                            fontSize = (provider.font_size ?: 17f).sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = textColor,
+                        )
+                    }
                 }
             }
             // Parity — pressed style (scale/opacity) for social
@@ -5500,9 +5535,9 @@ private fun SocialLoginBlock(
                 "outlined" -> {
                     OutlinedButton(
                         onClick = socialClick,
-                        modifier = Modifier.fillMaxWidth().height(buttonHeight).then(pressedModifier),
+                        modifier = sizeMod.then(pressedModifier),
                         interactionSource = pressedInteractionSource,
-                        shape = RoundedCornerShape(providerCorner),
+                        shape = providerShape,
                         border = androidx.compose.foundation.BorderStroke(providerBorderWidth, borderColor),
                         colors = ButtonDefaults.outlinedButtonColors(
                             // Honor an authored provider.bg_color on
@@ -5528,11 +5563,11 @@ private fun SocialLoginBlock(
                         // stroke to minimal too (iOS + preview draw the stroke on ALL
                         // styles, not just outlined). Default minimal border_width is 0,
                         // so a plain minimal button stays borderless.
-                        modifier = Modifier.fillMaxWidth().height(buttonHeight)
-                            .then(if (providerBorderWidth > 0.dp) Modifier.border(providerBorderWidth, borderColor, RoundedCornerShape(providerCorner)) else Modifier)
+                        modifier = sizeMod
+                            .then(if (providerBorderWidth > 0.dp) Modifier.border(providerBorderWidth, borderColor, providerShape) else Modifier)
                             .then(pressedModifier),
                         interactionSource = pressedInteractionSource,
-                        shape = RoundedCornerShape(providerCorner),
+                        shape = providerShape,
                         colors = ButtonDefaults.textButtonColors(
                             // Same authored-bg_color honor as outlined
                             // (iOS applies bgColor to minimal too); TRANSPARENT default
@@ -5554,8 +5589,8 @@ private fun SocialLoginBlock(
                         // stroke to filled too (iOS + preview draw the stroke on ALL
                         // styles, not just outlined). Default filled border_width is 0,
                         // so a plain filled button stays borderless.
-                        modifier = Modifier.fillMaxWidth().height(buttonHeight)
-                            .then(if (providerBorderWidth > 0.dp) Modifier.border(providerBorderWidth, borderColor, RoundedCornerShape(providerCorner)) else Modifier)
+                        modifier = sizeMod
+                            .then(if (providerBorderWidth > 0.dp) Modifier.border(providerBorderWidth, borderColor, providerShape) else Modifier)
                             .then(pressedModifier),
                         interactionSource = pressedInteractionSource,
                         // Was
@@ -5564,7 +5599,7 @@ private fun SocialLoginBlock(
                         // the default style (block.button_style ?: "filled")
                         // so this affected every social_login block authored
                         // without explicit outlined/minimal opt-in.
-                        shape = RoundedCornerShape(providerCorner),
+                        shape = providerShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = bgColor,
                             contentColor = textColor,
@@ -5637,6 +5672,19 @@ private fun SocialLoginBlock(
             "after" -> ((block.field_config?.get("divider_after_index") as? Number)?.toInt() ?: 0)
                 .plus(1).coerceIn(0, topGroup.size)
             else -> topGroup.size
+        }
+
+        if (iconOnly) {
+            if (showDivider && dividerPosition == "top") dividerRow()
+            Row(
+                modifier = Modifier.fillMaxWidth().testTag("social_login_icon_row"),
+                horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                providers.forEachIndexed { idx, provider -> renderProvider(idx, provider) }
+            }
+            if (showDivider && dividerPosition != "top") dividerRow()
+            return@Column
         }
 
         if (showDivider && dividerSlot == 0) dividerRow()
@@ -7138,22 +7186,43 @@ private fun OrbitingIconsLoader(
         ),
         label = "bg_pulse",
     )
-    val rotation by orbitTransition.animateFloat(
+    // `orbit_duration_ms` 0: the icons stay at their authored angles (a zero-length infinite tween would spin
+    // without end). iOS + console parity.
+    val orbitLook = OrbitLook.resolve(cfg)
+    val spin by orbitTransition.animateFloat(
         initialValue = 0f,
-        targetValue = 360f,
+        targetValue = if (orbitLook.still) 0f else 360f,
         animationSpec = androidx.compose.animation.core.infiniteRepeatable(
             animation = androidx.compose.animation.core.tween(
-                durationMillis = ((cfgDouble("orbit_duration_ms") ?: 6000.0).toInt()),
+                durationMillis = if (orbitLook.still) 1000 else ((cfgDouble("orbit_duration_ms") ?: 6000.0).toInt()),
                 easing = androidx.compose.animation.core.LinearEasing,
             ),
         ),
         label = "orbit_angle",
     )
+    val rotation = if (orbitLook.still) 0f else spin
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
+        // `show_progress_line`: a thin line above the orbit, filled as the loader runs. iOS + console parity.
+        if (orbitLook.progressLine) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .background(StyleEngine.parseColor(ringColorHex))
+                    .testTag("orbit_progress_line"),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(overallProgress.coerceIn(0f, 1f))
+                        .height(2.dp)
+                        .background(progressColor),
+                )
+            }
+        }
         if (showPercentage && pctLocation == "above") {
             Text(
                 text = "${(overallProgress * 100).toInt()}%",
@@ -10742,6 +10811,9 @@ internal fun FormInputTextBlock(
                     Text(
                         text = block.field_placeholder ?: "",
                         color = block.field_style?.placeholder_color?.let { StyleEngine.parseColor(it) } ?: UnstyledInk.placeholder(UnstyledSecondaryInk.LIGHT_HEX),
+                        // `input_text_align` — the placeholder needs the field's width for an alignment to show.
+                        textAlign = InputTextAlign.textAlign(block.field_config),
+                        modifier = Modifier.fillMaxWidth().testTag("input.placeholder"),
                     )
                 },
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
@@ -10750,7 +10822,7 @@ internal fun FormInputTextBlock(
                 ),
                 shape = RoundedCornerShape(cornerRadius),
                 // Size AND weight from the authored field style.
-                textStyle = TextStyle(fontSize = inputFontSize, fontWeight = fieldInputFontWeight(block)),
+                textStyle = TextStyle(fontSize = inputFontSize, fontWeight = fieldInputFontWeight(block), textAlign = InputTextAlign.textAlign(block.field_config)),
                 modifier = if (fieldHeightDp != null) Modifier.fieldName(fieldAccessibilityName(block.field_label, block.field_placeholder)).fillMaxWidth().heightIn(min = fieldHeightDp.dp) else Modifier.fieldName(fieldAccessibilityName(block.field_label, block.field_placeholder)).fillMaxWidth(),
                 singleLine = true,
                 interactionSource = interactionSource,
@@ -11052,10 +11124,15 @@ private fun FormInputPasswordBlock(
                 text = it
                 inputValues[fieldId] = it
             },
-            placeholder = { Text(block.field_placeholder ?: "Password", color = placeholderCol) },
+            placeholder = {
+                Text(
+                    block.field_placeholder ?: "Password", color = placeholderCol,
+                    textAlign = InputTextAlign.textAlign(block.field_config), modifier = Modifier.fillMaxWidth(),
+                )
+            },
             shape = RoundedCornerShape((block.field_style?.corner_radius ?: 8.0).dp),
             // Size AND weight from the authored field style.
-            textStyle = androidx.compose.ui.text.TextStyle(fontSize = pwFontSize, fontWeight = fieldInputFontWeight(block)),
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = pwFontSize, fontWeight = fieldInputFontWeight(block), textAlign = InputTextAlign.textAlign(block.field_config)),
             // \u2014 Password Autofill keyboard + Done return key.
             modifier = Modifier.fieldName(fieldAccessibilityName(block.field_label, block.field_placeholder)).fillMaxWidth().let { if (pwFieldHeightDp != null) it.heightIn(min = pwFieldHeightDp.dp) else it },
             singleLine = true,
@@ -11575,7 +11652,13 @@ internal fun SelectOptionIndicator(
     radioFill: String,
     look: OptionIndicatorLook.Resolved,
 ) {
+    // `radio_unselected_fill_color`: an unselected round indicator is a solid disc (no ring). iOS + console parity.
+    val unselectedFill = look.unselectedFill?.takeIf { !isSelected }?.let { StyleEngine.parseColor(it) }
     if (!look.box) {
+        if (unselectedFill != null) {
+            Box(modifier = Modifier.size(22.dp).testTag("select_indicator_disc").background(unselectedFill, CircleShape))
+            return
+        }
         SelectRadioIndicator(isSelected, isMulti, fillCol, radioFill)
         return
     }
@@ -11584,7 +11667,7 @@ internal fun SelectOptionIndicator(
         modifier = Modifier
             .size(22.dp)
             .testTag(if (isSelected) "select_indicator_box_checked" else "select_indicator_box")
-            .background(if (isSelected) fillCol else Color.Transparent, shape)
+            .background(if (isSelected) fillCol else (unselectedFill ?: Color.Transparent), shape)
             .border(2.dp, if (isSelected) fillCol else StyleEngine.parseColor(look.boxBorder), shape),
         contentAlignment = Alignment.Center,
     ) {
@@ -14650,10 +14733,24 @@ private fun FormInputLocationPlaceholder(
                 // Drop hardcoded Color.Gray placeholder color so
                 // Material3 OutlinedTextFieldDefaults adaptive placeholder color
                 // applies (theme-aware in dark mode).
-                placeholder = { Text(block.field_placeholder ?: "Search location...") },
+                // The authored placeholder colour and size, as the console preview and the text siblings draw them,
+                // and `input_text_align`.
+                placeholder = {
+                    Text(
+                        block.field_placeholder ?: "Search location...",
+                        color = block.field_style?.placeholder_color?.let { StyleEngine.parseColor(it) } ?: Color.Unspecified,
+                        fontSize = fieldInputFontSize(block),
+                        textAlign = InputTextAlign.textAlign(block.field_config),
+                        modifier = Modifier.fillMaxWidth().testTag("input.placeholder"),
+                    )
+                },
+                textStyle = TextStyle(fontSize = fieldInputFontSize(block), textAlign = InputTextAlign.textAlign(block.field_config)),
                 // \u2014 honor show_prefix_icon (default true).
                 leadingIcon = if (showPrefixIcon) {
                     { Text("\uD83D\uDCCD", fontSize = 16.sp) }
+                } else if (InputTextAlign.resolve(cfg) == "center") {
+                    // An empty slot the trailing (spinner) slot's size, so a centred placeholder sits in the field's middle.
+                    { }
                 } else null,
                 trailingIcon = {
                     // A search, or a tap's resolve, is in flight.
