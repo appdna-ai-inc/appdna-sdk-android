@@ -166,6 +166,33 @@ internal object PaywallPurchaseElements {
         style == "text_link" &&
             config.sections.filter { it.type == "cta" }.none { s -> s.data?.extra_buttons.orEmpty().any { it.action == "dismiss" } }
 
+    /**
+     * Plans `radio_position`: `leading` draws the selection circle before the plan's text, centred on the row, in the
+     * layouts that draw it at a row end (`vertical_stack`, `grouped_list`); `none` draws none (the card shows the
+     * selection); anything else trails, as before. iOS / console same.
+     */
+    fun radioPosition(cfg: PaywallSectionData?): String = when (cfg?.radio_position?.trim()?.lowercase()) {
+        "leading" -> "leading"
+        "none" -> "none"
+        else -> "trailing"
+    }
+
+    /** The circle's authored colours: `radio_color` fills the selected one, `radio_unselected_color` rings the rest. */
+    fun radioColors(cfg: PaywallSectionData?): Pair<String?, String?> = nonBlank(cfg?.radio_color) to nonBlank(cfg?.radio_unselected_color)
+
+    /** A `minimal` testimonial's author pill colour (`author_bg_color`), or null for the "— name" caption. */
+    fun testimonialAuthorPill(cfg: PaywallSectionData?): String? = nonBlank(cfg?.author_bg_color)
+
+    /**
+     * Where the `text_link` dismiss ink comes from: the authored `dismiss.color` ("authored" to it); else, with a pinned
+     * panel on the cta section, read off that PANEL ("panel" to its colour); else off the page ("page" to null).
+     */
+    fun textLinkDismissInk(dismissColor: String?, cta: PaywallSectionData?): Pair<String, String?> {
+        nonBlank(dismissColor)?.let { return "authored" to it }
+        pinnedPanel(cta)?.let { return "panel" to it.first }
+        return "page" to null
+    }
+
     /** A features section's heading ("What's included"), or null for none. */
     fun featuresTitle(cfg: PaywallSectionData?): String? = nonBlank(cfg?.title)
 
@@ -450,8 +477,9 @@ internal fun PaywallFooterNoteChip(text: String, cfg: PaywallSectionData?, pageH
         ai.appdna.sdk.core.NamedIcon.reference(cfg?.footer_note_icon, hexOf(textColor), 16f)?.let {
             ai.appdna.sdk.core.IconView(ref = it, defaultSize = 16f)
         }
-        // One line that hugs its text; it never wraps or truncates (the row's spacer gives way instead).
-        Text(text = text, color = textColor, fontSize = 14.sp, maxLines = 1, softWrap = false)
+        // One line that hugs its text; beside a footer Restore it gives way first, ending in an ellipsis.
+        Text(text = text, color = textColor, fontSize = 14.sp, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 

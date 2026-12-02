@@ -94,6 +94,8 @@ import ai.appdna.sdk.R
 
 /** The plan card's selection circle, for tests that check where it sits. */
 internal const val PLAN_SELECTION_CIRCLE_TAG = "paywall.plan.selection_circle"
+internal const val PLAN_SELECTION_CIRCLE_LEADING_TAG = "paywall.plan.selection_circle.leading"
+internal const val PLAN_BADGE_TRAILING_TAG = "paywall.plan.badge_trailing"
 /** the spacer that keeps a first non-header section clear of the close control. */
 internal const val PAYWALL_CLOSE_RESERVE_TAG = "paywall.close_reserve"
 
@@ -1488,7 +1490,14 @@ fun PaywallScreen(
                 ) {
                     Text(
                         text = loc("dismiss.text", config.dismiss?.text ?: "No thanks"),
-                        color = PaywallTextDefaults.readable(config.pageBackgroundHex()).copy(alpha = 0.6f),
+                        // The authored dismiss colour; else read off the pinned panel it sits on; else off the page.
+                        color = PaywallPurchaseElements.textLinkDismissInk(config.dismiss?.color, ctaSection?.data).let { (kind, hex) ->
+                            when (kind) {
+                                "authored" -> StyleEngine.parseColor(hex!!)
+                                "panel" -> PaywallTextDefaults.readable(hex).copy(alpha = 0.6f)
+                                else -> PaywallTextDefaults.readable(config.pageBackgroundHex()).copy(alpha = 0.6f)
+                            }
+                        },
                         fontSize = 14.sp,
                     )
                 }
@@ -3942,6 +3951,9 @@ internal fun PaywallSectionView(
                             pad = cardPad,
                             badge = { BadgeView(it) },
                             trailingStacked = PaywallPurchaseElements.isTrailingStackedPrice(section.data?.price_layout),
+                            radioPosition = PaywallPurchaseElements.radioPosition(section.data),
+                            radioSelected = PaywallPurchaseElements.radioColors(section.data).first?.let { parseHexColor(it) },
+                            radioUnselected = PaywallPurchaseElements.radioColors(section.data).second?.let { parseHexColor(it) },
                         )
                     }
                     "grid" -> {
@@ -4279,7 +4291,10 @@ internal fun PaywallSectionView(
                              * bare text with no card at all. Gray at 30% reads on both.
                              */
                             val unselBorder = unselectedBorderColor ?: Color.Gray.copy(alpha = 0.3f)
-                            val radioColor = if (isSelected) (selectedTextColor ?: selBorder) else unselBorder
+                            // `radio_color` / `radio_unselected_color` when authored (iOS / console same).
+                            val radioTint = PaywallPurchaseElements.radioColors(section.data)
+                            val radioColor = if (isSelected) (radioTint.first?.let { parseHexColor(it) } ?: selectedTextColor ?: selBorder)
+                                else (radioTint.second?.let { parseHexColor(it) } ?: unselBorder)
                             /*
                              * THE TILE AND ITS TEXT MOVE TOGETHER, or one of them is wrong.
                              *
@@ -4312,7 +4327,7 @@ internal fun PaywallSectionView(
                                 ?: PlanTextInk.resolve(isSelected, selectedTextColor, priceStyleColor, planTextColor)
                             // iOS PlanCard.swift:245-247 — reserve overhang so the
                             // straddling badge isn't clipped and doesn't cover content.
-                            val badgeTopReserve = if (!plan.badge.isNullOrBlank() && badgePosition != "inline" && !badgeIsBanner)
+                            val badgeTopReserve = if (!plan.badge.isNullOrBlank() && badgePosition != "inline" && badgePosition != "trailing" && !badgeIsBanner)
                                 maxOf(12f, ((section.data?.badge_font_size ?: 11f) + 8f) / 2f + 2f).dp else 0.dp
                             val badgeOverhang = ((section.data?.badge_font_size ?: 11f) + 8f) / 2f
 
@@ -4367,10 +4382,21 @@ internal fun PaywallSectionView(
                                             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                                         )
                                     }
+                                    val radioPos = PaywallPurchaseElements.radioPosition(section.data)
+                                    val radioLeading = radioPos == "leading"
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(cardPad),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        // `radio_position: leading`: the selection circle before the plan's text (iOS / console same).
+                                        if (radioLeading && plan.packQuantity == null) {
+                                            Icon(
+                                                imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                                                contentDescription = null,
+                                                tint = radioColor,
+                                                modifier = Modifier.padding(end = 12.dp).size(24.dp).testTag(PLAN_SELECTION_CIRCLE_LEADING_TAG),
+                                            )
+                                        }
                                         // iOS leading VStack — full width, no truncation.
                                         Column(modifier = Modifier.weight(1f)) {
                                             // subtitle/description text color falls back to a
@@ -4398,6 +4424,11 @@ internal fun PaywallSectionView(
                                                     modifier = planNameElementModifier.weight(1f, fill = false),
                                                 )
                                                 if (badgePosition == "inline") plan.badge?.takeIf { it.isNotBlank() }?.let { BadgeView(loc("plan.$planIdx.badge", it)) }
+                                                // `trailing`: the badge at the name row's trailing edge, inside the card (iOS / console same).
+                                                if (badgePosition == "trailing") plan.badge?.takeIf { it.isNotBlank() }?.let {
+                                                    Spacer(Modifier.weight(1f))
+                                                    Box(Modifier.testTag(PLAN_BADGE_TRAILING_TAG)) { BadgeView(loc("plan.$planIdx.badge", it)) }
+                                                }
                                               }
                                             }
                                             Spacer(Modifier.height(2.dp))
@@ -4637,7 +4668,7 @@ internal fun PaywallSectionView(
                                         }
                                         // iOS PlanCard.swift:182-184 — trailing radio indicator.
                                         // a pack card shows its selection by its border and tint alone.
-                                        if (plan.packQuantity == null) {
+                                        if (radioPos == "trailing" && plan.packQuantity == null) {
                                             Icon(
                                                 imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
                                                 contentDescription = null,
@@ -4654,7 +4685,7 @@ internal fun PaywallSectionView(
                                 }
                                 // iOS PlanCard.swift:225-238 — badge straddles the top edge.
                                 plan.badge?.takeIf { it.isNotBlank() }?.let { badge ->
-                                    if (badgePosition != "inline" && !badgeIsBanner) {
+                                    if (badgePosition != "inline" && badgePosition != "trailing" && !badgeIsBanner) {
                                         val alignment = when (badgePosition) {
                                             "top_left" -> Alignment.TopStart
                                             "top_center" -> Alignment.TopCenter
@@ -5106,14 +5137,19 @@ internal fun PaywallSectionView(
                 // The row under the CTA: a note chip on the left, and Restore on the right with `footer_row`.
                 if (PaywallPurchaseElements.hasFooterRow(section.data)) {
                     Spacer(Modifier.height(restoreGap))
+                    // Restore keeps its one line at its own width; the note chip takes what is left and ellipsizes
+                    // (a Row measures its unweighted children first, so the chip used to take its full width and
+                    // squeeze Restore to "Restore purchas"). iOS / console same.
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     ) {
                         PaywallPurchaseElements.footerNoteText(section.data)?.let { note ->
-                            PaywallFooterNoteChip(loc("cta.footer_note", note), section.data, config.pageBackgroundHex())
+                            PaywallFooterNoteChip(loc("cta.footer_note", note), section.data, config.pageBackgroundHex(),
+                                modifier = Modifier.weight(1f, fill = false))
                         }
-                        Spacer(Modifier.weight(1f).widthIn(min = 8.dp))
+                        Spacer(Modifier.width(8.dp))
                         if (restorePlacement == "footer_row" && section.data?.show_restore == true) {
                             Text(
                                 text = loc("cta.restore_text", section.data.restore_text ?: "Restore"),
@@ -5583,7 +5619,23 @@ internal fun PaywallSectionView(
                         style = quoteStyle,
                         modifier = quoteElementModifier,
                     )
-                    section.data?.author_name?.takeIf { it.isNotBlank() }?.let { name ->
+                    val authorPill = PaywallPurchaseElements.testimonialAuthorPill(section.data)
+                    if (authorPill != null) section.data?.author_name?.takeIf { it.isNotBlank() }?.let { name ->
+                        // `author_bg_color`: the name on a capsule of that colour, no dash (iOS / console same).
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = loc("testimonial.author_name", name),
+                            style = StyleEngine.applyTextStyle(
+                                TextStyle(color = PaywallTextDefaults.readable(authorPill).copy(alpha = 0.8f), fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
+                                section.style?.elements?.get("author_name")?.text_style,
+                            ),
+                            modifier = Modifier
+                                .background(StyleEngine.parseColor(authorPill), RoundedCornerShape(50))
+                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                                .testTag(TESTIMONIAL_AUTHOR_PILL_TAG),
+                        )
+                    }
+                    if (authorPill == null) section.data?.author_name?.takeIf { it.isNotBlank() }?.let { name ->
                         Spacer(Modifier.height(12.dp))
                         Text(
                             text = "\u2014 " + loc("testimonial.author_name", name),
@@ -7407,3 +7459,4 @@ internal fun pagePaddingOf(config: PaywallConfig): Double = (config.layout.paddi
 
 /** Test tag on the `minimal` testimonial's attribution line ("— name"), drawn on its own line under the quote. */
 internal const val TESTIMONIAL_MINIMAL_AUTHOR_TAG = "paywall.testimonial.minimal_author"
+internal const val TESTIMONIAL_AUTHOR_PILL_TAG = "paywall.testimonial.author_pill"

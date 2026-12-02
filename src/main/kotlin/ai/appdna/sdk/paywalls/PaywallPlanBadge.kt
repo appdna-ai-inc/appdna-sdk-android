@@ -41,7 +41,8 @@ internal object PaywallPlanBadge {
      * else is `top_right`. iOS `PaywallPlanBadge.cardPosition`; pinned by `dto_parsing/paywall_rebuild_looks`.
      */
     fun cardPosition(raw: String?): String = when (val p = (raw ?: "top_right").replace("-", "_").lowercase()) {
-        "top_left", "top_center", "top_right", "inline", "top_banner", "bottom_banner" -> p
+        // `trailing`: in the name row at its trailing edge, inside the card (iOS / console same).
+        "top_left", "top_center", "top_right", "inline", "trailing", "top_banner", "bottom_banner" -> p
         else -> "top_right"
     }
 

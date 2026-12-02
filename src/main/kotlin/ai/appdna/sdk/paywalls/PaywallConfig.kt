@@ -280,6 +280,8 @@ data class PaywallSectionData(
     val author_name: String? = null,
     val author_role: String? = null,
     val avatar_url: String? = null,
+    /** `minimal` testimonial: the author drawn as a pill of this colour (no dash). Unset = "— name". */
+    val author_bg_color: String? = null,
 
     // Rich media section fields
     val lottie_url: String? = null,
@@ -483,6 +485,11 @@ data class PaywallSectionData(
     val unselected_border_color: String? = null,
     /** Background tint when card is NOT selected (iOS unselected_bg_color). */
     val unselected_bg_color: String? = null,
+    /** `vertical_stack` / `grouped_list`: `leading` draws the selection circle before the plan's text, `none` not at all; else after. */
+    val radio_position: String? = null,
+    /** The selected circle's fill (`radio_color`) and the unselected ring (`radio_unselected_color`). Unset = today's colours. */
+    val radio_color: String? = null,
+    val radio_unselected_color: String? = null,
     /** Border color when card IS selected. */
     val selected_border_color: String? = null,
     /** Background color when card IS selected. */
@@ -1602,6 +1609,7 @@ internal object PaywallConfigParser {
                 author_name = d.str(SURFACE, path, "author_name"),
                 author_role = d.str(SURFACE, path, "author_role"),
                 avatar_url = d.str(SURFACE, path, "avatar_url"),
+                author_bg_color = d.str(SURFACE, path, "author_bg_color"),
                 // Rich media fields
                 lottie_url = d.str(SURFACE, path, "lottie_url"),
                 lottie_loop = d.bool(SURFACE, path, "lottie_loop"),
@@ -1872,6 +1880,9 @@ internal object PaywallConfigParser {
                 selected_text_color = d.str(SURFACE, path, "selected_text_color"),
                 unselected_border_color = d.str(SURFACE, path, "unselected_border_color"),
                 unselected_bg_color = d.str(SURFACE, path, "unselected_bg_color"),
+                radio_position = d.str(SURFACE, path, "radio_position"),
+                radio_color = d.str(SURFACE, path, "radio_color"),
+                radio_unselected_color = d.str(SURFACE, path, "radio_unselected_color"),
                 selected_border_color = d.str(SURFACE, path, "selected_border_color"),
                 selected_bg_color = d.str(SURFACE, path, "selected_bg_color"),
                 show_divider = d.bool(SURFACE, path, "show_divider"),
