@@ -69,6 +69,6 @@ class RowTextButtonRenderTest {
         compose.waitForIdle()
         assertEquals("tapping Skip runs its action", listOf("next"), actions)
         val prompt = compose.onNodeWithText("Prefer to sign in later?", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertTrue("the prompt sits before the button", prompt.right <= skip.left + 1f)
+        assertTrue("the prompt sits before the button", prompt.right <= skip.left + 1.dp)
     }
 }
