@@ -36,6 +36,15 @@ private object SamplePaywallLog : AppDNAPaywallDelegate {
         android.util.Log.i("AppDNA-E2E", "AppDNA-E2E action=${action.value} paywall=$paywallId")
     }
 
+    /** The paywall's Back button and its close are told apart by these two callbacks, in this order. */
+    override fun onPaywallBack(paywallId: String) {
+        android.util.Log.i("AppDNA-E2E", "AppDNA-E2E paywall_back_delegate paywall=$paywallId")
+    }
+
+    override fun onPaywallDismissed(paywallId: String) {
+        android.util.Log.i("AppDNA-E2E", "AppDNA-E2E paywall_dismissed_delegate paywall=$paywallId")
+    }
+
     override fun onPaywallPurchaseStarted(paywallId: String, productId: String) {
         android.util.Log.i("AppDNA-E2E", "AppDNA-E2E purchase_started product_id=$productId paywall=$paywallId")
     }
