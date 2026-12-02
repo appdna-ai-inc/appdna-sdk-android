@@ -5830,9 +5830,14 @@ internal fun PaywallSectionView(
             PaywallFaqSection(section = section, loc = loc)
         }
         "chart" -> {
-            // a line or bar graph; nothing to draw (fewer than 2 readable points) draws nothing.
-            ai.appdna.sdk.core.ChartModel.from(section.config)?.let {
-                ai.appdna.sdk.core.ChartView(it, Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+            // a line or bar graph, or the before/after pair; nothing to draw draws nothing.
+            val pair = ai.appdna.sdk.core.StackedPairModel.from(section.config)
+            if (pair != null) {
+                ai.appdna.sdk.core.StackedPairView(pair, Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+            } else {
+                ai.appdna.sdk.core.ChartModel.from(section.config)?.let {
+                    ai.appdna.sdk.core.ChartView(it, Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+                }
             }
         }
         "reviews_carousel" -> {

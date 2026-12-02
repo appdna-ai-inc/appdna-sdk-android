@@ -1,0 +1,135 @@
+package ai.appdna.sdk.core
+
+import ai.appdna.sdk.onboarding.OnboardingConfigParser
+import ai.appdna.sdk.onboarding.RenderBlock
+import ai.appdna.sdk.paywalls.PaywallConfig
+import ai.appdna.sdk.paywalls.PaywallConfigParser
+import ai.appdna.sdk.paywalls.PaywallScreen
+import android.graphics.Bitmap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * RENDERED: the before/after pair (`chart_type: "stacked_pair"`), from a block parsed by the real step parser and drawn
+ * through the real block renderer (mdpi: 1dp = 1px). In a 200×100 pair with no texts the plot runs y 10..90; panel 0
+ * is x 0..94, panel 1 x 106..200, one day each, a 0.56-wide bar centred at x 47 and x 153. Panel 0's bar is red 5 under
+ * green 5 (full height: red y 50..90, green y 10..50); panel 1's is blue 5, so on ONE scale it is half height (y 50..90)
+ * and white above. THE CONTROLS: the same config as a `bar` chart draws nothing (the pair is what drew), and between
+ * the panels is white. Synthetic data only. The same assertions as iOS `StackedPairRenderTests`.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w400dp-h400dp-mdpi")
+class StackedPairRenderTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val pair = mapOf(
+        "chart_type" to "stacked_pair", "show_labels" to false, "animate" to false,
+        "panels" to listOf(
+            mapOf("days" to listOf(mapOf("label" to "a", "segments" to listOf(mapOf("value" to 5, "color" to "#FF0000"), mapOf("value" to 5, "color" to "#00FF00"))))),
+            mapOf("days" to listOf(mapOf("label" to "a", "segments" to listOf(mapOf("value" to 5, "color" to "#0000FF"))))),
+        ),
+    )
+
+    private fun block(fc: Map<String, Any>) = OnboardingConfigParser.parseStepForTest(
+        mapOf("id" to "s", "type" to "custom", "config" to mapOf("content_blocks" to listOf(mapOf("id" to "c", "type" to "chart", "height" to 100, "field_config" to fc)))),
+    )?.config?.content_blocks?.firstOrNull() ?: error("block did not parse")
+
+    private fun frame(name: String): Bitmap {
+        compose.waitForIdle()
+        val path = "build/chart-render/pair-$name-${System.nanoTime()}.png"
+        java.io.File(path).parentFile?.mkdirs()
+        compose.onRoot().captureRoboImage(path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
+        return android.graphics.BitmapFactory.decodeFile(path) ?: error("no frame")
+    }
+
+    private fun render(fc: Map<String, Any>, name: String): Bitmap {
+        val b = block(fc)
+        compose.setContent {
+            Box(Modifier.size(200.dp, 100.dp).background(Color.White)) { RenderBlock(b, onAction = {}, toggleValues = mutableMapOf()) }
+        }
+        return frame(name)
+    }
+
+    private fun rgb(b: Bitmap, x: Int, y: Int): Triple<Int, Int, Int> = b.getPixel(x, y).let { Triple((it shr 16) and 0xFF, (it shr 8) and 0xFF, it and 0xFF) }
+    private fun isRed(c: Triple<Int, Int, Int>) = c.first > 200 && c.second < 80 && c.third < 80
+    private fun isGreen(c: Triple<Int, Int, Int>) = c.second > 200 && c.first < 80 && c.third < 80
+    private fun isBlue(c: Triple<Int, Int, Int>) = c.third > 200 && c.first < 80 && c.second < 80
+    private fun isWhite(c: Triple<Int, Int, Int>) = c.first > 240 && c.second > 240 && c.third > 240
+
+    @Test
+    fun bothPanelsStackTheirSegmentsOnOneScale() {
+        val f = render(pair, "pair")
+        assertTrue("panel 0's bottom segment is red: ${rgb(f, 47, 70)}", isRed(rgb(f, 47, 70)))
+        assertTrue("panel 0's top segment is green, stacked on the red: ${rgb(f, 47, 30)}", isGreen(rgb(f, 47, 30)))
+        assertTrue("panel 1's bar is blue: ${rgb(f, 153, 70)}", isBlue(rgb(f, 153, 70)))
+        assertTrue("panel 1's bar is half height on the shared scale: ${rgb(f, 153, 30)}", isWhite(rgb(f, 153, 30)))
+        assertTrue("control: between the panels is white: ${rgb(f, 100, 70)}", isWhite(rgb(f, 100, 70)))
+    }
+
+    @Test
+    fun controlTheSameConfigAsABarChartDrawsNothing() {
+        val f = render(pair + mapOf("chart_type" to "bar"), "bar")
+        assertTrue("control: no pair is drawn for chart_type bar: ${rgb(f, 47, 70)}", isWhite(rgb(f, 47, 70)))
+    }
+
+    @Test
+    fun anAverageLineAndTheModelAgree() {
+        val withAvg = pair + mapOf("panels" to listOf(
+            (pair["panels"] as List<*>)[0]!!,
+            mapOf("average" to 10, "days" to listOf(mapOf("segments" to listOf(mapOf("value" to 5, "color" to "#0000FF"))))),
+        ), "average_color" to "#FF0000")
+        val m = StackedPairModel.from(block(withAvg).field_config)!!
+        assertEquals(listOf(-1.0, 1.0), m.panels.map { it.averageFraction })
+        val f = render(withAvg, "avg")
+        // the dashed line sits at the plot top (y=10) across panel 1's bars: some red along it, none in panel 0's row.
+        val red = (116..190).count { isRed(rgb(f, it, 10)) }
+        assertTrue("panel 1 draws its average line at y=10 ($red red px)", red > 10)
+        assertEquals("control: panel 0 has no average", 0, (10..84).count { isRed(rgb(f, it, 10)) })
+    }
+
+    @Test
+    fun aPaywallChartSectionDrawsThePair() {
+        val config: PaywallConfig = PaywallConfigParser.parseSinglePaywall(
+            "pw_pair",
+            mapOf(
+                "id" to "pw_pair", "name" to "Pair",
+                "background" to mapOf("type" to "color", "value" to "#FFFFFF"),
+                "sections" to listOf(mapOf("id" to "c", "type" to "chart", "config" to pair + mapOf("height" to 120))),
+                "cta" to mapOf("text" to "Continue", "bg_color" to "#222222"),
+            ),
+        ) ?: error("paywall did not parse")
+        compose.setContent { PaywallScreen(config = config, onPlanSelected = { _, _ -> }, onRestore = {}, onDismiss = {}) }
+        compose.waitForIdle()
+        compose.onAllNodesWithTag("appdna_chart_pair", useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithTag("appdna_chart", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun talkBackReadsTheTitlesAndFigures() {
+        val m = StackedPairModel.from(mapOf(
+            "chart_type" to "stacked_pair",
+            "panels" to listOf(mapOf("title" to "Before\nus", "value_text" to "6h"), mapOf("title" to "After", "value_text" to "2h")),
+        ))!!
+        assertEquals("Chart: Before us 6h, After 2h.", m.accessibilityLabel)
+    }
+}
