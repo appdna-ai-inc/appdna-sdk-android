@@ -3463,6 +3463,9 @@ internal fun PaywallSectionView(
                                         index = planIdx,
                                         count = plans.size,
                                     ),
+                                    // No check mark before the selected name: Material's default icon, which iOS's
+                                    // native picker and the console never draw, and which pushed the name aside.
+                                    icon = {},
                                     colors = SegmentedButtonDefaults.colors(
                                         activeContainerColor = segActiveBg,
                                         activeBorderColor = segActiveBorder,
