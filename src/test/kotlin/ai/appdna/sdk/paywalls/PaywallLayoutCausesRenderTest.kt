@@ -47,7 +47,7 @@ class PaywallLayoutCausesRenderTest {
             "use_store_price" to false, "is_default" to false),
     )
 
-    private fun render(sections: List<Map<String, Any>>, dismiss: Map<String, Any>? = null, page: String = "#FFFFFF") {
+    private fun render(sections: List<Map<String, Any>>, dismiss: Map<String, Any>? = null, page: String = "#FFFFFF", layoutExtra: Map<String, Any> = emptyMap()) {
         val doc = mutableMapOf<String, Any>(
             "id" to "pw_layout", "name" to "Layout causes",
             "background" to mapOf("type" to "color", "value" to page),
@@ -55,6 +55,8 @@ class PaywallLayoutCausesRenderTest {
             "cta" to mapOf("text" to "Continue"),
         )
         if (dismiss != null) doc["dismiss"] = dismiss
+        if (layoutExtra.isNotEmpty()) doc["layout"] = mapOf("type" to "stack", "sections" to sections,
+            "background" to mapOf("type" to "color", "value" to page)) + layoutExtra
         val cfg = PaywallConfigParser.parseSinglePaywall("pw_layout", doc) ?: error("paywall did not parse")
         compose.setContent { PaywallScreen(config = cfg, onPlanSelected = { _, _ -> }, onRestore = {}, onDismiss = {}) }
         compose.mainClock.advanceTimeBy(1_500)
@@ -268,5 +270,23 @@ class PaywallLayoutCausesRenderTest {
         val first = layout.getLineRight(0) - layout.getLineLeft(0)
         val second = layout.getLineRight(1) - layout.getLineLeft(1)
         assertTrue("balanced: line 2 is ${second}px against line 1 ${first}px", second >= first * 0.5f)
+    }
+
+    // ── layout.scroll_cue ──────────────────────────────────────────────────────────────────────────────────────
+
+    private fun longBody(layoutExtra: Map<String, Any>) {
+        val items = (1..30).map { mapOf("icon" to "star", "title" to "Synthetic benefit $it") }
+        render(listOf(mapOf("id" to "f", "type" to "features", "data" to mapOf("items" to items)), plansSection(emptyMap()),
+            mapOf("id" to "c", "type" to "cta", "data" to emptyMap<String, Any>())), page = "#0B1026", layoutExtra = layoutExtra)
+    }
+
+    @Test fun `layout scroll_cue false draws no cue on an overflowing body`() {
+        longBody(mapOf("scroll_cue" to false))
+        assertEquals(0, bounds("paywall-scroll-cue").size)
+    }
+
+    @Test fun `CONTROL the same overflowing body with scroll_cue unset draws the cue`() {
+        longBody(emptyMap())
+        assertEquals(1, bounds("paywall-scroll-cue").size)
     }
 }

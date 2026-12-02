@@ -78,6 +78,8 @@ data class PaywallLayout(
     val padding: Float? = null,
     // footer/CTA zone padding + plan display style hint at layout root
     val footer_padding: Float? = null,
+    /** `scroll_cue`: false draws no overflow scroll cue above the pinned group. Unset = the cue. */
+    val scroll_cue: Boolean? = null,
     val plan_display_style: String? = null,
     // Firestore writes `sections` and
     // `background` INSIDE the `layout` object (per validator
@@ -1287,6 +1289,7 @@ internal object PaywallConfigParser {
             padding = (layoutMap.num(SURFACE, "layout", "padding"))?.toFloat(),
             //
             footer_padding = (layoutMap.num(SURFACE, "layout", "footer_padding"))?.toFloat(),
+            scroll_cue = layoutMap.bool(SURFACE, "layout", "scroll_cue"),
             plan_display_style = layoutMap.str(SURFACE, "layout", "plan_display_style"),
             sections = sections,
             // background built below — re-assigned via copy() after we have it
