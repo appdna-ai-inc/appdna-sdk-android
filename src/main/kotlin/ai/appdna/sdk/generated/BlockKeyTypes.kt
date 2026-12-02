@@ -684,6 +684,7 @@ object BlockKeyTypes {
             "selected_border_color" to "string",
             "selected_image_overlay_color" to "string",
             "show_prefix_icon" to "bool",
+            "show_reveal_toggle" to "bool",
             "show_trailing_dots" to "bool",
             "show_value" to "bool",
             "sound_icon" to "string",

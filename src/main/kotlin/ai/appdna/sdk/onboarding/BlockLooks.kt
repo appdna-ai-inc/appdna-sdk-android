@@ -285,6 +285,18 @@ internal object CtaDisabledInk {
  * nothing moves when it appears) and not read by TalkBack, until the dependencies hold. Mirrors iOS `CtaUnmetDisplay`
  * and the console's `resolveCtaUnmetDisplay`.
  */
+/**
+ * flows10 v10 — an `input_password` block's show / hide toggle. `field_config.show_reveal_toggle: false` draws none;
+ * unset or anything else keeps it. iOS `PasswordRevealToggle`, console `resolvePasswordRevealToggle`; shared fixture
+ * `dto_parsing/block_look_password_reveal_toggle`.
+ */
+internal object PasswordRevealToggle {
+    fun resolve(fc: Map<String, Any?>?): Boolean {
+        val v = fc?.get("show_reveal_toggle")
+        return !(v == false || v == "false")
+    }
+}
+
 internal object CtaUnmetDisplay {
     fun resolve(fc: Map<String, Any?>?): String = if (fc?.get("cta_unmet_display") == "hidden") "hidden" else "disabled"
 }

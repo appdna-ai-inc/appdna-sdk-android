@@ -322,5 +322,19 @@ class Flows10V9nRenderTest {
         assertTrue("the circle's corner is outside it", !isMagenta(f.getPixel(((a.left.value + 2) * d).toInt(), ((a.top.value + 2) * d).toInt())))
         assertTrue("…and its edge-middle inside it", isMagenta(f.getPixel(((a.left.value + 3) * d).toInt(), (((a.top + a.bottom).value / 2f) * d).toInt())))
     }
-}
 
+    /** flows10 v10 — `show_reveal_toggle: false` draws no show / hide eye on a password field; CONTROL: unset draws it. */
+    @Test fun aPasswordFieldWithTheRevealToggleOffDrawsNoEye() {
+        fun pw(fc: Map<String, Any>) = blocks(mapOf("id" to "pw", "type" to "input_password", "field_id" to "pw",
+            "field_placeholder" to "A synthetic placeholder", "field_config" to fc))
+        show(pw(emptyMap()))
+        compose.waitForIdle()
+        assertEquals("CONTROL: unset draws the eye", 1,
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Show password"), useUnmergedTree = true).fetchSemanticsNodes().size)
+        show(pw(mapOf("show_reveal_toggle" to false)))
+        compose.waitForIdle()
+        assertEquals("false draws no eye", 0,
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Show password"), useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertTrue("the field itself is still drawn", compose.onAllNodesWithText("A synthetic placeholder", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+    }
+}

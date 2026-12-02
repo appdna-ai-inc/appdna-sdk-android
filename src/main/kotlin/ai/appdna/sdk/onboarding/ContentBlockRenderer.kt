@@ -11153,7 +11153,8 @@ private fun FormInputPasswordBlock(
                 androidx.compose.ui.text.input.VisualTransformation.None
             else
                 androidx.compose.ui.text.input.PasswordVisualTransformation(),
-            trailingIcon = {
+            // `show_reveal_toggle: false` draws no eye ([PasswordRevealToggle]).
+            trailingIcon = if (!PasswordRevealToggle.resolve(block.field_config)) null else ({
                 // QA-R16 \u2014 replace literal `\uD83D\uDE48`/`\uD83D\uDC41` emoji with
                 // proper Material icons so the eye toggle scales correctly
                 // with system font size and renders consistently across
@@ -11168,7 +11169,7 @@ private fun FormInputPasswordBlock(
                         tint = iconCol,
                     )
                 }
-            },
+            }),
             colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                 // Border-LESS when the block already draws a container border
                 // (block_style.border_width > 0), else the field + block outlines double up.
