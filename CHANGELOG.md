@@ -13,6 +13,9 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade alone was drawn before, with no chevron, and on a colour page only; the chevron now shows on an image page too.
 
 ### Fixed
+- A numbered list draws its numbers at full strength in the item text colour; they were drawn at 60% of the theme's
+  on-surface colour, which ignored the list's own colour and put even a near-black one below WCAG AA contrast on a
+  light card. A list's bullets and check marks now take the list's colour too, as on iOS.
 - An unstyled `testimonial` card on a dark paywall is a faint white tint instead of a near-white card, so its quote and
   attribution (drawn in the page's light text colour) are readable. A light page keeps the light grey card.
 - A bottom-sheet survey no longer leaves a status-bar-tall empty band between the grab handle and the progress bar

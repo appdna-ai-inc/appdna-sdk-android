@@ -4534,10 +4534,16 @@ private fun CalendarMonthBlock(
 private fun ListBlock(block: ContentBlock, loc: ((String, String) -> String)? = null) {
     // Unstyled items and markers take their ink from what is behind the list (light on a dark step or fill),
     // as text does; on a light surface they keep the theme's colours, as before.
-    val onDark = UnstyledInk.onDark()
-    val markerInk = if (onDark) UnstyledInk.DARK_TEXT.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-    val bulletInk = if (onDark) UnstyledInk.DARK_TEXT.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
     val itemInk = UnstyledInk.text()
+    // The marker takes the item's own ink, as on iOS (`ListMarkerInk`): the list's authored text colour, else the
+    // unstyled ink. It used the theme's on-surface colour at 0.6, which ignored the list's colour and put even a
+    // near-black ink below WCAG AA on a pale card. A number is now drawn at full strength; a bullet keeps 0.5.
+    fun markerColor(style: String?): Color {
+        val m = ListMarkerInk.resolve(style, block.style?.color, block.check_color)
+        return (m.color?.let { StyleEngine.parseColor(it) } ?: itemInk).copy(alpha = m.alpha.toFloat())
+    }
+    val markerInk = markerColor("numbered")
+    val bulletInk = markerColor("bullet")
     // A list with a width fills it, so the card `block_style` paints around it covers that width. The wrapper
     // that paints the card hugs its content, so a hugging Column drew a card only as wide as its longest row.
     Column(
@@ -4569,7 +4575,7 @@ private fun ListBlock(block: ContentBlock, loc: ((String, String) -> String)? = 
                     "check" -> Icon(
                         imageVector = Icons.Filled.CheckCircle,
                         contentDescription = null,
-                        tint = StyleEngine.parseColor(block.check_color ?: "#22C55E"),
+                        tint = markerColor("check"),
                         modifier = Modifier.size(16.dp),
                     )
                     // Theme-adaptive bullet (was Color.Gray).
