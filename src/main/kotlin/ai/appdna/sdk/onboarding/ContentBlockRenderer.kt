@@ -2391,7 +2391,14 @@ private fun RenderBlockContent(
             )
         }
         // a line or bar graph; nothing to draw (fewer than 2 readable points) draws nothing.
-        "chart" -> ai.appdna.sdk.core.ChartModel.from(block.field_config, block.height)?.let { ai.appdna.sdk.core.ChartView(it) }
+        "chart" -> {
+            val pair = ai.appdna.sdk.core.StackedPairModel.from(block.field_config, block.height)
+            if (pair != null) {
+                ai.appdna.sdk.core.StackedPairView(pair)
+            } else {
+                ai.appdna.sdk.core.ChartModel.from(block.field_config, block.height)?.let { ai.appdna.sdk.core.ChartView(it) }
+            }
+        }
         "section_background" -> SectionBackgroundBlock(block, onAction, toggleValues, inputValues, loc, stepBlocks)
         "carousel" -> CarouselBlock(block, onAction, toggleValues, inputValues, loc, stepBlocks)
         "otp_input" -> OtpInputBlock(block, inputValues, onInteract)

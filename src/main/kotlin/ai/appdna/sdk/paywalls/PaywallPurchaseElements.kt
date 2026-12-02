@@ -207,6 +207,13 @@ internal object PaywallPurchaseElements {
     /** A features section's heading ("What's included"), or null for none. */
     fun featuresTitle(cfg: PaywallSectionData?): String? = nonBlank(cfg?.title)
 
+    /**
+     * #2702 — a features list's layout: `feature_columns` (the rich items in a grid; below 2 is one column) and
+     * `feature_gap` (between rows and columns, default 12), as iOS `PaywallFeatureLayout.resolve` reads them.
+     */
+    fun featureLayout(cfg: PaywallSectionData?): Pair<Int, Float> =
+        (cfg?.feature_columns ?: 1).coerceAtLeast(1) to (cfg?.feature_gap ?: 12f)
+
     /** `layout_type: chips`: the rows as wrapping pills. */
     fun isChipsLayout(cfg: PaywallSectionData?): Boolean = cfg?.layout_type?.trim()?.lowercase() == "chips"
 

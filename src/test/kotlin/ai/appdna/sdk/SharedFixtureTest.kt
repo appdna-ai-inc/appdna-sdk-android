@@ -412,6 +412,8 @@ class SharedFixtureTest(
             "resolve_measurement_ruler_labels" -> runMeasurementRulerLabels(action, spy)
             "resolve_chart" -> runChart(action, spy)
             "resolve_chart_extras" -> runChartExtras(action, spy)
+            "resolve_chart_stacked_pair" -> runChartStackedPair(action, spy)
+            "resolve_features_layout" -> runFeaturesLayout(action, spy)
             "resolve_store_price" -> runStorePrice(action, spy)
             "resolve_plan_savings" -> runPlanSavings(action, spy)
             "resolve_plan_pack" -> runPlanPack(action, spy)
@@ -4505,6 +4507,59 @@ class SharedFixtureTest(
             val m = ai.appdna.sdk.core.ChartModel.from(block.field_config, block.height) ?: error("a case did not resolve to a chart")
             listOf(m.barWidth, m.labelPosition, m.showPoints, m.showEndpoints, m.showGrid, m.highlightIcon, m.barTrackColor,
                 m.compareColor, m.seriesLabel, m.compareLabel, m.pointColors, m.valueLabels, m.valueLabelColors)
+        }
+    }
+
+    /**
+     * the before/after pair, through the REAL paywall parse (a `chart` section) and StackedPairModel; the same config
+     * as an onboarding chart block must resolve to the same pair.
+     */
+    private fun runChartStackedPair(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_chart_stacked_pair without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            @Suppress("UNCHECKED_CAST")
+            val fc = plainJson(c.getJSONObject("field_config")) as Map<String, Any?>
+            val pw = PaywallConfigParser.parsePaywalls(mapOf("p" to mapOf(
+                "id" to "p", "name" to "P", "layout" to mapOf("type" to "stack"),
+                "sections" to listOf(mapOf("type" to "chart", "id" to "s", "config" to fc)),
+            )))["p"] ?: error("the paywall did not parse")
+            val section = pw.sections.firstOrNull { it.type == "chart" } ?: error("the chart section did not parse")
+            val m = ai.appdna.sdk.core.StackedPairModel.from(section.config)
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf(
+                    "id" to "fixture_step", "type" to "custom",
+                    "config" to mapOf("content_blocks" to listOf(mapOf("id" to "chart", "type" to "chart", "field_config" to fc))),
+                ),
+            ) ?: error("a step did not parse")
+            val block = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            check(ai.appdna.sdk.core.StackedPairModel.from(block.field_config, block.height) == m) { "a chart block resolves to the same pair as the section" }
+            if (m == null) listOf(0) else listOf(
+                2,
+                m.panels.map { it.title }, m.panels.map { it.label }, m.panels.map { it.valueText },
+                m.panels.map { p -> p.days.map { it.label } },
+                m.panels.map { p -> p.days.map { d -> d.segments.map { it.fraction } } },
+                m.panels.map { p -> p.days.map { d -> d.segments.map { it.color } } },
+                m.panels.map { it.averageFraction },
+                m.titleColor, m.valueColor, m.labelColor, m.panelColor, m.averageColor, m.barWidth,
+                m.showGrid, m.showLabels, m.animate, m.height, m.accessibilityLabel,
+            )
+        }
+    }
+
+    /** #2702 — a features section's columns and gap, through the REAL paywall parse and the renderer's resolver. */
+    private fun runFeaturesLayout(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_features_layout without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            @Suppress("UNCHECKED_CAST")
+            val cfg = plainJson(cases.getJSONObject(i).getJSONObject("config")) as Map<String, Any?>
+            val pw = PaywallConfigParser.parsePaywalls(mapOf("p" to mapOf(
+                "id" to "p", "name" to "P", "layout" to mapOf("type" to "stack"),
+                "sections" to listOf(mapOf("type" to "features", "id" to "f", "config" to cfg)),
+            )))["p"] ?: error("the paywall did not parse")
+            val section = pw.sections.firstOrNull { it.type == "features" } ?: error("the features section did not parse")
+            val (columns, gap) = ai.appdna.sdk.paywalls.PaywallPurchaseElements.featureLayout(section.data)
+            listOf(columns, gap.toDouble())
         }
     }
 

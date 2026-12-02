@@ -395,6 +395,9 @@ data class PaywallSectionData(
     val icon_size: Float? = null,
     val icon_color: String? = null,
     val spacing: Float? = null,
+    /** #2702 — a features list's columns (1–3) and the gap between its rows, as iOS `FeatureList` reads them. */
+    val feature_columns: Int? = null,
+    val feature_gap: Float? = null,
 
     // Comparison table section
     val table_columns: List<PaywallTableColumn>? = null,
@@ -1760,6 +1763,8 @@ internal object PaywallConfigParser {
                 icon_size = d.num(SURFACE, path, "icon_size")?.toFloat(),
                 icon_color = d.str(SURFACE, path, "icon_color"),
                 spacing = d.num(SURFACE, path, "spacing")?.toFloat(),
+                feature_columns = d.num(SURFACE, path, "feature_columns")?.toInt(),
+                feature_gap = d.num(SURFACE, path, "feature_gap")?.toFloat(),
                 // Comparison table section
                 /*
                  * 🔴 BOTH SHAPES, and only the object one was accepted.
