@@ -219,6 +219,8 @@ data class PaywallSectionData(
     // subtitle_style at PaywallConfig.swift:88-89. Renderer prefers data-
     // level over section-level `style.elements["title"].text_style`.
     val title_style: ai.appdna.sdk.core.TextStyleConfig? = null,
+    /** Header `text_wrap`: `balance` wraps the title and subtitle balanced; unset is greedy. */
+    val text_wrap: String? = null,
     val subtitle_style: ai.appdna.sdk.core.TextStyleConfig? = null,
 
     // Features
@@ -283,6 +285,8 @@ data class PaywallSectionData(
     val author_name: String? = null,
     val author_role: String? = null,
     val avatar_url: String? = null,
+    /** `minimal` testimonial: the author drawn as a pill of this colour (no dash). Unset = "— name". */
+    val author_bg_color: String? = null,
 
     // Rich media section fields
     val lottie_url: String? = null,
@@ -486,6 +490,13 @@ data class PaywallSectionData(
     val unselected_border_color: String? = null,
     /** Background tint when card is NOT selected (iOS unselected_bg_color). */
     val unselected_bg_color: String? = null,
+    /** `vertical_stack` / `grouped_list`: `leading` draws the selection circle before the plan's text, `none` not at all; else after. */
+    val radio_position: String? = null,
+    /** The selected circle's fill (`radio_color`) and the unselected ring (`radio_unselected_color`). Unset = today's colours. */
+    val radio_color: String? = null,
+    val radio_unselected_color: String? = null,
+    /** `carousel_cards`: `name_row` leads each card with the plan's image (else icon) beside a large name. */
+    val carousel_card_layout: String? = null,
     /** Border color when card IS selected. */
     val selected_border_color: String? = null,
     /** Background color when card IS selected. */
@@ -1552,6 +1563,7 @@ internal object PaywallConfigParser {
                 // Data-level title_style /
                 // subtitle_style decoded from text-style maps.
                 title_style = parseDataTextStyle(d["title_style"], "$path.title_style"),
+                text_wrap = d.str(SURFACE, path, "text_wrap"),
                 subtitle_style = parseDataTextStyle(d["subtitle_style"], "$path.subtitle_style"),
                 quote_style = parseDataTextStyle(d["quote_style"], "$path.quote_style"),
                 author_style = parseDataTextStyle(d["author_style"], "$path.author_style"),
@@ -1607,6 +1619,7 @@ internal object PaywallConfigParser {
                 author_name = d.str(SURFACE, path, "author_name"),
                 author_role = d.str(SURFACE, path, "author_role"),
                 avatar_url = d.str(SURFACE, path, "avatar_url"),
+                author_bg_color = d.str(SURFACE, path, "author_bg_color"),
                 // Rich media fields
                 lottie_url = d.str(SURFACE, path, "lottie_url"),
                 lottie_loop = d.bool(SURFACE, path, "lottie_loop"),
@@ -1877,6 +1890,10 @@ internal object PaywallConfigParser {
                 selected_text_color = d.str(SURFACE, path, "selected_text_color"),
                 unselected_border_color = d.str(SURFACE, path, "unselected_border_color"),
                 unselected_bg_color = d.str(SURFACE, path, "unselected_bg_color"),
+                radio_position = d.str(SURFACE, path, "radio_position"),
+                radio_color = d.str(SURFACE, path, "radio_color"),
+                radio_unselected_color = d.str(SURFACE, path, "radio_unselected_color"),
+                carousel_card_layout = d.str(SURFACE, path, "carousel_card_layout"),
                 selected_border_color = d.str(SURFACE, path, "selected_border_color"),
                 selected_bg_color = d.str(SURFACE, path, "selected_bg_color"),
                 show_divider = d.bool(SURFACE, path, "show_divider"),

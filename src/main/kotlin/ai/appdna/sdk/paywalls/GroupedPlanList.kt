@@ -39,6 +39,8 @@ object GroupedPlanListTags {
     const val ROW = "paywall.plans.grouped_row"
     const val ROW_SELECTED = "paywall.plans.grouped_row_selected"
     const val DIVIDER = "paywall.plans.grouped_divider"
+    const val CIRCLE = "paywall.plans.grouped_circle"
+    const val CIRCLE_LEADING = "paywall.plans.grouped_circle_leading"
 }
 
 /**
@@ -62,7 +64,13 @@ fun GroupedPlanList(
     badge: @Composable (String) -> Unit,
     /** `price_layout: trailing_stacked`: the period on its own line under the price. */
     trailingStacked: Boolean = false,
+    /** `radio_position`: `leading` puts the circle before the row's text, `none` draws none; else after its price. */
+    radioPosition: String = "trailing",
+    /** `radio_color` / `radio_unselected_color`; null = the accent / the faded ink, as before. */
+    radioSelected: Color? = null,
+    radioUnselected: Color? = null,
 ) {
+    val radioLeading = radioPosition == "leading"
     val shape = RoundedCornerShape(radius)
     Column(
         modifier = Modifier
@@ -90,6 +98,18 @@ fun GroupedPlanList(
                     .padding(horizontal = pad, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val circle: @Composable () -> Unit = {
+                    Icon(
+                        imageVector = if (selected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                        contentDescription = null,
+                        tint = if (selected) (radioSelected ?: accent) else (radioUnselected ?: ink.copy(alpha = 0.25f)),
+                        modifier = Modifier.size(22.dp).testTag(if (radioLeading) GroupedPlanListTags.CIRCLE_LEADING else GroupedPlanListTags.CIRCLE),
+                    )
+                }
+                if (radioLeading) {
+                    circle()
+                    Spacer(Modifier.width(12.dp))
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         val name = plan.packQuantity?.let { q -> "$q ${plan.unit_label?.takeIf { it.isNotBlank() } ?: plan.displayName}" }
@@ -120,13 +140,10 @@ fun GroupedPlanList(
                         Text(it, color = ink.copy(alpha = 0.65f), fontSize = 12.sp)
                     }
                 }
-                Spacer(Modifier.width(12.dp))
-                Icon(
-                    imageVector = if (selected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
-                    contentDescription = null,
-                    tint = if (selected) accent else ink.copy(alpha = 0.25f),
-                    modifier = Modifier.size(22.dp),
-                )
+                if (radioPosition == "trailing") {
+                    Spacer(Modifier.width(12.dp))
+                    circle()
+                }
             }
         }
     }
