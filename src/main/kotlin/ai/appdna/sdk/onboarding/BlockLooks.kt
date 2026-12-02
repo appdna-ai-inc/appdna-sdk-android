@@ -474,3 +474,40 @@ internal object TimelineLook {
         lineWidth = BlockLooks.number(fc?.get("line_width"))?.let { BlockLooks.clamp(it, 1.0, 12.0) } ?: 2.0,
     )
 }
+
+/**
+ * #2741 — where one child of a `stack` sits: `field_config.stack_align` on the CHILD, one of nine places in the
+ * spellings the stack's own `alignment` takes. It wins over the stack's alignment for that child only (a badge
+ * top-left, a caption bottom-left and a lock glyph in the centre of one card). Unset or unknown: null, and the child
+ * sits where the stack puts it, as before. iOS `StackPlace`, console `resolveStackPlace`; shared fixture
+ * `dto_parsing/block_look_stack_place`.
+ */
+internal object StackPlace {
+    fun resolve(fc: Map<String, Any?>?): String? {
+        val raw = BlockLooks.string(fc?.get("stack_align")) ?: return null
+        return when (raw.trim().replace('-', '_')) {
+            "top_left", "topLeading", "top_leading" -> "top_left"
+            "top", "top_center", "topCenter" -> "top"
+            "top_right", "topTrailing", "top_trailing" -> "top_right"
+            "left", "leading", "center_left" -> "left"
+            "center", "centre" -> "center"
+            "right", "trailing", "center_right" -> "right"
+            "bottom_left", "bottomLeading", "bottom_leading" -> "bottom_left"
+            "bottom", "bottom_center", "bottomCenter" -> "bottom"
+            "bottom_right", "bottomTrailing", "bottom_trailing" -> "bottom_right"
+            else -> null
+        }
+    }
+
+    fun alignment(place: String): androidx.compose.ui.Alignment = when (place) {
+        "top_left" -> androidx.compose.ui.Alignment.TopStart
+        "top" -> androidx.compose.ui.Alignment.TopCenter
+        "top_right" -> androidx.compose.ui.Alignment.TopEnd
+        "left" -> androidx.compose.ui.Alignment.CenterStart
+        "right" -> androidx.compose.ui.Alignment.CenterEnd
+        "bottom_left" -> androidx.compose.ui.Alignment.BottomStart
+        "bottom" -> androidx.compose.ui.Alignment.BottomCenter
+        "bottom_right" -> androidx.compose.ui.Alignment.BottomEnd
+        else -> androidx.compose.ui.Alignment.Center
+    }
+}

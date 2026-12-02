@@ -699,6 +699,7 @@ object BlockKeyTypes {
             "sound_icon_size" to "number",
             "sound_icon_url" to "string",
             "spacing" to "number",
+            "stack_align" to "string",
             "stats_layout" to "string",
             "step" to "number",
             "strength_label" to "string",

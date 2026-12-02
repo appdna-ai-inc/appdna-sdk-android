@@ -4246,6 +4246,7 @@ class SharedFixtureTest(
                 "carousel" -> ai.appdna.sdk.onboarding.CarouselLook.resolve(fc).let { r ->
                     mapOf("peek" to r.peek, "spacing" to r.spacing, "indicators" to r.indicators)
                 }
+                "stack_place" -> mapOf("place" to (ai.appdna.sdk.onboarding.StackPlace.resolve(fc) ?: "inherit"))
                 "timeline" -> ai.appdna.sdk.onboarding.TimelineLook.resolve(fc).let { r ->
                     mapOf(
                         "cards" to r.cards, "card_color" to (r.cardColor ?: ""), "card_radius" to r.cardRadius,

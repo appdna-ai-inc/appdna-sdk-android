@@ -8562,12 +8562,15 @@ private fun StackBlock(
         // as the console preview draws it. Rules 1 keeps the width ignored, as it always was.
         val sizesChildren = PlacementRules.centres(LocalPlacementRules.current)
         childBlocks.forEach { child ->
+            // #2741 — a child's own `stack_align` wins over the stack's alignment for that child ([StackPlace]).
+            val place = StackPlace.resolve(child.field_config)
             Box(
                 modifier = Modifier.zIndex((child.z_index ?: 0.0).toFloat())
+                    .then(if (place != null) Modifier.align(StackPlace.alignment(place)) else Modifier)
                     .then(if (sizesChildren) Modifier.applyRelativeSizing(child.element_width, null) else Modifier),
                 // Inside its authored width a child that hugs its content sits where the stack aligns it, as SwiftUI's
                 // `.frame(width:)` inside the ZStack places it.
-                contentAlignment = if (sizesChildren) stackAlignment else Alignment.TopStart,
+                contentAlignment = if (place != null) StackPlace.alignment(place) else if (sizesChildren) stackAlignment else Alignment.TopStart,
             ) {
                 RenderBlock(
                     block = child,

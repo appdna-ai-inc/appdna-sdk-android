@@ -144,4 +144,30 @@ class Flows10V12CardsRenderTest {
         val cardMid = ((c0.top + c0.bottom).value / 2f * density).toInt()
         assertTrue("the card is filled", isMagenta(f.getPixel((c0.right.value * density).toInt() - 20, cardMid)))
     }
+
+    // ── #2741 stack_align ──────────────────────────────────────────────────
+
+    private fun card(place: String?): Map<String, Any> = mapOf(
+        "id" to "card", "type" to "stack", "height" to 150, "alignment" to "top_left",
+        "children" to listOf(
+            mapOf(
+                "id" to "cap", "type" to "text", "text" to "M",
+                "block_style" to mapOf("background_color" to "#FF00FF", "padding_top" to 10, "padding_bottom" to 10, "padding_left" to 10, "padding_right" to 10),
+                "field_config" to (if (place != null) mapOf("stack_align" to place) else emptyMap<String, Any>()),
+            ),
+        ),
+    )
+
+    @Test
+    fun aStackChildWithStackAlignSitsWhereItSaysNotWhereTheStackAligns() {
+        show(blocks(card(null)))
+        val top = box(frame(), ::isMagenta) ?: error("control: the layer is drawn")
+        show(blocks(card("bottom_right")))
+        val br = box(frame(), ::isMagenta) ?: error("no placed layer")
+        val h = top.height()
+        assertEquals("bottom_right: at the stack's bottom", (150 * density - h), (br.top - top.top).toFloat(), 4 * density)
+        show(blocks(card("center")))
+        val c = box(frame(), ::isMagenta) ?: error("no centred layer")
+        assertEquals("center: half way down", (150 * density - h) / 2f, (c.top - top.top).toFloat(), 4 * density)
+    }
 }
