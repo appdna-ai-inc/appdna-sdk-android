@@ -100,4 +100,48 @@ class CtaDependenciesRenderTest {
         tap("Continue")
         assertEquals(listOf("next"), actions)
     }
+
+    /**
+     * An Agreement holding several consents, none of them required, gating the CTA with all_selected. Each consent
+     * is stored at `<field_id>.<consent_id>`; the dependency read `field_id` alone, saw nothing picked, and left the
+     * button inactive with every box ticked. THE CONTROL inside: with two of three ticked it stays inactive.
+     */
+    @Test fun anAgreementWithSeveralConsentsEnablesTheCtaOnceEveryBoxIsTicked() {
+        val blocks = OnboardingConfigParser.parseStepForTest(
+            mapOf(
+                "id" to "s", "type" to "custom",
+                "config" to mapOf(
+                    "content_blocks" to listOf(
+                        mapOf(
+                            "id" to "agree", "type" to "agreement", "field_id" to "consents",
+                            "field_config" to mapOf("consents" to listOf(
+                                mapOf("id" to "tos", "text" to "I accept the terms."),
+                                mapOf("id" to "pp", "text" to "I have read the privacy notice."),
+                                mapOf("id" to "health", "text" to "Process the data I log."),
+                            )),
+                        ),
+                        mapOf(
+                            "id" to "cta", "type" to "button", "text" to "Continue", "action" to "next",
+                            "field_config" to mapOf("cta_dependencies" to listOf(mapOf("block_id" to "agree", "condition" to "all_selected"))),
+                        ),
+                    ),
+                ),
+            ),
+        )!!.config.content_blocks!!
+        compose.setContent {
+            ContentBlockRendererView(blocks = blocks, onAction = { actions.add(it) }, toggleValues = mutableMapOf(), inputValues = inputValues)
+        }
+        compose.waitForIdle()
+        fun tick(id: String) { compose.onNodeWithTag("agreement.consent.$id", useUnmergedTree = true).performClick(); compose.waitForIdle() }
+        tick("tos")
+        tick("pp")
+        tap("Continue")
+        assertEquals("two of three ticked: still inactive", emptyList<String>(), actions)
+        compose.onNodeWithTag("cta-inactive", useUnmergedTree = true).assertExists()
+        tick("health")
+        assertEquals(true, inputValues["consents.health"])
+        compose.onNodeWithTag("cta-active", useUnmergedTree = true).assertExists()
+        tap("Continue")
+        assertEquals("every box ticked: the CTA advances", listOf("next"), actions)
+    }
 }
