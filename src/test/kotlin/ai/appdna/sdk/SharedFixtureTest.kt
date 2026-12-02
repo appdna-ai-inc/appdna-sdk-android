@@ -381,6 +381,7 @@ class SharedFixtureTest(
             "bottom_zone_overflows" -> runBottomZoneOverflows(action, spy)
             "bottom_zone_degrade" -> runBottomZoneDegrade(action, spy)
             "scroll_cue_visible" -> runPaywallScrollCue(action, spy)
+            "resolve_unstyled_secondary_ink" -> runUnstyledSecondaryInk(action, spy)
             "resolve_testimonial_card" -> runTestimonialCard(action, spy)
             "resolve_element_container" -> runElementContainer(action, spy)
             "resolve_plan_period" -> runPlanPeriod(action, spy)
@@ -3919,6 +3920,15 @@ class SharedFixtureTest(
             val c = cases.getJSONObject(i)
             val t = ai.appdna.sdk.paywalls.PaywallTextDefaults.testimonialCard(if (c.isNull("value")) null else c.getString("value"))
             mapOf("fill" to t.fill, "fill_alpha" to t.fillAlpha, "border" to t.border, "border_alpha" to t.borderAlpha)
+        }
+    }
+
+    /** The unstyled secondary ink by tone, through the REAL `UnstyledSecondaryInk.resolve`. */
+    private fun runUnstyledSecondaryInk(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_unstyled_secondary_ink without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val r = ai.appdna.sdk.onboarding.UnstyledSecondaryInk.resolve(cases.getJSONObject(i).optBoolean("on_dark", false))
+            mapOf("color" to r.hex, "alpha" to r.alpha)
         }
     }
 
