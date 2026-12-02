@@ -3140,6 +3140,7 @@ class SharedFixtureTest(
             c.optJSONObject("dismiss")?.let { doc["dismiss"] = it.asMap().filterValues { v -> v != null }.mapValues { kv -> kv.value!! } }
             val parsed = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("p", doc)
             val d = parsed?.sections?.firstOrNull()?.data
+            if (type == "consent_look") return@map ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()).let { l -> "${e.consentCheckboxShape(l)}|${n(e.consentCheckboxSize(l))}|${e.consentDimsCta(l)}" }
             if (type == "dismiss_look") return@map "${e.dismissGlyphBackground(parsed?.dismiss?.glyph_background)}|${e.dismissGlyph(parsed?.dismiss?.glyph)}"
             if (type == "segmented_look") {
                 val r = ai.appdna.sdk.paywalls.PaywallSegmentedLook.resolve(d, "#6366F1")

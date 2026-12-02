@@ -5080,6 +5080,7 @@ internal fun PaywallSectionView(
                         cfg = section.data,
                         accentHex = PaywallAccent.ctaHex(config) ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"),
                         pageHex = config.pageBackgroundHex(),
+                        looks = section.looks,
                     )
                     Spacer(Modifier.height(8.dp))
                 }
@@ -5153,7 +5154,9 @@ internal fun PaywallSectionView(
                             // The one shape resolved above (`ctaShape`), shared with the chunky edge.
                             shape = ctaShape,
                         )
-                        .alpha(if (ctaEnabled) 1f else 0.5f)
+                        // #2775 — unfaded when the unticked consent is the one thing gating it and the author said so.
+                        .alpha(if (ctaEnabled || (consentLine != null && !consentState.value && !isPurchasing && selectedPlanId != null &&
+                            !PaywallPurchaseElements.consentDimsCta(section.looks))) 1f else 0.5f)
                         // The `button` ELEMENT's own container, which is a different thing
                         // from the section's.
                         //

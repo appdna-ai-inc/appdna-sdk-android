@@ -298,4 +298,27 @@ class PaywallCtaLooksRenderTest {
         assertTrue("the ring and dots are magenta", glyphBoxCount(0xFF, 0x00, 0xFF) > 60)
         assertEquals("the ellipsis glyph, not the X", 1, compose.onAllNodesWithText("\u22EF", useUnmergedTree = true).fetchSemanticsNodes().size)
     }
+
+    // ── #2775 ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+    @Test fun `consent_dims_cta false draws the gated CTA solid, it stays gated, and a round 32dp box ticks it`() {
+        render(mapOf("consent_text" to "I agree", "consent_checkbox_shape" to "circle", "consent_checkbox_size" to 32, "consent_dims_cta" to false))
+        snap("consent-solid-circle")
+        assertTrue("the unticked-gated CTA is solid black", rows(0, 0, 0, minRun = 300) != null)
+        val box = compose.onNodeWithTag(PaywallPurchaseElements.TAG_CONSENT_BOX, useUnmergedTree = true).getBoundsInRoot()
+        assertEquals(32f, (box.right - box.left).value, 0.5f)
+        tapCta()
+        assertEquals("still gated: nothing bought", emptyList<String>(), bought)
+        compose.onNodeWithTag(PaywallPurchaseElements.TAG_CONSENT_BOX, useUnmergedTree = true).performClick(); settle()
+        tapCta()
+        assertEquals(listOf("y"), bought)
+    }
+
+    @Test fun `CONTROL unset fades the gated CTA and keeps the 22dp box`() {
+        render(mapOf("consent_text" to "I agree"))
+        assertEquals("no solid black face while gated", null, rows(0, 0, 0, minRun = 300))
+        assertTrue("the faded face (~50% black)", rows(0x80, 0x80, 0x80, minRun = 300) != null)
+        val box = compose.onNodeWithTag(PaywallPurchaseElements.TAG_CONSENT_BOX, useUnmergedTree = true).getBoundsInRoot()
+        assertEquals(22f, (box.right - box.left).value, 0.5f)
+    }
 }

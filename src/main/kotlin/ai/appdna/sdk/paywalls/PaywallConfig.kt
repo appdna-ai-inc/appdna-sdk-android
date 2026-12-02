@@ -204,7 +204,28 @@ data class PaywallSection(
      * [PaywallSectionData] because that class is already past the JVM's 255-slot limit on its defaults constructor.
      */
     val link_underline: Any? = null,
+    /**
+     * flows10 round 2 — section keys decoded OUTSIDE [PaywallSectionData], which is at the JVM's 255-parameter limit
+     * (#2770). The JSON keys stay flat in the section's config; only the Kotlin home differs.
+     */
+    val looks: PaywallSectionLooks? = null,
 )
+
+/**
+ * Paywall section keys added after [PaywallSectionData] reached the JVM's constructor-parameter limit (#2770), decoded
+ * from the same flat section config. iOS keeps them on `PaywallSectionData`.
+ */
+data class PaywallSectionLooks(
+    /** #2775 — the consent box's shape (`square` / `circle`), size (16-40) and whether the gated CTA is faded. */
+    val consent_checkbox_shape: String? = null,
+    val consent_checkbox_size: Float? = null,
+    val consent_dims_cta: Boolean? = null,
+) {
+    companion object {
+        /** The looks of a section, or null. */
+        fun of(section: PaywallSection?): PaywallSectionLooks? = section?.looks
+    }
+}
 
 // @Stable rather than @Immutable: the legacy `style: Any?`
 // on PaywallCTA, the `Map<String, String>?` on labels, and links/items raw JSON
@@ -2092,6 +2113,13 @@ internal object PaywallConfigParser {
             zone = map.str(SURFACE, sectionPath, "zone"),
             config = if (type == "chart") dataMap else null,
             link_underline = if (type == "legal") dataMap?.get("link_underline") else null,
+            looks = dataMap?.let { m ->
+                PaywallSectionLooks(
+                    consent_checkbox_shape = m.str(SURFACE, path, "consent_checkbox_shape"),
+                    consent_checkbox_size = m.num(SURFACE, path, "consent_checkbox_size")?.toFloat(),
+                    consent_dims_cta = m.bool(SURFACE, path, "consent_dims_cta"),
+                ).takeIf { it != PaywallSectionLooks() }
+            },
         )
     }
 

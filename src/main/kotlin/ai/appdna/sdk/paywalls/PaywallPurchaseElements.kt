@@ -132,6 +132,16 @@ internal object PaywallPurchaseElements {
     fun ctaShape(cfg: PaywallSectionData?): String =
         if (cfg?.cta_shape?.trim()?.lowercase() == "pointed") "pointed" else "rounded"
 
+    /** #2775 — `circle` (trimmed, any case), else `square` (today's 5dp rounded box). iOS / console same name. */
+    fun consentCheckboxShape(l: PaywallSectionLooks?): String =
+        if (l?.consent_checkbox_shape?.trim()?.lowercase() == "circle") "circle" else "square"
+
+    /** #2775 — the box's size in dp, clamped 16-40, default 22. */
+    fun consentCheckboxSize(l: PaywallSectionLooks?): Float = (l?.consent_checkbox_size ?: 22f).coerceIn(16f, 40f)
+
+    /** #2775 — false only when authored false: the gated CTA is then drawn at full strength (still gated). */
+    fun consentDimsCta(l: PaywallSectionLooks?): Boolean = l?.consent_dims_cta != false
+
     /**
      * #2774 — the close / back control's backing shape: `ring` or `none` (trimmed, any case), else `disc` (today's).
      * iOS `PaywallPurchaseElements.dismissGlyphBackground`, console `dismissGlyphBackground`.
@@ -362,7 +372,11 @@ internal fun PaywallConsentRow(
     cfg: PaywallSectionData?,
     accentHex: String,
     pageHex: String?,
+    looks: PaywallSectionLooks? = null,
 ) {
+    // #2775 — the authored box: a circle or the 5dp rounded square, at its size (default 22).
+    val boxSize = PaywallPurchaseElements.consentCheckboxSize(looks)
+    val boxShape = if (PaywallPurchaseElements.consentCheckboxShape(looks) == "circle") CircleShape else RoundedCornerShape(5.dp)
     val ink = cfg?.consent_text_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) }
         ?: PaywallTextDefaults.readable(pageHex)
     val boxHex = cfg?.consent_checkbox_color?.takeIf { it.isNotBlank() } ?: accentHex
@@ -381,10 +395,10 @@ internal fun PaywallConsentRow(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .testTag(PaywallPurchaseElements.TAG_CONSENT_BOX)
-                .size(22.dp)
-                .clip(RoundedCornerShape(5.dp))
+                .size(boxSize.dp)
+                .clip(boxShape)
                 .background(if (checked) box else Color.Transparent)
-                .border(1.5.dp, if (checked) box else ink.copy(alpha = 0.5f), RoundedCornerShape(5.dp))
+                .border(1.5.dp, if (checked) box else ink.copy(alpha = 0.5f), boxShape)
                 .clickable { onCheckedChange(!checked) }
                 .semantics {
                     role = Role.Checkbox
@@ -396,7 +410,7 @@ internal fun PaywallConsentRow(
                 Text(
                     text = "✓",
                     color = PaywallTextDefaults.readable(boxHex),
-                    fontSize = 14.sp,
+                    fontSize = (boxSize * 14f / 22f).sp,
                     fontWeight = FontWeight.Bold,
                 )
             }
