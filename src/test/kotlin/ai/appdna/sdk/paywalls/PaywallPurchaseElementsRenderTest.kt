@@ -438,6 +438,17 @@ class PaywallPurchaseElementsRenderTest {
         assertTrue("no panel colour without the key", panelPixels() < 20)
     }
 
+    /**
+     * The root as a bitmap, through Roborazzi (as `snap` writes it) and read back. `captureToImage` waits on a window
+     * draw that never comes in this Robolectric setup and times out; the Roborazzi capture is the one this class uses.
+     */
+    private fun capturedBitmap(): android.graphics.Bitmap {
+        val path = "build/tmp/purchase-elements/_pixels-${System.nanoTime()}.png"
+        File(path).parentFile?.mkdirs()
+        compose.onRoot().captureRoboImage(path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
+        return android.graphics.BitmapFactory.decodeFile(path) ?: error("no capture at $path")
+    }
+
     private fun colourPixels(r0: Int, g0: Int, b0: Int): Int {
         val img = capturedBitmap()
         var n = 0
