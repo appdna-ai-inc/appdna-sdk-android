@@ -108,6 +108,17 @@ internal object PaywallPurchaseElements {
     /** The space between the button and a `below` second line. */
     const val CTA_SUBTITLE_BELOW_GAP = 8f
 
+    /**
+     * #2733 — the `cta` section button's chunky "3D" bottom edge, by the onboarding button's own rule
+     * (`ChunkyEdge.button`): `border_bottom_width` (> 0, clamped to 16) in `border_bottom_color`, else the fill darkened
+     * 20%; disabled = flat, in the fill colour. Null = the flat button. iOS / console the same.
+     */
+    fun ctaChunkyEdge(cfg: PaywallSectionData?, fillHex: String, disabled: Boolean): ai.appdna.sdk.onboarding.ChunkyEdge.Resolved? =
+        ai.appdna.sdk.onboarding.ChunkyEdge.button(
+            mapOf("border_bottom_width" to cfg?.border_bottom_width, "border_bottom_color" to cfg?.border_bottom_color),
+            fillHex, disabled,
+        )
+
     fun consentFontSize(cfg: PaywallSectionData?): Float = (cfg?.consent_font_size ?: DEFAULT_CONSENT_FONT_SIZE).coerceIn(9f, 20f)
 
     /**

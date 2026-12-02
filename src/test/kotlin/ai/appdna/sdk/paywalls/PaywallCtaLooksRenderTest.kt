@@ -29,6 +29,7 @@ import java.io.File
  * shared fixture `paywall_purchase_elements`.
  *
  *   - #2729 `cta_subtitle_position: below`: the second line under the button, outside it.
+ *   - #2733 `border_bottom_width` / `border_bottom_color`: the onboarding button's chunky bottom edge, on the CTA.
  *
  * Every check carries its control. Synthetic products and copy.
  */
@@ -113,4 +114,32 @@ class PaywallCtaLooksRenderTest {
         val line = rows(0xFF, 0x00, 0xFF) ?: error("no line drawn")
         assertTrue("the line sits within the button (button $button, line $line)", line.first > button.first && line.second < button.second)
     }
+
+    // ── #2733 ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+    @Test fun `a chunky edge is drawn under the face, its width deep, and the CTA still buys`() {
+        render(mapOf("border_bottom_width" to 6, "border_bottom_color" to "#FF00FF"), ctaStyle = mapOf("corner_radius" to 14))
+        snap("chunky-edge")
+        val face = rows(0, 0, 0, minRun = 300) ?: error("no face drawn")
+        val edge = rows(0xFF, 0x00, 0xFF, minRun = 300) ?: error("no edge drawn")
+        assertTrue("the edge reaches below the face (face $face, edge $edge)", edge.second > face.second)
+        // xhdpi = 2 px per dp: ~12 px of edge rows below the face (rounded corners add a little).
+        val below = edge.second - face.second
+        assertTrue("about 6dp of edge below the face, saw $below px", below in 9..16)
+        tapCta()
+        assertEquals(listOf("y"), bought)
+    }
+
+    @Test fun `CONTROL no width draws no edge`() {
+        render(mapOf("border_bottom_color" to "#FF00FF"))
+        assertTrue("the harness sees the face", rows(0, 0, 0, minRun = 300) != null)
+        assertEquals("no edge without a width", null, rows(0xFF, 0x00, 0xFF, minRun = 300))
+    }
+
+    @Test fun `a consent-disabled button's edge goes flat, in the fill`() {
+        render(mapOf("border_bottom_width" to 6, "border_bottom_color" to "#FF00FF", "consent_text" to "I agree"))
+        assertEquals("not in the edge colour while disabled", null, rows(0xFF, 0x00, 0xFF, minRun = 300))
+        assertEquals(null, rows(0xFF, 0x80, 0xFF, minRun = 300))
+    }
 }
+

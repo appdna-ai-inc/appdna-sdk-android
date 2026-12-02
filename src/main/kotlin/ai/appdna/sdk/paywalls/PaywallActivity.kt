@@ -47,6 +47,7 @@ import ai.appdna.sdk.core.sectionStagger
 import ai.appdna.sdk.core.ctaAnimation
 import ai.appdna.sdk.core.planSelectionAnimation
 import ai.appdna.sdk.core.StyleEngine
+import ai.appdna.sdk.onboarding.chunkyBottomEdge
 import ai.appdna.sdk.core.StyleEngine.applyContainerStyle
 import ai.appdna.sdk.core.LocalizationEngine
 import ai.appdna.sdk.core.dismissAnimation
@@ -5052,9 +5053,33 @@ internal fun PaywallSectionView(
                 // to override with a tinted ripple matching the authored CTA
                 // colour, which is more bookkeeping than this UX warrants.
                 val ctaInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                // CTA corner_radius default 12 matches iOS
+                // PaywallCTA.resolvedCornerRadius at PaywallConfig.swift:515
+                // `styleObj?.corner_radius ?? corner_radius ?? 12.0`. Was 14.
+                // The CTA-section `data.cta.corner_radius` is
+                // near-always null; the console authors the main CTA radius via
+                // `cta.style.corner_radius`, parsed into `config.cta.corner_radius`
+                // (PaywallConfig.kt:885) + surfaced through ctaStyleMap. Resolve the
+                // shape from the same source used for bg/text (iOS CTAButton.swift:47
+                // resolvedCornerRadius, PaywallPreview.tsx:1363), else a non-default
+                // slider value rendered on iOS/preview but always 12 on Android.
+                val ctaShape: androidx.compose.ui.graphics.Shape = RoundedCornerShape((
+                    section.data?.cta?.corner_radius?.toFloat()
+                        ?: (ctaStyleMap?.get("corner_radius") as? Number)?.toFloat()
+                        ?: (sectionCtaStyleMap?.get("corner_radius") as? Number)?.toFloat()
+                        ?: config.cta?.corner_radius?.toFloat()
+                        ?: 12f
+                ).dp)
+                // #2733 — the chunky bottom edge (the onboarding button's `ChunkyEdge`): drawn by the outermost node, so
+                // the clip a section or element style applies further in cannot cut it; flat, in the fill, when disabled.
+                val ctaFillHex = String.format(java.util.Locale.ROOT, "#%06X", 0xFFFFFF and buttonBgColor.toArgb())
+                val ctaChunky = PaywallPurchaseElements.ctaChunkyEdge(section.data, ctaFillHex, disabled = !ctaEnabled)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(ctaChunky?.let {
+                            Modifier.chunkyBottomEdge(it.width.dp, StyleEngine.parseColor(it.color ?: ctaFillHex), ctaShape)
+                        } ?: Modifier)
                         // A second line grows the button instead of squeezing two lines into one line's height.
                         .then(
                             if (PaywallPurchaseElements.ctaSubtitle(section.data) != null) Modifier.heightIn(min = ctaHeight)
@@ -5071,20 +5096,8 @@ internal fun PaywallSectionView(
                         .background(
                             brush = if (explicitCtaBg == null && ctaBrush != null) ctaBrush
                                 else androidx.compose.ui.graphics.SolidColor(buttonBgColor),
-                            // The CTA-section `data.cta.corner_radius` is
-                            // near-always null; the console authors the main CTA radius via
-                            // `cta.style.corner_radius`, parsed into `config.cta.corner_radius`
-                            // (PaywallConfig.kt:885) + surfaced through ctaStyleMap. Resolve the
-                            // shape from the same source used for bg/text (iOS CTAButton.swift:47
-                            // resolvedCornerRadius, PaywallPreview.tsx:1363), else a non-default
-                            // slider value rendered on iOS/preview but always 12 on Android.
-                            shape = RoundedCornerShape((
-                                section.data?.cta?.corner_radius?.toFloat()
-                                    ?: (ctaStyleMap?.get("corner_radius") as? Number)?.toFloat()
-                                    ?: (sectionCtaStyleMap?.get("corner_radius") as? Number)?.toFloat()
-                                    ?: config.cta?.corner_radius?.toFloat()
-                                    ?: 12f
-                            ).dp),
+                            // The one shape resolved above (`ctaShape`), shared with the chunky edge.
+                            shape = ctaShape,
                         )
                         .alpha(if (ctaEnabled) 1f else 0.5f)
                         // The `button` ELEMENT's own container, which is a different thing
