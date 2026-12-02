@@ -1318,10 +1318,16 @@ fun PaywallScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(20.dp)
+                        .height(PaywallScrollCue.BAND_HEIGHT.dp)
+                        // Fade, then solid page colour under the chevron (`PaywallScrollCue.SOLID_HEIGHT`): the
+                        // chevron drew straight onto a half-faded body line cut by the pinned group.
                         .then(
                             if (bodyFadeColor != null) Modifier.background(
-                                androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bodyFadeColor.copy(alpha = 0f), bodyFadeColor)),
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    0f to bodyFadeColor.copy(alpha = 0f),
+                                    (PaywallScrollCue.FADE_HEIGHT / PaywallScrollCue.BAND_HEIGHT) to bodyFadeColor,
+                                    1f to bodyFadeColor,
+                                ),
                             ) else Modifier,
                         )
                         .testTag("paywall-scroll-cue"),

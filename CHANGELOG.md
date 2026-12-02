@@ -13,6 +13,8 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade alone was drawn before, with no chevron, and on a colour page only; the chevron now shows on an image page too.
 
 ### Fixed
+- The paywall scroll cue's chevron is drawn on a strip of solid page colour below its fade, so it no longer sits on
+  top of the text of a body line the pinned group cuts.
 - An unstyled `testimonial` card on a dark paywall is a faint white tint instead of a near-white card, so its quote and
   attribution (drawn in the page's light text colour) are readable. A light page keeps the light grey card.
 - A bottom-sheet survey no longer leaves a status-bar-tall empty band between the grab handle and the progress bar
