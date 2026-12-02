@@ -34,6 +34,12 @@ the project uses [Semantic Versioning](https://semver.org/).
   every plan style. Unset, they keep the paywall accent and green.
 - The paywall scroll cue's chevron is drawn on a strip of solid page colour below its fade, so it no longer sits on
   top of the text of a body line the pinned group cuts.
+- Unstyled secondary text on onboarding steps now meets a 4.5:1 contrast: an input's placeholder is #636874 on a light
+  step (it was the system placeholder grey, about 1.7:1 on white) and white at 60% on a dark one (was 50%), and a
+  loading checklist's pending rows take the authored text colour, as on iOS, or this colour when unstyled (they were
+  the theme's colour at 60%).
+- A survey's or message's quieter text (scale end labels, captions, "Not now") steps closer to the text colour when
+  its usual 40% blend toward the background would fall below 4.5:1; a near-black brand text colour measured 4.39:1.
 - An unstyled `testimonial` card on a dark paywall is a faint white tint instead of a near-white card, so its quote and
   attribution (drawn in the page's light text colour) are readable. A light page keeps the light grey card.
 - **The time wheel's hour and minute columns loop.** A `date_wheel_picker` in `time` or `datetime` mode drew them as

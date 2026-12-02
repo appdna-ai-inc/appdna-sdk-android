@@ -383,6 +383,7 @@ class SharedFixtureTest(
             "scroll_cue_visible" -> runPaywallScrollCue(action, spy)
             "split_plan_price" -> runSplitPlanPrice(action, spy)
             "resolve_plan_offer_colours" -> runPlanOfferColours(action, spy)
+            "resolve_unstyled_secondary_ink" -> runUnstyledSecondaryInk(action, spy)
             "resolve_testimonial_card" -> runTestimonialCard(action, spy)
             "resolve_list_marker_ink" -> runListMarkerInk(action, spy)
             "resolve_element_container" -> runElementContainer(action, spy)
@@ -3954,6 +3955,15 @@ class SharedFixtureTest(
             fun opt(k: String): String? = if (c.isNull(k)) null else c.getString(k)
             val r = ai.appdna.sdk.paywalls.PlanOfferColours.resolve(opt("trial_text_color"), opt("savings_text_color"), opt("accent") ?: "")
             mapOf("trial" to r.trial, "savings" to r.savings)
+        }
+    }
+
+    /** The unstyled secondary ink by tone, through the REAL `UnstyledSecondaryInk.resolve`. */
+    private fun runUnstyledSecondaryInk(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_unstyled_secondary_ink without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val r = ai.appdna.sdk.onboarding.UnstyledSecondaryInk.resolve(cases.getJSONObject(i).optBoolean("on_dark", false))
+            mapOf("color" to r.hex, "alpha" to r.alpha)
         }
     }
 

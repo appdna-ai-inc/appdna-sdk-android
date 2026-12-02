@@ -6863,7 +6863,10 @@ private fun AnimatedLoadingBlock(block: ContentBlock, onAction: (String) -> Unit
                                     if (block.text_color == null)
                                         MaterialTheme.colorScheme.onSurface
                                     else textColor
-                                else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                // Pending: the authored text_color, as iOS; unstyled, the AA secondary ink
+                                // (`UnstyledSecondaryInk`). It was on-surface at 0.6 and ignored text_color.
+                                block.text_color != null -> textColor
+                                else -> UnstyledSecondaryInk.color()
                             },
                             // Drop SemiBold-on-current
                             // weight switch; iOS .font(.subheadline) regular always.
@@ -10404,7 +10407,7 @@ internal fun FormInputTextBlock(
                 placeholder = {
                     Text(
                         text = block.field_placeholder ?: "",
-                        color = block.field_style?.placeholder_color?.let { StyleEngine.parseColor(it) } ?: UnstyledInk.placeholder("#9CA3AF"),
+                        color = block.field_style?.placeholder_color?.let { StyleEngine.parseColor(it) } ?: UnstyledInk.placeholder(UnstyledSecondaryInk.LIGHT_HEX),
                     )
                 },
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
@@ -10530,7 +10533,7 @@ private fun FormInputTextAreaBlock(
                 placeholder = {
                     Text(
                         text = block.field_placeholder ?: "",
-                        color = block.field_style?.placeholder_color?.let { StyleEngine.parseColor(it) } ?: UnstyledInk.placeholder("#9CA3AF"),
+                        color = block.field_style?.placeholder_color?.let { StyleEngine.parseColor(it) } ?: UnstyledInk.placeholder(UnstyledSecondaryInk.LIGHT_HEX),
                     )
                 },
                 shape = RoundedCornerShape(cornerRadius),
@@ -10562,13 +10565,34 @@ private fun FormInputTextAreaBlock(
  * `#E5E7EB` for a label. Authored colours always win. The Swift twin is `UnstyledInk` in
  * `ContentBlockRendererView.swift`.
  */
+/**
+ * The secondary ink an onboarding step draws when nothing is authored: an input's placeholder, a loading checklist's
+ * pending row. A light step gets #636874 (5.58:1 on white, 4.51:1 on #E5E7EB); a dark, gradient or image step white at
+ * 0.6 (4.89:1 on #374151). Both clear WCAG AA, where the #9CA3AF and the system placeholder (#3C3C43 at 0.3) they replace
+ * did not. Same on iOS and in the console preview (shared fixture `dto_parsing/unstyled_secondary_ink`).
+ */
+internal object UnstyledSecondaryInk {
+    const val LIGHT_HEX = "#636874"
+    const val DARK_HEX = "#FFFFFF"
+    const val DARK_ALPHA = 0.6
+
+    data class Resolved(val hex: String, val alpha: Double)
+
+    fun resolve(onDark: Boolean): Resolved = if (onDark) Resolved(DARK_HEX, DARK_ALPHA) else Resolved(LIGHT_HEX, 1.0)
+    fun color(onDark: Boolean): Color = resolve(onDark).let { StyleEngine.parseColor(it.hex).copy(alpha = it.alpha.toFloat()) }
+
+    /** For what the step draws behind the reader, as [UnstyledInk.text] reads the primary ink. */
+    @Composable
+    fun color(): Color = color(UnstyledInk.onDark())
+}
+
 internal object UnstyledInk {
     val LIGHT_LABEL = Color(0xFF374151)
     val DARK_TEXT = Color.White
     val DARK_LABEL = Color(0xFFE5E7EB)
 
     /** An unstyled input's placeholder, and the step chrome (back, close, Skip), on a dark surface. */
-    val DARK_PLACEHOLDER = Color.White.copy(alpha = 0.5f)
+    val DARK_PLACEHOLDER = Color.White.copy(alpha = UnstyledSecondaryInk.DARK_ALPHA.toFloat())
     val DARK_CHROME = Color.White.copy(alpha = 0.7f)
 
     /** The step chrome on a light step, in any system theme: the light theme's onBackground, so it never follows the device. */
@@ -10630,7 +10654,8 @@ internal object UnstyledPasswordField {
         border = Color(0xFFD1D5DB),
         focusedBorder = Color(0xFFD1D5DB),
         text = Color(0xFF000000),
-        placeholder = Color(0x4D3C3C43),
+        // AA on a light step (`UnstyledSecondaryInk`); the system placeholder (#3C3C43 at 0.3) was about 1.7:1 on white.
+        placeholder = StyleEngine.parseColor(UnstyledSecondaryInk.LIGHT_HEX),
         icon = Color(0x993C3C43),
         cursor = Color(0xFF000000),
     )
@@ -10639,7 +10664,7 @@ internal object UnstyledPasswordField {
         border = Color.White.copy(alpha = 0.3f),
         focusedBorder = Color.White,
         text = Color.White,
-        placeholder = Color.White.copy(alpha = 0.5f),
+        placeholder = Color.White.copy(alpha = UnstyledSecondaryInk.DARK_ALPHA.toFloat()),
         icon = Color.White.copy(alpha = 0.7f),
         cursor = Color.White,
     )
