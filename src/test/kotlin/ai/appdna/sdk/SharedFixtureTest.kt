@@ -376,6 +376,7 @@ class SharedFixtureTest(
             "normalise_markdown" -> runUnfoldBlockquotes(action, spy)
             "resolve_shadow" -> runResolveShadow(action, spy)
             "resolve_header_inset" -> runHeaderCloseInset(action, spy)
+            "resolve_paywall_section_key_fallbacks" -> runPaywallSectionKeyFallbacks(action, spy)
             "resolve_close_first_section" -> runCloseFirstSection(action, spy)
             "resolve_paywall_rebuild_looks" -> runPaywallRebuildLooks(action, spy)
             "resolve_page_gradient" -> runPageGradient(action, spy)
@@ -4502,6 +4503,42 @@ class SharedFixtureTest(
             }
             val first = if (v.isNull("first")) null else v.optString("first")
             ai.appdna.sdk.paywalls.PaywallHeaderInset.reservesTopForFirstSection(dismiss, first)
+        }
+    }
+
+    /**
+     * A spacer's `spacer_height ?: height ?: 24` and a testimonial's element text style ?: content-tab
+     * style, through the REAL paywall parse (`PaywallConfigParser.parseSinglePaywall`) and the REAL resolvers.
+     */
+    private fun runPaywallSectionKeyFallbacks(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_section_key_fallbacks without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val read = c.getString("read")
+            val section = mutableMapOf<String, Any>(
+                "id" to "s$i", "type" to (if (read == "spacer_height") "spacer" else "testimonial"),
+                "data" to jsonToMap(c.optJSONObject("data") ?: JSONObject()),
+            )
+            val elementKey = if (read == "author_font_size") "author_name" else "quote"
+            c.optJSONObject("element_text_style")?.let { es ->
+                section["style"] = mapOf("elements" to mapOf(elementKey to mapOf("text_style" to jsonToMap(es))))
+            }
+            val pw = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall(
+                "pw_key_fallbacks",
+                mapOf(
+                    "id" to "pw_key_fallbacks", "name" to "Key fallbacks",
+                    "background" to mapOf("type" to "color", "value" to "#FFFFFF"),
+                    "sections" to listOf(section),
+                    "cta" to mapOf("text" to "Continue"),
+                ),
+            ) ?: unsupported("paywall did not parse")
+            val s = pw.sections.first()
+            when (read) {
+                "spacer_height" -> ai.appdna.sdk.paywalls.PaywallSpacerHeight.resolve(s.data).toDouble()
+                "quote_font_size" -> ai.appdna.sdk.paywalls.PaywallTestimonialStyle.quote(s.style?.elements?.get("quote")?.text_style, s.data)?.font_size?.toDouble()
+                "author_font_size" -> ai.appdna.sdk.paywalls.PaywallTestimonialStyle.author(s.style?.elements?.get("author_name")?.text_style, s.data)?.font_size?.toDouble()
+                else -> unsupported("unknown read $read")
+            }
         }
     }
 

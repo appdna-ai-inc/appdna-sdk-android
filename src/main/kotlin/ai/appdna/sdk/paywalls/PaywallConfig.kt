@@ -276,6 +276,9 @@ data class PaywallSectionData(
     val spacer_height: Float? = null,
 
     // Testimonial section
+    /** The console content tab's quote / author look: read when `style.elements.quote` / `author_name` has no text style ([PaywallTestimonialStyle]). */
+    val quote_style: ai.appdna.sdk.core.TextStyleConfig? = null,
+    val author_style: ai.appdna.sdk.core.TextStyleConfig? = null,
     val quote: String? = null,
     val author_name: String? = null,
     val author_role: String? = null,
@@ -1548,6 +1551,8 @@ internal object PaywallConfigParser {
                 // subtitle_style decoded from text-style maps.
                 title_style = parseDataTextStyle(d["title_style"], "$path.title_style"),
                 subtitle_style = parseDataTextStyle(d["subtitle_style"], "$path.subtitle_style"),
+                quote_style = parseDataTextStyle(d["quote_style"], "$path.quote_style"),
+                author_style = parseDataTextStyle(d["author_style"], "$path.author_style"),
                 // Wrap features/plans as ImmutableList.
                 features = (d.list(SURFACE, path, "features"))?.filterIsInstance<String>()?.toImmutableList(),
                 item_subtitle_color = d.str(SURFACE, path, "item_subtitle_color"),
@@ -2259,4 +2264,18 @@ object PaywallImageBleed {
         else Resolved(maxOf(0.0, layoutPadding), 0.0, fadeBottom == true)
 
     const val FADE_TAG = "paywall.image.fade"
+}
+
+
+/** A paywall spacer's height: `spacer_height`, else `height` (what the console editor writes), else 24 dp. Mirrors iOS
+ *  `PaywallSpacerHeight`; shared fixture `paywall_section_key_fallbacks`. */
+object PaywallSpacerHeight {
+    fun resolve(data: PaywallSectionData?): Float = data?.spacer_height ?: data?.height ?: 24f
+}
+
+/** A testimonial's quote / author text style: `style.elements.<key>` (the Style tab) first, else the content tab's
+ *  `config.quote_style` / `author_style`. Mirrors iOS `PaywallTestimonialStyle`. */
+object PaywallTestimonialStyle {
+    fun quote(elementStyle: ai.appdna.sdk.core.TextStyleConfig?, data: PaywallSectionData?) = elementStyle ?: data?.quote_style
+    fun author(elementStyle: ai.appdna.sdk.core.TextStyleConfig?, data: PaywallSectionData?) = elementStyle ?: data?.author_style
 }

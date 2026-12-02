@@ -5451,7 +5451,7 @@ internal fun PaywallSectionView(
             }
         }
         "spacer" -> {
-            Spacer(modifier = Modifier.height((section.data?.spacer_height ?: 24f).dp).run { with(StyleEngine) { applyContainerStyle(section.style?.container) } })
+            Spacer(modifier = Modifier.height(PaywallSpacerHeight.resolve(section.data).dp).run { with(StyleEngine) { applyContainerStyle(section.style?.container) } })
         }
         // Lottie section
         "lottie" -> {
@@ -5505,11 +5505,11 @@ internal fun PaywallSectionView(
                     fontSize = if (testimonialLayout == "minimal") 12.sp else 14.sp,
                     textAlign = TextAlign.Center,
                 ),
-                section.style?.elements?.get("quote")?.text_style
+                PaywallTestimonialStyle.quote(section.style?.elements?.get("quote")?.text_style, section.data)
             )
             val authorNameStyle = StyleEngine.applyTextStyle(
                 TextStyle(fontWeight = FontWeight.SemiBold, color = testimonialInk, fontSize = 14.sp),
-                section.style?.elements?.get("author_name")?.text_style
+                PaywallTestimonialStyle.author(section.style?.elements?.get("author_name")?.text_style, section.data)
             )
             val authorRoleStyle = StyleEngine.applyTextStyle(
                 TextStyle(color = testimonialInk.copy(alpha = 0.7f), fontSize = 12.sp),
