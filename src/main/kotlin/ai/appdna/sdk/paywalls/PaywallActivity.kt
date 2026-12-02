@@ -5996,9 +5996,17 @@ private fun PaywallIconGridSection(
                         modifier = Modifier.weight(1f),
                     ) {
                         item.icon?.let { icon ->
-                            // Check if emoji (non-ASCII) or icon name
-                            if (icon.any { it.code > 127 }) {
-                                Text(text = icon, fontSize = iconSz.sp)
+                            // An emoji or a shared name draws through `NamedIcon`, as the features list does
+                            // (`IconGridIcon`); anything else keeps the SF Symbol path below.
+                            val gridKind = ai.appdna.sdk.core.IconGridIcon.kind(icon)
+                            val gridHex = section.data.icon_color ?: ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"
+                            if (gridKind == "emoji" || gridKind == "named") {
+                                val ref = ai.appdna.sdk.core.NamedIcon.reference(icon.trim())!!
+                                IconView(
+                                    ref = if (ref.color.isNullOrBlank()) ref.copy(color = gridHex) else ref,
+                                    modifier = Modifier.size(iconSz.dp),
+                                    defaultSize = iconSz,
+                                )
                             } else {
                                 // An SF Symbol name, as iOS draws it (`Image(systemName:)`); a Material name still draws,
                                 // because the SF Symbol path tries the name as a Material name too.

@@ -384,6 +384,7 @@ class SharedFixtureTest(
             "split_plan_price" -> runSplitPlanPrice(action, spy)
             "resolve_plan_offer_colours" -> runPlanOfferColours(action, spy)
             "resolve_unstyled_secondary_ink" -> runUnstyledSecondaryInk(action, spy)
+            "resolve_icon_grid_icon" -> runIconGridIcon(action, spy)
             "resolve_testimonial_card" -> runTestimonialCard(action, spy)
             "resolve_list_marker_ink" -> runListMarkerInk(action, spy)
             "resolve_element_container" -> runElementContainer(action, spy)
@@ -3964,6 +3965,15 @@ class SharedFixtureTest(
         spy.state["results"] = (0 until cases.length()).map { i ->
             val r = ai.appdna.sdk.onboarding.UnstyledSecondaryInk.resolve(cases.getJSONObject(i).optBoolean("on_dark", false))
             mapOf("color" to r.hex, "alpha" to r.alpha)
+        }
+    }
+
+    /** What an icon-grid item's icon is, through the REAL `IconGridIcon.kind`. */
+    private fun runIconGridIcon(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_icon_grid_icon without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            ai.appdna.sdk.core.IconGridIcon.kind(if (c.isNull("value")) null else c.getString("value")) ?: JSONObject.NULL
         }
     }
 

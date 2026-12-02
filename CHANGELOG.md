@@ -40,6 +40,8 @@ the project uses [Semantic Versioning](https://semver.org/).
   the theme's colour at 60%).
 - A survey's or message's quieter text (scale end labels, captions, "Not now") steps closer to the text colour when
   its usual 40% blend toward the background would fall below 4.5:1; a near-black brand text colour measured 4.39:1.
+- A paywall `icon_grid` item whose `icon` is a picker name (`zap`, `check`, `dollar-sign`) draws through the same
+  resolver as the features list; SF Symbol names keep drawing.
 - An unstyled `testimonial` card on a dark paywall is a faint white tint instead of a near-white card, so its quote and
   attribution (drawn in the page's light text colour) are readable. A light page keeps the light grey card.
 - **The time wheel's hour and minute columns loop.** A `date_wheel_picker` in `time` or `datetime` mode drew them as
