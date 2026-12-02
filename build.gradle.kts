@@ -183,7 +183,13 @@ walkEmojiFont?.let { emoji ->
     val prepareWalkFonts = tasks.register<Copy>("prepareWalkFonts") {
         // Robolectric's own font set, out of the nativeruntime-dist-compat jar the test runtime already resolves.
         from({
-            configurations.getByName("debugUnitTestRuntimeClasspath")
+            // Through a jar-typed artifact view: resolving the classpath's plain files asks for the root project's own
+            // runtime elements too, and Gradle cannot pick one of its android-* variants for that request.
+            configurations.getByName("debugUnitTestRuntimeClasspath").incoming
+                .artifactView {
+                    lenient(true)
+                    attributes { attribute(Attribute.of("artifactType", String::class.java), "jar") }
+                }.files
                 .filter { it.name.startsWith("nativeruntime-dist-compat") }
                 .map { zipTree(it) }
         }) {
