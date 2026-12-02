@@ -9113,7 +9113,10 @@ private fun RowBlock(
     // iOS `.if(rowBgCol != nil || rowBorderW > 0 || rowUseBlur) { … }`.
     if (hasContainerStyling) {
         val shape = RoundedCornerShape(rowCornerR)
-        var containerMod: Modifier = Modifier
+        // #2744 — `row_padding` sets the inset (unset: 12 inside a border, else 0) and, authored, clips the children to
+        // the corner shape (the border draws over them), as iOS `RowContainerChrome`.
+        val rowInset = RowPaddingLook.resolve(cfg)
+        var containerMod: Modifier = if (rowInset.clip) Modifier.clip(shape) else Modifier
         if (rowBgCol != null) {
             // MULTIPLIED into the colour's own alpha, as iOS's `.opacity` does. `copy(alpha =)` replaced it,
             // so a `#RRGGBBAA` fill at 0.5 drew twice as opaque as on iOS.
@@ -9122,7 +9125,7 @@ private fun RowBlock(
         if (rowBorderW.value > 0f && rowBorderCol != null) {
             containerMod = containerMod.border(rowBorderW, rowBorderCol, shape)
         }
-        Box(modifier = containerMod.padding(if (rowBorderW.value > 0f) 12.dp else 0.dp)) {
+        Box(modifier = containerMod.padding(if (rowInset.clip) rowInset.padding.dp else if (rowBorderW.value > 0f) 12.dp else 0.dp)) {
             RowChildren()
         }
     } else {

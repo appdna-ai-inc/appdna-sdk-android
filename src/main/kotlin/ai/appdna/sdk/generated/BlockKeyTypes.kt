@@ -688,6 +688,7 @@ object BlockKeyTypes {
             "route_casing_color" to "string",
             "route_color" to "string",
             "route_show" to "bool",
+            "row_padding" to "number",
             "selected_border_bottom_color" to "string",
             "selected_border_color" to "string",
             "selected_image_overlay_color" to "string",

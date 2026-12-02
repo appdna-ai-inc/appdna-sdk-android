@@ -570,3 +570,18 @@ internal object RadioRingLook {
         )
     }
 }
+
+/**
+ * #2744 — the inset between a styled row container's edge and its children. `field_config.row_padding` (0–48) sets it,
+ * and an authored one also clips the children to the row's corner shape (the border is drawn over them), so a child
+ * with its own fill runs flush to the card's edge. Unset: 12 inside a bordered row, else 0, unclipped (as before).
+ * iOS `RowPaddingLook`, console `resolveRowPadding`; shared fixture `dto_parsing/block_look_row_padding`.
+ */
+internal object RowPaddingLook {
+    data class Resolved(val padding: Double, val clip: Boolean)
+
+    fun resolve(fc: Map<String, Any?>?): Resolved {
+        BlockLooks.number(fc?.get("row_padding"))?.let { return Resolved(BlockLooks.clamp(it, 0.0, 48.0), true) }
+        return Resolved(if ((BlockLooks.number(fc?.get("border_width")) ?: 0.0) > 0.0) 12.0 else 0.0, false)
+    }
+}
