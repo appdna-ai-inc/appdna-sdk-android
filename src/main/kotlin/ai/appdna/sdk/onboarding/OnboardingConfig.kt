@@ -243,6 +243,12 @@ data class OnboardingSettings(
     /** / a centred nav-row title and a header band, for every step that does not author its own. */
     val nav_title: NavTitle? = null,
     val header_band: HeaderBand? = null,
+    /**
+     * Whether Android shades the top of a photo or dark step behind the status bar ([StatusBarScrim]). Null or true
+     * keeps the shade Android has always drawn; false draws the step's background to the top edge with nothing over
+     * it, as iOS always has (iOS draws no shade, so the key changes nothing there).
+     */
+    val status_bar_scrim: Boolean? = null,
 )
 
 /**
@@ -1312,6 +1318,7 @@ internal object OnboardingConfigParser {
             nav_logo_height = (settingsMap.num(SURFACE, "settings", "nav_logo_height"))?.toDouble(),
             nav_title = parseNavTitle(settingsMap.objMap(SURFACE, docPath, "nav_title"), "settings.nav_title"),
             header_band = parseHeaderBand(settingsMap.objMap(SURFACE, docPath, "header_band"), "settings.header_band"),
+            status_bar_scrim = settingsMap.bool(SURFACE, "settings", "status_bar_scrim"),
         )
 
         // Every step that authors no background draws the flow's. Shared fixture:
