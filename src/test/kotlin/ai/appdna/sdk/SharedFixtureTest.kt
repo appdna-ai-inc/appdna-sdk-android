@@ -3145,6 +3145,7 @@ class SharedFixtureTest(
             if (type == "scroll_cue_enabled") return@map "${ai.appdna.sdk.paywalls.PaywallScrollCue.enabled(if (c.has("scroll_cue")) c.getBoolean("scroll_cue") else null)}"
             if (type == "header_wrap") return@map ai.appdna.sdk.paywalls.PaywallHeaderInset.textWrap(d?.text_wrap)
             if (type == "header_top") return@map n(ai.appdna.sdk.paywalls.PaywallHeaderInset.topInset(c.optBoolean("first_section", true)))
+            if (type == "cta_subtitle_position") return@map e.ctaSubtitlePosition(d)
             if (type == "text_link_text") return@map e.textLinkDismissText(c.optString("dismiss_text").takeIf { c.has("dismiss_text") })
             if (type == "text_link_ink") return@map e.textLinkDismissInk(c.optString("dismiss_color").takeIf { c.has("dismiss_color") }, d).let { (k, hex) -> "$k|${hex ?: ""}" }
             if (type == "grouped_check") {

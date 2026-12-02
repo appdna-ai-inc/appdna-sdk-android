@@ -71,6 +71,7 @@ internal object PaywallPurchaseElements {
     const val TAG_CONSENT_BOX = "appdna_paywall_consent_box"
     const val TAG_CONSENT_TEXT = "appdna_paywall_consent_text"
     const val TAG_CTA_SUBTITLE = "appdna_paywall_cta_subtitle"
+    const val TAG_CTA_SUBTITLE_BELOW = "appdna_paywall_cta_subtitle_below"
     const val TAG_TIMELINE_DISC = "appdna_paywall_timeline_disc"
     const val TAG_PRICE_TRAILING = "appdna_paywall_plan_price_trailing"
     const val TAG_BADGE_BOTTOM_BANNER = "appdna_paywall_plan_badge_bottom_banner"
@@ -94,6 +95,18 @@ internal object PaywallPurchaseElements {
     fun ctaSubtitle(cfg: PaywallSectionData?): String? = nonBlank(cfg?.cta_subtitle)
 
     fun ctaSubtitleFontSize(cfg: PaywallSectionData?): Float = (cfg?.cta_subtitle_font_size ?: DEFAULT_SUBTITLE_FONT_SIZE).coerceIn(8f, 24f)
+
+    /**
+     * #2729 — where the CTA's second line draws: `inside` the button under its label (unset, today's look) or `below`
+     * the button, outside it, centred. Trimmed, any case; anything else is `inside`. Below the button its default ink is
+     * the surface's readable ink at 60% (the page for the `cta` section, as its Restore link; the footer's fill for
+     * `sticky_footer`). iOS `PaywallPurchaseElements.ctaSubtitlePosition`, console `ctaSubtitlePosition`.
+     */
+    fun ctaSubtitlePosition(cfg: PaywallSectionData?): String =
+        if (cfg?.cta_subtitle_position?.trim()?.lowercase() == "below") "below" else "inside"
+
+    /** The space between the button and a `below` second line. */
+    const val CTA_SUBTITLE_BELOW_GAP = 8f
 
     fun consentFontSize(cfg: PaywallSectionData?): Float = (cfg?.consent_font_size ?: DEFAULT_CONSENT_FONT_SIZE).coerceIn(9f, 20f)
 
@@ -323,13 +336,18 @@ internal fun PaywallConsentRow(
 
 /** The CTA's second line, under its label. */
 @Composable
-internal fun PaywallCtaSubtitle(text: String, color: Color, fontSize: Float) {
+internal fun PaywallCtaSubtitle(text: String, color: Color, fontSize: Float, below: Boolean = false) {
     Text(
         text = text,
         color = color,
         fontSize = fontSize.sp,
         textAlign = TextAlign.Center,
-        modifier = Modifier.testTag(PaywallPurchaseElements.TAG_CTA_SUBTITLE),
+        modifier = if (below) {
+            // #2729 — a line of its own under the button: the row's width, centred, its own tag.
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag(PaywallPurchaseElements.TAG_CTA_SUBTITLE_BELOW)
+        } else {
+            Modifier.testTag(PaywallPurchaseElements.TAG_CTA_SUBTITLE)
+        },
     )
 }
 

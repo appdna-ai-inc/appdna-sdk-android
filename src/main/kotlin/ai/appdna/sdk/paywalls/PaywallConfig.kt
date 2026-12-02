@@ -600,6 +600,8 @@ data class PaywallSectionData(
     val cta_subtitle: String? = null,
     val cta_subtitle_color: String? = null,
     val cta_subtitle_font_size: Float? = null,
+    /** #2729 — `inside` (unset) or `below` the button (`PaywallPurchaseElements.ctaSubtitlePosition`). */
+    val cta_subtitle_position: String? = null,
     /** Timeline: `icon_disc` draws icons in filled discs joined by a solid or gradient connector. Else today's dots. */
     val marker_style: String? = null,
     val disc_size: Float? = null,
@@ -1990,6 +1992,7 @@ internal object PaywallConfigParser {
                 cta_subtitle = d.str(SURFACE, path, "cta_subtitle"),
                 cta_subtitle_color = d.str(SURFACE, path, "cta_subtitle_color"),
                 cta_subtitle_font_size = d.num(SURFACE, path, "cta_subtitle_font_size")?.toFloat(),
+                cta_subtitle_position = d.str(SURFACE, path, "cta_subtitle_position"),
                 marker_style = d.str(SURFACE, path, "marker_style"),
                 disc_size = d.num(SURFACE, path, "disc_size")?.toFloat(),
                 connector_color = d.str(SURFACE, path, "connector_color"),

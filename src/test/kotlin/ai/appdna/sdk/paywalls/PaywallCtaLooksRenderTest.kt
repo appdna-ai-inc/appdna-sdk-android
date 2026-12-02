@@ -1,0 +1,116 @@
+package ai.appdna.sdk.paywalls
+
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/**
+ * flows10 v12 — the paywall CTA looks, RENDERED through the real `PaywallScreen`, read back as pixels and bounds, and
+ * OPERATED (the CTA still buys). iOS has the same checks (`PaywallCtaLooksRenderTests`); the decodes are pinned by the
+ * shared fixture `paywall_purchase_elements`.
+ *
+ *   - #2729 `cta_subtitle_position: below`: the second line under the button, outside it.
+ *
+ * Every check carries its control. Synthetic products and copy.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
+class PaywallCtaLooksRenderTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Before fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
+
+    private val bought = mutableListOf<String>()
+    private var dismissed = 0
+
+    private fun render(ctaConfig: Map<String, Any>, dismiss: Map<String, Any>? = null, ctaStyle: Map<String, Any> = emptyMap()) {
+        val doc = mutableMapOf<String, Any>(
+            "id" to "pw_cta", "name" to "CTA looks",
+            "background" to mapOf("type" to "color", "value" to "#FFFFFF"),
+            "sections" to listOf(
+                mapOf("id" to "p", "type" to "plans", "data" to mapOf("plans" to listOf(
+                    mapOf("id" to "y", "product_id" to "app.synthetic.annual", "label" to "Annual", "price_display" to "\$59.99",
+                        "period" to "year", "use_store_price" to false, "is_default" to true),
+                ))),
+                mapOf("id" to "c", "type" to "cta", "data" to ctaConfig),
+            ),
+            "cta" to mapOf("text" to "Continue", "style" to mapOf("bg_color" to "#000000", "text_color" to "#FFFFFF", "corner_radius" to 28) + ctaStyle),
+        )
+        dismiss?.let { doc["dismiss"] = it }
+        val cfg = PaywallConfigParser.parseSinglePaywall("pw_cta", doc) ?: error("paywall did not parse")
+        compose.setContent {
+            PaywallScreen(config = cfg, onPlanSelected = { plan, _ -> bought += plan.id }, onRestore = {}, onDismiss = { dismissed++ })
+        }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+    }
+
+    private fun settle() { compose.mainClock.advanceTimeBy(500); compose.waitForIdle() }
+    private fun snap(name: String) {
+        val path = "build/tmp/cta-looks/$name.png"
+        File(path).parentFile?.mkdirs()
+        compose.onRoot().captureRoboImage(path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
+    }
+    private fun tagged(tag: String) = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes()
+    private fun bounds(text: String) = compose.onNodeWithText(text, useUnmergedTree = true).getBoundsInRoot()
+    private fun tapCta() { compose.onNodeWithText("Continue", useUnmergedTree = true).performClick(); settle() }
+
+    /** The rows (first, last) holding at least `minRun` pixels near the colour, or null. */
+    private fun rows(r0: Int, g0: Int, b0: Int, minRun: Int = 4): Pair<Int, Int>? {
+        val img = compose.onRoot().captureToImage().asAndroidBitmap()
+        var first = -1; var last = -1
+        for (y in 0 until img.height) {
+            var n = 0
+            for (x in 0 until img.width) {
+                val px = img.getPixel(x, y)
+                val r = (px shr 16) and 0xFF; val g = (px shr 8) and 0xFF; val b = px and 0xFF
+                if (kotlin.math.abs(r - r0) < 14 && kotlin.math.abs(g - g0) < 14 && kotlin.math.abs(b - b0) < 14) n++
+            }
+            if (n >= minRun) { if (first < 0) first = y; last = y }
+        }
+        return if (first < 0) null else first to last
+    }
+
+    // ── #2729 ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+    @Test fun `a below second line is drawn under the button, outside it, and the CTA still buys`() {
+        render(mapOf("cta_subtitle" to "BILLED YEARLY", "cta_subtitle_color" to "#FF00FF", "cta_subtitle_font_size" to 24, "cta_subtitle_position" to "below"))
+        snap("subtitle-below")
+        assertEquals(1, tagged(PaywallPurchaseElements.TAG_CTA_SUBTITLE_BELOW).size)
+        assertEquals("nothing inside the button", 0, tagged(PaywallPurchaseElements.TAG_CTA_SUBTITLE).size)
+        val button = rows(0, 0, 0, minRun = 300) ?: error("no button drawn")
+        val line = rows(0xFF, 0x00, 0xFF) ?: error("no line drawn")
+        assertTrue("the line starts below the button's last row (button $button, line $line)", line.first > button.second)
+        tapCta()
+        assertEquals(listOf("y"), bought)
+    }
+
+    @Test fun `CONTROL an unset position keeps the second line inside the button`() {
+        render(mapOf("cta_subtitle" to "BILLED YEARLY", "cta_subtitle_color" to "#FF00FF", "cta_subtitle_font_size" to 24))
+        assertEquals(1, tagged(PaywallPurchaseElements.TAG_CTA_SUBTITLE).size)
+        assertEquals(0, tagged(PaywallPurchaseElements.TAG_CTA_SUBTITLE_BELOW).size)
+        val button = rows(0, 0, 0, minRun = 300) ?: error("no button drawn")
+        val line = rows(0xFF, 0x00, 0xFF) ?: error("no line drawn")
+        assertTrue("the line sits within the button (button $button, line $line)", line.first > button.first && line.second < button.second)
+    }
+}

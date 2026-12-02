@@ -5202,8 +5202,9 @@ internal fun PaywallSectionView(
                             // authored black instead of white-on-white.
                             style = buttonTextStyle.copy(color = buttonTextColor),
                         )
-                        // The CTA's second line (`cta_subtitle`), as iOS `CTAButton`'s `PaywallCTALabel`.
-                        PaywallPurchaseElements.ctaSubtitle(section.data)?.let { sub ->
+                        // The CTA's second line (`cta_subtitle`), as iOS `CTAButton`'s `PaywallCTALabel`; under the
+                        // button instead with `cta_subtitle_position: below` (#2729).
+                        PaywallPurchaseElements.ctaSubtitle(section.data)?.takeIf { PaywallPurchaseElements.ctaSubtitlePosition(section.data) == "inside" }?.let { sub ->
                             loc("cta.subtitle", sub).trim().takeIf { it.isNotEmpty() }?.let { line ->
                                 PaywallCtaSubtitle(
                                     text = line,
@@ -5214,6 +5215,21 @@ internal fun PaywallSectionView(
                             }
                         }
                       }
+                    }
+                }
+                // #2729 — the second line UNDER the button, outside it, at the Restore link's default ink unless authored.
+                if (!isPurchasing && PaywallPurchaseElements.ctaSubtitlePosition(section.data) == "below") {
+                    PaywallPurchaseElements.ctaSubtitle(section.data)?.let { sub ->
+                        loc("cta.subtitle", sub).trim().takeIf { it.isNotEmpty() }?.let { line ->
+                            Spacer(Modifier.height(PaywallPurchaseElements.CTA_SUBTITLE_BELOW_GAP.dp))
+                            PaywallCtaSubtitle(
+                                text = line,
+                                color = section.data?.cta_subtitle_color?.takeIf { it.isNotBlank() }?.let { parseHexColor(it) }
+                                    ?: PaywallTextDefaults.readable(config.pageBackgroundHex()).copy(alpha = 0.6f),
+                                fontSize = PaywallPurchaseElements.ctaSubtitleFontSize(section.data),
+                                below = true,
+                            )
+                        }
                     }
                 }
                 // Extra buttons sit between the CTA and the restore link,
@@ -7379,8 +7395,8 @@ private fun PaywallStickyFooter(
                         fontSize = (section.data?.cta_font_size ?: 17f).sp,
                         color = stickyTextColor,
                     )
-                    // The CTA's second line (`cta_subtitle`), as iOS `PaywallCTALabel`.
-                    PaywallPurchaseElements.ctaSubtitle(section.data)?.let { sub ->
+                    // The CTA's second line (`cta_subtitle`), as iOS `PaywallCTALabel`; under the button with `below`.
+                    PaywallPurchaseElements.ctaSubtitle(section.data)?.takeIf { PaywallPurchaseElements.ctaSubtitlePosition(section.data) == "inside" }?.let { sub ->
                         loc("sticky_footer.cta_subtitle", sub).trim().takeIf { it.isNotEmpty() }?.let { line ->
                             PaywallCtaSubtitle(
                                 text = line,
@@ -7391,6 +7407,23 @@ private fun PaywallStickyFooter(
                         }
                     }
                   }
+                }
+            }
+        }
+
+        // #2729 — the second line under the footer's button, outside it, inked off the footer's fill.
+        if (!isPurchasing && (selectedPlanCtaText ?: section.data?.cta_text) != null &&
+            PaywallPurchaseElements.ctaSubtitlePosition(section.data) == "below") {
+            PaywallPurchaseElements.ctaSubtitle(section.data)?.let { sub ->
+                loc("sticky_footer.cta_subtitle", sub).trim().takeIf { it.isNotEmpty() }?.let { line ->
+                    Spacer(Modifier.height(PaywallPurchaseElements.CTA_SUBTITLE_BELOW_GAP.dp))
+                    PaywallCtaSubtitle(
+                        text = line,
+                        color = section.data?.cta_subtitle_color?.takeIf { it.isNotBlank() }?.let { parseHexColor(it) }
+                            ?: PaywallTextDefaults.readable(section.data?.background_color ?: "#FFFFFF").copy(alpha = 0.6f),
+                        fontSize = PaywallPurchaseElements.ctaSubtitleFontSize(section.data),
+                        below = true,
+                    )
                 }
             }
         }
