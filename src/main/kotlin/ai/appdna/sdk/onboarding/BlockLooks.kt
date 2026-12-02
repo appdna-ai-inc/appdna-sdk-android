@@ -511,3 +511,20 @@ internal object StackPlace {
         else -> androidx.compose.ui.Alignment.Center
     }
 }
+
+/**
+ * #2742 — a tilted card and a layer that pops out of its corner. `field_config.rotation` (−45…45 degrees, default 0)
+ * turns any block about its centre without moving its neighbours; `field_config.stack_offset_x` / `stack_offset_y`
+ * (−200…200, default 0) nudge a STACK CHILD from its place, past the stack's edge if need be (a stack does not clip).
+ * Unset keeps today's look. iOS `BlockTransform`, console `resolveBlockTransform`; shared fixture
+ * `dto_parsing/block_look_transform`.
+ */
+internal object BlockTransform {
+    data class Resolved(val rotation: Double, val offsetX: Double, val offsetY: Double)
+
+    fun resolve(fc: Map<String, Any?>?): Resolved = Resolved(
+        rotation = BlockLooks.number(fc?.get("rotation"))?.let { BlockLooks.clamp(it, -45.0, 45.0) } ?: 0.0,
+        offsetX = BlockLooks.number(fc?.get("stack_offset_x"))?.let { BlockLooks.clamp(it, -200.0, 200.0) } ?: 0.0,
+        offsetY = BlockLooks.number(fc?.get("stack_offset_y"))?.let { BlockLooks.clamp(it, -200.0, 200.0) } ?: 0.0,
+    )
+}

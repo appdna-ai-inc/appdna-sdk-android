@@ -2276,8 +2276,11 @@ internal fun RenderBlock(
     // Placement rules 2: the offset is applied OUTSIDE the block's style, so a nudged block moves with its background, as
     // iOS and the preview draw it. Rules 1 keeps the order that shipped (the background stays, the content moves).
     val offsetOutside = PlacementRules.centres(LocalPlacementRules.current)
+    // #2742 — `field_config.rotation` turns the block about its centre ([BlockTransform]); its layout space is unchanged.
+    val turn = BlockTransform.resolve(block.field_config).rotation
     val contentModifier = with(StyleEngine) {
-        (if (offsetOutside) Modifier.applyBlockPosition(
+        (if (turn != 0.0) Modifier.graphicsLayer(rotationZ = turn.toFloat()) else Modifier)
+        .then(if (offsetOutside) Modifier.applyBlockPosition(
             verticalAlign = null,
             horizontalAlign = null,
             verticalOffset = block.vertical_offset,
@@ -8567,6 +8570,10 @@ private fun StackBlock(
             Box(
                 modifier = Modifier.zIndex((child.z_index ?: 0.0).toFloat())
                     .then(if (place != null) Modifier.align(StackPlace.alignment(place)) else Modifier)
+                    // #2742 — a nudge from that place (`stack_offset_x` / `_y`), past the stack's edge if need be.
+                    .then(BlockTransform.resolve(child.field_config).let { t ->
+                        if (t.offsetX != 0.0 || t.offsetY != 0.0) Modifier.offset(t.offsetX.dp, t.offsetY.dp) else Modifier
+                    })
                     .then(if (sizesChildren) Modifier.applyRelativeSizing(child.element_width, null) else Modifier),
                 // Inside its authored width a child that hugs its content sits where the stack aligns it, as SwiftUI's
                 // `.frame(width:)` inside the ZStack places it.

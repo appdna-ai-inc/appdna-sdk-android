@@ -89,7 +89,7 @@ class Flows10V12CardsRenderTest {
     // ── #2739 carousel peek ────────────────────────────────────────────────
 
     private fun page(id: String, hex: String): Map<String, Any> =
-        mapOf("id" to id, "type" to "stack", "height" to 100, "block_style" to mapOf("background_color" to hex), "children" to emptyList<Any>())
+        mapOf("id" to id, "type" to "stack", "height" to 100, "element_width" to "100%", "block_style" to mapOf("background_color" to hex), "children" to emptyList<Any>())
 
     private fun carousel(fc: Map<String, Any>): Map<String, Any> = mapOf(
         "id" to "car", "type" to "carousel", "height" to 100, "field_config" to fc,
@@ -169,5 +169,48 @@ class Flows10V12CardsRenderTest {
         show(blocks(card("center")))
         val c = box(frame(), ::isMagenta) ?: error("no centred layer")
         assertEquals("center: half way down", (150 * density - h) / 2f, (c.top - top.top).toFloat(), 4 * density)
+    }
+
+    // ── #2742 rotation + stack offsets ─────────────────────────────────────
+
+    private fun tile(fc: Map<String, Any>): Map<String, Any> = mapOf(
+        "id" to "tile", "type" to "stack", "height" to 100, "element_width" to "200px",
+        "block_style" to mapOf("background_color" to "#FF00FF"), "field_config" to fc, "children" to emptyList<Any>(),
+    )
+
+    @Test
+    fun aRotatedBlockIsDrawnTurnedWithoutMovingItsNeighbours() {
+        show(blocks(mapOf("id" to "sp", "type" to "spacer", "spacer_height" to 120), tile(emptyMap())))
+        val upright = box(frame(), ::isMagenta) ?: error("control: the tile is drawn")
+        assertEquals("control: upright, 100dp tall", 100 * density, upright.height().toFloat(), 3 * density)
+
+        show(blocks(mapOf("id" to "sp", "type" to "spacer", "spacer_height" to 120), tile(mapOf("rotation" to 20))))
+        val turned = box(frame(), ::isMagenta) ?: error("no turned tile")
+        assertTrue("turned 20°, its drawn box is taller than 100dp", turned.height() > 140 * density)
+        assertEquals("…about its centre", upright.exactCenterY(), turned.exactCenterY(), 3 * density)
+    }
+
+    private fun layered(fc: Map<String, Any>): List<Map<String, Any>> = listOf(
+        mapOf("id" to "sp", "type" to "spacer", "spacer_height" to 120),
+        mapOf(
+            "id" to "st", "type" to "stack", "height" to 100, "alignment" to "top_left",
+            "children" to listOf(
+                mapOf(
+                    "id" to "face", "type" to "text", "text" to "M", "field_config" to fc,
+                    "block_style" to mapOf("background_color" to "#FF00FF", "padding_top" to 10, "padding_bottom" to 10, "padding_left" to 10, "padding_right" to 10),
+                ),
+            ),
+        ),
+    )
+
+    @Test
+    fun aStackLayerWithAnOffsetReachesPastTheStacksEdge() {
+        show(blocks(*layered(emptyMap()).toTypedArray()))
+        val placed = box(frame(), ::isMagenta) ?: error("control: the layer is drawn")
+        show(blocks(*layered(mapOf("stack_offset_x" to 30, "stack_offset_y" to -40)).toTypedArray()))
+        val nudged = box(frame(), ::isMagenta) ?: error("no nudged layer")
+        assertEquals("40dp up, above the stack's top edge and unclipped", -40 * density, (nudged.top - placed.top).toFloat(), 3 * density)
+        assertEquals("…the whole layer drawn", placed.height().toFloat(), nudged.height().toFloat(), 3 * density)
+        assertEquals("30dp right", 30 * density, (nudged.left - placed.left).toFloat(), 3 * density)
     }
 }
