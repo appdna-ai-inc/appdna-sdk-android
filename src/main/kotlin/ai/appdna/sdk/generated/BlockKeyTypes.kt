@@ -593,6 +593,7 @@ object BlockKeyTypes {
             "gallery_preview_on_select" to "bool",
             "gradient_end_color" to "string",
             "gradient_start_color" to "string",
+            "grid_cell_vertical_alignment" to "string",
             "health_subtitle" to "string",
             "hold_progress" to "number",
             "icon_button_size" to "number",

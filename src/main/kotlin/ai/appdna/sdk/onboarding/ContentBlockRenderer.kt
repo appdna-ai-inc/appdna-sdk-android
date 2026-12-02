@@ -13021,6 +13021,7 @@ private fun SelectOptionStyle.SelectGridOptionCell(
     Card(
         modifier = modifier
             .then(if (gridMinHeight != null) Modifier.heightIn(min = gridMinHeight.dp) else Modifier)
+            .testTag("select-grid-cell")
             .clickable { pickOption(option.value) },
         shape = RoundedCornerShape(cornerR),
         colors = CardDefaults.cardColors(
@@ -13036,14 +13037,22 @@ private fun SelectOptionStyle.SelectGridOptionCell(
             if (isSelected) optSelBorder else optUnselBorder,
         ),
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
+        // #2787 — the tile fills its row's height, and its content sits up and down it as authored
+        // (`GridCellVerticalAlignment`, centre unset, as iOS has always drawn it). It was pinned to the top.
+        val cellVArrangement = when (GridCellVerticalAlignment.resolve(cfg)) {
+            "top" -> Arrangement.Top
+            "bottom" -> Arrangement.Bottom
+            else -> Arrangement.Center
+        }
+        Box(modifier = Modifier.fillMaxSize()) {
             // Hoisted so both the inline option icon (below) and the
             // toggle badge overlay can share the block-level defaults.
             val defSelIcon = cfg?.get("selected_icon") as? String
             val defUnselIcon = cfg?.get("unselected_icon") as? String
             Column(
-                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                modifier = Modifier.fillMaxSize().padding(12.dp),
                 horizontalAlignment = cellHAlign,
+                verticalArrangement = cellVArrangement,
             ) {
                 option.resolvedImageURL(isSelected)?.takeIf { it.isNotEmpty() }?.let { url ->
                     Box(modifier = Modifier.size((optImgSizeRaw ?: 40f).dp).clip(when (option.image_shape ?: gImageShape) { "rounded" -> RoundedCornerShape(12.dp); "square" -> RoundedCornerShape(0.dp); else -> CircleShape })) {

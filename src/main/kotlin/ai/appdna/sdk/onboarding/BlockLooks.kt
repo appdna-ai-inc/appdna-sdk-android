@@ -711,3 +711,16 @@ internal fun androidx.compose.ui.Modifier.wheelCurve(
         alpha = if (t.visible) 1f else 0f
     },
 )
+
+/**
+ * #2787 — where a grid `input_select` tile's content sits up and down a tile taller than it
+ * (`field_config.grid_cell_vertical_alignment`: `top` | `center` | `bottom`). Unset or anything else is `center`, as iOS
+ * always drew it (Android pinned it to the top). iOS `GridCellVerticalAlignment`, console
+ * `resolveGridCellVerticalAlignment`; shared fixture `dto_parsing/block_look_grid_cell_vertical_alignment`.
+ */
+internal object GridCellVerticalAlignment {
+    fun resolve(fc: Map<String, Any?>?): String {
+        val v = (fc?.get("grid_cell_vertical_alignment") as? String)?.trim()?.lowercase() ?: ""
+        return if (v == "top" || v == "bottom") v else "center"
+    }
+}

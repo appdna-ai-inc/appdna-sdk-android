@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A grid onboarding `input_select` tile taller than its content takes `field_config.grid_cell_vertical_alignment` (`top`, `center`, `bottom`) to place its image and label up and down the tile. Unset is `center`, as iOS has always drawn it; Android and the console used to pin the content to the top, and now centre it too. See [Onboarding](https://docs.appdna.ai/sdks/android/onboarding).
 - An onboarding back glyph authored as a leftwards arrow (`settings.back_button_style.icon`: `←` or `⟵`) is drawn as a line arrow `icon_size` wide, the same shape on iOS, Android and the console, instead of the font's arrow character at about half that width.
 
 ### Added
