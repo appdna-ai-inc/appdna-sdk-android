@@ -737,8 +737,10 @@ object BlockKeyTypes {
             "video_controls" to "bool",
             "weekday_font_size" to "number",
             "weekday_format" to "string",
+            "wheel_band_color" to "string",
             "wheel_bg_color" to "string",
             "wheel_column_order" to "string",
+            "wheel_font_size" to "number",
             "wheel_line_color" to "string",
             "wheel_line_stroke_width" to "number",
             "wheel_month_format" to "string",
@@ -747,6 +749,7 @@ object BlockKeyTypes {
             "wheel_row_height" to "number",
             "wheel_selected_font_weight" to "number",
             "wheel_text_color" to "string",
+            "wheel_visible_rows" to "number",
         ),
         "agreement" to mapOf(
             "agreement_text" to "string",

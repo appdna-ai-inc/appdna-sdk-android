@@ -12327,8 +12327,10 @@ private fun FormInputSelectBlock(
             defaultValue = block.field_config?.get("default_value"),
             multi = isMulti,
             maxSelections = (block.field_config?.get("max_selections") as? Number)?.toInt(),
-            required = block.field_required == true,
-            firstOptionRule = displayStyle == "bubble_scroll" && !isMulti,
+            // #2789 — a wheel with no placeholder row always has an option in its band, so that option is the answer
+            // from the first frame, required or not ([SelectWheelLook.writesFirstRow]).
+            required = block.field_required == true && !SelectWheelLook.writesFirstRow(block),
+            firstOptionRule = (displayStyle == "bubble_scroll" && !isMulti) || SelectWheelLook.writesFirstRow(block),
         ) ?: return@LaunchedEffect
         when (written) {
             is String -> {
@@ -12457,6 +12459,24 @@ private fun FormInputSelectBlock(
             // The category row: the same pills in ONE horizontally scrolling line.
             "bubble_scroll" -> style.SelectBubbleOptions(options, isSelectedFn, pickFn, scrolls = true)
             "list" -> style.SelectListOptions(options, isSelectedFn, pickFn)
+            // #2789 — one choice on a spinning wheel of the option labels ([SelectWheelLook]). A pick is a single answer
+            // whatever `multi_select` says: the placeholder row clears it, an option row records that option.
+            "wheel" -> {
+                val look = SelectWheelLook.resolve(block, options)
+                val row = if (selectedValue.isEmpty()) {
+                    if (look.hasPlaceholderRow) 0 else look.startRow(null, block.field_config?.get("default_value"))
+                } else look.startRow(selectedValue, null)
+                val ink = look.ink?.let { StyleEngine.parseColor(it) } ?: UnstyledInk.label()
+                SelectTextWheel(look, row, ink, block.field_label ?: block.field_placeholder ?: "Options") { picked ->
+                    val value = look.rows.getOrNull(picked)?.value ?: ""
+                    if (value != selectedValue) {
+                        selectedValue = value
+                        val sheet = SelectWheelLook.recordPick(block, allOptions, value, inputValues)
+                        sheet?.let { sheetOption = it }
+                        advanceAfterPick(emptyList(), listOf(value), sheet != null)
+                    }
+                }
+            }
             else -> style.SelectDropdownOptions(
                 options, fieldId, inputValues, selectedValueState, isMulti, isSelectedFn,
                 onPicked = { before, opensSheet ->
