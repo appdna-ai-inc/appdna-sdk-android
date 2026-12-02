@@ -9926,14 +9926,12 @@ private fun WheelPickerBlock(
         }
     }
 
-    // SPEC — honor visible_items / wheel_height on the vertical drum (was
-    // hardcoded 150dp height / 55dp contentPadding). ~44dp per row; the
-    // contentPadding keeps boundary values reachable at viewport center.
-    // When neither is authored the exact legacy 150dp / 55dp is preserved.
-    val drumH: Float? = block.wheel_height?.toFloat()
-        ?: block.visible_items?.let { (it.coerceIn(1, 9) * 44).toFloat() }
-    val drumHeightDp = (drumH ?: 150f).dp
-    val drumPadDp = (drumH?.let { ((it - 44f) / 2f).coerceAtLeast(0f) } ?: 55f).dp
+    // The drum: height, the padding that keeps the boundary values reachable at the centre, and the row pitch, which
+    // is 34 when `visible_items` is authored, as on iOS ([NumberWheelRows]). Nothing authored keeps the legacy 150 / 55.
+    val drum = NumberWheelRows.resolve(block.wheel_height, block.visible_items)
+    val drumHeightDp = drum.height.dp
+    val drumPadDp = drum.padding.dp
+    val wheelRowDp = drum.row?.dp
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -10036,7 +10034,7 @@ private fun WheelPickerBlock(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(40.dp)
+                        .height(wheelRowDp ?: 40.dp)
                         .background(highlightColor.copy(alpha = WheelBand.OPACITY.toFloat()), RoundedCornerShape(8.dp)),
                 )
 
@@ -10086,7 +10084,8 @@ private fun WheelPickerBlock(
                             // TalkBack live announce; mirrors horizontal branch.
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 8.dp)
+                                // A fixed pitch is one row of the drum, the value centred in it; legacy rows are their text.
+                                .then(if (wheelRowDp != null) Modifier.height(wheelRowDp).wrapContentHeight(Alignment.CenterVertically) else Modifier.padding(vertical = 8.dp))
                                 .then(
                                     if (isCenter) Modifier.semantics {
                                         liveRegion = LiveRegionMode.Polite

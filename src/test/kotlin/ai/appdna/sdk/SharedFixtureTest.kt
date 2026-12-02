@@ -464,6 +464,7 @@ class SharedFixtureTest(
             "resolve_survey_thank_you" -> runSurveyThankYou(action, spy)
             "resolve_likert_bounds" -> runLikertBounds(action, spy)
             "resolve_compact_picker_height" -> runCompactPickerHeight(action, spy)
+            "resolve_number_wheel_rows" -> runNumberWheelRows(action, spy)
             "resolve_flow_background" -> runFlowBackground(action, spy)
             "resolve_nav_chrome" -> runNavChrome(action, spy)
             "resolve_calendar_month" -> runCalendarMonth(action, spy)
@@ -3791,6 +3792,19 @@ class SharedFixtureTest(
             // An absent key and an explicit null are the same instruction: none.
             val raw = if (!c.has("value") || c.isNull("value")) null else c.get("value")
             ai.appdna.sdk.core.RiveInputKind.of(raw)?.name?.lowercase()
+        }
+    }
+
+    /** A vertical number wheel's drum (height, end padding, row pitch), through the REAL `NumberWheelRows`. */
+    private fun runNumberWheelRows(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_number_wheel_rows without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val d = ai.appdna.sdk.onboarding.NumberWheelRows.resolve(
+                if (c.has("wheel_height")) c.getDouble("wheel_height") else null,
+                if (c.has("visible_items")) c.getInt("visible_items") else null,
+            )
+            listOf(d.height, d.padding, d.row ?: JSONObject.NULL)
         }
     }
 

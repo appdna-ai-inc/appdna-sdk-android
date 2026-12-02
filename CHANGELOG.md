@@ -19,6 +19,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A stacked select option can show its image flush on the trailing edge (`option_image_position: "trailing_flush"`) and a trailing chevron (`option_accessory: "chevron"`).
 
 ### Fixed
+- A vertical `wheel_picker` that authors `visible_items` draws rows 34 dp apart in a `visible_items × 34` drum, with a one-row selection band, as iOS does. Its rows used to be their text height plus 8 dp above and below (the selected value about 40 dp from its neighbours) in a drum 44 dp per row.
 - A paywall `testimonial` with `layout: "minimal"` draws its attribution (`— name`) on its own line under the quote, in
   the `author_name` element style, as iOS does. It was appended to the quote's last line in the quote's style.
 - A `segmented_toggle` with any of `selected_bg_color` / `selected_text_color` / `selected_border_color` /
