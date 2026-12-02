@@ -488,7 +488,7 @@ class SharedFixtureTest(
             // (onboarding/GoogleAttributionFixtureDrivers.kt).
             "location_field_attribution" -> runLocationFieldAttribution(action, spy)
             "google_attribution_backdrop" -> runGoogleAttributionBackdrop(action, spy)
-            "status_bar_scrim" -> runStatusBarScrim(action, spy)
+            "status_bar_shade" -> runStatusBarScrim(action, spy)
             "markdown_links" -> runMarkdownLinks(action, spy)
             "onboarding_google_credit" -> runOnboardingGoogleCredit(action, spy)
             // The core rule every wrapper bridge's auth gate and decoder use.
@@ -5492,7 +5492,7 @@ class SharedFixtureTest(
     /** `status_bar_scrim` — the REAL flow parser, then the REAL [ai.appdna.sdk.onboarding.StatusBarScrim] rule on its first step. */
     @Suppress("UNCHECKED_CAST")
     private fun runStatusBarScrim(action: JSONObject, spy: Spy) {
-        val cases = action.optJSONArray("cases")?.takeIf { it.length() > 0 } ?: unsupported("status_bar_scrim without action.cases")
+        val cases = action.optJSONArray("cases")?.takeIf { it.length() > 0 } ?: unsupported("status_bar_shade without action.cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
             val c = cases.getJSONObject(i)
             val flow = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseFlowForTest("f", c.getJSONObject("flow").asMap().filterValues { it != null } as Map<String, Any>)
