@@ -473,6 +473,7 @@ class SharedFixtureTest(
             "resolve_survey_thank_you" -> runSurveyThankYou(action, spy)
             "resolve_likert_bounds" -> runLikertBounds(action, spy)
             "resolve_compact_picker_height" -> runCompactPickerHeight(action, spy)
+            "resolve_nav_back_glyph" -> runNavBackGlyph(action, spy)
             "resolve_number_wheel_rows" -> runNumberWheelRows(action, spy)
             "resolve_flow_background" -> runFlowBackground(action, spy)
             "resolve_nav_chrome" -> runNavChrome(action, spy)
@@ -3908,6 +3909,14 @@ class SharedFixtureTest(
                 if (c.has("visible_items")) c.getInt("visible_items") else null,
             )
             listOf(d.height, d.padding, d.row ?: JSONObject.NULL)
+        }
+    }
+
+    /** How the back control draws an authored glyph, through the REAL `NavBackGlyph` the nav row calls. */
+    private fun runNavBackGlyph(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_nav_back_glyph without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            ai.appdna.sdk.onboarding.NavBackGlyph.resolve(cases.getJSONObject(i).optStringOrNull("icon"))
         }
     }
 

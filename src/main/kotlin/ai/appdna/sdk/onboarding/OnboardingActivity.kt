@@ -662,12 +662,49 @@ internal fun ContinuousProgressBar(
 // custom-glyph + back⇄X switch render is snapshot-testable.
 @Composable
 internal fun NavGlyph(glyph: String, color: Color, size: androidx.compose.ui.unit.TextUnit) {
+    if (NavBackGlyph.resolve(glyph) == "arrow") {
+        NavBackArrow(size.value, color)
+        return
+    }
     Text(
         text = glyph,
         fontSize = size,
         fontWeight = FontWeight.SemiBold,
         color = color,
     )
+}
+
+/**
+ * flows10 v10 — how the back control draws its glyph. A leftwards arrow (`←`, `⟵`, which is also this platform's
+ * default) is drawn as a vector arrow `icon_size` wide ([NavBackArrow]), not as text: each font drew its own arrow,
+ * about half the size wide, so a 26 sp authored arrow came out a thin 14 sp one. Any other glyph stays text; blank =
+ * `default`. iOS `NavBackGlyph`, console `resolveNavBackGlyph`; shared fixture `dto_parsing/nav_back_glyph`.
+ */
+internal object NavBackGlyph {
+    fun resolve(icon: String?): String {
+        val g = icon?.trim().orEmpty()
+        if (g.isEmpty()) return "default"
+        return if (g == "\u2190" || g == "\u27F5") "arrow" else "text"
+    }
+}
+
+/** The lucide `arrow-left` geometry on a 24 grid, stroke 2 with round caps, scaled to [sizeDp]: the console's arrow. */
+@Composable
+internal fun NavBackArrow(sizeDp: Float, color: Color) {
+    androidx.compose.foundation.Canvas(
+        modifier = Modifier
+            .size(sizeDp.dp)
+            .testTag("onboarding.nav.back_arrow"),
+    ) {
+        val k = this.size.width / 24f
+        val w = 2f * k
+        val cap = androidx.compose.ui.graphics.StrokeCap.Round
+        fun seg(x1: Float, y1: Float, x2: Float, y2: Float) =
+            drawLine(color, androidx.compose.ui.geometry.Offset(x1 * k, y1 * k), androidx.compose.ui.geometry.Offset(x2 * k, y2 * k), strokeWidth = w, cap = cap)
+        seg(19f, 12f, 5f, 12f)
+        seg(12f, 19f, 5f, 12f)
+        seg(5f, 12f, 12f, 5f)
+    }
 }
 
 /**
