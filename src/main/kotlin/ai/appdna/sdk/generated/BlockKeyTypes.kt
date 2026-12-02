@@ -656,6 +656,7 @@ object BlockKeyTypes {
             "option_icon_size" to "number",
             "option_image_position" to "string",
             "option_image_size" to "number",
+            "option_indicator_gap" to "number",
             "option_set_version" to "number",
             "options_search" to "bool",
             "otp_length" to "number",

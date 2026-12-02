@@ -4337,6 +4337,9 @@ class SharedFixtureTest(
                     )
                 }
                 "row_padding" -> ai.appdna.sdk.onboarding.RowPaddingLook.resolve(fc).let { r -> mapOf("padding" to r.padding, "clip" to r.clip) }
+                "option_indicator_gap" -> ai.appdna.sdk.onboarding.OptionIndicatorGapLook.resolve(fc)?.let { g ->
+                    mapOf("present" to true, "gap" to g)
+                } ?: mapOf("present" to false)
                 "radio_ring" -> ai.appdna.sdk.onboarding.RadioRingLook.resolve(fc)?.let { r ->
                     mapOf("present" to true, "size" to r.size, "stroke" to r.stroke, "color" to r.color)
                 } ?: mapOf("present" to false)

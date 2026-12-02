@@ -12715,7 +12715,8 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
         ) {
             if (showRadio && radioOnLeft) {
                 SelectOptionIndicator(isSelected = isSelected, isMulti = isMulti, fillCol = checkmarkCol, radioFill = radioFill, look = indicatorLook, ring = RadioRingLook.resolve(cfg))
-                Spacer(Modifier.width(8.dp))
+                // #2772 — `option_indicator_gap`: the space after the indicator; unset keeps 8.
+                Spacer(Modifier.width((OptionIndicatorGapLook.resolve(cfg) ?: 8.0).dp).testTag("select_indicator_gap"))
             }
             // Per-option image (with optional selected/unselected variants).
             option.resolvedImageURL(isSelected)?.takeIf { it.isNotEmpty() && !rowLook.trailingFlushImage }?.let { url ->
@@ -12831,7 +12832,7 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
                 )
             }
             if (showRadio && !radioOnLeft) {
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width((OptionIndicatorGapLook.resolve(cfg) ?: 8.0).dp).testTag("select_indicator_gap"))
                 SelectOptionIndicator(isSelected = isSelected, isMulti = isMulti, fillCol = checkmarkCol, radioFill = radioFill, look = indicatorLook, ring = RadioRingLook.resolve(cfg))
             }
             if (indicatorLook.indicator == "check" && isSelected) {

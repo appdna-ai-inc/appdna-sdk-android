@@ -597,3 +597,14 @@ internal object LinkUnderline {
     fun resolveValue(v: Any?): Boolean = !(v == false || v == "false")
     fun resolve(fc: Map<String, Any?>?): Boolean = resolveValue(fc?.get("link_underline"))
 }
+
+/**
+ * #2772 — the space between a stacked select option's radio / checkbox and the next thing in its row, on the side the
+ * indicator sits. `field_config.option_indicator_gap` in points, clamped 0–40. Unset: null, the row's own spacing as
+ * before. iOS `OptionIndicatorGapLook`, console `resolveOptionIndicatorGap`; shared fixture
+ * `dto_parsing/block_look_option_indicator_gap`.
+ */
+internal object OptionIndicatorGapLook {
+    fun resolve(fc: Map<String, Any?>?): Double? =
+        BlockLooks.number(fc?.get("option_indicator_gap"))?.let { BlockLooks.clamp(it, 0.0, 40.0) }
+}
