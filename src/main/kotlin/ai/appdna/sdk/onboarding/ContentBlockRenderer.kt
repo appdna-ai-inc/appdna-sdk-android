@@ -7948,7 +7948,10 @@ internal fun DateWheelPickerBlock(
     // Every row is exactly DATE_WHEEL_ROW_DP tall (flows10): rows sized by their text (8dp padding around an 18sp bold
     // centre row and 14sp neighbours) were 35-41dp, so a column's seeded row sat off the 40dp band by a few dp and
     // columns drifted apart from each other as the centre row changed size.
-    val colPad = (((wheelHeightDp.value - DATE_WHEEL_ROW_DP) / 2f).coerceAtLeast(0f)).dp
+    // #2798 — `wheel_row_height` (the row pitch; unset 40) and `wheel_row_angle` (the drum's curve; 0 flat), `WheelCurveLook`.
+    val rowDp = WheelCurveLook.rowHeight(block.field_config)?.toFloat() ?: DATE_WHEEL_ROW_DP
+    val rowAngle = WheelCurveLook.angle(block.field_config)
+    val colPad = (((wheelHeightDp.value - rowDp) / 2f).coerceAtLeast(0f)).dp
     // SPEC — honor authored inter-column spacing (was hardcoded 4dp).
     val colSpacing = (block.picker_spacing ?: 4.0).dp
 
@@ -8256,7 +8259,7 @@ internal fun DateWheelPickerBlock(
                         color = if (isCenter) highlightColor else wheelTextColor,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(DATE_WHEEL_ROW_DP.dp).wrapContentHeight(Alignment.CenterVertically)
+                            .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(monthListState, index, rowAngle)
                             .clickable {
                                 hasUserInteracted = true
                                 selectedMonth = index + 1
@@ -8296,7 +8299,7 @@ internal fun DateWheelPickerBlock(
                         color = if (isCenter) highlightColor else wheelTextColor,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(DATE_WHEEL_ROW_DP.dp).wrapContentHeight(Alignment.CenterVertically)
+                            .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(dayListState, index, rowAngle)
                             .clickable {
                                 hasUserInteracted = true
                                 selectedDay = day
@@ -8334,7 +8337,7 @@ internal fun DateWheelPickerBlock(
                         color = if (isCenter) highlightColor else wheelTextColor,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(DATE_WHEEL_ROW_DP.dp).wrapContentHeight(Alignment.CenterVertically)
+                            .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(yearListState, index, rowAngle)
                             .clickable {
                                 hasUserInteracted = true
                                 selectedYear = year
@@ -8383,7 +8386,7 @@ internal fun DateWheelPickerBlock(
                             color = if (isCenter) highlightColor else wheelTextColor,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(DATE_WHEEL_ROW_DP.dp).wrapContentHeight(Alignment.CenterVertically)
+                                .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(hourListState, row, rowAngle)
                                 .clickable {
                                     hasUserInteracted = true
                                     selectedHour = DateWheelModel.hourAt(index, selectedHour, is24Hour)
@@ -8415,7 +8418,7 @@ internal fun DateWheelPickerBlock(
                             color = if (isCenter) highlightColor else wheelTextColor,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(DATE_WHEEL_ROW_DP.dp).wrapContentHeight(Alignment.CenterVertically)
+                                .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(minuteListState, row, rowAngle)
                                 .clickable {
                                     hasUserInteracted = true
                                     selectedMinute = index
@@ -8446,7 +8449,7 @@ internal fun DateWheelPickerBlock(
                                 color = if (isCenter) highlightColor else wheelTextColor,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(DATE_WHEEL_ROW_DP.dp).wrapContentHeight(Alignment.CenterVertically)
+                                    .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(meridiemListState, index, rowAngle)
                                     .clickable {
                                         hasUserInteracted = true
                                         selectedHour = DateWheelModel.withMeridiem(selectedHour, pm = index == 1)
@@ -8481,7 +8484,7 @@ internal fun DateWheelPickerBlock(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(DATE_WHEEL_ROW_DP.dp)
+                .height(rowDp.dp)
                 .align(Alignment.Center)
                 .background(highlightColor.copy(alpha = WheelBand.OPACITY.toFloat()), RoundedCornerShape(8.dp))
                 // Authored selection-line top/bottom rules (parity with preview's

@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.graphicsLayer
 
 /**
  * Small, pure decisions behind four block looks, in ONE place each platform can be held to.
@@ -664,3 +665,49 @@ internal object RadioDiscLook {
         return RadioRingLook.resolve(fc)?.size ?: 22.0
     }
 }
+
+/**
+ * #2798 — a `date_wheel_picker`'s rows on a drum: `field_config.wheel_row_height` (points, 24–60; null keeps 40) and
+ * `field_config.wheel_row_angle` (degrees per row, 0–30; 0 keeps the flat wheel). A row `d` rows from the band is drawn
+ * R·sin(d·angle) from it (R = row height / angle in radians), scaled by cos(d·angle); at 90° or more it is not drawn.
+ * iOS `WheelCurveLook`, console `resolveWheelCurve` / `wheelRowTransform`; shared fixture `dto_parsing/block_look_wheel_curve`.
+ */
+internal object WheelCurveLook {
+    data class Transform(val offset: Double, val scale: Double, val visible: Boolean)
+
+    fun rowHeight(fc: Map<String, Any?>?): Double? = BlockLooks.number(fc?.get("wheel_row_height"))?.let { BlockLooks.clamp(it, 24.0, 60.0) }
+
+    fun angle(fc: Map<String, Any?>?): Double = BlockLooks.number(fc?.get("wheel_row_angle"))?.let { BlockLooks.clamp(it, 0.0, 30.0) } ?: 0.0
+
+    fun transform(d: Double, rowHeight: Double, angle: Double): Transform {
+        if (angle <= 0.0) return Transform(0.0, 1.0, true)
+        val a = angle * Math.PI / 180.0
+        val theta = d * a
+        if (kotlin.math.abs(theta) >= Math.PI / 2) return Transform(0.0, 0.0, false)
+        return Transform(rowHeight / a * kotlin.math.sin(theta) - d * rowHeight, kotlin.math.cos(theta), true)
+    }
+}
+
+/**
+ * #2798 — draws a lazy wheel's row `index` where [WheelCurveLook] puts it for its live distance from the band: shifted
+ * towards the band and scaled, or not at all past 90°. Reads the list's layout in the draw phase only, so scrolling
+ * redraws the rows without recomposing them. A flat wheel (angle 0) adds nothing.
+ */
+internal fun androidx.compose.ui.Modifier.wheelCurve(
+    state: androidx.compose.foundation.lazy.LazyListState,
+    index: Int,
+    angle: Double,
+): androidx.compose.ui.Modifier = if (angle <= 0.0) this else this.then(
+    androidx.compose.ui.Modifier.graphicsLayer {
+        val info = state.layoutInfo
+        val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return@graphicsLayer
+        if (item.size <= 0) return@graphicsLayer
+        val centre = (info.viewportStartOffset + info.viewportEndOffset) / 2f
+        val d = ((item.offset + item.size / 2f) - centre) / item.size
+        val t = WheelCurveLook.transform(d.toDouble(), item.size.toDouble(), angle)
+        translationY = t.offset.toFloat()
+        scaleX = t.scale.toFloat()
+        scaleY = t.scale.toFloat()
+        alpha = if (t.visible) 1f else 0f
+    },
+)

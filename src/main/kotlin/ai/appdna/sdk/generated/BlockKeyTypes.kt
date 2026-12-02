@@ -736,6 +736,8 @@ object BlockKeyTypes {
             "wheel_line_stroke_width" to "number",
             "wheel_month_format" to "string",
             "wheel_opacity" to "number",
+            "wheel_row_angle" to "number",
+            "wheel_row_height" to "number",
             "wheel_selected_font_weight" to "number",
             "wheel_text_color" to "string",
         ),

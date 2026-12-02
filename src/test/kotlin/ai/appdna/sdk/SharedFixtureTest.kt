@@ -4347,6 +4347,15 @@ class SharedFixtureTest(
                 "option_indicator_gap" -> ai.appdna.sdk.onboarding.OptionIndicatorGapLook.resolve(fc)?.let { g ->
                     mapOf("present" to true, "gap" to g)
                 } ?: mapOf("present" to false)
+                "wheel_curve" -> {
+                    val h = ai.appdna.sdk.onboarding.WheelCurveLook.rowHeight(fc)
+                    val angle = ai.appdna.sdk.onboarding.WheelCurveLook.angle(fc)
+                    val t = ai.appdna.sdk.onboarding.WheelCurveLook.transform(c.optDouble("d", 0.0), c.optDouble("row", 38.0), angle)
+                    mapOf(
+                        "row_height_present" to (h != null), "angle" to angle, "offset" to Math.round(t.offset * 100) / 100.0,
+                        "scale" to Math.round(t.scale * 1000) / 1000.0, "visible" to t.visible,
+                    ) + (h?.let { mapOf("row_height" to it) } ?: emptyMap())
+                }
                 "radio_disc" -> ai.appdna.sdk.onboarding.RadioDiscLook.size(fc)?.let { s -> mapOf("present" to true, "size" to s) }
                     ?: mapOf("present" to false)
                 "rating_align" -> mapOf("align" to ai.appdna.sdk.onboarding.RatingAlignLook.resolve(block.horizontal_align))
