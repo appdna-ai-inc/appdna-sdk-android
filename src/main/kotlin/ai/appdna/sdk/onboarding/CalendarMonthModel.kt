@@ -126,3 +126,51 @@ internal data class CalendarMonthModel(
         }
     }
 }
+
+/**
+ * #2788 — a month calendar's type: the weekday header's letters (`weekday_format`: `letter` S M T, the default; `short`
+ * Sun Mon; `short_upper` SUN MON) and size (`weekday_font_size`, 8–24, unset 12), the day numerals' size
+ * (`day_font_size`, 10–32, unset 15), the month heading's size (`month_label_font_size`, 12–36, unset 20) and weight
+ * (`month_label_font_weight`, 100–900, unset 700), and a › after the heading (`month_label_chevron`). Unset = the
+ * calendar as it shipped. Twin of iOS `CalendarMonthLook` and the console's `calendarMonthLook`; shared fixture
+ * `dto_parsing/calendar_month_look`.
+ */
+internal data class CalendarMonthLook(
+    val weekdays: List<String>,
+    val weekdayFontSize: Double,
+    val dayFontSize: Double,
+    val monthLabelFontSize: Double,
+    val monthLabelFontWeight: Int,
+    val monthLabelChevron: Boolean,
+) {
+    /** The one-line summary the shared fixture compares across the three renderers. */
+    val summary: String
+        get() = "wd:${weekdays.joinToString(",")}@${fmt(weekdayFontSize)}|day:${fmt(dayFontSize)}" +
+            "|label:${fmt(monthLabelFontSize)}/$monthLabelFontWeight|chev:${if (monthLabelChevron) 1 else 0}"
+
+    companion object {
+        private val WEEKDAYS = mapOf(
+            "letter" to listOf("S", "M", "T", "W", "T", "F", "S"),
+            "short" to listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"),
+            "short_upper" to listOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"),
+        )
+
+        private fun fmt(n: Double): String = if (n == Math.rint(n)) n.toLong().toString() else n.toString()
+
+        private fun num(raw: Any?, fallback: Double, lo: Double, hi: Double): Double =
+            BlockLooks.number(raw)?.let { BlockLooks.clamp(it, lo, hi) } ?: fallback
+
+        fun resolve(cfg: Map<String, Any?>?): CalendarMonthLook {
+            val fmt = (cfg?.get("weekday_format") as? String)?.trim()?.lowercase() ?: ""
+            val chev = cfg?.get("month_label_chevron")
+            return CalendarMonthLook(
+                weekdays = WEEKDAYS[fmt] ?: WEEKDAYS.getValue("letter"),
+                weekdayFontSize = num(cfg?.get("weekday_font_size"), 12.0, 8.0, 24.0),
+                dayFontSize = num(cfg?.get("day_font_size"), 15.0, 10.0, 32.0),
+                monthLabelFontSize = num(cfg?.get("month_label_font_size"), 20.0, 12.0, 36.0),
+                monthLabelFontWeight = Math.round(num(cfg?.get("month_label_font_weight"), 700.0, 100.0, 900.0) / 100.0).toInt() * 100,
+                monthLabelChevron = chev == true || chev == "true",
+            )
+        }
+    }
+}

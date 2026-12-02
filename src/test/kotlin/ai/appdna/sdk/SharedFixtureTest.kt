@@ -4331,6 +4331,7 @@ class SharedFixtureTest(
                 "cta_disabled_text" -> mapOf("ink" to (ai.appdna.sdk.onboarding.CtaDisabledInk.resolve(fc) ?: ""))
                 "password_reveal_toggle" -> mapOf("toggle" to ai.appdna.sdk.onboarding.PasswordRevealToggle.resolve(fc))
                 "grid_cell_vertical_alignment" -> mapOf("alignment" to ai.appdna.sdk.onboarding.GridCellVerticalAlignment.resolve(fc))
+                "calendar_month_look" -> mapOf("summary" to ai.appdna.sdk.onboarding.CalendarMonthLook.resolve(fc).summary)
                 "carousel" -> ai.appdna.sdk.onboarding.CarouselLook.resolve(fc).let { r ->
                     mapOf("peek" to r.peek, "spacing" to r.spacing, "indicators" to r.indicators)
                 }

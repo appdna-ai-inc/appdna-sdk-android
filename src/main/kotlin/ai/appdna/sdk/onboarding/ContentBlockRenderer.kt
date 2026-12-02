@@ -4581,6 +4581,20 @@ private fun MemoryMatchBlock(
 
 private fun calIso(y: Int, m: Int, d: Int): String = "%04d-%02d-%02d".format(y, m, d)
 
+/** #2788 — the month heading, and the › after it when `month_label_chevron` is on ([CalendarMonthLook]). */
+@Composable
+private fun CalendarMonthHeading(label: String, look: CalendarMonthLook, weight: FontWeight, ink: Color, accent: Color, modifier: Modifier) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, fontSize = look.monthLabelFontSize.sp, fontWeight = weight, color = ink)
+        if (look.monthLabelChevron) {
+            Text(
+                "\u203A", fontSize = (look.monthLabelFontSize * 1.1).sp, fontWeight = FontWeight.SemiBold, color = accent,
+                modifier = Modifier.testTag("calendar-month-chevron"),
+            )
+        }
+    }
+}
+
 /** Month calendar. Renders `months_shown` (default 1) consecutive month grids stacked vertically.
  * SINGLE mode (`range_selectable` false): tapping an in-month day highlights it. For a single displayed month this
  * preserves the legacy contract — inputValues[fid]=day (Int) and ("day_selected", String(day)) — and
@@ -4600,7 +4614,10 @@ private fun CalendarMonthBlock(
     val selectedDays = (cfg?.get("selected_days") as? List<*>)?.mapNotNull { (it as? Number)?.toInt() } ?: emptyList()
     val rangeSelectable = (cfg?.get("range_selectable") as? Boolean) ?: false
     val accent = StyleEngine.parseColor(block.active_color ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"))
-    val weekdays = listOf("S", "M", "T", "W", "T", "F", "S")
+    // #2788 — weekday letters / size, day numeral size, month heading size / weight and its › ([CalendarMonthLook]).
+    val look = remember(cfg) { CalendarMonthLook.resolve(cfg) }
+    val weekdays = look.weekdays
+    val headingWeight = FontWeight(look.monthLabelFontWeight)
 
     // flows10 — months, arrows, greyed future days and ink from [CalendarMonthModel] (fixture
     // `calendar_month_model`); every new key unset draws the calendar as it shipped.
@@ -4623,7 +4640,7 @@ private fun CalendarMonthBlock(
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (model.showNav) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(m.label, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = labelInk, modifier = Modifier.weight(1f))
+                        CalendarMonthHeading(m.label, look, headingWeight, labelInk, accent, Modifier.weight(1f))
                         Box(
                             modifier = Modifier.size(32.dp).clickable(enabled = model.canPrev) { navOffset -= 1 }
                                 .semantics { contentDescription = "Previous month" },
@@ -4636,11 +4653,13 @@ private fun CalendarMonthBlock(
                         ) { Text("\u203A", fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = if (model.canNext) accent else labelInk.copy(alpha = 0.3f)) }
                     }
                 } else {
-                    Text(m.label, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = labelInk, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        CalendarMonthHeading(m.label, look, headingWeight, labelInk, accent, Modifier)
+                    }
                 }
                 Row(modifier = Modifier.fillMaxWidth()) {
                     weekdays.forEach { wd ->
-                        Text(wd, modifier = Modifier.weight(1f), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = weekdayInk, textAlign = TextAlign.Center)
+                        Text(wd, modifier = Modifier.weight(1f), fontSize = look.weekdayFontSize.sp, fontWeight = FontWeight.Medium, color = weekdayInk, textAlign = TextAlign.Center)
                     }
                 }
                 for (r in 0 until rows) {
@@ -4712,7 +4731,7 @@ private fun CalendarMonthBlock(
                                     ) {
                                         Text(
                                             "$day",
-                                            fontSize = 15.sp,
+                                            fontSize = look.dayFontSize.sp,
                                             fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Normal,
                                             color = if (isSelected) Color.White else dayInk.copy(alpha = dayInk.alpha * if (disabled) 0.3f else 1f),
                                         )
