@@ -235,5 +235,27 @@ class PaywallCtaLooksRenderTest {
         val edge = rows(0xFF, 0x00, 0xFF, minRun = 100) ?: error("no edge")
         assertTrue("the edge shows below the face (face $face, edge $edge)", edge.second > face.second)
     }
-}
 
+    // ── #2773 ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+    @Test fun `cta_height sizes the button face, clamped, and the short CTA still buys`() {
+        // xhdpi: 1dp = 2px. The black face's rows, read off the pixels.
+        render(mapOf("cta_height" to 44))
+        snap("cta-height-44")
+        val short = rows(0, 0, 0, minRun = 300) ?: error("no button drawn")
+        val shortRows = short.second - short.first + 1
+        assertTrue("a 44dp face is ~88px tall (got $shortRows)", shortRows in 84..92)
+        tapCta()
+        assertEquals(listOf("y"), bought)
+
+        render(mapOf("cta_height" to 200))
+        val tall = rows(0, 0, 0, minRun = 300) ?: error("no button drawn")
+        assertTrue("200 clamps to 80dp, ~160px (got ${tall.second - tall.first + 1})", (tall.second - tall.first + 1) in 156..164)
+    }
+
+    @Test fun `CONTROL unset cta_height keeps today's 56dp face`() {
+        render(emptyMap())
+        val face = rows(0, 0, 0, minRun = 300) ?: error("no button drawn")
+        assertTrue("unset = 56dp, ~112px (got ${face.second - face.first + 1})", (face.second - face.first + 1) in 108..116)
+    }
+}

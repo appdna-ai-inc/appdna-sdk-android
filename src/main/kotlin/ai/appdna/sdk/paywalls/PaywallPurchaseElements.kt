@@ -130,6 +130,14 @@ internal object PaywallPurchaseElements {
     fun ctaShape(cfg: PaywallSectionData?): String =
         if (cfg?.cta_shape?.trim()?.lowercase() == "pointed") "pointed" else "rounded"
 
+    /**
+     * #2773 — the `cta` section button's face height, `cta_height` clamped to 36-80 dp (a chunky edge adds below it; a
+     * second line inside makes it a minimum). Null when unset: the renderer keeps `cta.height`, else 56 dp, as before.
+     * iOS `PaywallPurchaseElements.ctaHeight`, console `ctaHeight`.
+     */
+    fun ctaHeight(cfg: PaywallSectionData?): Float? =
+        cfg?.cta_height?.takeIf { it.isFinite() }?.coerceIn(36f, 80f)
+
     /** How far in from each side a pointed end's point sits, in dp. */
     const val CTA_POINT_DEPTH = 14f
 

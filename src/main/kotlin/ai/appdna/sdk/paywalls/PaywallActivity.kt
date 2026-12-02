@@ -4921,7 +4921,7 @@ internal fun PaywallSectionView(
                 ?: Color.White
             // PW-10: prefer authored cta_font_size over the 17.sp baseline.
             val ctaFontSize = (section.data?.cta_font_size ?: section.data?.cta?.font_size?.toFloat() ?: 17f).sp
-            val ctaHeight = (section.data?.cta_height ?: section.data?.cta?.height?.toFloat() ?: 56f).dp
+            val ctaHeight = (PaywallPurchaseElements.ctaHeight(section.data) ?: section.data?.cta?.height?.toFloat() ?: 56f).dp // #2773: clamped 36-80
             val buttonTextStyle = StyleEngine.applyTextStyle(
                 TextStyle(fontWeight = resolveCtaWeight(section.data?.cta_font_weight), fontSize = ctaFontSize),
                 section.style?.elements?.get("button")?.text_style,
