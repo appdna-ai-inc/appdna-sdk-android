@@ -1269,7 +1269,7 @@ fun PaywallScreen(
                         last.index < info.totalItemsCount - 1 -> Float.POSITIVE_INFINITY
                         else -> (last.offset + last.size - info.viewportEndOffset).toFloat()
                     }
-                    PaywallScrollCue.visible((remainingPx / cueDensity.density).toDouble())
+                    PaywallScrollCue.enabled(config.layout.scroll_cue) && PaywallScrollCue.visible((remainingPx / cueDensity.density).toDouble())
                 }
             }
             Box(modifier = Modifier.weight(1f)) {
