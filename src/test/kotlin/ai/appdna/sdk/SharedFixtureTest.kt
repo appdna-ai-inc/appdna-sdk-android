@@ -1608,7 +1608,7 @@ class SharedFixtureTest(
         spy.events += p.envelopes().map { it.toEventPair() }
     }
 
-    /** The fixture's host purchase controller (SPEC-557), recording into `state.controller_calls`. */
+    /** The fixture's host purchase controller, recording into `state.controller_calls`. */
     private class FixturePurchaseController(private val spec: JSONObject, private val spy: Spy) :
         ai.appdna.sdk.billing.AppDNAPurchaseController {
         @Suppress("UNCHECKED_CAST")
@@ -1662,7 +1662,7 @@ class SharedFixtureTest(
         }
     }
 
-    /** `restore_purchases` under a provider with a host controller (SPEC-557): the REAL paywall restore path. */
+    /** `restore_purchases` under a provider with a host controller: the REAL paywall restore path. */
     private fun runRestoreUnderController(action: JSONObject, spy: Spy) {
         val p = Pipeline(fixtureName).also { pipeline = it }
         AppDNA.installEventTrackerForTest(p.tracker)
@@ -6001,7 +6001,7 @@ class SharedFixtureTest(
 
     /** The ownership policy, straight from the production seam. */
     /**
-     * SPEC-557 §7.3 — the purchase-setup report on session_start. REAL: the provider set exactly as `configure` sets it,
+     * the purchase-setup report on session_start. REAL: the provider set exactly as `configure` sets it,
      * the controller through the public `AppDNA.billing.setPurchaseController`, then a REAL `SessionManager` cold start.
      */
     private fun runBillingSetupReport(action: JSONObject, spy: Spy) {
@@ -6056,7 +6056,7 @@ class SharedFixtureTest(
         if (policy.ownsTransactions) unsupported("fails_loudly with an owning provider")
         if (provider !is BillingProvider.None) {
             scenario = ai.appdna.sdk.billing.BillingScenario(ctx, JSONObject(), ownsTransactions = false, nonOwningProvider = provider.type)
-            // SPEC-557: a host purchase controller, answered from the fixture; the manager stays REAL.
+            // a host purchase controller, answered from the fixture; the manager stays REAL.
             sessionData.optJSONObject("purchase_controller")?.let { installFixtureController(it, spy) }
         }
         AppDNA.billing.ownershipPolicy = policy

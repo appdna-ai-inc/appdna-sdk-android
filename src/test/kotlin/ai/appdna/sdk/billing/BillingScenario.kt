@@ -27,7 +27,7 @@ internal class BillingScenario(
     emitsLifecycleEvents: Boolean = true,
     /** Everything the billing delegate saw, in order (a runner passes its own spy list). */
     val delegateLog: MutableList<Pair<String, Map<String, Any?>>> = mutableListOf(),
-    /** The non-owning provider's wire name (SPEC-557 fixtures run Adapty as well as RevenueCat). */
+    /** The non-owning provider's wire name (fixtures run Adapty as well as RevenueCat). */
     nonOwningProvider: String = "revenueCat",
 ) {
     var currentUser: String? = setup.optStr("current_user_id")

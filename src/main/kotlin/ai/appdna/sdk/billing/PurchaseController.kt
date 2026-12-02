@@ -2,7 +2,7 @@ package ai.appdna.sdk.billing
 
 import android.app.Activity
 
-// SPEC-557 — an AppDNA paywall buys through the host's own purchase layer (RevenueCat, Adapty, or any other).
+// an AppDNA paywall buys through the host's own purchase layer (RevenueCat, Adapty, or any other).
 //
 // The published SDK links neither RevenueCat nor Adapty, so under `BillingProvider.RevenueCat` / `Adapty` the
 // SDK used to refuse every paywall purchase (`providerNotAvailable`) and leave the host to buy from the failure
@@ -99,7 +99,7 @@ internal fun controllerEventProvider(providerName: String): String = when (provi
 }
 
 /**
- * SPEC-557 §7.3 — what the SDK says about its purchase setup, on `sdk_initialized` and every `session_start`: the
+ * what the SDK says about its purchase setup, on `sdk_initialized` and every `session_start`: the
  * configured `billingProvider` wire name and whether a purchase controller is set. The console compares it with
  * "Purchases handled by" and warns on a mismatch (e.g. RevenueCat chosen, no controller installed).
  */
