@@ -66,6 +66,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material.icons.automirrored.filled.StarHalf
@@ -1257,6 +1258,20 @@ fun PaywallScreen(
             val pinnedPanel = PaywallPurchaseElements.pinnedPanel(ctaSection?.data)
             val bodyFadeColor = if (pinnedPanel != null) null
                 else config.pageBackgroundHex()?.let { runCatching { parseHexColor(it) }.getOrNull() }
+            // How much body (dp) is still below the visible area, for the overflow scroll cue (`PaywallScrollCue`).
+            val cueDensity = androidx.compose.ui.platform.LocalDensity.current
+            val showsScrollCue by remember {
+                derivedStateOf {
+                    val info = lazyListState.layoutInfo
+                    val last = info.visibleItemsInfo.lastOrNull()
+                    val remainingPx = when {
+                        last == null -> 0f
+                        last.index < info.totalItemsCount - 1 -> Float.POSITIVE_INFINITY
+                        else -> (last.offset + last.size - info.viewportEndOffset).toFloat()
+                    }
+                    PaywallScrollCue.visible((remainingPx / cueDensity.density).toDouble())
+                }
+            }
             Box(modifier = Modifier.weight(1f)) {
             LazyColumn(
                 state = lazyListState,
@@ -1329,14 +1344,39 @@ fun PaywallScreen(
             // A short fade into the page colour while the body continues below the pinned group, so the
             // row that runs under it reads as "more below" rather than as a row cut in half. iOS draws
             // the same fade on top of its pinned group.
-            if (bodyFadeColor != null && lazyListState.canScrollForward) {
+            // The overflow scroll cue: drawn only while the body continues below (`PaywallScrollCue`), with a small
+            // chevron, so a paywall whose author content outgrows one screen says so instead of looking finished.
+            androidx.compose.animation.AnimatedVisibility(
+                visible = showsScrollCue,
+                enter = androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.fadeOut(),
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .height(20.dp)
-                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bodyFadeColor.copy(alpha = 0f), bodyFadeColor))),
-                )
+                        .height(PaywallScrollCue.BAND_HEIGHT.dp)
+                        // Fade, then solid page colour under the chevron (`PaywallScrollCue.SOLID_HEIGHT`): the
+                        // chevron drew straight onto a half-faded body line cut by the pinned group.
+                        .then(
+                            if (bodyFadeColor != null) Modifier.background(
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    0f to bodyFadeColor.copy(alpha = 0f),
+                                    (PaywallScrollCue.FADE_HEIGHT / PaywallScrollCue.BAND_HEIGHT) to bodyFadeColor,
+                                    1f to bodyFadeColor,
+                                ),
+                            ) else Modifier,
+                        )
+                        .testTag("paywall-scroll-cue"),
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ExpandMore,
+                        contentDescription = null,
+                        tint = PaywallTextDefaults.readable(config.pageBackgroundHex()).copy(alpha = PaywallScrollCue.INK_ALPHA),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
             }
 
@@ -2709,8 +2749,15 @@ internal fun PaywallSectionView(
             // Base color = brand accent so an authored trial_label color wins when present
             // (applyTextStyle overrides base color only when the element style sets one),
             // matching iOS PlanCard + the console preview (getElementStyle spread after accent).
+            // The trial and savings lines' colours (`PlanOfferColours`): the section's trial_text_color /
+            // savings_text_color, else the paywall accent and green. A Style-tab trial_label colour still wins.
+            val offerColours = PlanOfferColours.resolve(
+                section.data?.trial_text_color,
+                section.data?.savings_text_color,
+                PaywallAccent.ctaHex(config) ?: ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1",
+            )
             val trialStyle = StyleEngine.applyTextStyle(
-                TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = paywallAccent(config)),
+                TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = parseHexColor(offerColours.trial)),
                 section.style?.elements?.get("trial_label")?.text_style
             )
 
@@ -3376,7 +3423,7 @@ internal fun PaywallSectionView(
                                 val savingsColor = if (isSelected && selectedTextColor != null) {
                                     selectedTextColor
                                 } else {
-                                    Color(0xFF22C55E)
+                                    parseHexColor(offerColours.savings)
                                 }
                                 Text(
                                     text = loc("plan.$planIdx.savings", plan.savings_text),
@@ -3640,6 +3687,8 @@ internal fun PaywallSectionView(
                                         index = planIdx,
                                         count = plans.size,
                                     ),
+                                    // No check mark before the selected name: Material's default icon, which iOS's
+                                    // native picker and the console never draw, and which pushed the name aside.
                                     icon = {},
                                     colors = SegmentedButtonDefaults.colors(
                                         activeContainerColor = segActiveBg,
@@ -3763,67 +3812,82 @@ internal fun PaywallSectionView(
                         }
                     }
                     "radio_list" -> {
-                        // Column with radio buttons
+                        /*
+                         * One row per plan, the same on iOS and in the console preview: the selected row on a
+                         * `selected_bg_color` tint with a 2dp `selected_border_color` border (it was the brand accent
+                         * whatever was authored), the others with a 1dp subtle border; the name with its badge, the
+                         * trial line in `trial_text_color`, the price large and bold with its second price
+                         * (`PlanPriceLines`) or its billing period under it, and the savings line in
+                         * `savings_text_color` (`PlanOfferColours`).
+                         */
+                        val rlAccent = customSelectedBorder ?: paywallAccent(config)
                         plans.forEachIndexed { planIdx, plan ->
                             val isSelected = selectedPlanId == plan.id
+                            val rowTileHex = if (isSelected) (section.data?.selected_bg_color ?: config.pageBackgroundHex())
+                                else (section.data?.unselected_bg_color ?: config.pageBackgroundHex())
+                            val rowInk = if (isSelected) (selectedTextColor ?: PaywallTextDefaults.readable(rowTileHex))
+                                else PaywallTextDefaults.readable(rowTileHex)
+                            val flipped = isSelected && selectedTextColor != null
+                            val lines = PlanPriceLines.split(loc("plan.$planIdx.price", plan.displayPrice))
+                            val secondary = lines.secondary ?: plan.displayPeriod?.let { "/ $it" }
+                            val rowFill = if (isSelected) (customSelectedBg ?: rlAccent.copy(alpha = 0.1f))
+                                else (section.data?.unselected_bg_color?.let { parseHexColor(it) } ?: Color.Transparent)
+                            val rowBorder = if (isSelected) rlAccent
+                                else (section.data?.unselected_border_color?.let { parseHexColor(it) } ?: planInk.copy(alpha = 0.15f))
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = cardGap / 2)
                                     .clip(cardShape)
-                                    .background(
-                                        if (isSelected) ai.appdna.sdk.AppDNA.brandAccentColor().copy(alpha = 0.1f) else Color.Transparent,
-                                        cardShape,
-                                    )
-                                    .border(
-                                        if (isSelected) 2.dp else 1.dp,
-                                        // The unselected row's only edge. White at 20%
-                                        // over a white page is a plan the author cannot see.
-                                        if (isSelected) ai.appdna.sdk.AppDNA.brandAccentColor()
-                                        else planSubtleInk.copy(alpha = 0.2f),
-                                        cardShape,
-                                    )
+                                    .background(rowFill, cardShape)
+                                    .border(if (isSelected) 2.dp else 1.dp, rowBorder, cardShape)
                                     .clickable { onPlanSelect(plan.id) }
                                     .padding(cardPad),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                androidx.compose.material3.RadioButton(
-                                    selected = isSelected,
-                                    onClick = { onPlanSelect(plan.id) },
-                                    colors = androidx.compose.material3.RadioButtonDefaults.colors(
-                                        selectedColor = ai.appdna.sdk.AppDNA.brandAccentColor(),
-                                        // The unselected radio ring, read off the page.
-                                        unselectedColor = planInk.copy(alpha = 0.5f),
-                                    ),
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                /*
-                                 * This row's text, read off the PAGE.
-                                 *
-                                 * Both rows draw onto the page: the unselected one is transparent
-                                 * and the selected one is the brand accent at 10%, which over a
-                                 * light page is still a light surface. `planNameStyle` and
-                                 * `priceStyle` default to white, so the measured capture showed
-                                 * the selected plan's name and price legible only by their
-                                 * antialiasing and the unselected plan's not at all. An authored
-                                 * `selected_text_color` still wins on the selected row.
-                                 */
-                                val rowInk = if (isSelected) (selectedTextColor ?: planInk) else planInk
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .border(2.dp, if (isSelected) rlAccent else rowInk.copy(alpha = 0.35f), CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (isSelected) Box(Modifier.size(12.dp).clip(CircleShape).background(rlAccent))
+                                }
+                                Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = loc("plan.$planIdx.name", plan.displayName), style = planNameStyle.copy(color = rowInk), modifier = planNameElementModifier)
-                                    plan.displayPeriod?.let {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
-                                            text = loc("plan.$planIdx.period", it),
-                                            style = periodStyle.copy(color = rowInk.copy(alpha = 0.7f)),
-                                            modifier = periodElementModifier,
+                                            text = loc("plan.$planIdx.name", plan.displayName),
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = rowInk,
+                                            modifier = planNameElementModifier,
+                                        )
+                                        plan.badge?.let {
+                                            Spacer(Modifier.width(6.dp))
+                                            BadgeView(loc("plan.$planIdx.badge", it))
+                                        }
+                                    }
+                                    plan.trialLabel?.let { trialText ->
+                                        Text(
+                                            text = loc("plan.$planIdx.trial", trialText),
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = if (flipped) rowInk else parseHexColor(offerColours.trial),
                                         )
                                     }
                                 }
+                                Spacer(Modifier.width(8.dp))
                                 Column(horizontalAlignment = Alignment.End) {
-                                    Text(text = loc("plan.$planIdx.price", plan.displayPrice), style = priceStyle.copy(color = rowInk), modifier = priceElementModifier)
-                                    plan.badge?.let {
-                                        Spacer(Modifier.height(4.dp))
-                                        BadgeView(loc("plan.$planIdx.badge", it))
+                                    Text(text = lines.primary, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = rowInk, modifier = priceElementModifier)
+                                    secondary?.let { Text(text = it, fontSize = 13.sp, color = rowInk.copy(alpha = 0.7f)) }
+                                    if (showSavings && !plan.savings_text.isNullOrBlank()) {
+                                        Text(
+                                            text = loc("plan.$planIdx.savings", plan.savings_text),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (flipped) rowInk else parseHexColor(offerColours.savings),
+                                        )
                                     }
                                 }
                             }
@@ -5571,6 +5635,7 @@ internal fun PaywallSectionView(
              * Byte-identical on any dark page, where `readable` returns `#FFFFFF`.
              */
             val testimonialInk = PaywallTextDefaults.readable(config.pageBackgroundHex())
+            val testimonialCard = PaywallTextDefaults.testimonialCard(config.pageBackgroundHex())
             val quoteStyle = StyleEngine.applyTextStyle(
                 TextStyle(
                     color = testimonialInk.copy(alpha = 0.9f),
@@ -5602,8 +5667,9 @@ internal fun PaywallSectionView(
             }
             val cardModifier = if (testimonialLayout == "card") {
                 Modifier
-                    .background(Color(0xFFF9FAFB), RoundedCornerShape(12.dp))
-                    .border(1.dp, Color(0xFFE5E7EB), RoundedCornerShape(12.dp))
+                    // The card follows the page its text is read off (`PaywallTextDefaults.testimonialCard`).
+                    .background(StyleEngine.parseColor(testimonialCard.fill).copy(alpha = testimonialCard.fillAlpha.toFloat()), RoundedCornerShape(12.dp))
+                    .border(1.dp, StyleEngine.parseColor(testimonialCard.border).copy(alpha = testimonialCard.borderAlpha.toFloat()), RoundedCornerShape(12.dp))
                     .padding(16.dp)
             } else Modifier
             Column(
@@ -6387,9 +6453,17 @@ private fun PaywallIconGridSection(
                         modifier = Modifier.weight(1f),
                     ) {
                         item.icon?.let { icon ->
-                            // Check if emoji (non-ASCII) or icon name
-                            if (icon.any { it.code > 127 }) {
-                                Text(text = icon, fontSize = iconSz.sp)
+                            // An emoji or a shared name draws through `NamedIcon`, as the features list does
+                            // (`IconGridIcon`); anything else keeps the SF Symbol path below.
+                            val gridKind = ai.appdna.sdk.core.IconGridIcon.kind(icon)
+                            val gridHex = section.data.icon_color ?: ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"
+                            if (gridKind == "emoji" || gridKind == "named") {
+                                val ref = ai.appdna.sdk.core.NamedIcon.reference(icon.trim())!!
+                                IconView(
+                                    ref = if (ref.color.isNullOrBlank()) ref.copy(color = gridHex) else ref,
+                                    modifier = Modifier.size(iconSz.dp),
+                                    defaultSize = iconSz,
+                                )
                             } else {
                                 // An SF Symbol name, as iOS draws it (`Image(systemName:)`); a Material name still draws,
                                 // because the SF Symbol path tries the name as a Material name too.

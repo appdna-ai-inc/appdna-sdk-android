@@ -195,7 +195,8 @@ internal class SessionManager(
         sessionIdRef.set(newId)
         val newCount = sessionsCountRef.incrementAndGet()
         sessionDataStore.setSessionData(KEY_SESSIONS_THIS_INSTALL, newCount)
-        eventTracker.track("session_start", null)
+        // the purchase setup, re-reported every session (a controller set after launch is seen here).
+        eventTracker.track("session_start", ai.appdna.sdk.billing.BillingSetupReport.properties())
         Log.info("SessionManager: started session $newId (#$newCount)")
     }
 

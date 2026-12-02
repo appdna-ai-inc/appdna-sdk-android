@@ -486,6 +486,9 @@ data class PaywallSectionData(
     val subtitle_position: String? = null,
     /** Color flip when card is selected (iOS `selected_text_color`). */
     val selected_text_color: String? = null,
+    /** The trial line's and the savings line's colours on every plan style that draws them (`PlanOfferColours`). */
+    val trial_text_color: String? = null,
+    val savings_text_color: String? = null,
     /** Border color when card is NOT selected (iOS unselected_border_color). */
     val unselected_border_color: String? = null,
     /** Background tint when card is NOT selected (iOS unselected_bg_color). */
@@ -1888,6 +1891,8 @@ internal object PaywallConfigParser {
                 show_savings = d.bool(SURFACE, path, "show_savings"),
                 subtitle_position = d.str(SURFACE, path, "subtitle_position"),
                 selected_text_color = d.str(SURFACE, path, "selected_text_color"),
+                trial_text_color = d.str(SURFACE, path, "trial_text_color"),
+                savings_text_color = d.str(SURFACE, path, "savings_text_color"),
                 unselected_border_color = d.str(SURFACE, path, "unselected_border_color"),
                 unselected_bg_color = d.str(SURFACE, path, "unselected_bg_color"),
                 radio_position = d.str(SURFACE, path, "radio_position"),

@@ -25,6 +25,16 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A speech bubble's tail can sit on its leading side (`bubble_tail: "leading"`), with a border (`bubble_border_width`, `bubble_border_color`), text size and weight (`bubble_font_size`, `bubble_font_weight`), and `[word](color:HEX)` colour runs.
 - An image can reach both side edges of the screen (`field_config.bleed_sides`).
 - A stacked select option can show its image flush on the trailing edge (`option_image_position: "trailing_flush"`) and a trailing chevron (`option_accessory: "chevron"`).
+- Keep RevenueCat or Adapty for purchases and let AppDNA run the paywall: `AppDNA.billing.setPurchaseController(...)`
+  takes an `AppDNAPurchaseController` (or `AppDNACallbackPurchaseController` for callback-style code). Under
+  `RevenueCat` / `Adapty`, a paywall plan tap and the restore button call it, and the paywall routes, dismisses and emits
+  `purchase_*` events as with AppDNA's own billing; `transaction_id` is the Play order id (read from the owned purchase
+  when the controller returns none). The SDK never acknowledges on this path. Without a controller nothing changes.
+- `sdk_initialized` and `session_start` carry `billing_provider` and `purchase_controller`.
+- A paywall whose body is longer than the screen draws a scroll cue just above the pinned group (the CTA and anything
+  pinned with it): a short fade in the page colour with a small down chevron. It shows only while more than 8 dp of the
+  body remain below the visible area and goes away at the end; a paywall that fits shows none. No configuration. The
+  fade alone was drawn before, with no chevron, and on a colour page only; the chevron now shows on an image page too.
 
 ### Fixed
 - A paywall header draws its 40pt space above the title only as the first section (it drew it under a hero or a chart
@@ -62,6 +72,30 @@ the project uses [Semantic Versioning](https://semver.org/).
   the gate read `field_id` alone, so the button stayed inactive with every box ticked and the step could not be passed.
 - A paywall header below another section (a hero image, a chart) keeps the full width: the close control's footprint
   is reserved only when the header is the first section, because below that the close floats over the section above.
+- A `segmented_toggle` plans section no longer draws a check mark before the selected plan's name (iOS and the
+  console draw none); the name stays centred in its segment when the selection changes.
+- A numbered list draws its numbers at full strength in the item text colour; they were drawn at 60% of the theme's
+  on-surface colour, which ignored the list's own colour and put even a near-black one below WCAG AA contrast on a
+  light card. A list's bullets and check marks now take the list's colour too, as on iOS.
+- The `radio_list` plan style draws each plan as a rounded row: the selected row on `selected_bg_color` with a 2dp
+  `selected_border_color` border (it was the brand accent whatever was authored), the plan name and badge, the trial
+  line, the price large and bold (a second price after ` · ` in `price_display` goes on its own smaller line), and the
+  savings line.
+- New `trial_text_color` and `savings_text_color` on the plans section colour the trial line and the savings line on
+  every plan style. Unset, they keep the paywall accent and green.
+- The paywall scroll cue's chevron is drawn on a strip of solid page colour below its fade, so it no longer sits on
+  top of the text of a body line the pinned group cuts.
+- Unstyled secondary text on onboarding steps now meets a 4.5:1 contrast: an input's placeholder is #636874 on a light
+  step (it was the system placeholder grey, about 1.7:1 on white) and white at 60% on a dark one (was 50%), and a
+  loading checklist's pending rows take the authored text colour, as on iOS, or this colour when unstyled (they were
+  the theme's colour at 60%).
+- A survey's or message's quieter text (scale end labels, captions, "Not now") steps closer to the text colour when
+  its usual 40% blend toward the background would fall below 4.5:1; a near-black brand text colour measured 4.39:1.
+- A paywall `icon_grid` item whose `icon` is a picker name (`zap`, `check`, `dollar-sign`) draws through the same
+  resolver as the features list; SF Symbol names keep drawing.
+- An unstyled `testimonial` card on a dark paywall is a faint white tint instead of a near-white card, so its quote and
+  attribution (drawn in the page's light text colour) are readable. A light page keeps the light grey card.
+- In a `row` that does not fill (`row_child_fill: false`), a text, heading or rich text child takes only the width its siblings leave, and a button with a small `button_height` keeps its whole label. An auto-width text button beside text used to be 0 wide: not drawn and not tappable.
 - A bottom-sheet survey no longer leaves a status-bar-tall empty band between the grab handle and the progress bar
   (a sheet is not under the status bar, so only its bottom and sides keep clear of the system bars), and the last option
   keeps a 16 dp gap above Back / Next instead of sitting flush against them, as on iOS.

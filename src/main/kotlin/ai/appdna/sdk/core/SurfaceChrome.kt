@@ -80,6 +80,37 @@ object SurfaceChrome {
 
     fun toHex(c: IntArray): String = "#" + c.joinToString("") { "%02X".format(it) }
 
+    /** WCAG relative luminance and contrast, for the secondary ink below. */
+    fun luminance(c: IntArray): Double {
+        fun ch(v: Int): Double {
+            val s = v / 255.0
+            return if (s <= 0.03928) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2])
+    }
+    fun contrast(a: IntArray, b: IntArray): Double {
+        val x = luminance(a); val y = luminance(b)
+        return (maxOf(x, y) + 0.05) / (minOf(x, y) + 0.05)
+    }
+
+    /**
+     * The secondary ink (captions, scale end labels, "Not now"): the text mixed 40% toward the background, unless that
+     * falls below WCAG AA (4.5:1) on it; then the mix steps back toward the text in 5% steps until it clears, down to
+     * the text itself. A near-black brand ink measured 4.39:1 at 40%. Same arithmetic in the console and on iOS
+     * (`secondaryInk`), held by the shared fixture `dto_parsing/surface_chrome_tokens`.
+     */
+    const val SECONDARY_INK_MIX = 0.4
+    const val SECONDARY_INK_MIN_CONTRAST = 4.5
+    fun secondaryInk(t: IntArray, b: IntArray): IntArray {
+        var step = Math.round(SECONDARY_INK_MIX * 20).toInt()
+        while (step >= 0) {
+            val c = mix(t, b, step / 20.0)
+            if (contrast(c, b) >= SECONDARY_INK_MIN_CONTRAST) return c
+            step--
+        }
+        return t
+    }
+
     /** `#RRGGBB` → a Compose colour (opaque). */
     fun color(hex: String): androidx.compose.ui.graphics.Color {
         val c = parseHex(hex) ?: FALLBACK_BG
@@ -112,7 +143,7 @@ object SurfaceChrome {
             selectedStroke = toHex(selected),
             selectedStrokeWidth = maxOf(2.0, strokeWidth),
             selectedFill = toHex(mix(selected, b, 0.85)),
-            ink2 = toHex(mix(t, b, 0.4)),
+            ink2 = toHex(secondaryInk(t, b)),
             progressTrack = toHex(parseHex(progressTrackColor) ?: mix(t, b, 0.88)),
             progressFill = toHex(parseHex(progressFillColor) ?: a),
             ctaHeight = rawCta.coerceIn(

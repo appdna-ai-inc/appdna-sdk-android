@@ -421,7 +421,7 @@ internal class PaywallManager(
             return
         }
         val mgrForPolicy = AppDNA.billing.manager
-        if (mgrForPolicy == null || !AppDNA.billing.ownershipPolicy.sdkCanPurchase) {
+        if (mgrForPolicy == null || !AppDNA.billing.canPurchase) {
             // The one refusal message (iOS `BillingOwnershipPolicy.refusalMessage`).
             val message = ai.appdna.sdk.billing.BillingOwnership.refusalMessage(mgrForPolicy?.providerName ?: "none")
             val error = ai.appdna.sdk.billing.BillingError.ProviderNotAvailable(message)
@@ -709,7 +709,7 @@ internal class PaywallManager(
         val refusal: Exception? = when {
             !policy.isConfigured -> IllegalStateException(ai.appdna.sdk.billing.BillingOwnershipPolicy.NOT_CONFIGURED_MESSAGE)
             nativeMgr == null -> ai.appdna.sdk.billing.BillingError.ProviderNotAvailable("No billing provider configured")
-            !policy.sdkCanRestore -> ai.appdna.sdk.billing.BillingError.ProviderNotAvailable(
+            !AppDNA.billing.canRestore -> ai.appdna.sdk.billing.BillingError.ProviderNotAvailable(
                 ai.appdna.sdk.billing.BillingOwnership.refusalMessage(nativeMgr.providerName),
             )
             else -> null

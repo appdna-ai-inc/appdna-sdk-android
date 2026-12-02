@@ -383,6 +383,13 @@ class SharedFixtureTest(
             "resolve_default_text_colour" -> runDefaultTextColour(action, spy)
             "bottom_zone_overflows" -> runBottomZoneOverflows(action, spy)
             "bottom_zone_degrade" -> runBottomZoneDegrade(action, spy)
+            "scroll_cue_visible" -> runPaywallScrollCue(action, spy)
+            "split_plan_price" -> runSplitPlanPrice(action, spy)
+            "resolve_plan_offer_colours" -> runPlanOfferColours(action, spy)
+            "resolve_unstyled_secondary_ink" -> runUnstyledSecondaryInk(action, spy)
+            "resolve_icon_grid_icon" -> runIconGridIcon(action, spy)
+            "resolve_testimonial_card" -> runTestimonialCard(action, spy)
+            "resolve_list_marker_ink" -> runListMarkerInk(action, spy)
             "resolve_element_container" -> runElementContainer(action, spy)
             "resolve_plan_period" -> runPlanPeriod(action, spy)
             "resolve_location_search" -> runLocationSearch(action, spy)
@@ -525,6 +532,7 @@ class SharedFixtureTest(
             "bridge_step_advance_reply" -> runBridgeStepAdvanceReply(action, spy)
             // Billing — the REAL billing core, FakeBillingClient-driven.
             "billing_ownership" -> runBillingOwnership(action, spy)
+            "billing_setup_report" -> runBillingSetupReport(action, spy)
             "purchase_completion_plan" -> runPurchaseCompletionPlan(action, spy)
             "delivery_queue" -> runDeliveryQueue(action, spy)
             "decode_verify_reply" -> runDecodeVerifyReply(action, spy)
@@ -1549,6 +1557,10 @@ class SharedFixtureTest(
             spy.delegateCalls.add("onPaywallRestoreStarted" to mapOf("paywallId" to paywallId))
         }
 
+        override fun onPaywallRestoreFailed(paywallId: String, error: Throwable) {
+            spy.delegateCalls.add("onPaywallRestoreFailed" to mapOf("paywallId" to paywallId, "error" to error.message))
+        }
+
         override fun onPaywallRestoreCompleted(paywallId: String, productIds: List<String>) {
             spy.delegateCalls.add(
                 "onPaywallRestoreCompleted" to mapOf(
@@ -1636,7 +1648,82 @@ class SharedFixtureTest(
         spy.events += p.envelopes().map { it.toEventPair() }
     }
 
+    /** The fixture's host purchase controller, recording into `state.controller_calls`. */
+    private class FixturePurchaseController(private val spec: JSONObject, private val spy: Spy) :
+        ai.appdna.sdk.billing.AppDNAPurchaseController {
+        @Suppress("UNCHECKED_CAST")
+        private fun record(call: Map<String, Any?>) {
+            val calls = (spy.state["controller_calls"] as? MutableList<Map<String, Any?>>) ?: mutableListOf()
+            calls.add(call)
+            spy.state["controller_calls"] = calls
+        }
+
+        override suspend fun purchase(
+            activity: android.app.Activity,
+            productId: String,
+            context: ai.appdna.sdk.billing.AppDNAPurchaseContext,
+        ): ai.appdna.sdk.billing.AppDNAPurchaseOutcome {
+            record(mapOf("method" to "purchase", "product_id" to productId, "paywall_id" to context.paywallId))
+            val o = spec.optJSONObject("purchase_outcome") ?: JSONObject()
+            return when (o.optString("type")) {
+                "purchased" -> ai.appdna.sdk.billing.AppDNAPurchaseOutcome.Purchased(orderId = (if (o.isNull("transaction_id")) null else o.optString("transaction_id").takeIf { it.isNotEmpty() }))
+                "cancelled" -> ai.appdna.sdk.billing.AppDNAPurchaseOutcome.Cancelled
+                "pending" -> ai.appdna.sdk.billing.AppDNAPurchaseOutcome.Pending
+                else -> ai.appdna.sdk.billing.AppDNAPurchaseOutcome.Failed(Exception(o.optString("message", "provider error")))
+            }
+        }
+
+        override suspend fun restorePurchases(): ai.appdna.sdk.billing.AppDNARestoreOutcome {
+            record(mapOf("method" to "restorePurchases"))
+            val o = spec.optJSONObject("restore_outcome") ?: JSONObject()
+            return if (o.optString("type") == "restored") {
+                val ids = o.optJSONArray("product_ids") ?: JSONArray()
+                ai.appdna.sdk.billing.AppDNARestoreOutcome.Restored((0 until ids.length()).map { ids.getString(it) })
+            } else {
+                ai.appdna.sdk.billing.AppDNARestoreOutcome.Failed(Exception(o.optString("message", "provider error")))
+            }
+        }
+    }
+
+    private fun installFixtureController(spec: JSONObject, spy: Spy) {
+        val mgr = scenario?.mgr ?: unsupported("a purchase controller needs a billing manager")
+        spy.state["controller_calls"] = mutableListOf<Map<String, Any?>>()
+        val controller = FixturePurchaseController(spec, spy)
+        mgr.controllerSource = { controller }
+        val facts = spec.optJSONObject("store_facts")
+        mgr.controllerStoreFacts = { _, _ ->
+            facts?.let {
+                ai.appdna.sdk.billing.ControllerStoreFacts(
+                    priceMicros = if (it.has("price")) Math.round(it.getDouble("price") * 1_000_000) else null,
+                    currency = it.optStringOrNull("currency"),
+                    isSubscription = it.optBoolean("is_subscription", false),
+                )
+            }
+        }
+    }
+
+    /** `restore_purchases` under a provider with a host controller: the REAL paywall restore path. */
+    private fun runRestoreUnderController(action: JSONObject, spy: Spy) {
+        val p = Pipeline(fixtureName).also { pipeline = it }
+        AppDNA.installEventTrackerForTest(p.tracker)
+        val provider = providerFrom(config!!.opt("billing_provider"))
+        scenario = ai.appdna.sdk.billing.BillingScenario(ctx, JSONObject(), ownsTransactions = false, nonOwningProvider = provider.type)
+        installFixtureController(sessionData.getJSONObject("purchase_controller"), spy)
+        AppDNA.billing.ownershipPolicy = ai.appdna.sdk.billing.BillingOwnership.policy(provider)
+        val manager = PaywallManager(
+            remoteConfigManager = RemoteConfigManager(null, p.storage, 3600L),
+            eventTracker = p.tracker,
+        )
+        manager.handleRestore(action.getString("paywall_id"), RecordingPaywallDelegate(spy))
+        repeat(10) { idle() }
+        spy.events += p.envelopes().map { it.toEventPair() }
+        AppDNA.billing.ownershipPolicy = ai.appdna.sdk.billing.BillingOwnershipPolicy.NotConfigured
+    }
+
     private fun runRestorePurchases(action: JSONObject, spy: Spy) {
+        if (config?.has("billing_provider") == true && sessionData.has("purchase_controller")) {
+            return runRestoreUnderController(action, spy)
+        }
         val p = Pipeline(fixtureName).also { pipeline = it }
         val paywallId = action.getString("paywall_id")
         val entitlements = sessionData.optJSONArray("available_entitlements")
@@ -4436,6 +4523,74 @@ class SharedFixtureTest(
         }
     }
 
+    /** A list marker's colour and strength, through the REAL `ListMarkerInk.resolve`. */
+    private fun runListMarkerInk(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_list_marker_ink without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            fun opt(k: String): String? = if (c.isNull(k)) null else c.getString(k)
+            val m = ai.appdna.sdk.onboarding.ListMarkerInk.resolve(opt("style"), opt("text_color"), opt("check_color"))
+            mapOf("color" to (m.color ?: JSONObject.NULL), "alpha" to m.alpha)
+        }
+    }
+
+    /** An unstyled testimonial card's fill and stroke, through the REAL `PaywallTextDefaults.testimonialCard`. */
+    private fun runTestimonialCard(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_testimonial_card without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val t = ai.appdna.sdk.paywalls.PaywallTextDefaults.testimonialCard(if (c.isNull("value")) null else c.getString("value"))
+            mapOf("fill" to t.fill, "fill_alpha" to t.fillAlpha, "border" to t.border, "border_alpha" to t.borderAlpha)
+        }
+    }
+
+    /** How a plan row splits its price, through the REAL `PlanPriceLines.split`. */
+    private fun runSplitPlanPrice(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("split_plan_price without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val l = ai.appdna.sdk.paywalls.PlanPriceLines.split(if (c.isNull("value")) null else c.getString("value"))
+            mapOf("primary" to l.primary, "secondary" to (l.secondary ?: JSONObject.NULL))
+        }
+    }
+
+    /** The trial / savings line colours, through the REAL `PlanOfferColours.resolve`. */
+    private fun runPlanOfferColours(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_plan_offer_colours without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            fun opt(k: String): String? = if (c.isNull(k)) null else c.getString(k)
+            val r = ai.appdna.sdk.paywalls.PlanOfferColours.resolve(opt("trial_text_color"), opt("savings_text_color"), opt("accent") ?: "")
+            mapOf("trial" to r.trial, "savings" to r.savings)
+        }
+    }
+
+    /** The unstyled secondary ink by tone, through the REAL `UnstyledSecondaryInk.resolve`. */
+    private fun runUnstyledSecondaryInk(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_unstyled_secondary_ink without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val r = ai.appdna.sdk.onboarding.UnstyledSecondaryInk.resolve(cases.getJSONObject(i).optBoolean("on_dark", false))
+            mapOf("color" to r.hex, "alpha" to r.alpha)
+        }
+    }
+
+    /** What an icon-grid item's icon is, through the REAL `IconGridIcon.kind`. */
+    private fun runIconGridIcon(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_icon_grid_icon without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            ai.appdna.sdk.core.IconGridIcon.kind(if (c.isNull("value")) null else c.getString("value")) ?: JSONObject.NULL
+        }
+    }
+
+    /** Whether the overflow scroll cue is drawn, through the REAL `PaywallScrollCue.visible`. */
+    private fun runPaywallScrollCue(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("scroll_cue_visible without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            ai.appdna.sdk.paywalls.PaywallScrollCue.visible(cases.getJSONObject(i).getDouble("value"))
+        }
+    }
+
     /**
      * Which sections the pinned zone keeps at each degrade level, and how a level rises, through the
      * REAL `PaywallBottomZone.pinnedIndices` and `nextLevel`.
@@ -6726,6 +6881,38 @@ class SharedFixtureTest(
     }
 
     /** The ownership policy, straight from the production seam. */
+    /**
+     * the purchase-setup report on session_start. REAL: the provider set exactly as `configure` sets it,
+     * the controller through the public `AppDNA.billing.setPurchaseController`, then a REAL `SessionManager` cold start.
+     */
+    private fun runBillingSetupReport(action: JSONObject, spy: Spy) {
+        val p = Pipeline(fixtureName).also { pipeline = it }
+        val provider = providerFrom(action.get("provider"))
+        val savedProvider = ai.appdna.sdk.billing.BillingSetupReport.requestedProvider
+        val savedController = AppDNA.billing.purchaseController
+        try {
+            ai.appdna.sdk.billing.BillingSetupReport.requestedProvider = provider.type
+            AppDNA.billing.setPurchaseController(
+                if (action.optBoolean("controller_set", false)) object : ai.appdna.sdk.billing.AppDNAPurchaseController {
+                    override suspend fun purchase(activity: android.app.Activity, productId: String, context: ai.appdna.sdk.billing.AppDNAPurchaseContext) =
+                        ai.appdna.sdk.billing.AppDNAPurchaseOutcome.Cancelled
+                    override suspend fun restorePurchases() = ai.appdna.sdk.billing.AppDNARestoreOutcome.Restored(emptyList())
+                } else null,
+            )
+            ai.appdna.sdk.core.SessionDataStore.initialize(ctx)
+            val store = ai.appdna.sdk.core.SessionDataStore.instance ?: unsupported("no SessionDataStore")
+            store.clearAll()
+            val sm = ai.appdna.sdk.core.SessionManager(ctx, p.tracker, store)
+            sm.start()
+            sm.stop()
+            idle()
+            spy.events += p.envelopes().map { it.toEventPair() }
+        } finally {
+            ai.appdna.sdk.billing.BillingSetupReport.requestedProvider = savedProvider
+            AppDNA.billing.setPurchaseController(savedController)
+        }
+    }
+
     private fun runBillingOwnership(action: JSONObject, spy: Spy) {
         val policy = ai.appdna.sdk.billing.BillingOwnership.policy(providerFrom(action.get("provider")))
         spy.state["policy"] = mapOf(
@@ -6749,7 +6936,9 @@ class SharedFixtureTest(
         val policy = ai.appdna.sdk.billing.BillingOwnership.policy(provider)
         if (policy.ownsTransactions) unsupported("fails_loudly with an owning provider")
         if (provider !is BillingProvider.None) {
-            scenario = ai.appdna.sdk.billing.BillingScenario(ctx, JSONObject(), ownsTransactions = false)
+            scenario = ai.appdna.sdk.billing.BillingScenario(ctx, JSONObject(), ownsTransactions = false, nonOwningProvider = provider.type)
+            // a host purchase controller, answered from the fixture; the manager stays REAL.
+            sessionData.optJSONObject("purchase_controller")?.let { installFixtureController(it, spy) }
         }
         AppDNA.billing.ownershipPolicy = policy
         val paywallId = action.getString("paywall_id")

@@ -79,3 +79,24 @@ object PaywallBottomZone {
         }
     }
 }
+
+/**
+ * The paywall's overflow scroll cue: a short fade in the page colour plus a small down chevron, just above the pinned
+ * zone, while the body continues below what is visible. A body that fits, or one scrolled to (within the threshold of)
+ * its end, shows none. No authored field; the same rule on iOS and in the console preview (shared fixture
+ * `dto_parsing/paywall_scroll_cue`).
+ */
+object PaywallScrollCue {
+    /** How much body (dp) must remain below the visible area for the cue to show. */
+    const val THRESHOLD = 8.0
+    /** The chevron's ink: the page's readable colour at this alpha. */
+    const val INK_ALPHA = 0.6f
+    /**
+     * The cue's band above the pinned group: a fade into the page colour, then a SOLID strip the chevron sits in, so
+     * the chevron is drawn on the page colour and never on the glyphs of a body line the pinned group cuts.
+     */
+    const val FADE_HEIGHT = 20f
+    const val SOLID_HEIGHT = 14f
+    const val BAND_HEIGHT = FADE_HEIGHT + SOLID_HEIGHT
+    fun visible(remainingBelow: Double): Boolean = remainingBelow > THRESHOLD
+}
