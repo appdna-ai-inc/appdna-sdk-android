@@ -4347,6 +4347,9 @@ class SharedFixtureTest(
                 "option_indicator_gap" -> ai.appdna.sdk.onboarding.OptionIndicatorGapLook.resolve(fc)?.let { g ->
                     mapOf("present" to true, "gap" to g)
                 } ?: mapOf("present" to false)
+                "date_wheel_weight" -> ai.appdna.sdk.onboarding.DateWheelWeightLook.resolve(fc)?.let { w ->
+                    mapOf("present" to true, "weight" to w)
+                } ?: mapOf("present" to false)
                 "agreement" -> ai.appdna.sdk.onboarding.AgreementLook.resolve(fc).let { r ->
                     r.fontSize?.let { f -> mapOf("radius" to r.checkboxRadius, "font_present" to true, "font_size" to f) }
                         ?: mapOf("radius" to r.checkboxRadius, "font_present" to false)

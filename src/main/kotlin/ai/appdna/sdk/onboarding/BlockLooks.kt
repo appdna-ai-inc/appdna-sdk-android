@@ -623,3 +623,13 @@ internal data class AgreementLook(val checkboxRadius: Double, val fontSize: Doub
         )
     }
 }
+
+/**
+ * #2784 — the weight of the row in a `date_wheel_picker`'s band: `field_config.wheel_selected_font_weight`, a CSS-style
+ * weight rounded to the nearest 100 and clamped 100–900. Unset: null, the row stays bold as before. iOS
+ * `DateWheelWeightLook`, console `resolveDateWheelSelectedWeight`; shared fixture `dto_parsing/block_look_date_wheel_weight`.
+ */
+internal object DateWheelWeightLook {
+    fun resolve(fc: Map<String, Any?>?): Int? =
+        BlockLooks.number(fc?.get("wheel_selected_font_weight"))?.let { BlockLooks.clamp(Math.round(it / 100.0) * 100.0, 100.0, 900.0).toInt() }
+}

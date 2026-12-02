@@ -7990,6 +7990,12 @@ internal fun DateWheelPickerBlock(
     // #2737 — `wheel_column_order` fixes the date columns' order (unset: the locale's) and `wheel_month_format: "full"`
     // names the months in full (unset: short), as iOS `ThemedDateWheel` (`DateWheelColumnsLook`).
     val wheelLook = remember(block.field_config) { DateWheelColumnsLook.resolve(block.field_config) }
+    // #2784 — `wheel_selected_font_weight`: the band's row weight (`DateWheelWeightLook`); unset keeps it bold.
+    val centreWeight = remember(block.field_config) { DateWheelWeightLook.resolve(block.field_config)?.let { FontWeight(it) } ?: FontWeight.Bold }
+    // #2784 — an authored `font_size` draws every row at that size, as iOS `ThemedDateWheel` and the console do (the
+    // console's Font Size slider writes it). Unset keeps the 18 / 14 rows this wheel has always drawn.
+    val centreSize = block.font_size?.sp ?: 18.sp
+    val rowSize = block.font_size?.sp ?: 14.sp
     val months = remember(locale, wheelLook.fullMonthNames) {
         val symbols = java.text.DateFormatSymbols.getInstance(locale)
         (if (wheelLook.fullMonthNames) symbols.months else symbols.shortMonths).take(12)
@@ -8236,8 +8242,8 @@ internal fun DateWheelPickerBlock(
                     val isCenter = monthCentered == index
                     Text(
                         text = months[index],
-                        fontSize = if (isCenter) 18.sp else 14.sp,
-                        fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Normal,
+                        fontSize = if (isCenter) centreSize else rowSize,
+                        fontWeight = if (isCenter) centreWeight else FontWeight.Normal,
                         // A full month name ("September") stays on its row.
                         maxLines = 1,
                         softWrap = false,
@@ -8279,8 +8285,8 @@ internal fun DateWheelPickerBlock(
                         // Locale.US digits so the wheel doesn't show mixed-script digits (Persian / Arabic-Indic) on fa-IR / ar
                         // locales. Unpadded, as iOS `ThemedDateWheel` numbers its days.
                         text = DateWheelModel.dayLabel(day),
-                        fontSize = if (isCenter) 18.sp else 14.sp,
-                        fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Normal,
+                        fontSize = if (isCenter) centreSize else rowSize,
+                        fontWeight = if (isCenter) centreWeight else FontWeight.Normal,
                         // DateWheelPicker
                         // non-center text uses theme onSurface.alpha(0.6)
                         // matching iOS .secondary (was Color.Gray, illegible
@@ -8317,8 +8323,8 @@ internal fun DateWheelPickerBlock(
                     val isCenter = yearCentered == index
                     Text(
                         text = year.toString(),
-                        fontSize = if (isCenter) 18.sp else 14.sp,
-                        fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Normal,
+                        fontSize = if (isCenter) centreSize else rowSize,
+                        fontWeight = if (isCenter) centreWeight else FontWeight.Normal,
                         // DateWheelPicker
                         // non-center text uses theme onSurface.alpha(0.6)
                         // matching iOS .secondary (was Color.Gray, illegible
@@ -8370,8 +8376,8 @@ internal fun DateWheelPickerBlock(
                         val isCenter = hourRowCentered == row
                         Text(
                             text = hourLabels[index],
-                            fontSize = if (isCenter) 18.sp else 14.sp,
-                            fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Normal,
+                            fontSize = if (isCenter) centreSize else rowSize,
+                            fontWeight = if (isCenter) centreWeight else FontWeight.Normal,
                             color = if (isCenter) highlightColor else wheelTextColor,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -8402,8 +8408,8 @@ internal fun DateWheelPickerBlock(
                         val isCenter = minuteRowCentered == row
                         Text(
                             text = minuteLabels[index],
-                            fontSize = if (isCenter) 18.sp else 14.sp,
-                            fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Normal,
+                            fontSize = if (isCenter) centreSize else rowSize,
+                            fontWeight = if (isCenter) centreWeight else FontWeight.Normal,
                             color = if (isCenter) highlightColor else wheelTextColor,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -8433,8 +8439,8 @@ internal fun DateWheelPickerBlock(
                             val isCenter = meridiemCentered == index
                             Text(
                                 text = meridiemLabels[index],
-                                fontSize = if (isCenter) 18.sp else 14.sp,
-                                fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Normal,
+                                fontSize = if (isCenter) centreSize else rowSize,
+                                fontWeight = if (isCenter) centreWeight else FontWeight.Normal,
                                 color = if (isCenter) highlightColor else wheelTextColor,
                                 modifier = Modifier
                                     .fillMaxWidth()
