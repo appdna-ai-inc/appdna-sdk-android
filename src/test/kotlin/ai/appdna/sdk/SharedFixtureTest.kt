@@ -6166,6 +6166,23 @@ class SharedFixtureTest(
                         }
                     }
                 }
+                // The looping hour and minute drums, through the labels and model the renderer draws its rows from.
+                "cyclic_rows", "cyclic_layout", "cyclic_recentre" -> {
+                    val cw = ai.appdna.sdk.onboarding.CyclicWheel
+                    val column = c.getString("column")
+                    val is24 = c.optInt("hour_cycle", 24) == 24
+                    val labels = if (column == "hour") m.hourLabels(is24) else cw.timeLabels(column)
+                    when (c.getString("op")) {
+                        "cyclic_layout" -> listOf(labels.size, cw.cycles(labels.size), cw.rowCount(labels.size))
+                        "cyclic_recentre" -> cw.recentred(c.getInt("row"), labels.size)
+                        else -> {
+                            val value = if (column == "minute") c.getInt("minute") else m.hourIndex(c.getInt("hour"), is24)
+                            val opening = cw.middleRow(value, labels.size)
+                            val radius = c.optInt("radius", 3)
+                            (opening - radius..opening + radius).map { labels[cw.valueIndex(it, labels.size)] }
+                        }
+                    }
+                }
                 else -> unsupported("resolve_date_wheel op")
             }
         }

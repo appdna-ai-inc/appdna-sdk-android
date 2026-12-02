@@ -14,6 +14,11 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A stacked select option can show its image flush on the trailing edge (`option_image_position: "trailing_flush"`) and a trailing chevron (`option_accessory: "chevron"`).
 
 ### Fixed
+- **The time wheel's hour and minute columns loop.** A `date_wheel_picker` in `time` or `datetime` mode drew them as
+  lists that started at 12 (or 00) and 00, so a wheel at noon or midnight had nothing above the band and could not be
+  scrolled from 12 to 11 or from 00 to 59. They now wheel round as the system time picker's do, in 12- and 24-hour
+  wheels, and a tapped row glides the short way into the band. The AM/PM, year, month and day columns stay finite, and
+  the stored answer is unchanged.
 - In a `row` that does not fill (`row_child_fill: false`), a text, heading or rich text child takes only the width its siblings leave. It used to take the whole row first, so an auto-width button beside it was 0 wide: not drawn and not tappable.
 - In a `row`, a text, heading or icon child with `element_width: "auto"` hugs its content under `row_child_fill`, so a fill child beside it gets the rest of the row.
 - A linear loader with `show_percentage` no longer draws its small percentage when `loading_order` already draws the percentage headline.
