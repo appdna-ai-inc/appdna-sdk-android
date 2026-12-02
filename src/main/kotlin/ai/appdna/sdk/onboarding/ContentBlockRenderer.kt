@@ -6070,9 +6070,11 @@ private fun RatingBlock(
     // Placement rules 2: the block hugs its stars, as iOS's VStack does, and the step column centres it; so a block
     // background is as wide as the stars on both. Rules 1 keeps the full-width column that shipped.
     val ratingHugs = PlacementRules.centres(LocalPlacementRules.current)
+    // #2785 — the stars and label sit on the side `horizontal_align` names (`RatingAlignLook`), so they move even where
+    // this column is full width (rules 1), as iOS's hugging VStack does. Unset keeps them centred.
     Column(
-        modifier = if (ratingHugs) Modifier else Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = (if (ratingHugs) Modifier else Modifier.fillMaxWidth()).testTag("rating_block"),
+        horizontalAlignment = RatingAlignLook.horizontal(block.horizontal_align),
     ) {
         // Optional label — iOS reads `rating_label ?? label`.
         // Match iOS `Text(label).foregroundColor(.primary)`

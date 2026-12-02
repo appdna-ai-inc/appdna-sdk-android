@@ -633,3 +633,22 @@ internal object DateWheelWeightLook {
     fun resolve(fc: Map<String, Any?>?): Int? =
         BlockLooks.number(fc?.get("wheel_selected_font_weight"))?.let { BlockLooks.clamp(Math.round(it / 100.0) * 100.0, 100.0, 900.0).toInt() }
 }
+
+/**
+ * #2785 — where a `rating` block's stars and label sit inside the block: its `horizontal_align` (`left` / `leading` /
+ * `start` → leading, `right` / `trailing` / `end` → trailing), else centred as before. iOS `RatingAlignLook`, console
+ * `resolveRatingAlignment`; shared fixture `dto_parsing/block_look_rating_align`.
+ */
+internal object RatingAlignLook {
+    fun resolve(horizontalAlign: String?): String = when (horizontalAlign?.trim()?.lowercase()) {
+        "left", "leading", "start" -> "leading"
+        "right", "trailing", "end" -> "trailing"
+        else -> "center"
+    }
+
+    fun horizontal(horizontalAlign: String?): androidx.compose.ui.Alignment.Horizontal = when (resolve(horizontalAlign)) {
+        "leading" -> androidx.compose.ui.Alignment.Start
+        "trailing" -> androidx.compose.ui.Alignment.End
+        else -> androidx.compose.ui.Alignment.CenterHorizontally
+    }
+}
