@@ -482,6 +482,10 @@ data class PaywallSectionData(
     val badge_gradient: PaywallGradient? = null,
     val badge_text_color: String? = null,
     val badge_font_size: Float? = null,
+    /** #2732 — a header's tier badge words ([PaywallHeaderBadge]); with `badge_italic` / `badge_gap`. */
+    val badge_text: String? = null,
+    val badge_italic: Boolean? = null,
+    val badge_gap: Double? = null,
 
     // Plan-card show-flags + selection styling.
     // iOS reads these on the section.data to gate per-plan-card rendering of
@@ -1909,6 +1913,9 @@ internal object PaywallConfigParser {
                 },
                 badge_text_color = d.str(SURFACE, path, "badge_text_color"),
                 badge_font_size = d.num(SURFACE, path, "badge_font_size")?.toFloat(),
+                badge_text = d.str(SURFACE, path, "badge_text"),
+                badge_italic = d.bool(SURFACE, path, "badge_italic"),
+                badge_gap = d.num(SURFACE, path, "badge_gap")?.toDouble(),
                 // Plan-card show-flags +
                 // selection styling. Without these, console-authored
                 // plan cards always render flat (name + price + period
@@ -2356,6 +2363,41 @@ object PaywallPhoneFrame {
             width = width, bezel = bezel, outerRadius = outer, screenRadius = maxOf(0.0, outer - bezel),
             pillWidth = Math.round(width * 0.3).toDouble(), pillHeight = maxOf(8.0, Math.round(width * 0.03).toDouble()),
             color = color?.trim()?.takeIf { it.isNotEmpty() } ?: DEFAULT_COLOR,
+        )
+    }
+}
+
+/**
+ * #2732 — a header's tier badge: null without `badge_text` (blank or absent: the header as it shipped). Drawn heavy in
+ * `badge_text_color` (default white) at `badge_font_size` (8–32, default 14), italic with `badge_italic`, on a pill
+ * filled like a plan badge ([PaywallBadgeFill]: `badge_gradient`, else `badge_bg_color`, else #6366F1). `badge_position`
+ * (trimmed, any case, `-` = `_`) is `top_left` / `top_center` (default) / `top_right` above the title or `inline` after
+ * it; `badge_gap` (0–120, default 8) between it and the title. iOS `PaywallHeaderBadge`, console `resolveHeaderBadge`;
+ * fixture `dto_parsing/paywall_header_badge`.
+ */
+object PaywallHeaderBadge {
+    data class Resolved(
+        val text: String, val position: String, val fontSize: Double, val italic: Boolean, val textColor: String,
+        val fill: PaywallBadgeFill.Resolved, val gap: Double, val padV: Double, val padH: Double,
+    )
+
+    const val TAG = "paywall.header.badge"
+    private val POSITIONS = setOf("top_left", "top_center", "top_right", "inline")
+
+    fun resolve(d: PaywallSectionData?): Resolved? {
+        val text = d?.badge_text?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val p = (d.badge_position ?: "").trim().lowercase().replace('-', '_')
+        val size = (d.badge_font_size?.toDouble() ?: 14.0).coerceIn(8.0, 32.0)
+        return Resolved(
+            text = text,
+            position = if (p in POSITIONS) p else "top_center",
+            fontSize = size,
+            italic = d.badge_italic == true,
+            textColor = d.badge_text_color?.trim()?.takeIf { it.isNotEmpty() } ?: "#FFFFFF",
+            fill = PaywallBadgeFill.resolve(d.badge_bg_color, d.badge_gradient, null),
+            gap = (d.badge_gap ?: 8.0).coerceIn(0.0, 120.0),
+            padV = Math.round(size * 0.35).toDouble(),
+            padH = Math.round(size * 0.75).toDouble(),
         )
     }
 }

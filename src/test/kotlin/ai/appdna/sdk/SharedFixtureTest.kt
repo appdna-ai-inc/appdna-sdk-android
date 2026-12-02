@@ -416,6 +416,7 @@ class SharedFixtureTest(
             "resolve_features_layout" -> runFeaturesLayout(action, spy)
             "resolve_features_list_layout" -> runFeaturesListLayout(action, spy)
             "resolve_image_phone_frame" -> runImagePhoneFrame(action, spy)
+            "resolve_header_badge" -> runHeaderBadge(action, spy)
             "resolve_store_price" -> runStorePrice(action, spy)
             "resolve_plan_savings" -> runPlanSavings(action, spy)
             "resolve_plan_pack" -> runPlanPack(action, spy)
@@ -4617,6 +4618,22 @@ class SharedFixtureTest(
             )))["p"] ?: error("the paywall did not parse")
             val section = pw.sections.firstOrNull { it.type == "features" } ?: error("the features section did not parse")
             ai.appdna.sdk.paywalls.PaywallPurchaseElements.featuresListLayout(section.data)
+        }
+    }
+
+    /** #2732 — a header's tier badge, through the REAL paywall parse and the renderer's resolver. */
+    private fun runHeaderBadge(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_header_badge without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            @Suppress("UNCHECKED_CAST")
+            val cfg = plainJson(cases.getJSONObject(i).getJSONObject("config")) as Map<String, Any?>
+            val pw = PaywallConfigParser.parsePaywalls(mapOf("p" to mapOf(
+                "id" to "p", "name" to "P", "layout" to mapOf("type" to "stack"),
+                "sections" to listOf(mapOf("type" to "header", "id" to "h", "config" to cfg)),
+            )))["p"] ?: error("the paywall did not parse")
+            val b = ai.appdna.sdk.paywalls.PaywallHeaderBadge.resolve(pw.sections.firstOrNull { it.type == "header" }?.data)
+            if (b == null) "none"
+            else listOf(b.text, b.position, b.fontSize, b.italic, b.textColor, b.fill.kind, b.fill.colors, b.gap, b.padV, b.padH)
         }
     }
 

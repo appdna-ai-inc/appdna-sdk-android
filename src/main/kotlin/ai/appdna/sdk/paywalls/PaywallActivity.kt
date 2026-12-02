@@ -2326,38 +2326,30 @@ internal fun PaywallSectionView(
                     }
                     Spacer(Modifier.height(8.dp))
                 }
-                section.data?.title?.let {
-                    // Prefer data-level
-                    // `title_style` over section-level
-                    // `style.elements["title"].text_style` matching iOS
-                    // HeaderSection.swift:10-15 precedence.
-                    val titleStyle = StyleEngine.applyTextStyle(
-                        // Read off the PAGE, not off the theme. `onSurface` is the device's
-                        // night-mode answer and iOS's `.primary` was the same mistake in the other
-                        // direction: a paywall with a dark authored background drew a dark title on
-                        // a light-appearance phone, and the words were gone. The author cannot see
-                        // the setting that decided it, so the background decides instead.
-                        TextStyle(color = PaywallTextDefaults.readable(config.pageBackgroundHex()), fontWeight = FontWeight.Bold, fontSize = 28.sp, textAlign = TextAlign.Center),
-                        section.data.title_style ?: section.style?.elements?.get("title")?.text_style
-                    ).merge(PaywallHeaderInset.wrapStyle(section.data.text_wrap))
-                    ai.appdna.sdk.core.RichText(
-                        text = loc("section-header.title", it),
-                        style = titleStyle,
-                        // Paywall hero/header title is the
-                        // accessibility heading for the screen, mirroring iOS
-                        // `accessibilityAddTraits(.isHeader)`.
-                        // And its authored container style, which the console has always
-                        // offered and this platform ignored until the key was made to decode.
-                        // A left / right title is a block at that edge, not a centred block of left-aligned lines.
-                        modifier = Modifier
-                            .then(if (PaywallPurchaseElements.blockEdge((section.data.title_style ?: section.style?.elements?.get("title")?.text_style)?.alignment) != null) Modifier.fillMaxWidth() else Modifier)
-                            .semantics { heading() }
-                            .run {
-                                with(StyleEngine) {
-                                    applyContainerStyle(section.style?.elements?.get("title")?.elementContainer)
-                                }
-                            },
-                    )
+                // #2732 — a tier badge on its own row above the title (left / centre / right), or after it (`inline`).
+                val headerBadge = PaywallHeaderBadge.resolve(section.data)
+                if (headerBadge != null && headerBadge.position != "inline") {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = when (headerBadge.position) {
+                            "top_left" -> Alignment.CenterStart
+                            "top_right" -> Alignment.CenterEnd
+                            else -> Alignment.Center
+                        },
+                    ) { PaywallHeaderBadgeChip(headerBadge, loc("section-header.badge_text", headerBadge.text)) }
+                    Spacer(Modifier.height(headerBadge.gap.dp))
+                }
+                if (headerBadge?.position == "inline") {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(headerBadge.gap.dp, Alignment.CenterHorizontally),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Box(Modifier.weight(1f, fill = false)) { PaywallHeaderTitle(section, config, loc) }
+                        PaywallHeaderBadgeChip(headerBadge, loc("section-header.badge_text", headerBadge.text))
+                    }
+                } else {
+                    PaywallHeaderTitle(section, config, loc)
                 }
                 section.data?.subtitle?.let {
                     Spacer(Modifier.height(8.dp))
@@ -7682,5 +7674,61 @@ internal fun selectedPlanTileFill(customSelectedBg: Color?, selectedTileHex: Str
 internal fun pagePaddingOf(config: PaywallConfig): Double = (config.layout.padding ?: 20f).toDouble()
 
 /** Test tag on the `minimal` testimonial's attribution line ("— name"), drawn on its own line under the quote. */
+/** A paywall header's title, as the header arm has always drawn it (lifted out so #2732's `inline` badge can sit beside it). */
+@Composable
+private fun PaywallHeaderTitle(section: PaywallSection, config: PaywallConfig, loc: (String, String) -> String) {
+    section.data?.title?.let {
+        // Prefer data-level
+        // `title_style` over section-level
+        // `style.elements["title"].text_style` matching iOS
+        // HeaderSection.swift:10-15 precedence.
+        val titleStyle = StyleEngine.applyTextStyle(
+            // Read off the PAGE, not off the theme. `onSurface` is the device's
+            // night-mode answer and iOS's `.primary` was the same mistake in the other
+            // direction: a paywall with a dark authored background drew a dark title on
+            // a light-appearance phone, and the words were gone. The author cannot see
+            // the setting that decided it, so the background decides instead.
+            TextStyle(color = PaywallTextDefaults.readable(config.pageBackgroundHex()), fontWeight = FontWeight.Bold, fontSize = 28.sp, textAlign = TextAlign.Center),
+            section.data.title_style ?: section.style?.elements?.get("title")?.text_style
+        ).merge(PaywallHeaderInset.wrapStyle(section.data.text_wrap))
+        ai.appdna.sdk.core.RichText(
+            text = loc("section-header.title", it),
+            style = titleStyle,
+            // Paywall hero/header title is the
+            // accessibility heading for the screen, mirroring iOS
+            // `accessibilityAddTraits(.isHeader)`.
+            // And its authored container style, which the console has always
+            // offered and this platform ignored until the key was made to decode.
+            // A left / right title is a block at that edge, not a centred block of left-aligned lines.
+            modifier = Modifier
+                .then(if (PaywallPurchaseElements.blockEdge((section.data.title_style ?: section.style?.elements?.get("title")?.text_style)?.alignment) != null) Modifier.fillMaxWidth() else Modifier)
+                .semantics { heading() }
+                .run {
+                    with(StyleEngine) {
+                        applyContainerStyle(section.style?.elements?.get("title")?.elementContainer)
+                    }
+                },
+        )
+    }
+}
+
+/** #2732 — a header's tier badge: the words, heavy, on the badge's fill, fully rounded. */
+@Composable
+private fun PaywallHeaderBadgeChip(badge: PaywallHeaderBadge.Resolved, text: String) {
+    Text(
+        text = text,
+        color = StyleEngine.parseColor(badge.textColor),
+        fontSize = badge.fontSize.sp,
+        fontWeight = FontWeight.ExtraBold,
+        fontStyle = if (badge.italic) androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal,
+        maxLines = 1,
+        softWrap = false,
+        modifier = Modifier
+            .testTag(PaywallHeaderBadge.TAG)
+            .then(PaywallBadgeFill.modifier(badge.fill, RoundedCornerShape(50)))
+            .padding(horizontal = badge.padH.dp, vertical = badge.padV.dp),
+    )
+}
+
 internal const val TESTIMONIAL_MINIMAL_AUTHOR_TAG = "paywall.testimonial.minimal_author"
 internal const val TESTIMONIAL_AUTHOR_PILL_TAG = "paywall.testimonial.author_pill"
