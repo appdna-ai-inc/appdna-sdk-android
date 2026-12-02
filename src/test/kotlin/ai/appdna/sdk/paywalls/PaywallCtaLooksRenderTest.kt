@@ -30,6 +30,7 @@ import java.io.File
  *
  *   - #2729 `cta_subtitle_position: below`: the second line under the button, outside it.
  *   - #2733 `border_bottom_width` / `border_bottom_color`: the onboarding button's chunky bottom edge, on the CTA.
+ *   - #2734 `dismiss.font_weight` on a `text_link` and `extra_buttons[].font_weight`: a bold "NO THANKS".
  *
  * Every check carries its control. Synthetic products and copy.
  */
@@ -43,6 +44,7 @@ class PaywallCtaLooksRenderTest {
 
     private val bought = mutableListOf<String>()
     private var dismissed = 0
+    private var current: androidx.compose.runtime.MutableState<PaywallConfig>? = null
 
     private fun render(ctaConfig: Map<String, Any>, dismiss: Map<String, Any>? = null, ctaStyle: Map<String, Any> = emptyMap()) {
         val doc = mutableMapOf<String, Any>(
@@ -59,8 +61,19 @@ class PaywallCtaLooksRenderTest {
         )
         dismiss?.let { doc["dismiss"] = it }
         val cfg = PaywallConfigParser.parseSinglePaywall("pw_cta", doc) ?: error("paywall did not parse")
-        compose.setContent {
-            PaywallScreen(config = cfg, onPlanSelected = { plan, _ -> bought += plan.id }, onRestore = {}, onDismiss = { dismissed++ })
+        // A test may render twice (two renders compared, one key changed): setContent runs once, later renders swap the
+        // config, and `key` gives each its own fresh composition.
+        val held = current
+        if (held == null) {
+            val state = androidx.compose.runtime.mutableStateOf(cfg)
+            current = state
+            compose.setContent {
+                androidx.compose.runtime.key(state.value) {
+                    PaywallScreen(config = state.value, onPlanSelected = { plan, _ -> bought += plan.id }, onRestore = {}, onDismiss = { dismissed++ })
+                }
+            }
+        } else {
+            held.value = cfg
         }
         compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
@@ -140,6 +153,49 @@ class PaywallCtaLooksRenderTest {
         render(mapOf("border_bottom_width" to 6, "border_bottom_color" to "#FF00FF", "consent_text" to "I agree"))
         assertEquals("not in the edge colour while disabled", null, rows(0xFF, 0x00, 0xFF, minRun = 300))
         assertEquals(null, rows(0xFF, 0x80, 0xFF, minRun = 300))
+    }
+
+    // ── #2734 ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+    private fun magentaInk(): Int {
+        val img = compose.onRoot().captureToImage().asAndroidBitmap()
+        var n = 0
+        for (y in 0 until img.height) for (x in 0 until img.width) {
+            val px = img.getPixel(x, y)
+            val r = (px shr 16) and 0xFF; val g = (px shr 8) and 0xFF; val b = px and 0xFF
+            if (kotlin.math.abs(r - 0xFF) < 14 && g < 14 && kotlin.math.abs(b - 0xFF) < 14) n++
+        }
+        return n
+    }
+    private val link = mapOf<String, Any>("allowed" to true, "style" to "text_link", "text" to "NO THANKS", "color" to "#FF00FF")
+
+    @Test fun `a bold text link draws heavier than the regular one, and it dismisses`() {
+        render(mapOf("cta_action" to "purchase"), dismiss = link)
+        val regular = magentaInk()
+        render(mapOf("cta_action" to "purchase"), dismiss = link + ("font_weight" to "bold"))
+        snap("text-link-bold")
+        val bold = magentaInk()
+        assertTrue("CONTROL the harness sees the regular link's ink ($regular)", regular > 50)
+        assertTrue("bold ink $bold vs regular $regular", bold > regular * 1.15)
+        compose.onNodeWithText("NO THANKS", useUnmergedTree = true).performClick(); settle()
+        assertEquals(1, dismissed)
+    }
+
+    @Test fun `CONTROL normal is the regular link`() {
+        render(mapOf("cta_action" to "purchase"), dismiss = link)
+        val regular = magentaInk()
+        render(mapOf("cta_action" to "purchase"), dismiss = link + ("font_weight" to "normal"))
+        assertTrue("normal = unset", kotlin.math.abs(magentaInk() - regular) <= regular * 0.03)
+    }
+
+    @Test fun `an extra text button takes its weight`() {
+        val xb = mapOf<String, Any>("text" to "NO THANKS", "action" to "dismiss", "style" to "text", "text_color" to "#FF00FF")
+        render(mapOf("extra_buttons" to listOf(xb)))
+        val medium = magentaInk()
+        render(mapOf("extra_buttons" to listOf(xb + ("font_weight" to "bold"))))
+        val bold = magentaInk()
+        assertTrue("CONTROL the harness sees the label ($medium)", medium > 50)
+        assertTrue("bold ink $bold vs medium $medium", bold > medium * 1.08)
     }
 }
 

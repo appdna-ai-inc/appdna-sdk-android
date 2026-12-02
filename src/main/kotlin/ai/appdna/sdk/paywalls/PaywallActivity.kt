@@ -1541,6 +1541,8 @@ fun PaywallScreen(
                             }
                         },
                         fontSize = 14.sp,
+                        // #2734 — the authored weight (a bold "NO THANKS"); unset normal, as before.
+                        fontWeight = FontWeight(PaywallPurchaseElements.fontWeightValue(config.dismiss?.font_weight, PaywallPurchaseElements.TEXT_LINK_DISMISS_WEIGHT)),
                     )
                 }
             }
@@ -2195,7 +2197,7 @@ private fun PaywallExtraButtons(
             Text(
                 text = label,
                 fontSize = size,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight(PaywallPurchaseElements.fontWeightValue(button.font_weight, 500)),
                 color = button.text_color?.let { parseHexColor(it) }
                     ?: MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -2216,7 +2218,7 @@ private fun PaywallExtraButtons(
                 Text(
                     text = label,
                     fontSize = size,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight(PaywallPurchaseElements.fontWeightValue(button.font_weight, 600)),
                     color = button.text_color?.let { parseHexColor(it) } ?: Color.White,
                 )
             }

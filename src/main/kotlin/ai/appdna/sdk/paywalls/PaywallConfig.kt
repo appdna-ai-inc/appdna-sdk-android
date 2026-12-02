@@ -950,6 +950,8 @@ data class PaywallExtraButton(
     val style: String? = null,
     /** Its own radius; unset inherits the CTA's so existing paywalls are untouched. */
     val corner_radius: Float? = null,
+    /** #2734 — its label weight; unset = medium (`text`) / semibold (`filled`), as before. */
+    val font_weight: String? = null,
 )
 
 data class PaywallDismiss(
@@ -958,6 +960,8 @@ data class PaywallDismiss(
     val allowed: Boolean = true,
     val delay_seconds: Int? = null,
     val text: String? = null,
+    /** #2734 — a `text_link`'s weight; unset = normal, as before. */
+    val font_weight: String? = null,
     /**
      * Placement, colour and size for the X / back chevron. Unset keeps the
      * previous hardcoded top-right, white and 16sp.
@@ -1322,6 +1326,7 @@ internal object PaywallConfigParser {
                 allowed = it.bool(SURFACE, "dismiss", "allowed") ?: true,
                 delay_seconds = (it.num(SURFACE, "dismiss", "delay_seconds"))?.toInt(),
                 text = it.str(SURFACE, "dismiss", "text"),
+                font_weight = it.str(SURFACE, "dismiss", "font_weight"),
                 // Placement, colour and size for the X / back chevron.
                 position = it.str(SURFACE, "dismiss", "position"),
                 color = it.str(SURFACE, "dismiss", "color"),
@@ -1950,6 +1955,7 @@ internal object PaywallConfigParser {
                         font_size = (m.num(SURFACE, "$path.extra_buttons", "font_size"))?.toFloat(),
                         style = m.str(SURFACE, "$path.extra_buttons", "style"),
                         corner_radius = (m.num(SURFACE, "$path.extra_buttons", "corner_radius"))?.toFloat(),
+                        font_weight = m.str(SURFACE, "$path.extra_buttons", "font_weight"),
                     )
                 },
                 // CTA gradient + height/font_size (iOS PaywallConfig.swift extras).

@@ -109,6 +109,20 @@ internal object PaywallPurchaseElements {
     const val CTA_SUBTITLE_BELOW_GAP = 8f
 
     /**
+     * #2734 — a paywall text weight as a number: `normal` / `regular` 400, `medium` 500, `semibold` 600, `bold` 700 (any
+     * case); anything else, or unset, is [fallback]. iOS `paywallFontWeightValue`, console `paywallFontWeightValue`. The
+     * fallbacks keep today's look: the `text_link` dismiss 400, a `text` extra button 500, a `filled` one 600.
+     */
+    fun fontWeightValue(raw: String?, fallback: Int): Int = when (raw?.lowercase()) {
+        "normal", "regular" -> 400
+        "medium" -> 500
+        "semibold" -> 600
+        "bold" -> 700
+        else -> fallback
+    }
+    const val TEXT_LINK_DISMISS_WEIGHT = 400
+
+    /**
      * #2733 — the `cta` section button's chunky "3D" bottom edge, by the onboarding button's own rule
      * (`ChunkyEdge.button`): `border_bottom_width` (> 0, clamped to 16) in `border_bottom_color`, else the fill darkened
      * 20%; disabled = flat, in the fill colour. Null = the flat button. iOS / console the same.
