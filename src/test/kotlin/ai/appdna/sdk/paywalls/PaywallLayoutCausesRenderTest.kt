@@ -215,4 +215,22 @@ class PaywallLayoutCausesRenderTest {
         assertEquals(0, bounds(TESTIMONIAL_AUTHOR_PILL_TAG).size)
         assertEquals(1, bounds(TESTIMONIAL_MINIMAL_AUTHOR_TAG).size)
     }
+
+    // ── carousel_cards name_row ────────────────────────────────────────────────────────────────────────────────
+
+    @Test fun `carousel_card_layout name_row draws a left-aligned large name with no price`() {
+        render(listOf(plansSection(mapOf("plan_display_style" to "carousel_cards", "carousel_card_layout" to "name_row"))))
+        val cards = bounds(TAG_CAROUSEL_NAME_ROW)
+        assertTrue("a name_row card is drawn", cards.isNotEmpty())
+        val name = textBounds("Annual")
+        assertTrue("the name starts at the card's leading edge (name ${name.left}, card ${cards[0].left})", name.left - cards[0].left < 140f)
+        assertTrue("a large name: ${name.height}px", name.height > 26f * 2)
+        assertTrue("no price line in the card", compose.onAllNodesWithText("\$59.99", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun `CONTROL carousel_cards unset keeps the price card`() {
+        render(listOf(plansSection(mapOf("plan_display_style" to "carousel_cards"))))
+        assertEquals(0, bounds(TAG_CAROUSEL_NAME_ROW).size)
+        assertTrue(compose.onAllNodesWithText("\$59.99", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+    }
 }

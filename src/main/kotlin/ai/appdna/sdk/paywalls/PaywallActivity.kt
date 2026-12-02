@@ -3517,7 +3517,19 @@ internal fun PaywallSectionView(
                             state = pagerState,
                             pageSpacing = cardGap,
                         ) { planIdx ->
+                            if (PaywallPurchaseElements.carouselCardLayout(section.data) == "name_row") {
+                                val p = plans[planIdx]
+                                PaywallNameRowPlanCard(
+                                    name = loc("plan.$planIdx.name", p.displayName),
+                                    description = p.description?.takeIf { it.isNotBlank() }?.let { loc("plan.$planIdx.description", it) },
+                                    imageUrl = p.image_url, icon = p.icon, selected = p.id == selectedPlanId,
+                                    cfg = section.data, pageHex = config.pageBackgroundHex(),
+                                    nameSize = section.style?.elements?.get("label")?.text_style?.font_size?.toFloat(),
+                                    onClick = { onPlanSelect(p.id) },
+                                )
+                            } else {
                             PlanCard(plan = plans[planIdx], planIdx = planIdx, modifier = Modifier.fillMaxWidth())
+                            }
                         }
                         if (plans.size > 1) {
                             Spacer(Modifier.height(10.dp))
