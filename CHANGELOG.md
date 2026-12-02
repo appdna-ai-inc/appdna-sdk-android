@@ -13,8 +13,14 @@ the project uses [Semantic Versioning](https://semver.org/).
   `purchase_*` events as with AppDNA's own billing; `transaction_id` is the Play order id (read from the owned purchase
   when the controller returns none). The SDK never acknowledges on this path. Without a controller nothing changes.
 - `sdk_initialized` and `session_start` carry `billing_provider` and `purchase_controller`.
+- A paywall whose body is longer than the screen draws a scroll cue just above the pinned group (the CTA and anything
+  pinned with it): a short fade in the page colour with a small down chevron. It shows only while more than 8 dp of the
+  body remain below the visible area and goes away at the end; a paywall that fits shows none. No configuration. The
+  fade alone was drawn before, with no chevron, and on a colour page only; the chevron now shows on an image page too.
 
 ### Fixed
+- An unstyled `testimonial` card on a dark paywall is a faint white tint instead of a near-white card, so its quote and
+  attribution (drawn in the page's light text colour) are readable. A light page keeps the light grey card.
 - A bottom-sheet survey no longer leaves a status-bar-tall empty band between the grab handle and the progress bar
   (a sheet is not under the status bar, so only its bottom and sides keep clear of the system bars), and the last option
   keeps a 16 dp gap above Back / Next instead of sitting flush against them, as on iOS.

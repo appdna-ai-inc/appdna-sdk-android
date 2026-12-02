@@ -57,6 +57,18 @@ object PaywallTextDefaults {
     /** The same answer as a Compose [Color], for a renderer to apply directly. */
     fun readable(background: String?): Color = StyleEngine.parseColor(readableHex(background))
 
+    /** An unstyled testimonial card's fill and stroke (hex + alpha); see iOS `testimonialCard(on:)`. */
+    data class TestimonialCard(val fill: String, val fillAlpha: Double, val border: String, val borderAlpha: Double)
+
+    /**
+     * The card's text is [readable] on the page, so the card follows the same answer: the light card where that ink is
+     * dark, a faint white tint otherwise (a dark, unknown, image or gradient page). Shared fixture
+     * `dto_parsing/paywall_testimonial_card`.
+     */
+    fun testimonialCard(page: String?): TestimonialCard =
+        if (readableHex(page) == DARK) TestimonialCard("#F9FAFB", 1.0, "#E5E7EB", 1.0)
+        else TestimonialCard("#FFFFFF", 0.08, "#FFFFFF", 0.16)
+
     /**
      * The alpha a DECORATIVE control takes when nobody authored its colour.
      *
