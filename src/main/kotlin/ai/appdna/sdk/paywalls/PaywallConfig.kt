@@ -565,6 +565,8 @@ data class PaywallSectionData(
     val layout_type: String? = null,
     /** `segmented_toggle`: false hides the selected plan's price line under the toggle. */
     val show_selected_price: Boolean? = null,
+    /** `segmented_toggle`: `hug` sizes the control to its plan names and centres it; `fill` (the default) spans the row. */
+    val segmented_width: String? = null,
     /** The `card` section's console keys: fill, text colour, radius and body (`text` stays the older spelling). */
     val card_bg_color: String? = null,
     val card_text_color: String? = null,
@@ -1943,6 +1945,7 @@ internal object PaywallConfigParser {
                 plan_filter = d.str(SURFACE, path, "plan_filter"),
                 layout_type = d.str(SURFACE, path, "layout_type"),
                 show_selected_price = d.bool(SURFACE, path, "show_selected_price"),
+                segmented_width = d.str(SURFACE, path, "segmented_width"),
                 card_bg_color = d.str(SURFACE, path, "card_bg_color"),
                 card_text_color = d.str(SURFACE, path, "card_text_color"),
                 card_border_radius = d.num(SURFACE, path, "card_border_radius")?.toFloat(),

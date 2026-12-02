@@ -3587,8 +3587,26 @@ internal fun PaywallSectionView(
                                 }
                             }
                         }
+                        /*
+                         * The section's colour keys draw the custom capsule control iOS draws for them (a sliding pill on
+                         * a track, no check mark); with none set, the Material segmented row as before, without its check
+                         * mark (iOS's native picker draws none). `segmented_width: hug` sizes either to its names, centred.
+                         */
+                        val segLook = PaywallSegmentedLook.resolve(section.data, ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1")
+                        val segHug = PaywallPurchaseElements.segmentedWidth(section.data) == "hug"
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        if (segLook.custom) {
+                            PaywallSegmentedCapsule(
+                                names = plans.mapIndexed { planIdx, plan -> loc("plan.$planIdx.name", plan.displayName) },
+                                selectedIndex = selectedIdx,
+                                onSelect = { onPlanSelect(plans[it].id) },
+                                look = segLook,
+                                pageBackgroundHex = config.pageBackgroundHex(),
+                                hug = segHug,
+                            )
+                        } else {
                         SingleChoiceSegmentedButtonRow(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = if (segHug) Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max) else Modifier.fillMaxWidth(),
                         ) {
                             plans.forEachIndexed { planIdx, plan ->
                                 SegmentedButton(
@@ -3598,6 +3616,7 @@ internal fun PaywallSectionView(
                                         index = planIdx,
                                         count = plans.size,
                                     ),
+                                    icon = {},
                                     colors = SegmentedButtonDefaults.colors(
                                         activeContainerColor = segActiveBg,
                                         activeBorderColor = segActiveBorder,
@@ -3618,6 +3637,8 @@ internal fun PaywallSectionView(
                                     )
                                 }
                             }
+                        }
+                        }
                         }
                         // `show_selected_price: false` leaves the price to the page's own text (iOS same).
                         selectedPlan?.takeIf { section.data?.show_selected_price != false }?.let { sp ->
@@ -5552,13 +5573,32 @@ internal fun PaywallSectionView(
                     )
                 }
                 if (testimonialLayout == "minimal") {
-                    // Inline "\u2014 Author Name" caption
-                    val author = section.data?.author_name?.let { " \u2014 $it" } ?: ""
+                    /*
+                     * The quote, then "\u2014 name" on its OWN line 12dp under it, as iOS and the console draw it.
+                     * The name used to be appended to the quote in the quote's style, so it read as the quote's last
+                     * words and the `author_name` element's text style and container drew nowhere on this layout.
+                     */
                     Text(
-                        text = loc("testimonial.quote", section.data?.quote ?: section.data?.testimonial ?: "") + author,
+                        text = loc("testimonial.quote", section.data?.quote ?: section.data?.testimonial ?: ""),
                         style = quoteStyle,
                         modifier = quoteElementModifier,
                     )
+                    section.data?.author_name?.takeIf { it.isNotBlank() }?.let { name ->
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = "\u2014 " + loc("testimonial.author_name", name),
+                            style = StyleEngine.applyTextStyle(
+                                TextStyle(
+                                    color = testimonialInk.copy(alpha = 0.7f),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    textAlign = TextAlign.Center,
+                                ),
+                                section.style?.elements?.get("author_name")?.text_style,
+                            ),
+                            modifier = authorNameElementModifier.testTag(TESTIMONIAL_MINIMAL_AUTHOR_TAG),
+                        )
+                    }
                 } else {
                     Text(
                         text = loc("testimonial.quote", section.data?.quote ?: section.data?.testimonial ?: ""),
@@ -7364,3 +7404,6 @@ internal fun selectedPlanTileFill(customSelectedBg: Color?, selectedTileHex: Str
 
 /** the page's side padding (`layout.padding`, default 20), which a bleeding image section cancels. */
 internal fun pagePaddingOf(config: PaywallConfig): Double = (config.layout.padding ?: 20f).toDouble()
+
+/** Test tag on the `minimal` testimonial's attribution line ("— name"), drawn on its own line under the quote. */
+internal const val TESTIMONIAL_MINIMAL_AUTHOR_TAG = "paywall.testimonial.minimal_author"

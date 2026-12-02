@@ -3045,6 +3045,7 @@ class SharedFixtureTest(
             }
             if (type == "features_look") return@map "${e.featuresTitle(d) ?: ""}|${e.isChipsLayout(d)}"
             if (type == "segmented") return@map "${d?.show_selected_price != false}"
+            if (type == "segmented_width") return@map e.segmentedWidth(d)
             if (type == "pinned_panel") return@map e.pinnedPanel(d)?.let { "${it.first}|${it.second.toInt()}" } ?: ""
             if (type == "cta_restore") return@map "${e.restorePlacement(d)}|${e.hasFooterRow(d)}|${e.footerNoteText(d) ?: ""}"
             if (type == "plans") return@map "${ai.appdna.sdk.paywalls.PaywallPlanBadge.cardPosition(d?.badge_position)}|${e.isTrailingStackedPrice(d?.price_layout)}"
