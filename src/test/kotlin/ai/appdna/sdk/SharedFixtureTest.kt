@@ -413,6 +413,7 @@ class SharedFixtureTest(
             "resolve_chart" -> runChart(action, spy)
             "resolve_chart_extras" -> runChartExtras(action, spy)
             "resolve_chart_stacked_pair" -> runChartStackedPair(action, spy)
+            "resolve_features_layout" -> runFeaturesLayout(action, spy)
             "resolve_store_price" -> runStorePrice(action, spy)
             "resolve_plan_savings" -> runPlanSavings(action, spy)
             "resolve_plan_pack" -> runPlanPack(action, spy)
@@ -4530,6 +4531,22 @@ class SharedFixtureTest(
                 m.titleColor, m.valueColor, m.labelColor, m.panelColor, m.averageColor, m.barWidth,
                 m.showGrid, m.showLabels, m.animate, m.height, m.accessibilityLabel,
             )
+        }
+    }
+
+    /** #2702 — a features section's columns and gap, through the REAL paywall parse and the renderer's resolver. */
+    private fun runFeaturesLayout(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_features_layout without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            @Suppress("UNCHECKED_CAST")
+            val cfg = plainJson(cases.getJSONObject(i).getJSONObject("config")) as Map<String, Any?>
+            val pw = PaywallConfigParser.parsePaywalls(mapOf("p" to mapOf(
+                "id" to "p", "name" to "P", "layout" to mapOf("type" to "stack"),
+                "sections" to listOf(mapOf("type" to "features", "id" to "f", "config" to cfg)),
+            )))["p"] ?: error("the paywall did not parse")
+            val section = pw.sections.firstOrNull { it.type == "features" } ?: error("the features section did not parse")
+            val (columns, gap) = ai.appdna.sdk.paywalls.PaywallPurchaseElements.featureLayout(section.data)
+            listOf(columns, gap.toDouble())
         }
     }
 

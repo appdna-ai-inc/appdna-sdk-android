@@ -2485,7 +2485,7 @@ internal fun PaywallSectionView(
                                     interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                                     indication = null,
                                 ) { onAction(PaywallAction.FEATURE_SELECTED) }
-                                .padding(vertical = 6.dp)
+                                .padding(vertical = (PaywallPurchaseElements.featureLayout(section.data).second.coerceAtLeast(0f) / 2f).dp)
                         ) {
                             Text(
                                 text = "\u2713",
@@ -2529,7 +2529,17 @@ internal fun PaywallSectionView(
                         "square" -> RoundedCornerShape(0.dp)
                         else -> RoundedCornerShape(4.dp)
                     }
-                    richItems.forEachIndexed { index, item ->
+                    /*
+                     * #2702 — `feature_columns` lays the rich items out in a grid and `feature_gap` is the gap
+                     * between rows (and columns), as iOS `FeatureList` draws them; the console's `columns` / `gap`
+                     * reach here under these names at publish. Half the gap pads each side of a row, so the default
+                     * 12 is the 6dp the rows always had.
+                     */
+                    val (featureColumns, featureGapRaw) = PaywallPurchaseElements.featureLayout(section.data)
+                    val featureGapDp = featureGapRaw.coerceAtLeast(0f)
+                    val featureHalfGap = (featureGapDp / 2f).dp
+                    @Composable
+                    fun FeatureRichItem(index: Int, item: PaywallGenericItem, cellModifier: Modifier) {
                         val included = item.included ?: true
                         Row(
                             // `Top`, not `CenterVertically`: with a subtitle the row is two lines,
@@ -2540,12 +2550,12 @@ internal fun PaywallSectionView(
                             // walk found `clickable="false"` on the only rows anybody actually
                             // renders while the plain-string branch beside it was already wired.
                             // Same no-indication click as there, so the scroll still wins the drag.
-                            modifier = Modifier
+                            modifier = cellModifier
                                 .clickable(
                                     interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                                     indication = null,
                                 ) { onAction(PaywallAction.FEATURE_SELECTED) }
-                                .padding(vertical = 6.dp)
+                                .padding(vertical = featureHalfGap)
                                 .alpha(if (included) 1f else 0.4f),
                         ) {
                             when {
@@ -2609,6 +2619,20 @@ internal fun PaywallSectionView(
                                 }
                             }
                         }
+                    }
+                    if (featureColumns > 1) {
+                        richItems.withIndex().chunked(featureColumns).forEach { chunk ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().testTag("paywall.features.grid_row"),
+                                horizontalArrangement = Arrangement.spacedBy(featureGapDp.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                chunk.forEach { (i, item) -> FeatureRichItem(i, item, Modifier.weight(1f)) }
+                                repeat(featureColumns - chunk.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    } else {
+                        richItems.forEachIndexed { index, item -> FeatureRichItem(index, item, Modifier) }
                     }
                 }
             }

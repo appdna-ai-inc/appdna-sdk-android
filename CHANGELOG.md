@@ -39,6 +39,7 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade alone was drawn before, with no chevron, and on a colour page only; the chevron now shows on an image page too.
 
 ### Fixed
+- A paywall `features` section now draws `feature_columns` (its `items` as a grid) and `feature_gap` (the space between rows); Android drew one column with the default gap whatever was set. iOS already did.
 - A paywall header draws its 40pt space above the title only as the first section (it drew it under a hero or a chart
   too, leaving a ~56pt band). New: a header's `text_wrap: "balance"` wraps its title and subtitle balanced (no orphan word).
 - The `text_link` dismiss ("No thanks") is inked for what it is drawn on: an authored `pinned_panel_color` panel (it was
