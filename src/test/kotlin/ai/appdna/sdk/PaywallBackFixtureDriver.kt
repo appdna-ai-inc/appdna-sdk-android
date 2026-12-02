@@ -81,7 +81,7 @@ internal class PaywallBackFixtureDriver(
                 state["advance_presented_paywall_trigger"] = nav.nodeId
                 history = (before + outcome.historyPush).toMutableList()
                 @Suppress("UNCHECKED_CAST")
-                val trigger = (flow.graph_nodes?.get(nav.nodeId) as? Map<String, Any?>)?.get("data") as? Map<String, Any?>
+                val trigger = flow.graph_nodes?.get(nav.nodeId) as? Map<String, Any?>
                 AppDNA.paywall.setDelegate(recorder)
                 state["current_step_id"] = from
                 OnboardingPaywallBridge(
