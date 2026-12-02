@@ -28,7 +28,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -2150,10 +2149,15 @@ internal fun OnboardingFlowHost(
                                     pass = PointerEventPass.Initial,
                                 )
                                 var takenByChild = false
-                                // What a SWIPE asks is narrower: did a child take the DRAG (a scroll, a carousel) or the
-                                // release (a button's click)? The step view's `detectTapGestures` consumes every DOWN, so
-                                // `takenByChild` is true for every gesture, and a swipe gated on it never advanced.
+                                // What a SWIPE asks is narrower: did a child take the DRAG itself (a scroll, a carousel)?
+                                // Neither the DOWN nor the RELEASE says so: the step view's `detectTapGestures` consumes the
+                                // down of every gesture AND the release of any that ends inside it, however far it moved
+                                // (it cancels only on a consumed or out-of-bounds move), so a swipe gated on either never
+                                // advanced. Only a consumed MOVE is a child's drag.
                                 var dragTakenByChild = false
+                                // The step the gesture began on: a release a button turned into a click (or a tap-anywhere
+                                // advance) has already moved the flow on, and the swipe must not move it a second time.
+                                val gestureIndex = currentIndex
                                 var travelled = false
                                 var lastPosition = down.position
                                 while (true) {
@@ -2162,7 +2166,7 @@ internal fun OnboardingFlowHost(
                                     if (change != null) {
                                         lastPosition = change.position
                                         if (change.isConsumed) takenByChild = true
-                                        if (change.isConsumed && !change.changedToDownIgnoreConsumed()) dragTakenByChild = true
+                                        if (change.isConsumed && change.pressed && change.previousPressed) dragTakenByChild = true
                                         if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
                                             travelled = true
                                         }
@@ -2172,7 +2176,7 @@ internal fun OnboardingFlowHost(
                                 // a drag no child took may be a swipe on a swipe step (`StepPresentation.swipeDecision`).
                                 if (!dragTakenByChild && travelled) {
                                     val d = lastPosition - down.position
-                                    swipeEnded(currentIndex, d.x.toDp().value.toDouble(), d.y.toDp().value.toDouble())
+                                    swipeEnded(gestureIndex, d.x.toDp().value.toDouble(), d.y.toDp().value.toDouble())
                                     return@awaitEachGesture
                                 }
                                 if (takenByChild || travelled) return@awaitEachGesture
