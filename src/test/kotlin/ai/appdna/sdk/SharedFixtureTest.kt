@@ -488,6 +488,7 @@ class SharedFixtureTest(
             // (onboarding/GoogleAttributionFixtureDrivers.kt).
             "location_field_attribution" -> runLocationFieldAttribution(action, spy)
             "google_attribution_backdrop" -> runGoogleAttributionBackdrop(action, spy)
+            "status_bar_scrim" -> runStatusBarScrim(action, spy)
             "markdown_links" -> runMarkdownLinks(action, spy)
             "onboarding_google_credit" -> runOnboardingGoogleCredit(action, spy)
             // The core rule every wrapper bridge's auth gate and decoder use.
@@ -5486,6 +5487,27 @@ class SharedFixtureTest(
             ?: unsupported("google_attribution_backdrop without action.cases")
         spy.state["results"] = ai.appdna.sdk.onboarding.GoogleAttributionFixtureDrivers
             .googleAttributionBackdrop(cases.asList().map { it as Map<String, Any?> })
+    }
+
+    /** `status_bar_scrim` — the REAL flow parser, then the REAL [ai.appdna.sdk.onboarding.StatusBarScrim] rule on its first step. */
+    @Suppress("UNCHECKED_CAST")
+    private fun runStatusBarScrim(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases")?.takeIf { it.length() > 0 } ?: unsupported("status_bar_scrim without action.cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val flow = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseFlowForTest("f", c.getJSONObject("flow").asMap().filterValues { it != null } as Map<String, Any>)
+            val step = flow.steps.first()
+            mapOf(
+                "name" to c.getString("name"),
+                "shows" to ai.appdna.sdk.onboarding.StatusBarScrim.shows(
+                    authored = flow.settings.status_bar_scrim,
+                    background = step.config.background,
+                    isChat = step.type == ai.appdna.sdk.onboarding.OnboardingStep.StepType.INTERACTIVE_CHAT,
+                    chatBackground = step.config.chat_config?.style?.background_color,
+                    themeBackground = androidx.compose.ui.graphics.Color.White,
+                ),
+            )
+        }
     }
 
     /** Runs [body] with the phone in the case's `device_zone` and the app in its `app_zone`, then puts both back. */
