@@ -169,6 +169,8 @@ internal fun SelectTextWheel(
     val position = remember { Animatable(selectedRow.toFloat()) }
     LaunchedEffect(selectedRow) { position.animateTo(selectedRow.toFloat(), tween(200)) }
     val last = (look.rows.size - 1).coerceAtLeast(0)
+    // One source for every row's tap (rows enter and leave the drum as it spins, so none is remembered per row).
+    val tapSource = remember { MutableInteractionSource() }
     fun pick(row: Int) {
         val r = row.coerceIn(0, last)
         scope.launch { position.animateTo(r.toFloat(), tween(200)) }
@@ -211,7 +213,7 @@ internal fun SelectTextWheel(
                         .fillMaxWidth()
                         .height(look.rowHeight.dp)
                         .offset(y = (look.rowHeight * (half + d).toDouble()).dp)
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { pick(i) }
+                        .clickable(interactionSource = tapSource, indication = null) { pick(i) }
                         .testTag("select_wheel_row_$i"),
                     contentAlignment = Alignment.Center,
                 ) {
