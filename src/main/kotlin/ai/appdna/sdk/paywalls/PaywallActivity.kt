@@ -1616,9 +1616,10 @@ fun PaywallScreen(
                         modifier = Modifier
                             .align(if (backOnLeft) Alignment.TopStart else Alignment.TopEnd)
                             .statusBarsPadding()
-                            .padding(16.dp)
-                            .semantics { contentDescription = backCd },
+                            .padding(16.dp),
                     ) {
+                        // The text link is announced by its visible text ("Back" by default): a custom "Not now" is
+                        // read as "Not now", so the spoken name matches the label on screen.
                         Text(
                             text = loc("back.text", back.text ?: "Back"),
                             color = backColor,

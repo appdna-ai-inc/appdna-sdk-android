@@ -5,6 +5,8 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
@@ -28,24 +30,25 @@ import org.robolectric.annotation.Config
 class PaywallBackControlTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun paywall(style: String): PaywallConfig = PaywallConfigParser.parseSinglePaywall(
+    private fun paywall(style: String, text: String? = null): PaywallConfig = PaywallConfigParser.parseSinglePaywall(
         "pw_back_control",
         mapOf(
             "id" to "pw_back_control", "name" to "Back control",
             "layout" to mapOf("type" to "stack"),
             "dismiss" to mapOf(
                 "allowed" to true, "type" to "x_button",
-                "back" to mapOf("enabled" to true, "style" to style, "position" to "top_left"),
+                "back" to mapOf("enabled" to true, "style" to style, "position" to "top_left") +
+                    (text?.let { mapOf("text" to it) } ?: emptyMap()),
             ),
             "sections" to emptyList<Any>(),
         ),
     ) ?: error("paywall did not parse")
 
-    private fun render(style: String): MutableList<DismissReason> {
+    private fun render(style: String, text: String? = null): MutableList<DismissReason> {
         val reasons = mutableListOf<DismissReason>()
         compose.setContent {
             MaterialTheme(colorScheme = lightColorScheme()) {
-                PaywallScreen(config = paywall(style), onPlanSelected = { _, _ -> }, onRestore = {}, onDismiss = { reasons += it })
+                PaywallScreen(config = paywall(style, text), onPlanSelected = { _, _ -> }, onRestore = {}, onDismiss = { reasons += it })
             }
         }
         compose.mainClock.advanceTimeBy(1_000)
@@ -64,9 +67,21 @@ class PaywallBackControlTest {
     }
 
     @Test
-    fun `the Back text link is announced as Back and reports BACK`() {
+    fun `the Back text link is announced by its default text Back and reports BACK`() {
         val reasons = render("text_link")
-        compose.onNodeWithContentDescription("Back", useUnmergedTree = true).performClick()
+        compose.onAllNodesWithText("Back", useUnmergedTree = true).assertCountEquals(1)
+        compose.onNodeWithText("Back", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(DismissReason.BACK), reasons)
+    }
+
+    @Test
+    fun `a Back text link with custom text is announced by that text, not Back`() {
+        val reasons = render("text_link", text = "Not now")
+        compose.onAllNodesWithText("Not now", useUnmergedTree = true).assertCountEquals(1)
+        // No node overrides the visible text with "Back".
+        compose.onAllNodesWithContentDescription("Back", useUnmergedTree = true).assertCountEquals(0)
+        compose.onNodeWithText("Not now", useUnmergedTree = true).performClick()
         compose.waitForIdle()
         assertEquals(listOf(DismissReason.BACK), reasons)
     }
