@@ -3986,6 +3986,16 @@ private fun BlockBasedStepView(
         AuthSecretRedactor.withoutSecretBlocks(gateBlocks), inputValues, hostResolved?.rawResolvedIds.orEmpty(),
     )
 
+    // SPEC-564 — the gate a `social_login` press runs: the provider supplies the identity, so the step's Email /
+    // Password (and phone) are not required for it. iOS sends `social_login` to the host ungated.
+    fun canAdvanceIgnoringCredentials(): RequiredFieldGate.Result = interactionGate[0]?.let {
+        RequiredFieldGate.evaluateDetailed(
+            AuthSecretRedactor.withoutCredentialBlocks(StepSheets.gateBlocks(it.blocks, stepSheets)), inputValues, it.rawResolvedIds,
+        )
+    } ?: RequiredFieldGate.evaluateDetailed(
+        AuthSecretRedactor.withoutCredentialBlocks(gateBlocks), inputValues, hostResolved?.rawResolvedIds.orEmpty(),
+    )
+
     // the step's sheets: which is open, and the action its Continue refused. The sheets' agreement
     // defaults are seeded into the step's answers as the step appears, as an on-step agreement seeds itself.
     var shownSheet by remember(stepId) { mutableStateOf<StepSheet?>(null) }
@@ -4245,7 +4255,11 @@ private fun BlockBasedStepView(
             rawAction == PendingCompletionRoute.ACTION_NAME ||
             rawAction in AUTH_ACTIONS_REQUIRING_VALIDATION
         if (requiresValidation) {
-            val gate = if (rawAction == "reset_password") canAdvanceIgnoringSecrets() else canAdvance()
+            val gate = when (rawAction) {
+                "reset_password" -> canAdvanceIgnoringSecrets()
+                "social_login" -> canAdvanceIgnoringCredentials()
+                else -> canAdvance()
+            }
             if (!gate.canAdvance) {
                 // The press did not advance, so a later advance must not route on it.
                 val refused = OnboardingPressedButton.peek()

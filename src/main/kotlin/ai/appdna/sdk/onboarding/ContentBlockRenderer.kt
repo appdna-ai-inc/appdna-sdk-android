@@ -3309,6 +3309,10 @@ private fun ButtonBlock(
             // a sheet inside the step: the button's own `sheet_id` reaches the step only through the
             // pair encoding, as `flag`'s value does.
             StepSheets.OPEN_ACTION -> onAction(OnboardingActionPair.encode(StepSheets.OPEN_ACTION, block.sheetId))
+            // SPEC-564 — "Forgot password?" names the forgot-password step in its `action_value`. It reaches
+            // handleAction ONLY through the pair encoding, as `flag`'s value does; the bare `else` dropped it, so on
+            // a device the button sent an in-place reset instead of opening its step (found on the emulator walk).
+            "reset_password" -> onAction(OnboardingActionPair.encode("reset_password", block.action_value))
             else -> onAction(action)
         }
     }

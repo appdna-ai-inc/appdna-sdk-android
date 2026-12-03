@@ -33,6 +33,20 @@ class OnboardingSignInTest {
     }
 
     @Test
+    fun `the social gate ignores email and password but keeps any other required field`() {
+        val blocks = step(signIn + listOf(
+            mapOf("id" to "social", "type" to "social_login"),
+        )).config.content_blocks!!
+        val nothing = emptyMap<String, Any>()
+        assertFalse("RED CONTROL: the sign-in gate needs the credentials", RequiredFieldGate.evaluateDetailed(blocks, nothing).canAdvance)
+        assertTrue("social sign-in needs no typed credentials", RequiredFieldGate.evaluateDetailed(AuthSecretRedactor.withoutCredentialBlocks(blocks), nothing).canAdvance)
+        val withName = step(signIn + listOf(
+            mapOf("id" to "name", "type" to "input_text", "field_id" to "nickname", "field_required" to true),
+        )).config.content_blocks!!
+        assertFalse("a required profile field still gates social", RequiredFieldGate.evaluateDetailed(AuthSecretRedactor.withoutCredentialBlocks(withName), nothing).canAdvance)
+    }
+
+    @Test
     fun `a password in a sheet is redacted too`() {
         val s = step(
             listOf(mapOf("id" to "plain", "type" to "input_text", "field_id" to "nickname")),
