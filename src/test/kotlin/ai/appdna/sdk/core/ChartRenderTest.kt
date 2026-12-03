@@ -236,6 +236,21 @@ class ChartRenderTest {
         assertTrue("control: nothing at the right", (150..190).none { isBlue(rgb(f, it, 82)) })
     }
 
+    private fun isDark(c: Triple<Int, Int, Int>) = c.first < 90 && c.second < 90 && c.third < 90
+    private fun isYellow(c: Triple<Int, Int, Int>) = c.first > 220 && c.second > 200 && c.third < 120
+    private fun inPill(b: Bitmap, pred: (Triple<Int, Int, Int>) -> Boolean) = (4..80).sumOf { x -> (74..90).count { y -> pred(rgb(b, x, y)) } }
+
+    // The pill's text is read off the pill's fill (the series colour): dark ink on a light fill, white on a dark one.
+    @Test
+    fun theBadgePillTextIsReadOffItsFill() {
+        val light = render(block(twoLines(0, 10, mapOf("color" to "#FFFF00", "series_badge_text" to "WWW"))))
+        assertTrue("the yellow pill is drawn", inPill(light, ::isYellow) > 20)
+        assertTrue("dark ink on the yellow pill: ${inPill(light, ::isDark)} dark px", inPill(light, ::isDark) > 5)
+        val dark = render(block(twoLines(0, 10, mapOf("series_badge_text" to "WWW"))))
+        assertTrue("control: the blue pill is drawn", (8..60).count { isBlue(rgb(dark, it, 82)) } > 10)
+        assertEquals("control: white ink on the blue pill, no dark px", 0, inPill(dark, ::isDark))
+    }
+
     // `compare_fill: above_baseline`. The comparison line starts mid-plot (5 of 0-10), dips to 0, ends at 10;
     // the main line is flat at 0. Plot y 10…94, x 8 / 100 / 192, straight segments: the baseline is y 52, and at x 170
     // the rising line is at y ≈ 30.

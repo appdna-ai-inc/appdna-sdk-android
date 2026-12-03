@@ -94,6 +94,11 @@ data class ChartModel(
     val gridTop: Double = 0.0,
 ) {
     val hasSeriesBadge: Boolean get() = seriesBadgeText.isNotEmpty() || seriesBadgeImageUrl.isNotEmpty()
+    /**
+     * The badge pill's text colour, read off its fill (the series `color`): dark on a light fill, white on a dark one
+     * (`PaywallTextDefaults.readableHex`). iOS `ChartModel.seriesBadgeTextColor`, console `chartSeriesBadgeInk`.
+     */
+    val seriesBadgeTextColor: String get() = ai.appdna.sdk.paywalls.PaywallTextDefaults.readableHex(color)
 
     /** The three guide lines' positions from the plot's top (0..1). */
     val gridLines: List<Double> get() = listOf(0.0, 0.5, 1.0).map { gridTop + it * (1 - gridTop) }
@@ -523,7 +528,7 @@ private fun ChartSeriesBadge(model: ChartModel, color: Color, modifier: Modifier
             androidx.compose.material3.Text(model.seriesLabel, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
         if (model.seriesBadgeText.isNotEmpty()) {
-            androidx.compose.material3.Text(model.seriesBadgeText, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            androidx.compose.material3.Text(model.seriesBadgeText, color = StyleEngine.parseColor(model.seriesBadgeTextColor), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                 modifier = Modifier.background(color, androidx.compose.foundation.shape.RoundedCornerShape(50)).padding(horizontal = 6.dp, vertical = 2.dp)
                     .testTag("appdna_chart_series_badge_pill"))
         }
