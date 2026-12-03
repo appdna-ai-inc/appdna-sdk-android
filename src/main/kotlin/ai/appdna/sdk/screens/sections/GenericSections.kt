@@ -243,7 +243,7 @@ internal fun DividerSectionRenderer(section: ScreenSection, context: SectionCont
 }
 
 /**
- * #2768 — what a CTA footer draws, resolved once from its section data (pinned by the shared fixtures
+ * What a CTA footer draws, resolved once from its section data (pinned by the shared fixtures
  * `dto_parsing/screen_cta_footer_*`, which iOS resolves identically).
  *
  * The renderer read only `primary_button` / `secondary_button`, while the console wrote `text`, `bg_color`, `text_color`

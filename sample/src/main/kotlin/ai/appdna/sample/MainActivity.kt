@@ -117,7 +117,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /*
-     * SPEC-561 PUSH WALK without FCM: hand the SDK a push's data, as a messaging service does, so the SDK draws a REAL
+     * PUSH WALK without FCM: hand the SDK a push's data, as a messaging service does, so the SDK draws a REAL
      * notification whose tap is the real PendingIntent (`handlePushTap`). The walk then taps it from the shade, warm,
      * or after `am kill` (cold). Synthetic values only.
      *
@@ -189,7 +189,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /*
-     * SPEC-561 walks: WHEN the host sets its deep-link delegate. `--es appdnaDeepLinkDelegate now` (default) keeps
+     * Deep-link walks: WHEN the host sets its deep-link delegate. `--es appdnaDeepLinkDelegate now` (default) keeps
      * the walk's delegate; `none` removes it (the SDK's system fallback is what reaches the app); `late:<seconds>`
      * sets it that long after launch (a cold-start link must be held for it). Persisted, so a later launch that
      * carries only a push's extras keeps the mode.
@@ -225,7 +225,7 @@ class MainActivity : ComponentActivity() {
         // onNewIntent, as the push integration guide says. Any other intent returns false.
         if (AppDNA.handlePushTap(intent)) return
         intent.data?.toString()?.let { url ->
-            // SPEC-561 walks: mirrored, so a walk sees the SDK's system fallback reach the app.
+            // Deep-link walks: mirrored, so a walk sees the SDK's system fallback reach the app.
             if (WalkMenu.parse(SampleConfig.walkMenu(this)) != null) WalkLog.openedBySystem(url)
             AppDNA.deepLinks.handleURL(url)
         }

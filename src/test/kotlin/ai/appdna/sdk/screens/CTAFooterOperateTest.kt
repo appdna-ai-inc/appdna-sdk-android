@@ -14,11 +14,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * #2768: OPERATES a server-driven screen's CTA footer (`cta_footer` and `sticky_footer`) through the REAL
+ * OPERATES a server-driven screen's CTA footer (`cta_footer` and `sticky_footer`) through the REAL
  * `SectionRegistry.Render`, the call the screen host makes. Each authored button is found by its text and clicked,
  * and the action the section hands to the screen is read back. `dto_parsing/screen_cta_footer_*` pins what the model
  * resolves; this is whether a click on the drawn button does it. A primary "open a screen in your app" button must
- * hand `SectionAction.DeepLink` to the screen, which routes it through the SPEC-561 router
+ * hand `SectionAction.DeepLink` to the screen, which routes it through the router
  * (`AppDNA.deepLinks.route(url, "screen")`). Synthetic data only.
  */
 @RunWith(RobolectricTestRunner::class)

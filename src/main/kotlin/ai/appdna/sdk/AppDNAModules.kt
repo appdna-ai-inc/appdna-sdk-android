@@ -1146,7 +1146,7 @@ class DeepLinksModule internal constructor() {
     private val vetoScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
 
     /**
-     * Links that arrived while nobody could receive them (#2759), oldest first.
+     * Links that arrived while nobody could receive them, oldest first.
      *
      * 🔴 The cold-start case: a push tapped while the app is not running reaches [handleURL] / [route] from the host's
      * `handlePushTap(intent)` in `onCreate`, often before the host has set its deep-link delegate, and a Flutter / RN
@@ -1204,7 +1204,7 @@ class DeepLinksModule internal constructor() {
     }
 
     /**
-     * SPEC-561: the one way an author-configured link from an SDK surface reaches the host.
+     * The one way an author-configured link from an SDK surface reaches the host.
      *
      * 1. a receiver exists → `onDeepLinkReceived(url, params + appdna_source)`, through the veto;
      * 2. none, inside the cold-start window → held; delivered when a delegate is set, else opened with the OS after
@@ -1290,7 +1290,7 @@ class DeepLinksModule internal constructor() {
         }
     }
 
-    /** The host's own sync veto (#2766), then the delegate and the event. A vetoed link emits nothing. */
+    /** The host's own sync veto, then the delegate and the event. A vetoed link emits nothing. */
     private fun deliverToListener(url: String, params: Map<String, String>, props: Map<String, Any>) {
         val host = listener
         if (host != null && !host.shouldOpen(url, params)) {
@@ -1328,11 +1328,11 @@ class DeepLinksModule internal constructor() {
         const val PENDING_CAPACITY = 4
         /** A link older than this is not delivered: navigating there minutes later is not what the tap asked for. */
         const val PENDING_MAX_AGE_MS = 60_000L
-        /** SPEC-561 D1: a cold-start link with no receiver waits this long for the host's delegate before the OS. */
+        /** A cold-start link with no receiver waits this long for the host's delegate before the OS. */
         const val COLD_START_GRACE_MS = 2_000L
         /** How long after `configure` a routed link counts as a cold-start link. */
         const val COLD_START_WINDOW_MS = 10_000L
-        /** The reserved param that tells the host which surface a routed link came from (SPEC-561 D3). */
+        /** The reserved param that tells the host which surface a routed link came from. */
         const val SOURCE_PARAM = "appdna_source"
     }
 }
@@ -1416,7 +1416,7 @@ interface AppDNASurveyDelegate {
 interface AppDNADeepLinkDelegate {
     /**
      * Veto: return `false` to suppress a link before it is delivered (for example, defer it until the user has signed
-     * in). Asked for every link, the host's own `handleURL` ones too; the default allows (#2766).
+     * in). Asked for every link, the host's own `handleURL` ones too; the default allows.
      */
     fun shouldOpen(url: String, params: Map<String, String>): Boolean = true
     fun onDeepLinkReceived(url: String, params: Map<String, String>) {}

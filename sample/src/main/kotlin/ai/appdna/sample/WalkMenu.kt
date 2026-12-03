@@ -193,7 +193,7 @@ internal object WalkLog : ai.appdna.sdk.generated.AppDNALifecycleDelegate, AppDN
             else ai.appdna.sdk.onboarding.InputValidationResult.Valid()
     }
 
-    /** SPEC-561 walks: how the link reached the host (`delegate` / `system`) and its `appdna_source`. */
+    /** Deep-link walks: how the link reached the host (`delegate` / `system`) and its `appdna_source`. */
     val deepLinkVia = mutableStateOf("")
     private var appContext: android.content.Context? = null
 
@@ -204,7 +204,7 @@ internal object WalkLog : ai.appdna.sdk.generated.AppDNALifecycleDelegate, AppDN
         main.post { deepLink.value = url; deepLinkVia.value = "via=delegate source=$source"; bringHostToFront() }
     }
 
-    /** SPEC-561 walks: the OS handed the host a link of its own scheme (the router's fallback with no delegate). */
+    /** Deep-link walks: the OS handed the host a link of its own scheme (the router's fallback with no delegate). */
     fun openedBySystem(url: String) {
         note("opened by the system: $url")
         android.util.Log.i("AppDNA-E2E", "AppDNA-E2E deeplink via=system url=$url")

@@ -831,10 +831,10 @@ internal class PaywallManager(
 }
 
 /**
- * SPEC-561 — where a paywall's post-purchase link goes. ONE destination, never two, so nothing navigates twice:
+ * Where a paywall's post-purchase link goes. ONE destination, never two, so nothing navigates twice:
  * - a paywall delegate is set → `onPostPurchaseDeepLink` ONLY (the contract every existing integrator relies on);
  * - no paywall delegate → the deep-link router: the host's `AppDNADeepLinkDelegate` with `appdna_source = paywall`, else
- *   the system. Before SPEC-561 the link was simply lost when no paywall delegate was set.
+ *   the system. Before this, the link was simply lost when no paywall delegate was set.
  */
 internal object PostPurchaseLink {
     fun deliver(paywallId: String, url: String, delegate: AppDNAPaywallDelegate?) {

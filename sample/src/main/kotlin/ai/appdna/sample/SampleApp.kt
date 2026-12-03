@@ -60,7 +60,7 @@ private object SamplePaywallLog : AppDNAPaywallDelegate {
         android.util.Log.i("AppDNA-E2E", "AppDNA-E2E purchase_completed product_id=$productId paywall=$paywallId")
     }
 
-    /** SPEC-561: with a paywall delegate set, a post-purchase link comes here ONLY (the deep-link delegate is not called). */
+    /** With a paywall delegate set, a post-purchase link comes here ONLY (the deep-link delegate is not called). */
     override fun onPostPurchaseDeepLink(paywallId: String, url: String) {
         android.util.Log.i("AppDNA-E2E", "AppDNA-E2E post_purchase_deep_link url=$url paywall=$paywallId")
         WalkLog.note("onPostPurchaseDeepLink $url")
@@ -118,7 +118,7 @@ class SampleApp : Application() {
         if (walkPurchaseStub) AppDNA.billing.setPurchaseController(WalkPurchaseStub)
         // Register the delegate AFTER configure, the way an integrator would.
         AppDNA.paywall.setDelegate(SamplePaywallLog)
-        // SPEC-561 walks: `--es appdnaPaywallDelegate none` (persisted by MainActivity) leaves the host with NO paywall
+        // Deep-link walks: `--es appdnaPaywallDelegate none` (persisted by MainActivity) leaves the host with NO paywall
         // delegate, so a post-purchase link goes through the deep-link router instead of onPostPurchaseDeepLink.
         if (getSharedPreferences("sample_walk", MODE_PRIVATE).getString("pw_mode", "now") == "none") AppDNA.paywall.setDelegate(null)
 

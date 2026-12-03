@@ -286,7 +286,7 @@ internal object MessageCTADispatch {
             return
         }
         val url = action?.linkToOpen ?: return
-        // SPEC-561: a `deep_link` (or any app link) goes to the host's deep-link delegate first, else the OS; a web
+        // A `deep_link` (or any app link) goes to the host's deep-link delegate first, else the OS; a web
         // page opens with the system as before. Scheme-checked before the OS sees it either way.
         ai.appdna.sdk.core.ConfigLink.open(activity, url, source = "in_app_message", forceRouter = action.type == "deep_link")
     }

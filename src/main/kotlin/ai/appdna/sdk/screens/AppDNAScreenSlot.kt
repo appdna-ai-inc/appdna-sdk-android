@@ -152,7 +152,7 @@ fun AppDNAScreenSlot(name: String) {
                                     } catch (_: Throwable) { /* best-effort */ }
                                 }
                             }
-                            // SPEC-561: the host's deep-link delegate first, else the OS (scheme-checked there).
+                            // The host's deep-link delegate first, else the OS (scheme-checked there).
                             is SectionAction.DeepLink -> AppDNA.deepLinks.route(action.url, "screen")
                             is SectionAction.ShowScreen -> ScreenManager.shared.showScreen(action.id)
                             is SectionAction.ShowPaywall -> action.id?.let { AppDNA.showPaywall(it) }

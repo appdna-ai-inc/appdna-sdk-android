@@ -223,7 +223,7 @@ internal class OnboardingFlowManager(
                     delegate = listener(),
                     contentStamp = flow.contentStamp,
                     // Scheme-checked before the OS sees it — the URL comes from remote config.
-                    // SPEC-561: an app link goes to the host's deep-link delegate first, else the OS; a web page opens
+                    // An app link goes to the host's deep-link delegate first, else the OS; a web page opens
                     // with the system. Scheme-checked before the OS sees it.
                     openRoute = { raw ->
                         if (ai.appdna.sdk.core.ConfigLink.isAppLink(raw)) {

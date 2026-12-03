@@ -7,7 +7,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * #2759: a deep link that reaches the SDK before the host has set its deep-link delegate.
+ * A deep link that reaches the SDK before the host has set its deep-link delegate.
  *
  * The cold-start case: the host calls `AppDNA.handlePushTap(intent)` in `onCreate`, the push's `deep_link` reaches
  * [DeepLinksModule.handleURL], and the host sets its delegate later (or a Flutter / RN listener attaches later).
@@ -67,7 +67,7 @@ class DeepLinkColdStartHoldTest {
         assertEquals(0, module.pendingCount)
     }
 
-    // ---- SPEC-561: the router (SDK-originated links) ----
+    // ---- the router (SDK-originated links) ----
 
     private class Rig(configured: Boolean) {
         val module = DeepLinksModule().also { it.track = { _, _ -> } }
@@ -97,7 +97,7 @@ class DeepLinkColdStartHoldTest {
         assertTrue(r.opened.isEmpty())
     }
 
-    /** Warm, no delegate: the OS at once. RED before SPEC-561 for push: the link went to a null listener. */
+    /** Warm, no delegate: the OS at once. RED before the fix for push: the link went to a null listener. */
     @Test fun `with no delegate outside the cold-start window the OS opens it at once`() {
         val r = Rig(configured = false)
         r.module.route("myapp://settings", "push")
@@ -147,7 +147,7 @@ class DeepLinkColdStartHoldTest {
         assertTrue(r.opened.isEmpty())
     }
 
-    /** #2766 — RED before: the native module never asked the host's `shouldOpen`. */
+    /** RED before the fix: the native module never asked the host's `shouldOpen`. */
     @Test fun `the host's shouldOpen veto suppresses a link and its event`() {
         val module = DeepLinksModule()
         val events = mutableListOf<String>()

@@ -88,7 +88,7 @@ class OnboardingLinksOpenInCustomTabTest {
     }
 
     /**
-     * #2758 + SPEC-561: a link to a screen in the HOST app is not a web page. With a Custom Tabs provider installed it
+     * + a link to a screen in the HOST app is not a web page. With a Custom Tabs provider installed it
      * used to be pinned to the browser package (`setPackage(provider)`), so the host never received it. With no
      * deep-link delegate it must be a plain VIEW with no browser package, which the system resolves to the host.
      */
@@ -113,7 +113,7 @@ class OnboardingLinksOpenInCustomTabTest {
         }
     }
 
-    /** SPEC-561 D1: with a deep-link delegate, the host gets the link (with `appdna_source`), and nothing is started. */
+    /** With a deep-link delegate, the host gets the link (with `appdna_source`), and nothing is started. */
     @Test fun `with a deep-link delegate a host-scheme link reaches the delegate with its source`() {
         installCustomTabsProvider()
         val got = mutableListOf<Pair<String, Map<String, String>>>()

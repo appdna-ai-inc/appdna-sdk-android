@@ -404,7 +404,7 @@ internal class PendingMessageListener(
 
     internal companion object {
         /**
-         * #2767 — the host's `onMessageAction` for a CTA tap on a journey-delivered message, exactly as [MessageManager]
+         * The host's `onMessageAction` for a CTA tap on a journey-delivered message, exactly as [MessageManager]
          * calls it for a message shown by its trigger: the action type (`dismiss` when none) and `{"url": ...}` when the
          * action carries a link. [post] puts it on the main thread (a seam for tests).
          */

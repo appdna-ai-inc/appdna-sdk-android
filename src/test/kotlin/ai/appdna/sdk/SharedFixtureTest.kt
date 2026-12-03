@@ -1766,9 +1766,9 @@ class SharedFixtureTest(
 
     /**
      * REAL: [ai.appdna.sdk.core.ConfigLink.isAppLink] (the decision `InAppLinks.open` makes before anything else: an
-     * app link goes to the deep-link router, SPEC-561), [ai.appdna.sdk.core.URLSafety.sanitized] and
+     * app link goes to the deep-link router, ), [ai.appdna.sdk.core.URLSafety.sanitized] and
      * [ai.appdna.sdk.core.InAppLinks.isWebPage], the decision `InAppLinks.intentFor` makes before it builds a Custom
-     * Tab (#2758). Each `host_schemes` entry is declared on an activity of THIS package, as a host
+     * Tab. Each `host_schemes` entry is declared on an activity of THIS package, as a host
      * app's manifest does.
      */
     private fun runOpenConfigLink(action: JSONObject, spy: Spy) {
@@ -1791,7 +1791,7 @@ class SharedFixtureTest(
         }
     }
 
-    /** REAL: a fresh [DeepLinksModule]: `handleURL`, then `setDelegate` when the host sets it after the link arrived (#2759). */
+    /** REAL: a fresh [DeepLinksModule]: `handleURL`, then `setDelegate` when the host sets it after the link arrived. */
     private fun runOpenDeepLink(action: JSONObject, spy: Spy) {
         val url = action.getString("url")
         val module = DeepLinksModule()
@@ -1832,7 +1832,7 @@ class SharedFixtureTest(
         source?.let { spy.state["deep_link_source"] = it }
     }
 
-    /** REAL: [ai.appdna.sdk.screens.sections.CTAFooterModel.resolve], the one call the CTA footer renderer makes (#2768). */
+    /** REAL: [ai.appdna.sdk.screens.sections.CTAFooterModel.resolve], the one call the CTA footer renderer makes. */
     private fun runResolveCtaFooter(action: JSONObject, spy: Spy) {
         @Suppress("UNCHECKED_CAST")
         val data = (action.optJSONObject("data") ?: JSONObject()).asMap() as Map<String, Any?>

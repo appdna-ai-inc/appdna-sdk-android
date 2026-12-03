@@ -2055,7 +2055,8 @@ private fun VideoBackgroundView(
  * What lifts the "two buttons, one of them restore" cap: a second restore, a "Maybe later", or a
  * terms link are all just entries here. Mirrors iOS `extraButtonsView`.
  *
- * `link` goes through `URLSafety.open`, the same allowlisted path a legal markdown link uses — a
+ * `link` goes through `ConfigLink.open` (a host-app link to the deep-link router, anything else through the
+ * allowlisted `URLSafety.open`, the same path a legal markdown link uses) — a
  * config-driven URL is never handed straight to an Intent.
  */
 @Composable

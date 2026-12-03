@@ -21,7 +21,7 @@ object InAppLinks {
      * Whether [uri] is a web page, the only kind a Custom Tab is for. Any other allowed scheme (the host app's own
      * `exampleapp://`, `mailto`, `tel`, `sms`, `market`) is a plain VIEW, so a host link lands in the host app.
      *
-     * 🔴 #2758: the Custom Tab intent below pins the BROWSER package. Every link went through it, so an onboarding
+     * 🔴 the Custom Tab intent below pins the BROWSER package. Every link went through it, so an onboarding
      * button linked to a screen in the host app was sent to the browser instead of the app.
      */
     fun isWebPage(uri: Uri): Boolean = uri.scheme?.lowercase() in setOf("https", "http")
@@ -40,7 +40,7 @@ object InAppLinks {
     /**
      * Scheme-checks [raw] and opens it; false when it was refused or nothing could open it.
      *
-     * SPEC-561: a link to a screen in an app (`exampleapp://settings`) is not opened here at all: it goes through the
+     * A link to a screen in an app (`exampleapp://settings`) is not opened here at all: it goes through the
      * deep-link router (the host's deep-link delegate first, with `appdna_source`, else the system).
      */
     fun open(context: Context, raw: String?, source: String = "onboarding"): Boolean {

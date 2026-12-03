@@ -513,7 +513,7 @@ data class PaywallSectionData(
      */
     val cta_action: String? = null,
     val restore_action: String? = null,
-    /** The link the CTA / the restore link opens when its action is `link` (SPEC-561). */
+    /** The link the CTA / the restore link opens when its action is `link`. */
     val cta_url: String? = null,
     val restore_url: String? = null,
     /** Additional buttons, rendered under the CTA in authored order. */

@@ -5,7 +5,7 @@ import ai.appdna.sdk.AppDNA
 import ai.appdna.sdk.Log
 
 /**
- * SPEC-561: how a link an author configured leaves an SDK surface. The same rules as iOS `ConfigLink`.
+ * How a link an author configured leaves an SDK surface. The same rules as iOS `ConfigLink`.
  *
  * - a web page (http/https) opens with the system, scheme-checked, as it always has — unless the author marked it a
  *   deep link (`forceRouter`), when it is an app link to a screen in the app;

@@ -937,7 +937,7 @@ object AppDNA {
                 id?.anonId to id?.userId
             }
             push.manager = this.pushTokenManager
-            // SPEC-561: links an SDK surface routes from here (a push that launched the app) wait a short grace for the
+            // Links an SDK surface routes from here (a push that launched the app) wait a short grace for the
             // host's deep-link delegate before they fall back to the OS, which opens them with this context.
             deepLinks.appContext = context.applicationContext
             deepLinks.configuredAt = System.currentTimeMillis()
