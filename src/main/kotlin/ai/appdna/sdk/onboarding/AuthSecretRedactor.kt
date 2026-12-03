@@ -64,7 +64,7 @@ internal object AuthSecretRedactor {
     fun isAuthStep(step: OnboardingStep): Boolean {
         fun walk(blocks: List<ContentBlock>?): Boolean = blocks?.any { block ->
             block.type == "social_login" ||
-                (block.action != null && block.action in AuthActionPolicy.delegateRequiredActions) ||
+                (block.action != null && block.action in AuthActionPolicy.bridgeFloorActions) ||
                 walk(block.children) || walk(block.stack_children)
         } ?: false
         return walk(allBlocks(step))

@@ -1441,7 +1441,7 @@ internal fun OnboardingFlowHost(
      */
     fun tapAnywhereAdvance(index: Int) {
         val step = flow.steps.getOrNull(index) ?: return
-        if (step.tap_anywhere_advances != true || isProcessing) return
+        if (!StepAutoAdvance.tapAnywhereAdvances(step) || isProcessing) return
         if (index != currentIndex) return
         HapticEngine.triggerIfEnabled(
             hostView, hapticConfig?.triggers?.on_step_advance, hapticConfig,

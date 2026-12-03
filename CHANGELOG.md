@@ -30,6 +30,7 @@ the project uses [Semantic Versioning](https://semver.org/).
   waits for your `onBeforeStepAdvance` answer.
 - A sign-in or account press no longer advances when the onboarding delegate does not implement `onBeforeStepAdvance`.
   The step stays and shows "Sign-in isn't available right now. Please try again later." Other steps advance as before.
+- `tap_anywhere_advances` and `auto_advance_seconds` no longer move the flow past a step with a sign-in action.
 - A paywall `testimonial` with `layout: "minimal"` draws its attribution (`— name`) on its own line under the quote, in
   the `author_name` element style, as iOS does. It was appended to the quote's last line in the quote's style.
 - A `segmented_toggle` plans section no longer draws a check mark before the selected plan's name (iOS and the

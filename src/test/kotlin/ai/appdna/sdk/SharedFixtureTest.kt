@@ -497,6 +497,7 @@ class SharedFixtureTest(
             "auth_step_redaction" -> runAuthStepRedaction(action, spy)
             "forgot_password_target" -> runForgotPasswordTarget(action, spy)
             "auth_unhandled_decision" -> runAuthUnhandledDecision(action, spy)
+            "step_self_advance" -> runStepSelfAdvance(action, spy)
             // Billing — the REAL billing core, FakeBillingClient-driven.
             "billing_ownership" -> runBillingOwnership(action, spy)
             "billing_setup_report" -> runBillingSetupReport(action, spy)
@@ -5713,6 +5714,18 @@ class SharedFixtureTest(
         }
         spy.state["auth_steps"] = auth
         spy.state["redacted"] = redacted
+    }
+
+    /** #2909 — REAL `StepAutoAdvance.delaySeconds(step)` / `tapAnywhereAdvances`, the flow host's two questions. */
+    private fun runStepSelfAdvance(action: JSONObject, spy: Spy) {
+        val flow = flowFromSetup()
+        val cases = action.optJSONArray("cases") ?: unsupported("step_self_advance without action.cases")
+        val steps = (0 until cases.length()).map { i ->
+            val id = cases.getJSONObject(i).getString("step_id")
+            flow.steps.firstOrNull { it.id == id } ?: unsupported("no step $id")
+        }
+        spy.state["delays"] = steps.map { ai.appdna.sdk.onboarding.StepAutoAdvance.delaySeconds(it) }
+        spy.state["taps"] = steps.map { ai.appdna.sdk.onboarding.StepAutoAdvance.tapAnywhereAdvances(it) }
     }
 
     /** #2909 — REAL `AuthAdvanceGuard`: the delegate interface's own default answer is the `unhandled` case. */
