@@ -3,8 +3,6 @@ package ai.appdna.sdk.paywalls
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -74,7 +72,7 @@ class CloseSquareCtaGlowRenderTest {
     /** Pixels near the colour inside the close glyph's box, or only its four corner squares (`corner` dp wide). */
     private fun glyphCount(r0: Int, g0: Int, b0: Int, corner: Int? = null, tol: Int = 20): Int {
         val bx = compose.onNodeWithTag(PaywallPurchaseElements.TAG_DISMISS_GLYPH, useUnmergedTree = true).getBoundsInRoot()
-        val img = compose.onRoot().captureToImage().asAndroidBitmap()
+        val img = compose.onRoot().roboBitmap("close-square-cta-glow")
         val l = (bx.left.value * 2).toInt(); val t = (bx.top.value * 2).toInt()
         val r = (bx.right.value * 2).toInt().coerceAtMost(img.width); val b = (bx.bottom.value * 2).toInt().coerceAtMost(img.height)
         var n = 0
@@ -90,7 +88,7 @@ class CloseSquareCtaGlowRenderTest {
     }
 
     private fun rows(r0: Int, g0: Int, b0: Int, minRun: Int): Pair<Int, Int>? {
-        val img = compose.onRoot().captureToImage().asAndroidBitmap()
+        val img = compose.onRoot().roboBitmap("close-square-cta-glow")
         var first = -1; var last = -1
         for (y in 0 until img.height) {
             var n = 0
