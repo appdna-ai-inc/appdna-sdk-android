@@ -27,6 +27,7 @@
     <string name="appdna_a11y_paywall_close">Close paywall</string>
     <string name="appdna_a11y_paywall_dismiss">Dismiss paywall</string>
     <string name="appdna_a11y_paywall_restore">Restore purchases</string>
+    <string name="appdna_a11y_paywall_more_info">More information</string>
     <string name="appdna_a11y_paywall_purchase">Purchase</string>
     <string name="appdna_a11y_paywall_select_plan">Select plan</string>
 

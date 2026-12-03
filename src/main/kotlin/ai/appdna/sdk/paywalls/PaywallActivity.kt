@@ -5440,6 +5440,13 @@ internal fun PaywallSectionView(
                         PaywallPurchaseElements.footerNoteText(section.data)?.let { note ->
                             PaywallFooterNoteChip(loc("cta.footer_note", note), section.data, config.pageBackgroundHex(),
                                 modifier = Modifier.weight(1f, fill = false))
+                            // The help glyph after the chip; with a URL a tap opens it as a `link` action (iOS / console same).
+                            PaywallPurchaseElements.footerNoteHelp(section.data)?.let { help ->
+                                Spacer(Modifier.width(PaywallPurchaseElements.FOOTER_NOTE_HELP_GAP.dp))
+                                PaywallFooterHelpGlyph(help, section.data, config.pageBackgroundHex()) { url ->
+                                    performButtonAction("link", url, "link")
+                                }
+                            }
                         }
                         Spacer(Modifier.width(8.dp))
                         if (restorePlacement == "footer_row" && section.data?.show_restore == true) {

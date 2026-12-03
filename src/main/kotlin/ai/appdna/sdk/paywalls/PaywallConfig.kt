@@ -679,6 +679,10 @@ data class PaywallPurchaseChrome(
     val footer_note_icon: String? = null,
     /** `outline` draws the chip icon as its `Icons.Outlined` twin; unset = filled. */
     val footer_note_icon_style: String? = null,
+    /** A help glyph after the chip: its icon name, colour (unset = the chip's text) and the link a tap opens. */
+    val footer_note_help_icon: String? = null,
+    val footer_note_help_color: String? = null,
+    val footer_note_help_url: String? = null,
     val footer_note_bg_color: String? = null,
     val footer_note_text_color: String? = null,
     /** An opaque panel behind the whole pinned group, with rounded top corners. */
@@ -2164,6 +2168,9 @@ internal object PaywallConfigParser {
                     footer_note_text = d.str(SURFACE, path, "footer_note_text"),
                     footer_note_icon = d.str(SURFACE, path, "footer_note_icon"),
                     footer_note_icon_style = d.str(SURFACE, path, "footer_note_icon_style"),
+                    footer_note_help_icon = d.str(SURFACE, path, "footer_note_help_icon"),
+                    footer_note_help_color = d.str(SURFACE, path, "footer_note_help_color"),
+                    footer_note_help_url = d.str(SURFACE, path, "footer_note_help_url"),
                     footer_note_bg_color = d.str(SURFACE, path, "footer_note_bg_color"),
                     footer_note_text_color = d.str(SURFACE, path, "footer_note_text_color"),
                     pinned_panel_color = d.str(SURFACE, path, "pinned_panel_color"),

@@ -488,6 +488,16 @@ internal object PaywallPurchaseElements {
     /** the cta footer note chip icon, the same choice (`footer_note_icon_style`); pinned by `footer_note_icon_style`. */
     fun footerNoteIconStyle(cfg: PaywallSectionData?): String = iconStyle(cfg?.purchase_chrome?.footer_note_icon_style)
 
+    /** A help glyph after the footer note chip: (icon, colour hex or null, url or null); null without an icon. iOS / console same; pinned by `footer_note_help`. */
+    data class FooterNoteHelp(val icon: String, val colorHex: String?, val url: String?)
+    fun footerNoteHelp(cfg: PaywallSectionData?): FooterNoteHelp? {
+        val icon = nonBlank(cfg?.purchase_chrome?.footer_note_help_icon) ?: return null
+        return FooterNoteHelp(icon, nonBlank(cfg?.purchase_chrome?.footer_note_help_color), nonBlank(cfg?.purchase_chrome?.footer_note_help_url))
+    }
+    const val FOOTER_NOTE_HELP_SIZE = 16f
+    const val FOOTER_NOTE_HELP_GAP = 10f
+    const val TAG_FOOTER_HELP = "appdna_paywall_footer_help"
+
     /** `outline` (trimmed, any case), else `filled`: the one rule both icon-style keys use. */
     fun iconStyle(raw: String?): String = if (raw?.trim()?.lowercase() == "outline") "outline" else "filled"
 
@@ -866,6 +876,26 @@ internal fun PaywallFooterNoteChip(text: String, cfg: PaywallSectionData?, pageH
         // One line that hugs its text; beside a footer Restore it gives way first, ending in an ellipsis.
         Text(text = text, color = textColor, fontSize = 14.sp, maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+}
+
+/** The help glyph after the footer note chip; with a URL a tap opens it (`onOpen`). iOS `footerHelpGlyph`. */
+@Composable
+internal fun PaywallFooterHelpGlyph(help: PaywallPurchaseElements.FooterNoteHelp, cfg: PaywallSectionData?, pageHex: String?, onOpen: (String) -> Unit) {
+    val ink = PaywallTextDefaults.readable(pageHex)
+    val chipInk = cfg?.purchase_chrome?.footer_note_text_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: ink.copy(alpha = 0.85f)
+    val color = help.colorHex?.let { StyleEngine.parseColor(it) } ?: chipInk
+    val size = PaywallPurchaseElements.FOOTER_NOTE_HELP_SIZE
+    val label = androidx.compose.ui.platform.LocalContext.current.getString(ai.appdna.sdk.R.string.appdna_a11y_paywall_more_info)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .testTag(PaywallPurchaseElements.TAG_FOOTER_HELP)
+            .then(if (help.url != null) Modifier.clickable { onOpen(help.url) }.semantics { contentDescription = label } else Modifier),
+    ) {
+        ai.appdna.sdk.core.NamedIcon.reference(help.icon, hexOf(color), size)?.let {
+            ai.appdna.sdk.core.IconView(ref = it, defaultSize = size, outline = PaywallPurchaseElements.footerNoteIconStyle(cfg) == "outline")
+        }
     }
 }
 
