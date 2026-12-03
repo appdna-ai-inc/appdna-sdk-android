@@ -89,6 +89,8 @@ internal object PaywallPurchaseElements {
     const val TAG_CTA_SUBTITLE = "appdna_paywall_cta_subtitle"
     const val TAG_CTA_SUBTITLE_BELOW = "appdna_paywall_cta_subtitle_below"
     const val TAG_TIMELINE_DISC = "appdna_paywall_timeline_disc"
+    /** #2813 — the rail's fading tail below the last disc. */
+    const val TAG_TIMELINE_TAIL = "appdna_paywall_timeline_tail"
     const val TAG_PRICE_TRAILING = "appdna_paywall_plan_price_trailing"
     const val TAG_BADGE_BOTTOM_BANNER = "appdna_paywall_plan_badge_bottom_banner"
     const val TAG_FOOTER_NOTE = "appdna_paywall_footer_note"
@@ -395,6 +397,15 @@ internal object PaywallPurchaseElements {
         return stops.takeIf { it.size >= 2 }
     }
 
+    /** #2813 — the rail's tail below the last disc: `connector_tail` clamped 0-120 (unset 0 = none); [PaywallSectionLooks] (#2770). */
+    fun connectorTail(looks: PaywallSectionLooks?): Float = looks?.connector_tail?.takeIf { it.isFinite() }?.coerceIn(0f, 120f) ?: 0f
+
+    /**
+     * #2813 — the tail's colour (it fades from this to transparent): the gradient's last stop, else the solid connector,
+     * else null (the faint ink, as the rail). iOS / console same; pinned by `paywall_purchase_elements` (`timeline_tail`).
+     */
+    fun connectorTailHex(cfg: PaywallSectionData?): String? = connectorStops(cfg)?.lastOrNull()?.first ?: connectorHex(cfg)
+
     /** The status colour both timeline looks use. */
     fun statusHex(status: String?, cfg: PaywallSectionData?): String = when (status) {
         "completed" -> cfg?.completed_color ?: "#22C55E"
@@ -508,7 +519,11 @@ internal fun PaywallIconDiscTimeline(
     pageHex: String?,
     loc: (String, String) -> String,
     modifier: Modifier = Modifier,
+    /** #2813 — `connector_tail` lives here (#2770). */
+    looks: PaywallSectionLooks? = null,
 ) {
+    val tail = PaywallPurchaseElements.connectorTail(looks)
+    val tailColor = PaywallPurchaseElements.connectorTailHex(cfg)?.let { StyleEngine.parseColor(it) }
     val disc = PaywallPurchaseElements.discSize(cfg)
     val width = PaywallPurchaseElements.connectorWidth(cfg)
     val showLine = cfg?.show_line ?: true
@@ -563,6 +578,17 @@ internal fun PaywallIconDiscTimeline(
                                         drawRect(solid)
                                     }
                                 },
+                        )
+                    }
+                    // #2813 — the rail continues below the last disc, fading out (iOS / console same).
+                    if (showLine && isLast && tail > 0f) {
+                        val from = tailColor ?: solid
+                        Box(
+                            modifier = Modifier
+                                .testTag(PaywallPurchaseElements.TAG_TIMELINE_TAIL)
+                                .width(width.dp)
+                                .height(tail.dp)
+                                .background(Brush.verticalGradient(listOf(from, from.copy(alpha = 0f)))),
                         )
                     }
                 }

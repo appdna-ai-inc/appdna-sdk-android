@@ -6514,6 +6514,7 @@ private fun PaywallTimelineSection(
             pageHex = LocalPaywallPageHex.current,
             loc = loc,
             modifier = Modifier.run { with(StyleEngine) { applyContainerStyle(section.style?.container) } },
+            looks = PaywallSectionLooks.of(section),
         )
         return
     }
