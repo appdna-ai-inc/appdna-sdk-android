@@ -9,7 +9,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -277,6 +279,7 @@ object MaterialIconMapping {
             "link" to Icons.Outlined.Link,
             "list" to Icons.Outlined.List,
             "local_fire_department" to Icons.Outlined.LocalFireDepartment,
+            "local_fire_department_outline" to Icons.Outlined.LocalFireDepartment,
             "lock_open" to Icons.Outlined.LockOpen,
             "memory" to Icons.Outlined.Memory,
             "monetization_on" to Icons.Outlined.MonetizationOn,
@@ -300,6 +303,24 @@ object MaterialIconMapping {
             "wifi" to Icons.Outlined.Wifi,
             "workspace_premium" to Icons.Outlined.WorkspacePremium,
         )
+    }
+
+    /**
+     * A FILLED open lock: Material's open-lock shackle over a SOLID body. `Icons.Filled.LockOpen` cuts the body out
+     * (`M18,20H6V10h12v10z`) and draws it hollow, the same shape as the outlined one, while iOS draws `lock.open.fill`
+     * and the console a solid body. This is that icon's outer contour, filled. The outlined open lock stays hollow.
+     */
+    val SolidLockOpen: ImageVector by lazy {
+        ImageVector.Builder(name = "AppDNA.SolidLockOpen", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f)
+            .addPath(
+                pathData = addPathNodes(
+                    "M18,8h-1V6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6h1.9c0,-1.71 1.39,-3.1 3.1,-3.1 1.71,0 3.1,1.39 3.1,3.1v2H6" +
+                        "c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V10c0,-1.1 -0.9,-2 -2,-2z",
+                ),
+                fill = SolidColor(Color.Black),
+            )
+            .build()
     }
 
     private val materialIcons: Map<String, ImageVector> = mapOf(
@@ -383,7 +404,9 @@ object MaterialIconMapping {
         "link" to Icons.Filled.Link,
         "list" to Icons.Filled.List,
         "local_fire_department" to Icons.Filled.LocalFireDepartment,
-        "lock_open" to Icons.Filled.LockOpen,
+        // the outline flame the lucide `fire` maps to: outline whether or not the slot asks for outlines.
+        "local_fire_department_outline" to Icons.Outlined.LocalFireDepartment,
+        "lock_open" to SolidLockOpen,
         "memory" to Icons.Filled.Memory,
         "monetization_on" to Icons.Filled.MonetizationOn,
         "monitor_heart" to Icons.Filled.MonitorHeart,
@@ -429,6 +452,8 @@ object MaterialIconMapping {
 object LucideIconMapping {
     val toMaterial: Map<String, String> = mapOf(
         "check" to "done",
+        // an outline flame on every surface, as the console draws lucide `Flame` (no longer the colour emoji).
+        "fire" to "local_fire_department_outline",
         "check-circle" to "check_circle",
         "x" to "clear",
         "star" to "star",

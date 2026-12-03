@@ -1271,6 +1271,14 @@ fun PaywallScreen(
             val pinnedFade = PaywallPurchaseElements.pinnedFade(ctaSection?.data, ctaSection?.looks)
             val bodyFadeColor = if (pinnedPanel != null || pinnedFade != null) null
                 else config.pageBackgroundHex()?.let { runCatching { parseHexColor(it) }.getOrNull() }
+            // `pinned_overlays_body`: the body runs on under the pinned group instead of ending at its top edge (the
+            // default here, on iOS and in the console). The list is laid out the group's height taller, down under it,
+            // with that much room after its last row so the row can still scroll clear; the group (drawn after it) sits
+            // on top, on its backdrop (`pinnedOverlayBackdrop`).
+            val overlaysBody = PaywallPurchaseElements.pinnedOverlaysBody(ctaSection?.looks)
+            val overlayBackdrop = PaywallPurchaseElements.pinnedOverlayBackdrop(ctaSection?.data, ctaSection?.looks, config.pageBackgroundHex())
+            val underPinnedPx = if (overlaysBody) pinnedHeightPx else 0
+            val underPinnedDp = with(androidx.compose.ui.platform.LocalDensity.current) { underPinnedPx.toDp() }
             // How much body (dp) is still below the visible area, for the overflow scroll cue (`PaywallScrollCue`).
             val cueDensity = androidx.compose.ui.platform.LocalDensity.current
             val showsScrollCue by remember {
@@ -1289,13 +1297,22 @@ fun PaywallScreen(
             LazyColumn(
                 state = lazyListState,
                 modifier = Modifier
+                    // `pinned_overlays_body`: laid out down under the pinned group (the box keeps its own height).
+                    .then(if (underPinnedPx > 0) Modifier.layout { measurable, constraints ->
+                        val h = if (constraints.hasBoundedHeight) constraints.maxHeight + underPinnedPx else constraints.maxHeight
+                        val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
+                        layout(placeable.width, constraints.maxHeight) { placeable.placeRelative(0, 0) }
+                    }.testTag(PaywallPurchaseElements.TAG_BODY_UNDER_PINNED) else Modifier)
                     .fillMaxSize()
                     // a `bleed_top` hero first takes the top padding (the list clips above its own top).
                     .padding(
                         start = (config.layout.padding ?: 20f).dp, end = (config.layout.padding ?: 20f).dp,
-                        bottom = (config.layout.padding ?: 20f).dp,
+                        bottom = if (overlaysBody) 0.dp else (config.layout.padding ?: 20f).dp,
                         top = if (heroBleedsTop && !paywallSplit) 0.dp else (config.layout.padding ?: 20f).dp,
                     ),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    bottom = if (overlaysBody) underPinnedDp + (config.layout.padding ?: 20f).dp else 0.dp,
+                ),
             ) {
                 // the close control floats over the top corner; when the first section does not own the top
                 // (a plan card first, on a sheet), the body starts below the control instead of under it.
@@ -1417,7 +1434,10 @@ fun PaywallScreen(
                             Modifier
                                 .background(parseHexColor(hex), RoundedCornerShape(topStart = radius.dp, topEnd = radius.dp))
                                 .padding(top = PaywallPurchaseElements.pinnedPanelTopInset(ctaSection?.data).dp)
-                        } ?: pinnedFade?.let { (hex, h) ->
+                        } ?: (if (overlaysBody && pinnedFade == null) overlayBackdrop?.let { hex ->
+                            // the body runs on under the group: the group on the page's solid colour, as iOS draws it.
+                            Modifier.background(parseHexColor(hex))
+                        } else null) ?: pinnedFade?.let { (hex, h) ->
                             val c = parseHexColor(hex)
                             Modifier
                                 .testTag(PaywallPurchaseElements.TAG_PINNED_FADE)
@@ -3328,7 +3348,7 @@ internal fun PaywallSectionView(
                                     Row(verticalAlignment = Alignment.Bottom) {
                                         Text(
                                             text = loc("plan.$planIdx.price", plan.displayPrice),
-                                            style = priceStyle,
+                                            style = PaywallPurchaseElements.planPriceStyle(priceStyle, plan),
                                             color = planPriceColor,
                                             modifier = priceElementModifier,
                                         )
@@ -3393,7 +3413,7 @@ internal fun PaywallSectionView(
                                     }
                                     Text(
                                         text = loc("plan.$planIdx.price", plan.displayPrice),
-                                        style = priceStyle,
+                                        style = PaywallPurchaseElements.planPriceStyle(priceStyle, plan),
                                         modifier = priceElementModifier,
                                         color = planPriceColor,
                                     )
@@ -3579,7 +3599,7 @@ internal fun PaywallSectionView(
                                 period = plan.displayPeriod?.takeIf { it.isNotBlank() }?.let { loc("plan.$planIdx.period", it) },
                                 struck = plan.original_price_display?.takeIf { it.isNotBlank() },
                                 struckColor = section.data?.strikethrough_color?.let { parseHexColor(it) } ?: parseHexColor("#9CA3AF"),
-                                priceStyle = priceStyle,
+                                priceStyle = PaywallPurchaseElements.planPriceStyle(priceStyle, plan),
                                 priceColor = plan.price_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) }
                                     ?: PlanTextInk.resolve(isSelected, selectedTextColor, priceStyleColor, resolvedTextColor),
                                 periodColor = if (resolvedTextColor != Color.Unspecified) resolvedTextColor.copy(alpha = 0.7f) else Color.Unspecified,
@@ -4702,7 +4722,7 @@ internal fun PaywallSectionView(
                                                     Row(verticalAlignment = Alignment.Bottom) {
                                                         Text(
                                                             text = loc("plan.$planIdx.price", plan.displayPrice),
-                                                            style = priceStyle,
+                                                            style = PaywallPurchaseElements.planPriceStyle(priceStyle, plan),
                                                             color = vsPriceColor,
                                                             modifier = priceElementModifier,
                                                         )
@@ -4766,7 +4786,7 @@ internal fun PaywallSectionView(
                                                     }
                                                     Text(
                                                         text = loc("plan.$planIdx.price", plan.displayPrice),
-                                                        style = priceStyle,
+                                                        style = PaywallPurchaseElements.planPriceStyle(priceStyle, plan),
                                                         color = vsPriceColor,
                                                         modifier = priceElementModifier,
                                                     )
@@ -4885,7 +4905,7 @@ internal fun PaywallSectionView(
                                                 period = plan.displayPeriod?.takeIf { it.isNotBlank() }?.let { loc("plan.$planIdx.period", it) },
                                                 struck = plan.original_price_display?.takeIf { it.isNotBlank() && vsStruckInline == null },
                                                 struckColor = section.data?.strikethrough_color?.let { parseHexColor(it) } ?: parseHexColor("#9CA3AF"),
-                                                priceStyle = priceStyle,
+                                                priceStyle = PaywallPurchaseElements.planPriceStyle(priceStyle, plan),
                                                 priceColor = vsPriceColor,
                                                 periodColor = if (planTextColor != Color.Unspecified) planTextColor.copy(alpha = 0.7f) else Color.Unspecified,
                                             )
@@ -5150,7 +5170,8 @@ internal fun PaywallSectionView(
                         pageHex = config.pageBackgroundHex(),
                         looks = section.looks,
                     )
-                    Spacer(Modifier.height(8.dp))
+                    // An authored `consent_gap` (0-40), else 8 dp (iOS / console same).
+                    Spacer(Modifier.height((PaywallPurchaseElements.consentGap(section.looks) ?: 8f).dp))
                 }
                 // CTA Button — paints gradient if present, else solid color.
                 // Gate enabled state by both
@@ -5417,8 +5438,19 @@ internal fun PaywallSectionView(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     ) {
                         PaywallPurchaseElements.footerNoteText(section.data)?.let { note ->
-                            PaywallFooterNoteChip(loc("cta.footer_note", note), section.data, config.pageBackgroundHex(),
-                                modifier = Modifier.weight(1f, fill = false))
+                            // The chip and its help glyph are ONE child of the SpaceBetween row, so the glyph sits
+                            // FOOTER_NOTE_HELP_GAP after the chip rather than taking a share of the free space.
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f, fill = false)) {
+                                PaywallFooterNoteChip(loc("cta.footer_note", note), section.data, config.pageBackgroundHex(),
+                                    modifier = Modifier.weight(1f, fill = false))
+                                // The help glyph after the chip; with a URL a tap opens it as a `link` action (iOS / console same).
+                                PaywallPurchaseElements.footerNoteHelp(section.data)?.let { help ->
+                                    Spacer(Modifier.width(PaywallPurchaseElements.FOOTER_NOTE_HELP_GAP.dp))
+                                    PaywallFooterHelpGlyph(help, section.data, config.pageBackgroundHex()) { url ->
+                                        performButtonAction("link", url, "link")
+                                    }
+                                }
+                            }
                         }
                         Spacer(Modifier.width(8.dp))
                         if (restorePlacement == "footer_row" && section.data?.show_restore == true) {

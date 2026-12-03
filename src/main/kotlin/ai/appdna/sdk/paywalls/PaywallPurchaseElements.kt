@@ -81,6 +81,24 @@ internal object PaywallPurchaseElements {
         if (pinnedPanel(cfg) != null) return null
         return hex to (looks.pinned_fade_height ?: 64f).coerceIn(16f, 200f)
     }
+    /**
+     * Whether the scrolling body continues UNDER the pinned group (`pinned_overlays_body: true` on the `cta` section),
+     * seen through the group's backdrop ([pinnedOverlayBackdrop]): a translucent `pinned_fade_color` shows the body's
+     * last rows faded. Anything else: the body stops at the group's top edge (the default on every surface).
+     * iOS `PaywallPurchaseElements.pinnedOverlaysBody`, console `pinnedOverlaysBody`.
+     */
+    fun pinnedOverlaysBody(looks: PaywallSectionLooks?): Boolean = looks?.pinned_overlays_body == true
+    /**
+     * What the pinned group is drawn on when the body runs under it: an authored panel, else the fade colour, else the
+     * page's solid colour, else nothing (null: an image, video or gradient page shows the body through). Null too when
+     * the body does not run under the group.
+     */
+    fun pinnedOverlayBackdrop(cfg: PaywallSectionData?, looks: PaywallSectionLooks?, pageHex: String?): String? {
+        if (!pinnedOverlaysBody(looks)) return null
+        pinnedPanel(cfg)?.let { return it.first }
+        pinnedFade(cfg, looks)?.let { return it.first }
+        return pageHex?.trim()?.takeIf { it.isNotEmpty() }
+    }
     const val DEFAULT_CONSENT_FONT_SIZE = 13f
     const val DEFAULT_SUBTITLE_FONT_SIZE = 12f
     const val DEFAULT_DISC_SIZE = 32f
@@ -92,6 +110,8 @@ internal object PaywallPurchaseElements {
     const val TAG_PLAN_NAME = "appdna_paywall_plan_name"
     /** the pinned group when it carries an authored fade. */
     const val TAG_PINNED_FADE = "appdna_paywall_pinned_fade"
+    /** The scrolling body when it runs on under the pinned group (`pinned_overlays_body`). */
+    const val TAG_BODY_UNDER_PINNED = "appdna_paywall_body_under_pinned"
     /** The `guarantee_layout: inline` row. */
     const val TAG_GUARANTEE_INLINE = "appdna_paywall_guarantee_inline"
     /** the close / back glyph's backing box. */
@@ -176,6 +196,12 @@ internal object PaywallPurchaseElements {
 
     /** the ring's width in dp on both states, clamped 1-4, default 1.5. */
     fun consentRingWidth(looks: PaywallSectionLooks?): Float = (looks?.consent_checkbox_border_width ?: 1.5f).coerceIn(1f, 4f)
+
+    /**
+     * The space between the consent row and the CTA under it: `consent_gap` clamped 0-40; null when unset (8 dp, as
+     * always). iOS / console same; pinned by `paywall_purchase_elements` (`consent_gap`).
+     */
+    fun consentGap(looks: PaywallSectionLooks?): Float? = looks?.consent_gap?.takeIf { it.isFinite() }?.coerceIn(0f, 40f)
 
     /**
      * the colours the gated CTA draws in while the unticked consent gates it: `cta_disabled_bg_color` (face) and
@@ -303,6 +329,18 @@ internal object PaywallPurchaseElements {
         val weight = fontWeightValue(plan?.label_font_weight, 0).takeIf { it > 0 }
         return if (color == null && size == null && weight == null) null else PlanLabelLook(color, size, weight)
     }
+
+    /**
+     * a plan's own PRICE weight on its card: `price_font_weight` (`regular`/`normal` 400, `medium` 500, `semibold` 600,
+     * `bold` 700, any case). It wins over the section's `elements.price` weight, as `price_color` wins over its colour.
+     * Null when unset or unknown (today's price). iOS / console same; pinned by `paywall_purchase_elements`
+     * (`plan_price_weight`).
+     */
+    fun planPriceWeight(plan: PaywallPlan?): Int? = fontWeightValue(plan?.price_font_weight, 0).takeIf { it > 0 }
+
+    /** The section's price style with [planPriceWeight] merged over it; the section style itself when unset. */
+    fun planPriceStyle(base: androidx.compose.ui.text.TextStyle, plan: PaywallPlan?): androidx.compose.ui.text.TextStyle =
+        planPriceWeight(plan)?.let { base.merge(androidx.compose.ui.text.TextStyle(fontWeight = androidx.compose.ui.text.font.FontWeight(it))) } ?: base
 
     /**
      * a `hug` capsule control's per-segment padding: `segmented_padding` (4-32 dp) on each side of a plan name, so
@@ -441,6 +479,20 @@ internal object PaywallPurchaseElements {
     /** `layout_type: chips`: the rows as wrapping pills. */
     fun isChipsLayout(cfg: PaywallSectionData?): Boolean = featuresListLayout(cfg) == "chips"
 
+    /** A features chip's box: one text line, its padding and the gap between chips. */
+    data class FeatureChipBox(val line: Float, val height: Float, val padV: Float, val padH: Float, val gap: Float)
+
+    /**
+     * A features chip's box (`layout_type: chips`): ONE line of its text (1.2 x the item size, 14 unset) with 8 above and
+     * below and 14 each side, the ring drawn on its edge, chips 8 apart both ways. iOS `PaywallFeatureChips` draws this;
+     * console `featureChipBox`; pinned by `paywall_purchase_elements` (`feature_chip_box`).
+     */
+    fun featureChipBox(size: Float?): FeatureChipBox {
+        val s = size?.takeIf { it.isFinite() && it > 0f } ?: 14f
+        val line = Math.round(s * 1.2f * 100f) / 100f
+        return FeatureChipBox(line, Math.round((line + 16f) * 100f) / 100f, 8f, 14f, 8f)
+    }
+
     /**
      * a features section's `layout_type`, trimmed and case-folded: `chips`, `centered` (also `center` /
      * `centred`: every row centred in the section, its text centre-aligned), else `list`. iOS
@@ -461,6 +513,16 @@ internal object PaywallPurchaseElements {
 
     /** the cta footer note chip icon, the same choice (`footer_note_icon_style`); pinned by `footer_note_icon_style`. */
     fun footerNoteIconStyle(cfg: PaywallSectionData?): String = iconStyle(cfg?.purchase_chrome?.footer_note_icon_style)
+
+    /** A help glyph after the footer note chip: (icon, colour hex or null, url or null); null without an icon. iOS / console same; pinned by `footer_note_help`. */
+    data class FooterNoteHelp(val icon: String, val colorHex: String?, val url: String?)
+    fun footerNoteHelp(cfg: PaywallSectionData?): FooterNoteHelp? {
+        val icon = nonBlank(cfg?.purchase_chrome?.footer_note_help_icon) ?: return null
+        return FooterNoteHelp(icon, nonBlank(cfg?.purchase_chrome?.footer_note_help_color), nonBlank(cfg?.purchase_chrome?.footer_note_help_url))
+    }
+    const val FOOTER_NOTE_HELP_SIZE = 16f
+    const val FOOTER_NOTE_HELP_GAP = 10f
+    const val TAG_FOOTER_HELP = "appdna_paywall_footer_help"
 
     /** `outline` (trimmed, any case), else `filled`: the one rule both icon-style keys use. */
     fun iconStyle(raw: String?): String = if (raw?.trim()?.lowercase() == "outline") "outline" else "filled"
@@ -519,6 +581,23 @@ internal object PaywallPurchaseElements {
 
     /** The glyph's colour on the disc (default white). */
     fun discIconHex(item: PaywallGenericItem): String = nonBlank(item.icon_color) ?: "#FFFFFF"
+
+    /**
+     * An icon-disc timeline's step gap: `step_gap` clamped 0-48; unset = 18, or 10 with `compact: true`.
+     * iOS / console same; pinned by `paywall_purchase_elements` (`timeline_step_gap`).
+     */
+    fun timelineStepGap(cfg: PaywallSectionData?): Float =
+        cfg?.timeline_look?.step_gap?.takeIf { it.isFinite() }?.coerceIn(0f, 48f) ?: if (cfg?.compact == true) 10f else 18f
+
+    /**
+     * A disc's ring: the item's `icon_border_color` (trimmed, non-blank) drawn inside the disc's edge, the section's
+     * `disc_border_width` wide (clamped 0.5-4, unset 1); null = no ring. iOS / console same; pinned by `timeline_disc_ring`.
+     */
+    fun discRing(item: PaywallGenericItem, cfg: PaywallSectionData?): Pair<String, Float>? {
+        val hex = nonBlank(item.icon_border_color) ?: return null
+        val w = cfg?.timeline_look?.disc_border_width?.takeIf { it.isFinite() } ?: 1f
+        return hex to w.coerceIn(0.5f, 4f)
+    }
 }
 
 /**
@@ -630,7 +709,7 @@ internal fun PaywallIconDiscTimeline(
     val disc = PaywallPurchaseElements.discSize(cfg)
     val width = PaywallPurchaseElements.connectorWidth(cfg)
     val showLine = cfg?.show_line ?: true
-    val gap = if (cfg?.compact == true) 10.dp else 18.dp
+    val gap = PaywallPurchaseElements.timelineStepGap(cfg).dp
     val ink = PaywallTextDefaults.readable(pageHex)
     val titleColor = cfg?.timeline_look?.title_text_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: ink
     val subtitleColor = cfg?.timeline_look?.subtitle_text_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) }
@@ -656,7 +735,11 @@ internal fun PaywallIconDiscTimeline(
                             .testTag(PaywallPurchaseElements.TAG_TIMELINE_DISC)
                             .size(disc.dp)
                             .clip(CircleShape)
-                            .background(StyleEngine.parseColor(PaywallPurchaseElements.discFillHex(item, cfg))),
+                            .background(StyleEngine.parseColor(PaywallPurchaseElements.discFillHex(item, cfg)))
+                            // The item's ring, inside the disc's edge (iOS / console same).
+                            .then(PaywallPurchaseElements.discRing(item, cfg)?.let { (hex, w) ->
+                                Modifier.border(w.dp, StyleEngine.parseColor(hex), CircleShape)
+                            } ?: Modifier),
                     ) {
                         ai.appdna.sdk.core.NamedIcon.reference(item.icon, PaywallPurchaseElements.discIconHex(item), disc * 0.5f)?.let { ref ->
                             ai.appdna.sdk.core.IconView(ref = ref, defaultSize = disc * 0.5f,
@@ -822,6 +905,26 @@ internal fun PaywallFooterNoteChip(text: String, cfg: PaywallSectionData?, pageH
     }
 }
 
+/** The help glyph after the footer note chip; with a URL a tap opens it (`onOpen`). iOS `footerHelpGlyph`. */
+@Composable
+internal fun PaywallFooterHelpGlyph(help: PaywallPurchaseElements.FooterNoteHelp, cfg: PaywallSectionData?, pageHex: String?, onOpen: (String) -> Unit) {
+    val ink = PaywallTextDefaults.readable(pageHex)
+    val chipInk = cfg?.purchase_chrome?.footer_note_text_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: ink.copy(alpha = 0.85f)
+    val color = help.colorHex?.let { StyleEngine.parseColor(it) } ?: chipInk
+    val size = PaywallPurchaseElements.FOOTER_NOTE_HELP_SIZE
+    val label = androidx.compose.ui.platform.LocalContext.current.getString(ai.appdna.sdk.R.string.appdna_a11y_paywall_more_info)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .testTag(PaywallPurchaseElements.TAG_FOOTER_HELP)
+            .then(if (help.url != null) Modifier.clickable { onOpen(help.url) }.semantics { contentDescription = label } else Modifier),
+    ) {
+        ai.appdna.sdk.core.NamedIcon.reference(help.icon, hexOf(color), size)?.let {
+            ai.appdna.sdk.core.IconView(ref = it, defaultSize = size, outline = PaywallPurchaseElements.footerNoteIconStyle(cfg) == "outline")
+        }
+    }
+}
+
 /** The smallest a footer note shrinks to before it ellipsizes: iOS `minimumScaleFactor(0.8)`. */
 private const val FOOTER_NOTE_MIN_SCALE = 0.8f
 
@@ -846,9 +949,12 @@ internal fun PaywallFeaturesTitle(text: String, style: ai.appdna.sdk.core.TextSt
 internal fun PaywallFeatureChips(chips: List<String>, cfg: PaywallSectionData?, pageHex: String?) {
     val ink = PaywallTextDefaults.readable(pageHex)
     val textColor = cfg?.item_text_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: ink
+    // One text line per chip with the padding inside its ring, as iOS draws it: the inherited body line (24sp) drew
+    // each chip ~7dp taller than an iPhone's.
+    val box = PaywallPurchaseElements.featureChipBox(cfg?.item_font_size)
     androidx.compose.foundation.layout.FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(box.gap.dp),
+        verticalArrangement = Arrangement.spacedBy(box.gap.dp),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
     ) {
         chips.forEach { chip ->
@@ -856,6 +962,7 @@ internal fun PaywallFeatureChips(chips: List<String>, cfg: PaywallSectionData?, 
                 text = chip,
                 color = textColor,
                 fontSize = (cfg?.item_font_size ?: 14f).sp,
+                lineHeight = box.line.sp,
                 maxLines = 1,
                 softWrap = false,
                 modifier = Modifier
@@ -863,7 +970,7 @@ internal fun PaywallFeatureChips(chips: List<String>, cfg: PaywallSectionData?, 
                     .clip(RoundedCornerShape(50))
                     .background(ink.copy(alpha = 0.06f))
                     .border(1.dp, ink.copy(alpha = 0.25f), RoundedCornerShape(50))
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                    .padding(horizontal = box.padH.dp, vertical = box.padV.dp),
             )
         }
     }

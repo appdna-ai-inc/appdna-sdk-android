@@ -87,8 +87,21 @@ data class ChartModel(
     /** with either set, the series label is drawn as a badge at the plot's bottom-left (image, label, pill). */
     val seriesBadgeText: String = "",
     val seriesBadgeImageUrl: String = "",
+    /**
+     * `grid_top_value`: the top guide line's position from the plot's top, 0 (the top, today's look) to 1 (the bottom),
+     * on the points' shared scale ([gridTop]). The middle line sits halfway from it to the bottom.
+     */
+    val gridTop: Double = 0.0,
 ) {
     val hasSeriesBadge: Boolean get() = seriesBadgeText.isNotEmpty() || seriesBadgeImageUrl.isNotEmpty()
+    /**
+     * The badge pill's text colour, read off its fill (the series `color`): dark on a light fill, white on a dark one
+     * (`PaywallTextDefaults.readableHex`). iOS `ChartModel.seriesBadgeTextColor`, console `chartSeriesBadgeInk`.
+     */
+    val seriesBadgeTextColor: String get() = ai.appdna.sdk.paywalls.PaywallTextDefaults.readableHex(color)
+
+    /** The three guide lines' positions from the plot's top (0..1). */
+    val gridLines: List<Double> get() = listOf(0.0, 0.5, 1.0).map { gridTop + it * (1 - gridTop) }
 
     companion object {
         const val MAX_POINTS = 12
@@ -174,6 +187,20 @@ data class ChartModel(
             return values.map { roundTo3((it - lo) / (hi - lo)) }
         }
 
+        /**
+         * `grid_top_value` as a fraction of the plot from its top, on the same scale as [fractions] (lo / hi over every
+         * drawn value). Unreadable, or a flat scale, is 0; a value outside the plot clamps to its edge. Console
+         * `chartGridTop`, iOS `ChartModel.gridTop`; shared fixture `dto_parsing/chart_grid_top`.
+         */
+        fun gridTop(type: String, values: List<Double>, raw: Any?): Double {
+            val v = number(raw) ?: return 0.0
+            if (values.isEmpty()) return 0.0
+            val hi = values.max()
+            val lo = if (type == "bar") minOf(0.0, values.min()) else values.min()
+            if (hi - lo == 0.0) return 0.0
+            return roundTo3(1 - ((v - lo) / (hi - lo)).coerceIn(0.0, 1.0))
+        }
+
         fun highlightIndex(raw: Any?, count: Int): Int {
             if (raw == "last") return if (count > 0) count - 1 else -1
             val n = number(raw) ?: return -1
@@ -191,7 +218,8 @@ data class ChartModel(
             if (pts.size < MIN_POINTS) return null
             val compare = if (type == "line") points(c["compare_points"]) else emptyList()
             val hasCompare = compare.size == pts.size
-            val both = fractions(type, pts.map { it.second } + (if (hasCompare) compare.map { it.second } else emptyList()))
+            val allValues = pts.map { it.second } + (if (hasCompare) compare.map { it.second } else emptyList())
+            val both = fractions(type, allValues)
             return ChartModel(
                 type = type,
                 labels = pts.map { it.first },
@@ -226,6 +254,7 @@ data class ChartModel(
                 compareLabelOffsetY = number(c["compare_label_offset_y"])?.coerceIn(-120.0, 120.0) ?: 0.0,
                 seriesBadgeText = text(c["series_badge_text"]) ?: "",
                 seriesBadgeImageUrl = text(c["series_badge_image_url"]) ?: "",
+                gridTop = gridTop(type, allValues, c["grid_top_value"]),
             )
         }
     }
@@ -319,7 +348,7 @@ fun ChartView(model: ChartModel, modifier: Modifier = Modifier, progress: Float?
         val n = model.fractions.size
         var hl: Offset? = null
         if (model.showGrid) {
-            for (g in listOf(0f, 0.5f, 1f)) {
+            for (g in model.gridLines.map { it.toFloat() }) {
                 val y = (model.top + g * plotH) * s
                 drawLine(labelColor.copy(alpha = 0.35f), Offset(0f, y), Offset(width * s, y), strokeWidth = 1 * s,
                     pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3 * s, 4 * s)))
@@ -499,7 +528,7 @@ private fun ChartSeriesBadge(model: ChartModel, color: Color, modifier: Modifier
             androidx.compose.material3.Text(model.seriesLabel, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
         if (model.seriesBadgeText.isNotEmpty()) {
-            androidx.compose.material3.Text(model.seriesBadgeText, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            androidx.compose.material3.Text(model.seriesBadgeText, color = StyleEngine.parseColor(model.seriesBadgeTextColor), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                 modifier = Modifier.background(color, androidx.compose.foundation.shape.RoundedCornerShape(50)).padding(horizontal = 6.dp, vertical = 2.dp)
                     .testTag("appdna_chart_series_badge_pill"))
         }

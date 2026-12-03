@@ -1,9 +1,9 @@
 package ai.appdna.sdk.paywalls
 
 import ai.appdna.sdk.core.IconReference
+import ai.appdna.sdk.core.MaterialIconMapping
 import ai.appdna.sdk.core.iconVector
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Notifications
@@ -111,12 +111,11 @@ class TimelineIconStyleRenderTest {
         render(mapOf("icon_style" to "outline"))
         val outline = glyphInk()
         outline.forEach { assertTrue("CONTROL: every outline glyph is drawn, not dropped: $outline", it > 15) }
-        // bell and thumbs-up: Icons.Outlined is a hollow stroke, far less ink than Icons.Filled.
-        listOf(1, 2).forEach { i ->
+        // Every disc: the outlined glyph is a hollow stroke, far less ink than the filled one (the filled unlock is the
+        // solid-bodied open lock, not Material's cut-out one).
+        listOf(0, 1, 2).forEach { i ->
             assertTrue("disc $i outline ${outline[i]} vs filled ${filled[i]}", outline[i] < filled[i] - filled[i] / 5)
         }
-        // unlock: Material's filled and outlined lock_open both draw a hollow body, so the ink only must not grow.
-        assertTrue("disc 0 outline ${outline[0]} vs filled ${filled[0]}", outline[0] <= filled[0])
         render(mapOf("icon_style" to "hollow"))
         assertEquals("CONTROL: an unknown word keeps filled", filled, glyphInk())
     }
@@ -136,7 +135,7 @@ class TimelineIconStyleRenderTest {
         assertSame(Icons.Outlined.LockOpen, iconVector(IconReference("lucide", "unlock"), outline = true))
         assertSame(Icons.Outlined.Notifications, iconVector(IconReference("lucide", "bell"), outline = true))
         assertSame(Icons.Outlined.ThumbUp, iconVector(IconReference("lucide", "thumbs-up"), outline = true))
-        assertSame(Icons.Filled.LockOpen, iconVector(IconReference("lucide", "unlock")))
+        assertSame(MaterialIconMapping.SolidLockOpen, iconVector(IconReference("lucide", "unlock")))
         assertSame(Icons.Filled.Notifications, iconVector(IconReference("lucide", "bell")))
     }
 

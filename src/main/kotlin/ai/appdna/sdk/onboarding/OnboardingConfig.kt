@@ -157,6 +157,10 @@ data class NavAccessory(
     val background_color: String? = null,
     /** an `icon` button's ring. */
     val border_color: String? = null,
+    /** an `icon` button's circle diameter in pt (16–64; unset = 32). */
+    val button_size: Double? = null,
+    /** an `icon` button's ring weight in pt (0.5–6; unset = 1.5). */
+    val border_width: Double? = null,
     val action: String? = null,
     val action_value: String? = null,
 )
@@ -1435,6 +1439,8 @@ internal object OnboardingConfigParser {
             font_size = (a.num(SURFACE, path, "font_size"))?.toDouble(),
             background_color = a.str(SURFACE, path, "background_color"),
             border_color = a.str(SURFACE, path, "border_color"),
+            button_size = (a.num(SURFACE, path, "button_size"))?.toDouble(),
+            border_width = (a.num(SURFACE, path, "border_width"))?.toDouble(),
             action = a.str(SURFACE, path, "action"),
             action_value = a.str(SURFACE, path, "action_value"),
         )
@@ -2218,6 +2224,8 @@ internal object OnboardingConfigParser {
                         font_weight = BlockLooks.number(pm["font_weight"]),
                         // the glyph's size, a number or numeric string.
                         icon_size = BlockLooks.number(pm["icon_size"]),
+                        // The glyph-to-label space, a number or numeric string.
+                        icon_spacing = BlockLooks.number(pm["icon_spacing"]),
                         show_icon = pm.bool(SURFACE, path, "show_icon"),
                     )
                 } else null

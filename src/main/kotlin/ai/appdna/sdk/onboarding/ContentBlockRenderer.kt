@@ -35,6 +35,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.content.Intent
@@ -220,6 +223,22 @@ data class BlockGradientStyle(
 // MARK: - Block Style Modifier Extension
 
 /**
+ * A block's outer margin, any sign: what `Modifier.padding` does (the child is measured `start + end` narrower and
+ * `top + bottom` shorter, and placed `start`, `top` in), with negative sides allowed. A negative side makes the child
+ * larger than the space it reports and places it outside that space, which is what SwiftUI's `.padding` does with a
+ * negative length: the block draws past the edge, and its neighbours lay out as if it were that much smaller.
+ */
+internal fun Modifier.blockMargin(top: Dp, bottom: Dp, start: Dp, end: Dp): Modifier = this.then(
+    Modifier.layout { measurable, constraints ->
+        val s = start.roundToPx(); val e = end.roundToPx(); val t = top.roundToPx(); val b = bottom.roundToPx()
+        val placeable = measurable.measure(constraints.offset(-(s + e), -(t + b)))
+        val width = constraints.constrainWidth((placeable.width + s + e).coerceAtLeast(0))
+        val height = constraints.constrainHeight((placeable.height + t + b).coerceAtLeast(0))
+        layout(width, height) { placeable.placeRelative(s, t) }
+    },
+)
+
+/**
  * Applies `block_style` design tokens to any Composable's Modifier.
  * Order: inner padding → background → clip/border → shadow → opacity → outer margin.
  */
@@ -228,13 +247,17 @@ fun Modifier.applyBlockStyle(style: BlockStyle?, clipContent: Boolean = true): M
 
     var mod = this
 
-    // Outer margin (top/bottom/left/right)
+    // Outer margin (top/bottom/left/right), either sign, as iOS draws it (`BlockStyleModifier`: `.padding(edge, margin)`).
+    // A NEGATIVE side pulls the block out past that edge: it overlaps the block before it (top), lets the next block
+    // ride up over it (bottom), or reaches past the column's side (left / right). Compose `Modifier.padding` rejects a
+    // negative value (it threw on a mixed-sign margin and an all-negative one was dropped), so this is the same layout
+    // padding does, without the sign check: see [blockMargin].
     val mTop = style.margin_top ?: 0.0
     val mBottom = style.margin_bottom ?: 0.0
     val mLeft = style.margin_left ?: 0.0
     val mRight = style.margin_right ?: 0.0
-    if (mTop > 0 || mBottom > 0 || mLeft > 0 || mRight > 0) {
-        mod = mod.then(Modifier.padding(top = mTop.dp, bottom = mBottom.dp, start = mLeft.dp, end = mRight.dp))
+    if (mTop != 0.0 || mBottom != 0.0 || mLeft != 0.0 || mRight != 0.0) {
+        mod = mod.then(Modifier.blockMargin(top = mTop.dp, bottom = mBottom.dp, start = mLeft.dp, end = mRight.dp))
     }
 
     // Opacity
@@ -905,6 +928,8 @@ data class SocialProvider(
     val font_weight: Double? = null,
     /** the glyph's size, 10–48 dp ([SocialIconSizeLook]); null keeps today's sizes. */
     val icon_size: Double? = null,
+    /** The space between the glyph and the label, 0–40 dp ([SocialIconSpacingLook]); null keeps today's 8 (Facebook 10). */
+    val icon_spacing: Double? = null,
     /** The provider's glyph on or off ([SocialProviderGlyph]): false draws none, true gives email an envelope. */
     val show_icon: Boolean? = null,
 )
@@ -5407,6 +5432,9 @@ private fun SocialLoginBlock(
             //  * apple emoji / email envelope / github circle keep 18sp regular
             // the provider's own `icon_size` (dp / sp); null keeps each glyph's size.
             val glyphSize: Double? = SocialIconSizeLook.resolve(provider.icon_size)
+            // The provider's own glyph-to-label space; null keeps 8 (the Facebook mark's 10). No label, no space.
+            val glyphGap: Double? = if (iconOnly) null else SocialIconSpacingLook.resolve(provider.icon_spacing)
+            val glyphGapDp = (glyphGap ?: 8.0).dp
             val providerIconFontSize = glyphSize?.sp ?: when (provider.type) {
                 "facebook" -> 20.sp
                 else -> 18.sp
@@ -5472,7 +5500,7 @@ private fun SocialLoginBlock(
                             // ContentScale.Fit (not default Crop) matches iOS .fit +
                             // preview object-contain so non-square provider logos aren't distorted.
                             contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                            modifier = Modifier.padding(end = 8.dp).size((glyphSize ?: 20.0).dp),
+                            modifier = Modifier.padding(end = glyphGapDp).size((glyphSize ?: 20.0).dp),
                         )
                     } else if (provider.type == "facebook" &&
                         ai.appdna.sdk.core.FacebookMarkBitmap.load(
@@ -5500,7 +5528,7 @@ private fun SocialLoginBlock(
                                 .size(glyphSize?.dp ?: ai.appdna.sdk.core.FacebookMark.SIZE_DP.dp)
                                 .testTag("social_login_facebook_mark_${variant.key}"),
                         )
-                        Spacer(Modifier.width(ai.appdna.sdk.core.FacebookMark.SPACING_DP.dp))
+                        Spacer(Modifier.width(glyphGap?.dp ?: ai.appdna.sdk.core.FacebookMark.SPACING_DP.dp))
                     } else if (provider.type == "google" && monoIconColor == null) {
                         /*
                          * THE OFFICIAL MARK, not a letter.
@@ -5551,16 +5579,16 @@ private fun SocialLoginBlock(
                                 modifier = Modifier.size((glyphSize ?: 18.0).dp).padding(end = 0.dp).testTag("social_login_google_mark"),
                             )
                         }
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(glyphGapDp).testTag("social_login_glyph_gap"))
                     } else if (glyph == "envelope") {
                         androidx.compose.material3.Icon(
                             imageVector = Icons.Outlined.Email,
                             contentDescription = null,
                             tint = providerIconColor,
-                            modifier = Modifier.padding(end = 8.dp).size((glyphSize ?: 20.0).dp).testTag("social_login_email_mark"),
+                            modifier = Modifier.padding(end = glyphGapDp).size((glyphSize ?: 20.0).dp).testTag("social_login_email_mark"),
                         )
                     } else if (providerIcon.isNotBlank()) {
-                        Text(providerIcon, fontSize = providerIconFontSize, fontWeight = providerIconFontWeight, modifier = Modifier.padding(end = 8.dp).testTag("social_login_glyph_text"), color = providerIconColor)
+                        Text(providerIcon, fontSize = providerIconFontSize, fontWeight = providerIconFontWeight, modifier = Modifier.padding(end = glyphGapDp).testTag("social_login_glyph_text"), color = providerIconColor)
                     }
                     // Explicit 17sp matches
                     // iOS .body.weight(.semibold) (ContentBlockRendererView.swift:759).
@@ -6417,7 +6445,9 @@ private fun ProgressBarBlock(block: ContentBlock, loc: ((String, String) -> Stri
     // `active_segments` / `fill_color` / `height` so honour both.
     val variant = block.progress_variant ?: block.variant ?: "continuous"
     // Auto-bind to step index when no explicit values set
-    val segmentCount = block.total_segments ?: block.segment_count ?: totalSteps
+    // Unequal segments (`field_config.segment_weights`): one weight per segment, and the count follows the weights.
+    val segWeights = SegmentedBarLook.weights(block.field_config)
+    val segmentCount = segWeights?.size ?: block.total_segments ?: block.segment_count ?: totalSteps
     // Match iOS auto-bind exactly. iOS only checks
     // `filled_segments`; when null it always falls through to
     // `currentStepIndex+1`. Android previously also short-circuited to
@@ -6502,7 +6532,7 @@ private fun ProgressBarBlock(block: ContentBlock, loc: ((String, String) -> Stri
 
     val barContent: @Composable () -> Unit = {
         when (variant) {
-            "segmented" -> if (segLook.proportional || segLook.capsule) {
+            "segmented" -> if (segLook.proportional || segLook.capsule || segWeights != null) {
                 // a proportional fill (a segment can be part-filled) and/or a capsule track (only the two outer
                 // ends rounded; inner segment ends square). [SegmentedBarLook].
                 Row(
@@ -6513,10 +6543,12 @@ private fun ProgressBarBlock(block: ContentBlock, loc: ((String, String) -> Stri
                     horizontalArrangement = Arrangement.spacedBy(segmentGap),
                 ) {
                     for (i in 0 until segmentCount) {
-                        val amount = SegmentedBarLook.fill(segLook, i, segmentCount, activeSegments).toFloat()
+                        val amount = SegmentedBarLook.fill(segLook, i, segmentCount, activeSegments, segWeights).toFloat()
                         Box(
                             modifier = Modifier
-                                .weight(1f)
+                                // weighted segments share the track (after the gaps) by their weights
+                                .weight(segWeights?.get(i)?.toFloat() ?: 1f)
+                                .testTag("progress_segment")
                                 .height(barHeight)
                                 .clip(RoundedCornerShape(if (segLook.capsule) 0.dp else cornerRadius))
                                 .background(trackColor),
@@ -13776,6 +13808,7 @@ private fun SelectGridTooltip(block: ContentBlock, displayStyle: String) {
 }
 
 /** Slider input for single numeric value. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FormInputSliderBlock(
     block: ContentBlock,
@@ -13938,7 +13971,41 @@ private fun FormInputSliderBlock(
         val sliderLastBucket = remember(fieldId) {
             mutableStateOf(if (stepVal > 0f) ((value - minVal) / stepVal).toInt() else 0)
         }
+        // A headline slider's own thumb size and drop shadow (`slider_thumb_size`, `slider_thumb_shadow_*`). Unset keeps the
+        // Material thumb; either key draws a round thumb in the thumb colour (24dp and the iOS faint shadow by default).
+        val headlineFc = if (SliderHeadline.isHeadline(block.field_config)) block.field_config else null
+        val customThumbSize = SliderHeadline.thumbSize(headlineFc)
+        val customThumbShadow = SliderHeadline.thumbShadow(headlineFc)
+        val sliderThumbColor = block.field_style?.thumb_color?.let { StyleEngine.parseColor(it) } ?: StyleEngine.parseColor("#FFFFFF")
+        val sliderColors = SliderDefaults.colors(
+            // Device QA: honor authored thumb_color; else default to a WHITE thumb
+            // to match iOS FormInputSliderBlock + the console preview (previously
+            // fell back to the accent fillCol, diverging from both).
+            thumbColor = sliderThumbColor,
+            activeTrackColor = fillCol,
+            inactiveTrackColor = trackCol,
+            // A stepped Material slider dots its track at every step, which read as a DASHED track; iOS and the
+            // console draw a plain one (DEFECTS calai-10).
+            activeTickColor = Color.Transparent,
+            inactiveTickColor = Color.Transparent,
+        )
+        val sliderInteraction = remember { MutableInteractionSource() }
         Slider(
+            interactionSource = sliderInteraction,
+            thumb = {
+                if (customThumbSize != null || customThumbShadow != null) {
+                    Box(
+                        Modifier
+                            .size((customThumbSize ?: 24f).dp)
+                            .buttonDropShadow(customThumbShadow ?: SliderHeadline.DEFAULT_THUMB_SHADOW, CircleShape)
+                            .clip(CircleShape)
+                            .background(sliderThumbColor)
+                            .testTag("slider.thumb"),
+                    )
+                } else {
+                    SliderDefaults.Thumb(interactionSource = sliderInteraction, colors = sliderColors)
+                }
+            },
             value = value,
             onValueChange = { v ->
                 value = v
@@ -13953,18 +14020,7 @@ private fun FormInputSliderBlock(
             },
             valueRange = minVal..maxVal,
             steps = stepCount,
-            colors = SliderDefaults.colors(
-                // Device QA: honor authored thumb_color; else default to a WHITE thumb
-                // to match iOS FormInputSliderBlock + the console preview (previously
-                // fell back to the accent fillCol, diverging from both).
-                thumbColor = block.field_style?.thumb_color?.let { StyleEngine.parseColor(it) } ?: StyleEngine.parseColor("#FFFFFF"),
-                activeTrackColor = fillCol,
-                inactiveTrackColor = trackCol,
-                // A stepped Material slider dots its track at every step, which read as a DASHED track; iOS and the
-                // console draw a plain one (DEFECTS calai-10).
-                activeTickColor = Color.Transparent,
-                inactiveTickColor = Color.Transparent,
-            ),
+            colors = sliderColors,
             // a headline slider's track (and thumb) inset from each side; the stop row keeps the full width.
             modifier = Modifier.fillMaxWidth()
                 .padding(horizontal = (if (SliderHeadline.isHeadline(block.field_config)) SliderHeadline.trackInset(block.field_config) else 0f).dp)

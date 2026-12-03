@@ -225,6 +225,11 @@ data class MeasurementConfig(
      * `dto_parsing/measurement_ruler_needle`.
      */
     val rulerNeedle: MeasurementRulerNeedle = measurementRulerNeedle(null),
+    /**
+     * `field_config.major_tick_color`: the major ticks' own colour; null = `tick_color` (today's look).
+     * [measurementRulerMajorTickColor], fixture `dto_parsing/measurement_ruler_major_tick_color`.
+     */
+    val rulerMajorTickColor: String? = null,
 )
 
 /** a measurement ruler's centre needle. Console / iOS `measurementRulerNeedle`. */
@@ -289,6 +294,13 @@ fun measurementUnitTogglePill(cfg: Map<String, Any?>?): Boolean = cfg?.get("unit
  */
 fun measurementRulerFill(cfg: Map<String, Any?>?): String? =
     (cfg?.get("ruler_fill_color") as? String)?.trim()?.takeIf { it.isNotEmpty() }
+
+/**
+ * `field_config.major_tick_color`: a non-blank string (trimmed) colours the major ticks (every `major_tick_interval`);
+ * absent, blank or not a string = null, and they keep `tick_color`. Console / iOS `measurementRulerMajorTickColor`.
+ */
+fun measurementRulerMajorTickColor(cfg: Map<String, Any?>?): String? =
+    (cfg?.get("major_tick_color") as? String)?.trim()?.takeIf { it.isNotEmpty() }
 
 private val measurementValidStyles = setOf("ruler", "gauge", "dial", "wheel", "linear")
 
@@ -409,6 +421,7 @@ fun parseMeasurementConfig(block: ContentBlock): MeasurementConfig? {
         rulerFill = measurementRulerFill(cfg),
         rulerTicks = ticks,
         rulerNeedle = measurementRulerNeedle(cfg),
+        rulerMajorTickColor = measurementRulerMajorTickColor(cfg),
     )
 }
 
@@ -725,7 +738,8 @@ internal fun MeasurementWheelBlock(
                 "dial" -> MeasurementDrum(vals, currentDisplay, currentUnit, drumColors, perspective = true) { pick(it) }
                 "wheel" -> MeasurementDrum(vals, currentDisplay, currentUnit, drumColors, perspective = false) { pick(it) }
                 else -> MeasurementRuler(vals, currentDisplay, currentUnit, tickColor, accentColor, config.majorTickInterval, config.rulerLabels,
-                    config.rulerFill?.let { StyleEngine.parseColor(it) }, config.rulerTicks, config.rulerNeedle) { pick(it) }
+                    config.rulerFill?.let { StyleEngine.parseColor(it) }, config.rulerTicks, config.rulerNeedle,
+                    config.rulerMajorTickColor?.let { StyleEngine.parseColor(it) }) { pick(it) }
             }
         }
     }
@@ -751,6 +765,8 @@ private fun MeasurementRuler(
     fill: Color?,
     look: MeasurementRulerTicks = measurementRulerTicks(null),
     needle: MeasurementRulerNeedle = measurementRulerNeedle(null),
+    /** The major ticks' own colour (`major_tick_color`); null = [tickColor]. */
+    majorTickColor: Color? = null,
     onPick: (Double) -> Unit,
 ) {
     val sel = nearestMeasurementIndex(currentDisplay, values)
@@ -825,7 +841,7 @@ private fun MeasurementRuler(
                                 modifier = Modifier
                                     .width(look.width.dp)
                                     .height(if (isMajor) look.majorHeight.dp else look.height.dp)
-                                    .background(if (isCenter) accentColor else tickColor)
+                                    .background(if (isCenter) accentColor else if (isMajor) (majorTickColor ?: tickColor) else tickColor)
                                     .testTag(if (isMajor) "measurement.ruler_tick_major" else "measurement.ruler_tick")
                                     .clickable { onPick(values[idx]) },
                             )

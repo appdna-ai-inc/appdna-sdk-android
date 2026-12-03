@@ -69,6 +69,7 @@ import ai.appdna.sdk.onboarding.ContentBlock
 import ai.appdna.sdk.core.TemplateContext
 import ai.appdna.sdk.core.TemplateEngine
 import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
@@ -373,6 +374,7 @@ class SharedFixtureTest(
             // (SegmentedLabelWrapRenderTest proves the view draws it).
             "resolve_segmented_label" -> spy.state["max_lines"] = ai.appdna.sdk.onboarding.SEGMENTED_LABEL_MAX_LINES
             "measure_block_placement" -> runBlockPlacement(action, spy)
+            "measure_block_margin" -> runBlockMargin(action, spy)
             "parse_colour" -> runParseColour(action, spy)
             "unfold_blockquotes" -> runUnfoldBlockquotes(action, spy)
             "normalise_markdown" -> runUnfoldBlockquotes(action, spy)
@@ -409,6 +411,7 @@ class SharedFixtureTest(
             "resolve_animated_loading_percent" -> runAnimatedLoadingPercent(action, spy)
             "resolve_slider_headline" -> runSliderHeadline(action, spy)
             "resolve_slider_headline_geometry" -> runSliderHeadlineGeometry(action, spy)
+            "resolve_slider_headline_thumb" -> runSliderHeadlineThumb(action, spy)
             "resolve_input_trailing_button" -> runInputTrailingButton(action, spy)
             "resolve_text_gradient" -> runTextGradient(action, spy)
             "resolve_overlay_gradient" -> runOverlayGradient(action, spy)
@@ -416,8 +419,10 @@ class SharedFixtureTest(
             "resolve_measurement_ruler_labels" -> runMeasurementRulerLabels(action, spy)
             "resolve_measurement_ruler_ticks" -> runMeasurementRulerTicks(action, spy)
             "resolve_measurement_ruler_needle" -> runMeasurementRulerNeedle(action, spy)
+            "resolve_measurement_ruler_major_tick_color" -> runMeasurementRulerMajorTickColor(action, spy)
             "resolve_chart" -> runChart(action, spy)
             "resolve_chart_extras" -> runChartExtras(action, spy)
+            "resolve_chart_grid_top" -> runChartGridTop(action, spy)
             "resolve_chart_stacked_pair" -> runChartStackedPair(action, spy)
             "resolve_features_layout" -> runFeaturesLayout(action, spy)
             "resolve_features_list_layout" -> runFeaturesListLayout(action, spy)
@@ -3146,6 +3151,7 @@ class SharedFixtureTest(
             c.optJSONObject("dismiss")?.let { doc["dismiss"] = it.asMap().filterValues { v -> v != null }.mapValues { kv -> kv.value!! } }
             val parsed = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("p", doc)
             val d = parsed?.sections?.firstOrNull()?.data
+            if (type == "pinned_overlays_body") return@map ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()).let { l -> "${e.pinnedOverlaysBody(l)}|${e.pinnedOverlayBackdrop(d, l, c.optString("page").takeIf { c.has("page") }) ?: ""}" }
             if (type == "pinned_fade") return@map e.pinnedFade(d, ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))?.let { (hex, h) -> "$hex|${n(h)}" } ?: ""
             if (type == "consent_ring") return@map ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()).let { l -> "${e.consentRingColor(l) ?: ""}|${n(e.consentRingWidth(l))}" }
             if (type == "consent_look") return@map ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()).let { l -> "${e.consentCheckboxShape(l)}|${n(e.consentCheckboxSize(l))}|${e.consentDimsCta(l)}" }
@@ -3162,6 +3168,8 @@ class SharedFixtureTest(
             if (type == "timeline_inline") return@map "${e.timelineTitleInline(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))}"
             if (type == "strike_position") return@map e.strikethroughPosition(d, ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))
             if (type == "timeline_tail") return@map "${n(e.connectorTail(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull())))}|${e.connectorTailHex(d) ?: ""}"
+            if (type == "feature_chip_box") return@map e.featureChipBox(d?.item_font_size).let { b -> listOf(b.line, b.height, b.padV, b.padH, b.gap).joinToString("|") { x -> if (x % 1f == 0f) x.toInt().toString() else x.toString() } }
+            if (type == "plan_price_weight") return@map e.planPriceWeight(d?.plans?.firstOrNull())?.toString() ?: ""
             if (type == "plan_label") return@map e.planLabelLook(d?.plans?.firstOrNull())?.let { lk -> "${lk.color ?: ""}|${lk.size?.let { n(it) } ?: ""}|${lk.weight ?: ""}" } ?: "none"
             if (type == "segmented_padding") return@map e.segmentedPadding(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))?.let { n(it) } ?: ""
             if (type == "segmented_weight") return@map e.segmentedFontWeight(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))?.toString() ?: ""
@@ -3172,6 +3180,10 @@ class SharedFixtureTest(
             }
             if (type == "timeline_icon_style") return@map e.timelineIconStyle(d)
             if (type == "footer_note_icon_style") return@map e.footerNoteIconStyle(d)
+            if (type == "footer_note_help") return@map e.footerNoteHelp(d)?.let { "${it.icon}|${it.colorHex ?: ""}|${it.url ?: ""}" } ?: "none"
+            if (type == "consent_gap") return@map e.consentGap(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))?.let { n(it) } ?: ""
+            if (type == "timeline_step_gap") return@map n(e.timelineStepGap(d))
+            if (type == "timeline_disc_ring") return@map d?.items?.firstOrNull()?.let { e.discRing(it, d) }?.let { (hex, w) -> "$hex|${n(w)}" } ?: "none"
             if (type == "plans_indicator") {
                 val look = ai.appdna.sdk.paywalls.PaywallPlanIndicator.resolve(d) ?: return@map "none"
                 fun enc(p: ai.appdna.sdk.paywalls.PaywallPlanIndicator.Parts<String>) =
@@ -4360,7 +4372,7 @@ class SharedFixtureTest(
                 "password_reveal_toggle" -> mapOf("toggle" to ai.appdna.sdk.onboarding.PasswordRevealToggle.resolve(fc))
                 "password_reveal_icon" -> ai.appdna.sdk.onboarding.PasswordRevealIconLook.resolve(fc).let { r -> mapOf("color" to (r.color ?: ""), "size" to (r.size ?: 0.0)) }
                 "grid_cell_vertical_alignment" -> mapOf("alignment" to ai.appdna.sdk.onboarding.GridCellVerticalAlignment.resolve(fc))
-                "calendar_month_look" -> mapOf("summary" to ai.appdna.sdk.onboarding.CalendarMonthLook.resolve(fc).summary)
+                "calendar_month_type" -> mapOf("summary" to ai.appdna.sdk.onboarding.CalendarMonthLook.resolve(fc).summary)
                 "select_wheel" -> ai.appdna.sdk.onboarding.SelectWheelLook.resolve(block, block.field_options.orEmpty()).let { look ->
                     mapOf("summary" to look.summary(look.startRow(null, fc?.get("default_value"))))
                 }
@@ -4433,9 +4445,37 @@ class SharedFixtureTest(
                         "fills" to (0 until total).map { r4(ai.appdna.sdk.onboarding.SegmentedBarLook.fill(look, it, total, filled)) },
                     )
                 }
+                "segment_weights" -> {
+                    // The fixture JSON's arrays reach this runner as org.json arrays inside the map; a published config
+                    // reaches the parser as plain lists, so the block is parsed again with its field_config converted.
+                    @Suppress("UNCHECKED_CAST")
+                    val plainFc = jsonValueToKotlin(c.getJSONObject("field_config")) as Map<String, Any>
+                    val reparsed = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                        mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(
+                            mapOf<String, Any>("id" to "look", "type" to "progress_bar", "field_config" to plainFc) +
+                                (c.optJSONObject("row")?.let { @Suppress("UNCHECKED_CAST") (jsonValueToKotlin(it) as Map<String, Any>) } ?: emptyMap()),
+                        ))),
+                    )?.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+                    val w = ai.appdna.sdk.onboarding.SegmentedBarLook.weights(reparsed.field_config)
+                    val filled = block.filled_segments ?: 0
+                    val total = w?.size ?: (block.total_segments ?: 0)
+                    val look = ai.appdna.sdk.onboarding.SegmentedBarLook.resolve(fc, block.progress_value, filled, total)
+                    val r4 = { v: Double -> Math.round(v * 10000.0) / 10000.0 }
+                    fun n(d: Double): String = if (d == kotlin.math.floor(d)) d.toLong().toString() else d.toString()
+                    mapOf(
+                        "weights" to (w?.joinToString(",") { n(it) } ?: "none"),
+                        "fills" to (0 until total).map { r4(ai.appdna.sdk.onboarding.SegmentedBarLook.fill(look, it, total, filled, w)) },
+                    )
+                }
                 "social_icon_size" -> mapOf(
                     "sizes" to block.providers.orEmpty().map { p ->
                         ai.appdna.sdk.onboarding.SocialIconSizeLook.resolve(p.icon_size)
+                            ?.let { if (it == kotlin.math.floor(it)) it.toLong().toString() else it.toString() } ?: "none"
+                    },
+                )
+                "social_icon_spacing" -> mapOf(
+                    "spacings" to block.providers.orEmpty().map { p ->
+                        ai.appdna.sdk.onboarding.SocialIconSpacingLook.resolve(p.icon_spacing)
                             ?.let { if (it == kotlin.math.floor(it)) it.toLong().toString() else it.toString() } ?: "none"
                     },
                 )
@@ -4505,6 +4545,21 @@ class SharedFixtureTest(
             val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
             val mc = ai.appdna.sdk.onboarding.parseMeasurementConfig(b) ?: error("measurement mode must resolve")
             "${mc.rulerLabels}|${mc.unitTogglePill}|${mc.rulerFill ?: "none"}"
+        }
+    }
+
+    /** The ruler's major tick colour through the REAL block parse and parseMeasurementConfig. */
+    private fun runMeasurementRulerMajorTickColor(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_measurement_ruler_major_tick_color without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val extra = cases.getJSONObject(i).getJSONObject("extra").asMap().filterValues { it != null }.mapValues { it.value!! }
+            val block = mapOf<String, Any>("id" to "wp", "type" to "wheel_picker", "field_id" to "w",
+                "field_config" to (mapOf("measurement_type" to "weight", "measurement_style" to "ruler", "units" to listOf(mapOf("id" to "kg", "label" to "kg", "min" to 30, "max" to 200, "step" to 0.1, "decimals" to 1, "factor" to 1, "offset" to 0))) + extra))
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("a step did not parse")
+            val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            (ai.appdna.sdk.onboarding.parseMeasurementConfig(b) ?: error("measurement mode must resolve")).rulerMajorTickColor ?: "none"
         }
     }
 
@@ -4664,6 +4719,25 @@ class SharedFixtureTest(
         }
     }
 
+    /** The headline slider's thumb size and drop shadow through the REAL block parse. */
+    private fun runSliderHeadlineThumb(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_slider_headline_thumb without cases")
+        fun n(d: Double): String = if (d == Math.floor(d)) d.toLong().toString() else d.toString()
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val block = mapOf<String, Any>("id" to "sl", "type" to "input_slider",
+                "field_config" to c.getJSONObject("field_config").asMap().filterValues { it != null }.mapValues { it.value!! })
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("a step did not parse")
+            val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            val H = ai.appdna.sdk.onboarding.SliderHeadline
+            val size = H.thumbSize(b.field_config)?.let { n(it.toDouble()) } ?: "none"
+            val sh = H.thumbShadow(b.field_config)?.let { "${it.color},${n(it.blur)},${n(it.x)},${n(it.y)}" } ?: "none"
+            "$size|$sh"
+        }
+    }
+
     /** the headline slider's stop glyph box and track inset through the REAL block parse. */
     private fun runSliderHeadlineGeometry(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_slider_headline_geometry without cases")
@@ -4777,7 +4851,24 @@ class SharedFixtureTest(
             val m = ai.appdna.sdk.core.ChartModel.from(block.field_config, block.height) ?: error("a case did not resolve to a chart")
             listOf(m.barWidth, m.labelPosition, m.showPoints, m.showEndpoints, m.showGrid, m.highlightIcon, m.barTrackColor,
                 m.compareColor, m.seriesLabel, m.compareLabel, m.pointColors, m.valueLabels, m.valueLabelColors,
-                m.compareFill, m.compareFillOpacity, m.compareLabelOffsetX, m.compareLabelOffsetY, m.seriesBadgeText, m.seriesBadgeImageUrl)
+                m.compareFill, m.compareFillOpacity, m.compareLabelOffsetX, m.compareLabelOffsetY, m.seriesBadgeText, m.seriesBadgeImageUrl,
+                m.seriesBadgeTextColor)
+        }
+    }
+
+    /** A chart's `grid_top_value` through the REAL block parse and ChartModel. */
+    private fun runChartGridTop(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_chart_grid_top without cases")
+        fun n(d: Double): String = if (d == kotlin.math.floor(d)) d.toLong().toString() else d.toString()
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(
+                    mapOf("id" to "chart", "type" to "chart", "field_config" to plainJson(c.getJSONObject("field_config"))),
+                ))),
+            ) ?: error("a step did not parse")
+            val block = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            n((ai.appdna.sdk.core.ChartModel.from(block.field_config, block.height) ?: error("a case did not resolve to a chart")).gridTop)
         }
     }
 
@@ -5612,6 +5703,68 @@ class SharedFixtureTest(
         assertTrue("[measure_block_placement] ${failures.size} case(s) placed differently from the fixture: ${failures.take(12)}", failures.isEmpty())
         println("[block-placement] SUMMARY android asserted=$asserted failures=${failures.size} controls=$controlsSeen")
         assertTrue("[measure_block_placement] control: at least six authored-alignment controls were measured and read as authored ($controlsSeen)", controlsSeen >= 6)
+    }
+
+    /**
+     * A block_style margin of either sign: the REAL step parser → the REAL `ContentBlockRendererView`, composed in a
+     * column `column_width` dp wide and `top_inset` below the top. Each case draws two text blocks, `a` then `t`; the top
+     * of each block's own text node is measured and compared with the same block in case `none`. Asserts `a_top_delta`
+     * and `t_top_delta` within `tolerance`.
+     */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    private fun runBlockMargin(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("measure_block_margin without cases")
+        val columnDp = action.optDouble("column_width", 393.0).toFloat()
+        val insetDp = action.optDouble("top_inset", 60.0).toFloat()
+        val tol = action.optDouble("tolerance", 1.0).toFloat()
+        val tops = linkedMapOf<String, Pair<Float, Float>?>()
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            val name = c.optString("name", "?")
+            val rawBlocks = c.optJSONArray("content_blocks") ?: unsupported("measure_block_margin case without content_blocks")
+            @Suppress("UNCHECKED_CAST")
+            val list = (0 until rawBlocks.length()).map { rawBlocks.getJSONObject(it).asMap().filterValues { v -> v != null } as Map<String, Any> }
+            val step = mapOf("id" to "fixture_step", "type" to "custom", "content_blocks" to list)
+            val blocks = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(step)?.config?.content_blocks
+            val texts = list.map { it["text"] as String }
+            tops[name] = try {
+                var r: Pair<Float, Float>? = null
+                androidx.compose.ui.test.runComposeUiTest {
+                    setContent {
+                        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(top = insetDp.dp).width(columnDp.dp)) {
+                            ai.appdna.sdk.onboarding.ContentBlockRendererView(blocks = blocks ?: emptyList(), onAction = {}, toggleValues = mutableMapOf())
+                        }
+                    }
+                    mainClock.advanceTimeBy(500)
+                    waitForIdle()
+                    fun top(t: String) = with(density) { onNode(androidx.compose.ui.test.hasText(t)).fetchSemanticsNode().boundsInRoot.top.toDp().value }
+                    r = top(texts[0]) to top(texts[1])
+                }
+                r
+            } catch (e: Throwable) {
+                println("[block-margin] $name error=${e.javaClass.simpleName}: ${e.message}")
+                null
+            }
+        }
+        val base = tops["none"] ?: throw AssertionError("[measure_block_margin] case none did not render")
+        val failures = mutableListOf<String>()
+        val results = mutableListOf<Map<String, Any?>>()
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            val name = c.optString("name", "?")
+            val e = c.optJSONObject("expect") ?: JSONObject()
+            val got = tops[name]
+            val da = got?.let { it.first - base.first }
+            val dt = got?.let { it.second - base.second }
+            println("[block-margin] $name a_top_delta=$da t_top_delta=$dt")
+            results += mapOf("name" to name, "a_top_delta" to da, "t_top_delta" to dt)
+            if (da == null || dt == null) { failures += "$name did not render"; continue }
+            if (kotlin.math.abs(da - e.optDouble("a_top_delta").toFloat()) > tol) failures += "$name a_top_delta expected=${e.optDouble("a_top_delta")} got=$da"
+            if (kotlin.math.abs(dt - e.optDouble("t_top_delta").toFloat()) > tol) failures += "$name t_top_delta expected=${e.optDouble("t_top_delta")} got=$dt"
+        }
+        spy.state["results"] = results
+        failures.forEach { println("[block-margin] FAIL $it") }
+        assertTrue("[measure_block_margin] ${failures.size} case(s) differ from the fixture: $failures", failures.isEmpty())
     }
 
     /** A block's size: the REAL step parser (`sizeStr`) → the size grammar `parseSizeValue` that `applyRelativeSizing` draws. */

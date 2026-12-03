@@ -236,6 +236,21 @@ class ChartRenderTest {
         assertTrue("control: nothing at the right", (150..190).none { isBlue(rgb(f, it, 82)) })
     }
 
+    private fun isDark(c: Triple<Int, Int, Int>) = c.first < 90 && c.second < 90 && c.third < 90
+    private fun isYellow(c: Triple<Int, Int, Int>) = c.first > 220 && c.second > 200 && c.third < 120
+    private fun inPill(b: Bitmap, pred: (Triple<Int, Int, Int>) -> Boolean) = (4..80).sumOf { x -> (74..90).count { y -> pred(rgb(b, x, y)) } }
+
+    // The pill's text is read off the pill's fill (the series colour): dark ink on a light fill, white on a dark one.
+    @Test
+    fun theBadgePillTextIsReadOffItsFill() {
+        val light = render(block(twoLines(0, 10, mapOf("color" to "#FFFF00", "series_badge_text" to "WWW"))))
+        assertTrue("the yellow pill is drawn", inPill(light, ::isYellow) > 20)
+        assertTrue("dark ink on the yellow pill: ${inPill(light, ::isDark)} dark px", inPill(light, ::isDark) > 5)
+        val dark = render(block(twoLines(0, 10, mapOf("series_badge_text" to "WWW"))))
+        assertTrue("control: the blue pill is drawn", (8..60).count { isBlue(rgb(dark, it, 82)) } > 10)
+        assertEquals("control: white ink on the blue pill, no dark px", 0, inPill(dark, ::isDark))
+    }
+
     // `compare_fill: above_baseline`. The comparison line starts mid-plot (5 of 0-10), dips to 0, ends at 10;
     // the main line is flat at 0. Plot y 10…94, x 8 / 100 / 192, straight segments: the baseline is y 52, and at x 170
     // the rising line is at y ≈ 30.
@@ -257,5 +272,26 @@ class ChartRenderTest {
         val none = render(block(dipAndRise("above-baseline")))
         assertTrue("control: a hyphenated spelling draws no fill: ${rgb(none, 170, 42)}", isWhite(rgb(none, 170, 42)))
     }
-}
 
+    // `grid_top_value`: the main line runs 0 -> 10 (plot y 10…94, no labels), guide lines in pure green at 35%. With the
+    // top guide line at 5 the lines sit at y 52 / 73 / 94 (red before: always 10 / 52 / 94). Control: unset keeps y 10.
+    private fun gridLine(b: Bitmap, y: Int) = (0 until b.width).any { x ->
+        (-1..1).any { dy -> rgb(b, x, y + dy).let { it.second > 240 && it.first < 235 && it.third < 235 && it.first > 60 } }
+    }
+    private fun gridChart(extra: Map<String, Any>) = mapOf(
+        "chart_type" to "line", "color" to "#FF0000", "label_color" to "#00FF00", "show_fill" to false, "show_labels" to false,
+        "animate" to false, "show_grid" to true,
+        "points" to listOf(mapOf("label" to "a", "value" to 0), mapOf("label" to "b", "value" to 10)),
+    ) + extra
+
+    @Test
+    fun theTopGuideLineSitsAtTheAuthoredValue() {
+        val f = render(block(gridChart(mapOf("grid_top_value" to 5))))
+        assertTrue("a guide line at the value's level (y 52)", gridLine(f, 52))
+        assertTrue("the middle one halfway to the bottom (y 73)", gridLine(f, 73))
+        assertTrue("none at the plot's top (y 10)", !gridLine(f, 10))
+        val plain = render(block(gridChart(emptyMap())))
+        assertTrue("control: unset keeps a guide line at the plot's top (y 10)", gridLine(plain, 10))
+        assertTrue("control: and none at y 73", !gridLine(plain, 73))
+    }
+}

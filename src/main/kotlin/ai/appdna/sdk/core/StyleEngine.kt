@@ -283,15 +283,6 @@ object StyleEngine {
         val shape = resolveShape(style)
 
         var mod = this
-        // Padding
-        style.padding?.let { p ->
-            mod = mod.padding(
-                start = (p.left ?: 0.0).dp,
-                top = (p.top ?: 0.0).dp,
-                end = (p.right ?: 0.0).dp,
-                bottom = (p.bottom ?: 0.0).dp,
-            )
-        }
         // Shadow — BEFORE the clip below, because a clip earlier in the chain cuts away
         // everything a later draw puts outside the shape, which is exactly where an offset,
         // blurred shadow lives. `applyBlockStyle` has always ordered it this way.
@@ -352,6 +343,18 @@ object StyleEngine {
                     shape,
                 )
             }
+        }
+        // Padding — INSIDE the background, clip and border, as iOS `applyContainerStyle` draws it
+        // (`.padding(...).background(...)`): the coloured card spans the padded box and the content sits the
+        // padding inside it. Ahead of the background (as it was) it inset the card and left the content
+        // touching the card's edge.
+        style.padding?.let { p ->
+            mod = mod.padding(
+                start = (p.left ?: 0.0).dp,
+                top = (p.top ?: 0.0).dp,
+                end = (p.right ?: 0.0).dp,
+                bottom = (p.bottom ?: 0.0).dp,
+            )
         }
         // Opacity
         style.opacity?.let { alpha ->

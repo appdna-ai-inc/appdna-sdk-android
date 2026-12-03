@@ -406,6 +406,19 @@ internal object SocialProviderGlyph {
 }
 
 /**
+ * A `social_login` provider's own `icon_spacing`: the space between its glyph and its label in dp (a number or numeric
+ * string), clamped 0–40. Unset, negative or unreadable is null: the button keeps the space it drew before the key existed
+ * (8, the Facebook mark's 10). iOS `SocialIconSpacingLook`, console `resolveSocialIconSpacing`; shared fixture
+ * `dto_parsing/block_look_social_icon_spacing`.
+ */
+internal object SocialIconSpacingLook {
+    fun resolve(raw: Any?): Double? {
+        val n = BlockLooks.number(raw) ?: return null
+        return if (n >= 0) BlockLooks.clamp(n, 0.0, 40.0) else null
+    }
+}
+
+/**
  * a `social_login` provider's own `icon_size`: the glyph's size in dp (a number or numeric string), clamped 10–48.
  * Unset or unreadable is null: the glyph keeps the size it drew before the key existed. iOS `SocialIconSizeLook`, console
  * `resolveSocialIconSize`; shared fixture `dto_parsing/block_look_social_icon_size`.
@@ -924,7 +937,35 @@ internal object SegmentedBarLook {
         return Look(proportional, capsule, fraction)
     }
 
-    /** How much of segment [index] (0-based, of [total]) is filled, 0–1. Whole segments unless proportional. */
-    fun fill(look: Look, index: Int, total: Int, filled: Int): Double =
-        if (!look.proportional) (if (index < filled) 1.0 else 0.0) else BlockLooks.clamp(look.fraction * total - index, 0.0, 1.0)
+    /**
+     * How much of segment [index] (0-based, of [total]) is filled, 0–1. Whole segments unless proportional. With
+     * [weights], a proportional fill runs over the weighted track: segment [index] holds `fraction × sum − (weights
+     * before it)` of its own weight.
+     */
+    fun fill(look: Look, index: Int, total: Int, filled: Int, weights: List<Double>? = null): Double {
+        if (!look.proportional) return if (index < filled) 1.0 else 0.0
+        if (weights != null) {
+            val before = weights.take(index).sum()
+            return BlockLooks.clamp((look.fraction * weights.sum() - before) / weights[index], 0.0, 1.0)
+        }
+        return BlockLooks.clamp(look.fraction * total - index, 0.0, 1.0)
+    }
+
+    /**
+     * `field_config.segment_weights`: one positive number (or numeric string) per segment, each segment's share of the
+     * track proportional to its weight; the count is then the number of weights. Entries that are not positive numbers
+     * are dropped; fewer than 2 kept (or not a list) is null and the track keeps `total_segments` equal parts. At most 50.
+     * iOS `SegmentedBarLook.weights`, console `resolveSegmentWeights`; shared fixture
+     * `dto_parsing/block_look_segment_weights`.
+     */
+    fun weights(fc: Map<String, Any?>?): List<Double>? {
+        val raw = fc?.get("segment_weights") as? List<*> ?: return null
+        val out = mutableListOf<Double>()
+        for (v in raw) {
+            val n = BlockLooks.number(v)
+            if (n != null && n > 0) out.add(n)
+            if (out.size >= 50) break
+        }
+        return if (out.size >= 2) out else null
+    }
 }

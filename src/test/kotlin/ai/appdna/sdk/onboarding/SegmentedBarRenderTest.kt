@@ -115,4 +115,28 @@ class SegmentedBarRenderTest {
         while (!magenta(capsule.getPixel(x, (b[1] + b[3]) / 2))) x++
         assertTrue("an inner segment end is square (x=$x)", magenta(capsule.getPixel(x, b[1])))
     }
+
+    // `segment_weights`: six segments in a 25/25/25/10/10/5 track, all filled; the magenta runs along the bar's centre row
+    // have the weighted widths (red before: six equal segments). Control: unset draws six equal runs.
+    private fun runs(f: android.graphics.Bitmap): List<Int> {
+        val b = box(f, ::magenta) ?: error("harness: the magenta fill is not visible")
+        val y = (b[1] + b[3]) / 2
+        val out = mutableListOf<Int>(); var n = 0
+        for (x in b[0]..b[2] + 1) { if (x <= b[2] && magenta(f.getPixel(x, y))) n++ else if (n > 0) { out.add(n); n = 0 } }
+        return out
+    }
+
+    @Test
+    fun weightedSegmentsShareTheTrackByWeight() {
+        val full = mapOf<String, Any>("filled_segments" to 6)
+        val equal = runs(frame(blocks(emptyMap(), full)))
+        assertTrue("control: six equal runs $equal", equal.size == 6 && equal.max() - equal.min() <= 2)
+        val w = runs(frame(blocks(mapOf("segment_weights" to listOf(25, 25, 25, 10, 10, 5)), full)))
+        println("[segment-weights] equal=$equal weighted=$w")
+        assertTrue("six runs $w", w.size == 6)
+        val unit = w.sum() / 100f
+        listOf(25, 25, 25, 10, 10, 5).forEachIndexed { i, k ->
+            assertTrue("run $i is $k% of the track: ${w[i]} vs ${k * unit}", Math.abs(w[i] - k * unit) < 3)
+        }
+    }
 }

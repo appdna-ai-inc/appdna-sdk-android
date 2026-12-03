@@ -223,9 +223,13 @@ data class PaywallSectionLooks(
     /** the unticked ring's colour (blank = the text ink at 50%) and the ring's width on both states (1-4, default 1.5). */
     val consent_checkbox_border_color: String? = null,
     val consent_checkbox_border_width: Float? = null,
+    /** The space between the consent row and the CTA under it (0-40); unset = 8. */
+    val consent_gap: Float? = null,
     /** a fade into the pinned group: its colour and height (16-200, default 64). */
     val pinned_fade_color: String? = null,
     val pinned_fade_height: Float? = null,
+    /** The scrolling body continues under the pinned group (`PaywallPurchaseElements.pinnedOverlaysBody`). */
+    val pinned_overlays_body: Boolean? = null,
     /** the gated CTA's face and label colours while the unticked consent gates it (either alone). */
     val cta_disabled_bg_color: String? = null,
     val cta_disabled_text_color: String? = null,
@@ -675,6 +679,10 @@ data class PaywallPurchaseChrome(
     val footer_note_icon: String? = null,
     /** `outline` draws the chip icon as its `Icons.Outlined` twin; unset = filled. */
     val footer_note_icon_style: String? = null,
+    /** A help glyph after the chip: its icon name, colour (unset = the chip's text) and the link a tap opens. */
+    val footer_note_help_icon: String? = null,
+    val footer_note_help_color: String? = null,
+    val footer_note_help_url: String? = null,
     val footer_note_bg_color: String? = null,
     val footer_note_text_color: String? = null,
     /** An opaque panel behind the whole pinned group, with rounded top corners. */
@@ -751,6 +759,10 @@ data class PaywallTimelineLook(
     val subtitle_text_color: String? = null,
     /** `outline` draws each disc glyph as its outline icon (`Icons.Outlined`); unset = today's filled. */
     val icon_style: String? = null,
+    /** The space under each `icon_disc` step (0-48); unset = 18, or 10 with `compact`. */
+    val step_gap: Float? = null,
+    /** The width of an item's disc ring (`icon_border_color`), 0.5-4; unset = 1. */
+    val disc_border_width: Float? = null,
 )
 
 // Sub-types for new paywall sections
@@ -784,6 +796,8 @@ data class PaywallGenericItem(
     /** Timeline `icon_disc`: the glyph's colour (default white) and the disc's fill (default `color`, then the status). */
     val icon_color: String? = null,
     val icon_bg_color: String? = null,
+    /** Timeline `icon_disc`: a ring inside the disc's edge, this colour (`disc_border_width` wide); unset = none. */
+    val icon_border_color: String? = null,
 )
 
 data class PaywallTableColumn(
@@ -922,6 +936,8 @@ data class PaywallPlan(
     val label_color: String? = null,
     val label_font_size: Float? = null,
     val label_font_weight: String? = null,
+    /** this plan's PRICE weight on its card ([PaywallPurchaseElements.planPriceWeight]). */
+    val price_font_weight: String? = null,
     /**
      * This plan's subtitle type. Section-level `elements.description` styles every plan
      * identically, which is the opposite of what an author wants when one tier should read
@@ -1910,6 +1926,7 @@ internal object PaywallConfigParser {
                             color = im.str(SURFACE, "$path.items", "color"),
                             icon_color = im.str(SURFACE, "$path.items", "icon_color"),
                             icon_bg_color = im.str(SURFACE, "$path.items", "icon_bg_color"),
+                            icon_border_color = im.str(SURFACE, "$path.items", "icon_border_color"),
                         )
                     }
                 },
@@ -2153,6 +2170,9 @@ internal object PaywallConfigParser {
                     footer_note_text = d.str(SURFACE, path, "footer_note_text"),
                     footer_note_icon = d.str(SURFACE, path, "footer_note_icon"),
                     footer_note_icon_style = d.str(SURFACE, path, "footer_note_icon_style"),
+                    footer_note_help_icon = d.str(SURFACE, path, "footer_note_help_icon"),
+                    footer_note_help_color = d.str(SURFACE, path, "footer_note_help_color"),
+                    footer_note_help_url = d.str(SURFACE, path, "footer_note_help_url"),
                     footer_note_bg_color = d.str(SURFACE, path, "footer_note_bg_color"),
                     footer_note_text_color = d.str(SURFACE, path, "footer_note_text_color"),
                     pinned_panel_color = d.str(SURFACE, path, "pinned_panel_color"),
@@ -2211,6 +2231,8 @@ internal object PaywallConfigParser {
                     title_font_weight = d.str(SURFACE, path, "title_font_weight"),
                     subtitle_text_color = d.str(SURFACE, path, "subtitle_text_color"),
                     icon_style = d.str(SURFACE, path, "icon_style"),
+                    step_gap = d.num(SURFACE, path, "step_gap")?.toFloat(),
+                    disc_border_width = d.num(SURFACE, path, "disc_border_width")?.toFloat(),
                 ),
             )
         }
@@ -2236,8 +2258,10 @@ internal object PaywallConfigParser {
                     consent_dims_cta = m.bool(SURFACE, path, "consent_dims_cta"),
                     consent_checkbox_border_color = m.str(SURFACE, path, "consent_checkbox_border_color"),
                     consent_checkbox_border_width = m.num(SURFACE, path, "consent_checkbox_border_width")?.toFloat(),
+                    consent_gap = m.num(SURFACE, path, "consent_gap")?.toFloat(),
                     pinned_fade_color = m.str(SURFACE, path, "pinned_fade_color"),
                     pinned_fade_height = m.num(SURFACE, path, "pinned_fade_height")?.toFloat(),
+                    pinned_overlays_body = m.bool(SURFACE, path, "pinned_overlays_body"),
                     cta_disabled_bg_color = m.str(SURFACE, path, "cta_disabled_bg_color"),
                     cta_disabled_text_color = m.str(SURFACE, path, "cta_disabled_text_color"),
                     segmented_padding = m.num(SURFACE, path, "segmented_padding")?.toFloat(),
@@ -2435,6 +2459,7 @@ internal object PaywallConfigParser {
             label_color = map.str(SURFACE, path, "label_color"),
             label_font_size = looseFloat(map["label_font_size"]),
             label_font_weight = map.str(SURFACE, path, "label_font_weight"),
+            price_font_weight = map.str(SURFACE, path, "price_font_weight"),
             subtitle_color = map.str(SURFACE, path, "subtitle_color"),
             subtitle_font_size = looseFloat(map["subtitle_font_size"]),
             subtitle_align = map.str(SURFACE, path, "subtitle_align"),
