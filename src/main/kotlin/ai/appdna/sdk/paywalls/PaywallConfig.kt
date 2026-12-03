@@ -747,6 +747,8 @@ data class PaywallTimelineLook(
     val title_font_size: Float? = null,
     val title_font_weight: String? = null,
     val subtitle_text_color: String? = null,
+    /** #2848 — `outline` draws each disc glyph as its outline icon (`Icons.Outlined`); unset = today's filled. */
+    val icon_style: String? = null,
 )
 
 // Sub-types for new paywall sections
@@ -2205,6 +2207,7 @@ internal object PaywallConfigParser {
                     title_font_size = d.num(SURFACE, path, "title_font_size")?.toFloat(),
                     title_font_weight = d.str(SURFACE, path, "title_font_weight"),
                     subtitle_text_color = d.str(SURFACE, path, "subtitle_text_color"),
+                    icon_style = d.str(SURFACE, path, "icon_style"),
                 ),
             )
         }

@@ -3167,6 +3167,7 @@ class SharedFixtureTest(
                 val g = e.guaranteeLook(d, ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))
                 return@map "${if (g.inline) "inline" else "stacked"}|${g.symbol}|${n(g.iconSize)}|${g.iconHex}|${n(g.fontSize)}|${g.textHex ?: ""}"
             }
+            if (type == "timeline_icon_style") return@map e.timelineIconStyle(d)
             if (type == "plans_indicator") {
                 val look = ai.appdna.sdk.paywalls.PaywallPlanIndicator.resolve(d) ?: return@map "none"
                 fun enc(p: ai.appdna.sdk.paywalls.PaywallPlanIndicator.Parts<String>) =

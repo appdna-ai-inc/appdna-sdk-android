@@ -452,6 +452,14 @@ internal object PaywallPurchaseElements {
         else -> "list"
     }
 
+    /**
+     * #2848 — the icon-disc glyphs' style: `icon_style: outline` (trimmed, any case) draws each item's outline icon
+     * (`Icons.Outlined`); anything else or unset is `filled` (today's `Icons.Filled`). iOS / console same; pinned by
+     * `paywall_purchase_elements` (`timeline_icon_style`).
+     */
+    fun timelineIconStyle(cfg: PaywallSectionData?): String =
+        if (cfg?.timeline_look?.icon_style?.trim()?.lowercase() == "outline") "outline" else "filled"
+
     fun isIconDisc(cfg: PaywallSectionData?): Boolean = cfg?.timeline_look?.marker_style?.trim()?.lowercase() == "icon_disc"
 
     fun discSize(cfg: PaywallSectionData?): Float = (cfg?.timeline_look?.disc_size ?: DEFAULT_DISC_SIZE).coerceIn(16f, 72f)
@@ -646,7 +654,8 @@ internal fun PaywallIconDiscTimeline(
                             .background(StyleEngine.parseColor(PaywallPurchaseElements.discFillHex(item, cfg))),
                     ) {
                         ai.appdna.sdk.core.NamedIcon.reference(item.icon, PaywallPurchaseElements.discIconHex(item), disc * 0.5f)?.let { ref ->
-                            ai.appdna.sdk.core.IconView(ref = ref, defaultSize = disc * 0.5f)
+                            ai.appdna.sdk.core.IconView(ref = ref, defaultSize = disc * 0.5f,
+                                outline = PaywallPurchaseElements.timelineIconStyle(cfg) == "outline")
                         }
                     }
                     if (showLine && !isLast) {

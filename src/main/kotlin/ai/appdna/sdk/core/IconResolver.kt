@@ -3,6 +3,7 @@ package ai.appdna.sdk.core
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,12 +25,14 @@ fun IconView(
     ref: IconReference,
     modifier: Modifier = Modifier,
     defaultSize: Float = 24f,
+    /** #2848 — draw the mapped icon's OUTLINED variant (`Icons.Outlined`); false = the filled icon, as mapped. */
+    outline: Boolean = false,
 ) {
     val iconSize = (ref.size ?: defaultSize).dp
     val iconColor = ref.color?.let { StyleEngine.parseColor(it) } ?: Color.Unspecified
 
     // The vector, when any table reaches one (`iconVector`, the one ladder tests read); else each library's fallback.
-    iconVector(ref)?.let { vector ->
+    iconVector(ref, outline)?.let { vector ->
         Icon(imageVector = vector, contentDescription = null, modifier = modifier.size(iconSize), tint = iconColor)
         return
     }
@@ -125,11 +128,15 @@ fun IconView(
  *  - `sf-symbols`: the name through the SF Symbol table, else the name itself as a Material name.
  * Shared fixture `icon_name_resolution` holds every name the console offers or writes; iOS draws each of them too.
  */
-internal fun iconVector(ref: IconReference): ImageVector? = when (ref.library) {
-    "material" -> MaterialIconMapping.resolve(ref.name)
-    "lucide" -> LucideIconMapping.toMaterial[lucideKey(ref.name)]?.let { MaterialIconMapping.resolve(it) }
-    "sf-symbols" -> MaterialIconMapping.resolve(SFSymbolMapping.toMaterial[ref.name] ?: ref.name)
-    else -> null
+internal fun iconVector(ref: IconReference, outline: Boolean = false): ImageVector? {
+    val material = when (ref.library) {
+        "material" -> ref.name
+        "lucide" -> LucideIconMapping.toMaterial[lucideKey(ref.name)]
+        "sf-symbols" -> SFSymbolMapping.toMaterial[ref.name] ?: ref.name
+        else -> null
+    } ?: return null
+    // #2848 — the outlined variant where the table has one; else the filled icon, so `outline` never drops a glyph.
+    return (if (outline) MaterialIconMapping.resolveOutlined(material) else null) ?: MaterialIconMapping.resolve(material)
 }
 
 /** A Lucide name as the tables key it: `check-circle` stays; the component name `CheckCircle` becomes `check-circle`. */
@@ -186,6 +193,113 @@ internal fun isEmojiGlyph(value: String): Boolean {
 
 object MaterialIconMapping {
     fun resolve(name: String): ImageVector? = materialIcons[name]
+
+    /** #2848 — the `Icons.Outlined` twin of every icon [resolve] maps (an `icon_style: outline` timeline draws it). */
+    fun resolveOutlined(name: String): ImageVector? = outlinedIcons[name]
+
+    private val outlinedIcons: Map<String, ImageVector> by lazy {
+        mapOf(
+            "check_circle" to Icons.Outlined.CheckCircle,
+            "cancel" to Icons.Outlined.Close,
+            "star" to Icons.Outlined.Star,
+            "favorite" to Icons.Outlined.Favorite,
+            "home" to Icons.Outlined.Home,
+            "settings" to Icons.Outlined.Settings,
+            "person" to Icons.Outlined.Person,
+            "search" to Icons.Outlined.Search,
+            "notifications" to Icons.Outlined.Notifications,
+            "email" to Icons.Outlined.Email,
+            "phone" to Icons.Outlined.Phone,
+            "camera_alt" to Icons.Outlined.CameraAlt,
+            "image" to Icons.Outlined.Image,
+            "calendar_today" to Icons.Outlined.DateRange,
+            "schedule" to Icons.Outlined.Schedule,
+            "place" to Icons.Outlined.Place,
+            "add" to Icons.Outlined.Add,
+            "remove" to Icons.Outlined.Remove,
+            "edit" to Icons.Outlined.Edit,
+            "delete" to Icons.Outlined.Delete,
+            "share" to Icons.Outlined.Share,
+            "lock" to Icons.Outlined.Lock,
+            "visibility" to Icons.Outlined.Visibility,
+            "visibility_off" to Icons.Outlined.VisibilityOff,
+            "thumb_up" to Icons.Outlined.ThumbUp,
+            "info" to Icons.Outlined.Info,
+            "warning" to Icons.Outlined.Warning,
+            "error" to Icons.Outlined.Error,
+            "send" to Icons.Outlined.Send,
+            "chat" to Icons.Outlined.Chat,
+            "language" to Icons.Outlined.Language,
+            "code" to Icons.Outlined.Code,
+            "credit_card" to Icons.Outlined.CreditCard,
+            "shopping_cart" to Icons.Outlined.ShoppingCart,
+            "account_circle" to Icons.Outlined.AccountCircle,
+            "arrow_back" to Icons.Outlined.ArrowBack,
+            "arrow_forward" to Icons.Outlined.ArrowForward,
+            "arrow_circle_right" to Icons.Outlined.ArrowCircleRight,
+            "refresh" to Icons.Outlined.Refresh,
+            "menu" to Icons.Outlined.Menu,
+            "more_vert" to Icons.Outlined.MoreVert,
+            "done" to Icons.Outlined.Done,
+            "clear" to Icons.Outlined.Clear,
+            "verified_user" to Icons.Outlined.VerifiedUser,
+            "shield" to Icons.Outlined.Shield,
+            "all_inclusive" to Icons.Outlined.AllInclusive,
+            "arrow_downward" to Icons.Outlined.ArrowDownward,
+            "arrow_upward" to Icons.Outlined.ArrowUpward,
+            "auto_awesome" to Icons.Outlined.AutoAwesome,
+            "bar_chart" to Icons.Outlined.BarChart,
+            "battery_full" to Icons.Outlined.BatteryFull,
+            "bolt" to Icons.Outlined.Bolt,
+            "bookmark" to Icons.Outlined.Bookmark,
+            "card_giftcard" to Icons.Outlined.CardGiftcard,
+            "check_circle_outline" to Icons.Outlined.CheckCircleOutline,
+            "chevron_left" to Icons.Outlined.ChevronLeft,
+            "chevron_right" to Icons.Outlined.ChevronRight,
+            "cloud" to Icons.Outlined.Cloud,
+            "content_copy" to Icons.Outlined.ContentCopy,
+            "dark_mode" to Icons.Outlined.DarkMode,
+            "description" to Icons.Outlined.Description,
+            "download" to Icons.Outlined.Download,
+            "emoji_events" to Icons.Outlined.EmojiEvents,
+            "expand_less" to Icons.Outlined.ExpandLess,
+            "expand_more" to Icons.Outlined.ExpandMore,
+            "filter_list" to Icons.Outlined.FilterList,
+            "flag" to Icons.Outlined.Flag,
+            "folder" to Icons.Outlined.Folder,
+            "grid_view" to Icons.Outlined.GridView,
+            "group" to Icons.Outlined.Group,
+            "help" to Icons.Outlined.Help,
+            "info_outline" to Icons.Outlined.Info,
+            "inventory_2" to Icons.Outlined.Inventory2,
+            "layers" to Icons.Outlined.Layers,
+            "link" to Icons.Outlined.Link,
+            "list" to Icons.Outlined.List,
+            "local_fire_department" to Icons.Outlined.LocalFireDepartment,
+            "lock_open" to Icons.Outlined.LockOpen,
+            "memory" to Icons.Outlined.Memory,
+            "monetization_on" to Icons.Outlined.MonetizationOn,
+            "monitor_heart" to Icons.Outlined.MonitorHeart,
+            "music_note" to Icons.Outlined.MusicNote,
+            "near_me" to Icons.Outlined.NearMe,
+            "open_in_new" to Icons.Outlined.OpenInNew,
+            "palette" to Icons.Outlined.Palette,
+            "pie_chart" to Icons.Outlined.PieChart,
+            "sell" to Icons.Outlined.Sell,
+            "sentiment_dissatisfied" to Icons.Outlined.SentimentDissatisfied,
+            "sentiment_satisfied" to Icons.Outlined.SentimentSatisfied,
+            "storage" to Icons.Outlined.Storage,
+            "terminal" to Icons.Outlined.Terminal,
+            "thumb_down" to Icons.Outlined.ThumbDown,
+            "trending_up" to Icons.Outlined.TrendingUp,
+            "tune" to Icons.Outlined.Tune,
+            "upload" to Icons.Outlined.Upload,
+            "videocam" to Icons.Outlined.Videocam,
+            "wb_sunny" to Icons.Outlined.WbSunny,
+            "wifi" to Icons.Outlined.Wifi,
+            "workspace_premium" to Icons.Outlined.WorkspacePremium,
+        )
+    }
 
     private val materialIcons: Map<String, ImageVector> = mapOf(
         "check_circle" to Icons.Filled.CheckCircle,
