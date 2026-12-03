@@ -38,6 +38,9 @@ class WheelRowsRenderTest {
 
     @Before fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
 
+    private val current = androidx.compose.runtime.mutableStateOf<ContentBlock?>(null)
+    private var started = false
+
     private data class Ink(val bandHeight: Float, val widthsBelow: List<Float>)
 
     private fun ink(fc: Map<String, Any>, name: String): Ink {
@@ -46,8 +49,15 @@ class WheelRowsRenderTest {
             wheel_height = 260.0, font_size = 19.0,
             field_config = mapOf("wheel_text_color" to "#0000FF", "picker_variant" to "wheel", "wheel_column_order" to "dmy",
                 "wheel_row_height" to 33, "wheel_row_angle" to 20) + fc)
-        compose.setContent {
-            Box(Modifier.fillMaxWidth().background(Color.White).padding(vertical = 40.dp)) { DateWheelPickerBlock(block, mutableMapOf()) }
+        // One setContent per test (Compose allows no second); a later look swaps the block the same tree draws.
+        current.value = block
+        if (!started) {
+            started = true
+            compose.setContent {
+                Box(Modifier.fillMaxWidth().background(Color.White).padding(vertical = 40.dp)) {
+                    androidx.compose.runtime.key(current.value) { current.value?.let { DateWheelPickerBlock(it, mutableMapOf()) } }
+                }
+            }
         }
         compose.mainClock.advanceTimeBy(500)
         compose.waitForIdle()
@@ -82,7 +92,8 @@ class WheelRowsRenderTest {
     @Test fun verticalSquashKeepsTheFarRowsWidth() {
         val rows = ink(mapOf("wheel_row_scale" to "vertical"), "vertical").widthsBelow
         assertTrue("two rows below the band are drawn ($rows)", rows.size >= 2)
-        assertEquals(1.0, (rows[1] / rows[0]).toDouble(), 0.08)
+        // no shrink: the digits' own widths differ by a few percent (2001 vs 2002); uniform would be 0.815
+        assertEquals(1.0, (rows[1] / rows[0]).toDouble(), 0.12)
     }
 
     @Test fun theControlUnsetShrinksTheFarRowUniformly() {
