@@ -406,6 +406,18 @@ internal object SocialProviderGlyph {
 }
 
 /**
+ * #2870 — a `social_login` provider's own `icon_size`: the glyph's size in dp (a number or numeric string), clamped 10–48.
+ * Unset or unreadable is null: the glyph keeps the size it drew before the key existed. iOS `SocialIconSizeLook`, console
+ * `resolveSocialIconSize`; shared fixture `dto_parsing/block_look_social_icon_size`.
+ */
+internal object SocialIconSizeLook {
+    fun resolve(raw: Any?): Double? {
+        val n = BlockLooks.number(raw) ?: return null
+        return if (n > 0) BlockLooks.clamp(n, 10.0, 48.0) else null
+    }
+}
+
+/**
  * #2825 — a `social_login` provider's own `font_weight`: a CSS-style weight (a number or numeric string, rounded to the
  * nearest 100, clamped 100–900). Unset or unreadable is 600, the semibold every surface drew before the key existed.
  * iOS `SocialLabelWeightLook`, console `resolveSocialLabelWeight`; shared fixture `dto_parsing/block_look_social_label_weight`.

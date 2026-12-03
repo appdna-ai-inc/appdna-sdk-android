@@ -903,6 +903,8 @@ data class SocialProvider(
     val font_size: Float? = null,
     /** #2825 — the label's weight, 100–900 ([SocialLabelWeightLook]); null draws SemiBold as before. */
     val font_weight: Double? = null,
+    /** #2870 — the glyph's size, 10–48 dp ([SocialIconSizeLook]); null keeps today's sizes. */
+    val icon_size: Double? = null,
     /** The provider's glyph on or off ([SocialProviderGlyph]): false draws none, true gives email an envelope. */
     val show_icon: Boolean? = null,
 )
@@ -5388,7 +5390,9 @@ private fun SocialLoginBlock(
             //    no monochrome icon_style override (was 18sp regular monochrome,
             //    losing brand identity in light buttons)
             //  * apple emoji / email envelope / github circle keep 18sp regular
-            val providerIconFontSize = when (provider.type) {
+            // #2870 — the provider's own `icon_size` (dp / sp); null keeps each glyph's size.
+            val glyphSize: Double? = SocialIconSizeLook.resolve(provider.icon_size)
+            val providerIconFontSize = glyphSize?.sp ?: when (provider.type) {
                 "facebook" -> 20.sp
                 else -> 18.sp
             }
@@ -5453,7 +5457,7 @@ private fun SocialLoginBlock(
                             // ContentScale.Fit (not default Crop) matches iOS .fit +
                             // preview object-contain so non-square provider logos aren't distorted.
                             contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                            modifier = Modifier.padding(end = 8.dp).size(20.dp),
+                            modifier = Modifier.padding(end = 8.dp).size((glyphSize ?: 20.0).dp),
                         )
                     } else if (provider.type == "facebook" &&
                         ai.appdna.sdk.core.FacebookMarkBitmap.load(
@@ -5478,7 +5482,7 @@ private fun SocialLoginBlock(
                             bitmap = mark,
                             contentDescription = null,
                             modifier = Modifier
-                                .size(ai.appdna.sdk.core.FacebookMark.SIZE_DP.dp)
+                                .size(glyphSize?.dp ?: ai.appdna.sdk.core.FacebookMark.SIZE_DP.dp)
                                 .testTag("social_login_facebook_mark_${variant.key}"),
                         )
                         Spacer(Modifier.width(ai.appdna.sdk.core.FacebookMark.SPACING_DP.dp))
@@ -5514,7 +5518,7 @@ private fun SocialLoginBlock(
                         if (needsChip) {
                             Box(
                                 modifier = Modifier
-                                    .size(24.dp)
+                                    .size(((glyphSize ?: 18.0) + 6.0).dp)
                                     .clip(androidx.compose.foundation.shape.CircleShape)
                                     .background(Color.White),
                                 contentAlignment = Alignment.Center,
@@ -5522,14 +5526,14 @@ private fun SocialLoginBlock(
                                 androidx.compose.foundation.Image(
                                     painter = androidx.compose.ui.res.painterResource(R.drawable.appdna_google_g),
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
+                                    modifier = Modifier.size((glyphSize ?: 18.0).dp),
                                 )
                             }
                         } else {
                             androidx.compose.foundation.Image(
                                 painter = androidx.compose.ui.res.painterResource(R.drawable.appdna_google_g),
                                 contentDescription = null,
-                                modifier = Modifier.size(18.dp).padding(end = 0.dp),
+                                modifier = Modifier.size((glyphSize ?: 18.0).dp).padding(end = 0.dp).testTag("social_login_google_mark"),
                             )
                         }
                         Spacer(Modifier.width(8.dp))
@@ -5538,10 +5542,10 @@ private fun SocialLoginBlock(
                             imageVector = Icons.Outlined.Email,
                             contentDescription = null,
                             tint = providerIconColor,
-                            modifier = Modifier.padding(end = 8.dp).size(20.dp).testTag("social_login_email_mark"),
+                            modifier = Modifier.padding(end = 8.dp).size((glyphSize ?: 20.0).dp).testTag("social_login_email_mark"),
                         )
                     } else if (providerIcon.isNotBlank()) {
-                        Text(providerIcon, fontSize = providerIconFontSize, fontWeight = providerIconFontWeight, modifier = Modifier.padding(end = 8.dp), color = providerIconColor)
+                        Text(providerIcon, fontSize = providerIconFontSize, fontWeight = providerIconFontWeight, modifier = Modifier.padding(end = 8.dp).testTag("social_login_glyph_text"), color = providerIconColor)
                     }
                     // Explicit 17sp matches
                     // iOS .body.weight(.semibold) (ContentBlockRendererView.swift:759).

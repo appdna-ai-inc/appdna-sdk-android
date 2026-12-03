@@ -4426,6 +4426,12 @@ class SharedFixtureTest(
                         "fills" to (0 until total).map { r4(ai.appdna.sdk.onboarding.SegmentedBarLook.fill(look, it, total, filled)) },
                     )
                 }
+                "social_icon_size" -> mapOf(
+                    "sizes" to block.providers.orEmpty().map { p ->
+                        ai.appdna.sdk.onboarding.SocialIconSizeLook.resolve(p.icon_size)
+                            ?.let { if (it == kotlin.math.floor(it)) it.toLong().toString() else it.toString() } ?: "none"
+                    },
+                )
                 "social_label_weight" -> mapOf(
                     "weights" to block.providers.orEmpty().map { ai.appdna.sdk.onboarding.SocialLabelWeightLook.resolve(it.font_weight) },
                 )

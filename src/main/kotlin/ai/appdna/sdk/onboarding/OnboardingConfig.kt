@@ -2216,6 +2216,8 @@ internal object OnboardingConfigParser {
                         font_size = (pm.num(SURFACE, path, "font_size"))?.toFloat(),
                         // #2825 — a number or numeric string, as the other surfaces read it.
                         font_weight = BlockLooks.number(pm["font_weight"]),
+                        // #2870 — the glyph's size, a number or numeric string.
+                        icon_size = BlockLooks.number(pm["icon_size"]),
                         show_icon = pm.bool(SURFACE, path, "show_icon"),
                     )
                 } else null
