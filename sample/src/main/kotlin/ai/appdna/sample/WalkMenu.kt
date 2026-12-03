@@ -150,6 +150,37 @@ internal object WalkLog : ai.appdna.sdk.generated.AppDNALifecycleDelegate, AppDN
         note("onboarding completed responses=" + JSONObject(responses.toSortedMap()).toString())
     }
 
+    /*
+     * SPEC-564 — a synthetic sign-in handler for the sign-in walk (no real account system). `login` / `register` with the
+     * password "correct-pass" signs in (`Complete`: the SDK ends onboarding and opens the button's authored link); any
+     * other password is refused and the user stays. `reset_password` "sends" a reset and stays with "Check your email".
+     * `social_login` stands in for the provider's own sign-in and completes with a link the host picks. The log shows
+     * WHICH keys the host received and the password's length, never a value. iOS host: TrackedEventLog.swift.
+     */
+    override suspend fun onBeforeStepAdvance(
+        flowId: String,
+        fromStepId: String,
+        stepIndex: Int,
+        stepType: String,
+        responses: Map<String, Any>,
+        stepData: Map<String, Any>?,
+    ): ai.appdna.sdk.onboarding.StepAdvanceResult {
+        val action = stepData?.get("action") as? String ?: return ai.appdna.sdk.onboarding.StepAdvanceResult.Proceed
+        note("auth hook action=$action keys=${stepData.keys.sorted().joinToString(",")} password_len=${(stepData["password"] as? String)?.length ?: 0}")
+        return when (action) {
+            "login", "register" -> {
+                kotlinx.coroutines.delay(500)
+                if (stepData["password"] == "correct-pass") ai.appdna.sdk.onboarding.StepAdvanceResult.Complete
+                else ai.appdna.sdk.onboarding.StepAdvanceResult.Block("That password is not right.")
+            }
+            "reset_password" -> ai.appdna.sdk.onboarding.StepAdvanceResult.Stay("Check your email")
+            "social_login" -> ai.appdna.sdk.onboarding.StepAdvanceResult.CompleteWithDeepLink(
+                "appdnasample://home?via=${stepData["provider"] as? String ?: "social"}",
+            )
+            else -> ai.appdna.sdk.onboarding.StepAdvanceResult.Proceed
+        }
+    }
+
     override suspend fun onElementInteraction(
         flowId: String,
         stepId: String,

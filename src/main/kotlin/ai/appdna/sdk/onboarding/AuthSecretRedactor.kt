@@ -45,12 +45,67 @@ internal object AuthSecretRedactor {
      */
     fun secretFieldIds(step: OnboardingStep): Set<String> {
         val ids = mutableSetOf<String>()
-        collectSecretBlockIds(step.config.content_blocks, ids)
+        collectSecretBlockIds(allBlocks(step), ids)
         step.config.fields
             ?.filter { it.type == FormFieldType.PASSWORD }
             ?.forEach { ids.add(it.id) }
         return ids
     }
+
+    /** SPEC-564 ("Redact on auth steps"): contact fields redacted on an auth step, and only there. */
+    private val CONTACT_BLOCK_TYPES = setOf("input_email", "input_phone")
+    private val CONTACT_FIELD_TYPES = setOf(FormFieldType.EMAIL, FormFieldType.PHONE)
+
+    /**
+     * SPEC-564 — is this a sign-in / sign-up / account step? True when any button, child button or `social_login`
+     * on it (any depth, sheets included) carries an action from [AuthActionPolicy.delegateRequiredActions], or the
+     * step has a `social_login` block. Structural, like the secret scan. iOS `AuthSecretRedactor.isAuthStep`.
+     */
+    fun isAuthStep(step: OnboardingStep): Boolean {
+        fun walk(blocks: List<ContentBlock>?): Boolean = blocks?.any { block ->
+            block.type == "social_login" ||
+                (block.action != null && block.action in AuthActionPolicy.delegateRequiredActions) ||
+                walk(block.children) || walk(block.stack_children)
+        } ?: false
+        return walk(allBlocks(step))
+    }
+
+    /** Secrets on any step, plus email / phone on an auth step: what only the host's handler may receive. */
+    fun redactedFieldIds(step: OnboardingStep): Set<String> {
+        val ids = secretFieldIds(step).toMutableSet()
+        if (!isAuthStep(step)) return ids
+        fun walk(blocks: List<ContentBlock>?) {
+            blocks?.forEach { block ->
+                if (block.type in CONTACT_BLOCK_TYPES) ids.add(block.field_id ?: block.id)
+                walk(block.children)
+                walk(block.stack_children)
+            }
+        }
+        walk(allBlocks(step))
+        step.config.fields?.filter { it.type in CONTACT_FIELD_TYPES }?.forEach { ids.add(it.id) }
+        return ids
+    }
+
+    /** The step's blocks plus its sheets' blocks (a sheet writes into the same `inputValues`). */
+    private fun allBlocks(step: OnboardingStep): List<ContentBlock> =
+        (step.config.content_blocks ?: emptyList<ContentBlock>()) +
+            (step.config.sheets ?: emptyList<StepSheet>()).flatMap { it.content_blocks }
+
+    /**
+     * SPEC-564 — [blocks] with every secret-typed block removed, at any depth: the gate a `reset_password` press runs.
+     * Resetting a password must not require typing one. iOS `AuthSecretRedactor.withoutSecretBlocks`.
+     */
+    fun withoutSecretBlocks(blocks: List<ContentBlock>): List<ContentBlock> = blocks
+        .filter { it.type !in SECRET_BLOCK_TYPES }
+        .map { b ->
+            b.copy(
+                children = b.children?.let { kotlinx.collections.immutable.persistentListOf<ContentBlock>().addAll(withoutSecretBlocks(it)) },
+                stack_children = b.stack_children?.let { kotlinx.collections.immutable.persistentListOf<ContentBlock>().addAll(withoutSecretBlocks(it)) },
+            )
+        }
+
+    /** Is this block type a secret (its value must never be persisted or emitted)? */
+    fun isSecretBlockType(type: String): Boolean = type in SECRET_BLOCK_TYPES
 
     private fun collectSecretBlockIds(blocks: List<ContentBlock>?, ids: MutableSet<String>) {
         blocks?.forEach { block ->
@@ -61,15 +116,52 @@ internal object AuthSecretRedactor {
     }
 
     /**
-     * [data] with every secret value removed.
+     * [data] with every redacted value removed: secrets on every step, and email / phone on an auth step (SPEC-564).
      *
      * The keys are DROPPED, not masked: a `"password" to "••••"` left in the template namespace is
      * still a lie a host could render, and still a field a dbt model could learn to expect.
      */
     fun redact(data: Map<String, Any>?, step: OnboardingStep): Map<String, Any>? {
         if (data == null) return null
-        val secrets = secretFieldIds(step)
-        if (secrets.isEmpty()) return data
-        return data.filterKeys { it !in secrets }
+        val redacted = redactedFieldIds(step)
+        if (redacted.isEmpty()) return data
+        return data.filterKeys { it !in redacted }
+    }
+}
+
+/**
+ * SPEC-564 — a `reset_password` button whose `action_value` names a step opens that step at once: no host call, no
+ * gate, nothing collected. The renderer hands the target up under [KEY]; the flow host resolves it.
+ * iOS `ForgotPasswordStep`.
+ */
+internal object ForgotPasswordStep {
+    const val KEY = "__appdna_open_step"
+
+    fun target(actionValue: String?): String? = actionValue?.trim()?.takeIf { it.isNotEmpty() }
+
+    /** The index of the step the submission asks to open; null when none, unknown, or the current step. */
+    fun targetIndex(data: Map<String, Any>?, flow: OnboardingFlowConfig, currentIndex: Int): Int? {
+        val id = data?.get(KEY) as? String ?: return null
+        val index = flow.steps.indexOfFirst { it.id == id }
+        return index.takeIf { it >= 0 && it != currentIndex }
+    }
+}
+
+/** SPEC-564 — the authored `auth_success_link` for a press. iOS `AuthSuccessLink.resolve`. */
+internal object AuthSuccessLink {
+    fun resolve(step: OnboardingStep?, pressedButtonId: String?, action: String?): String? {
+        step ?: return null
+        val all = mutableListOf<ContentBlock>()
+        fun flatten(blocks: List<ContentBlock>?) {
+            blocks?.forEach { all.add(it); flatten(it.children); flatten(it.stack_children) }
+        }
+        flatten(step.config.content_blocks)
+        step.config.sheets?.forEach { flatten(it.content_blocks) }
+        fun link(b: ContentBlock): String? = b.auth_success_link?.trim()?.takeIf { it.isNotEmpty() }
+        if (pressedButtonId != null) all.firstOrNull { it.id == pressedButtonId }?.let(::link)?.let { return it }
+        action ?: return null
+        if (action == "social_login") all.firstOrNull { it.type == "social_login" }?.let(::link)?.let { return it }
+        val candidates = all.filter { it.action == action }.mapNotNull(::link)
+        return candidates.singleOrNull()
     }
 }

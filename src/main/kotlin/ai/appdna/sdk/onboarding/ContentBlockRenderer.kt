@@ -510,6 +510,12 @@ data class ContentBlock(
     val variant: String? = null,
     val action: String? = null,
     val action_value: String? = null,
+    /**
+     * SPEC-564 — on a sign-in / sign-up button (or a `social_login` block): the link the app opens when the host's
+     * `onBeforeStepAdvance` answers [StepAdvanceResult.Complete]. The host's own
+     * [StepAdvanceResult.CompleteWithDeepLink] wins over it. iOS `ContentBlock.auth_success_link`.
+     */
+    val auth_success_link: String? = null,
     val bg_color: String? = null,
     val text_color: String? = null,
     val button_corner_radius: Double? = null,

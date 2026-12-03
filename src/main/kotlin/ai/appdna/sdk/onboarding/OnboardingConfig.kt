@@ -684,6 +684,16 @@ sealed class StepAdvanceResult {
      */
     data class Stay(val message: String? = null) : StepAdvanceResult()
 
+    /**
+     * SPEC-564 — the host has finished with this flow (a sign-in or sign-up succeeded): end it now. The step
+     * completes, then the flow (`onboarding_flow_completed`, `onOnboardingCompleted`), whatever steps were left. If
+     * the pressed button has an authored `auth_success_link`, the app opens it after completion.
+     */
+    object Complete : StepAdvanceResult()
+
+    /** SPEC-564 — as [Complete], then open [url] (the host's choice wins over the authored link). Blank → [Complete]. */
+    data class CompleteWithDeepLink(val url: String) : StepAdvanceResult()
+
     companion object {
         /**
          * The minimum time a Flutter / React Native bridge waits for the host's
@@ -707,6 +717,8 @@ sealed class StepAdvanceResult {
         /** The decision types a wrapper bridge understands in a host's `onBeforeStepAdvance` reply. */
         private val BRIDGE_DECISION_TYPES = setOf(
             "proceed", "proceedWithData", "block", "skipTo", "skipToWithData", "stay",
+            // SPEC-564: the host signed the user in and the flow ends.
+            "complete", "completeWithDeepLink",
         )
 
         /**
@@ -733,6 +745,22 @@ sealed class StepAdvanceResult {
          * `ProceedWithData` when the reply carries data, else `Proceed` (and on a sign-in step it is
          * not a decision at all — [isExplicitBridgeDecision]).
          */
+        /**
+         * SPEC-564 — the result a `complete` / `completeWithDeepLink` bridge reply decodes to, or null when the reply
+         * is neither. A `completeWithDeepLink` whose `url` is missing, not a string or blank is [Complete]. One
+         * decoder for both wrappers. iOS `StepAdvanceResult.bridgeCompletion(reply:)`.
+         */
+        @JvmStatic
+        fun bridgeCompletion(reply: Any?): StepAdvanceResult? {
+            val map = reply as? Map<*, *> ?: return null
+            return when (map["type"] as? String) {
+                "complete" -> Complete
+                "completeWithDeepLink" -> (map["url"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
+                    ?.let { CompleteWithDeepLink(it) } ?: Complete
+                else -> null
+            }
+        }
+
         @JvmStatic
         fun bridgeSkipTarget(reply: Any?): String? {
             val map = reply as? Map<*, *> ?: return null
@@ -1917,6 +1945,7 @@ internal object OnboardingConfigParser {
             variant = bm.str(SURFACE, path, "variant"),
             action = bm.str(SURFACE, path, "action"),
             action_value = bm.str(SURFACE, path, "action_value"),
+            auth_success_link = bm.str(SURFACE, path, "auth_success_link"),
             bg_color = bm.str(SURFACE, path, "bg_color"),
             text_color = bm.str(SURFACE, path, "text_color"),
             button_corner_radius = (bm.num(SURFACE, path, "button_corner_radius"))?.toDouble(),

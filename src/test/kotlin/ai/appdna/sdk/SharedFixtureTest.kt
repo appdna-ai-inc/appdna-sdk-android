@@ -493,6 +493,9 @@ class SharedFixtureTest(
             "onboarding_google_credit" -> runOnboardingGoogleCredit(action, spy)
             // The core rule every wrapper bridge's auth gate and decoder use.
             "bridge_step_advance_reply" -> runBridgeStepAdvanceReply(action, spy)
+            // SPEC-564 sign-in.
+            "auth_step_redaction" -> runAuthStepRedaction(action, spy)
+            "forgot_password_target" -> runForgotPasswordTarget(action, spy)
             // Billing — the REAL billing core, FakeBillingClient-driven.
             "billing_ownership" -> runBillingOwnership(action, spy)
             "billing_setup_report" -> runBillingSetupReport(action, spy)
@@ -603,6 +606,8 @@ class SharedFixtureTest(
         "block" -> StepAdvanceResult.Block(hook.optString("message", ""))
         "skip_to" -> StepAdvanceResult.SkipTo(hook.getString("step_id"))
         "stay" -> StepAdvanceResult.Stay(if (hook.isNull("message")) null else hook.optString("message"))
+        "complete" -> StepAdvanceResult.Complete
+        "complete_with_deep_link" -> StepAdvanceResult.CompleteWithDeepLink(hook.optString("url", ""))
         else -> unsupported("no driver for hook_result.kind=$k")
     }
 
@@ -620,6 +625,7 @@ class SharedFixtureTest(
         /** False for a plain tap — no hook ran, so the SDK emits no hook event. */
         hookRan: Boolean = true,
         pressedButtonId: String? = null,
+        authAction: String? = null,
     ) {
         val step = flow.steps.getOrNull(currentIndex)
         // PLUMBING: `trackHookEvent(...)` is a closure inside @Composable OnboardingFlowHost. The
@@ -637,7 +643,10 @@ class SharedFixtureTest(
             )
         }
 
-        val outcome = OnboardingAdvance.apply(flow, currentIndex, responses, result, pressedButtonId = pressedButtonId)
+        val outcome = OnboardingAdvance.apply(
+            flow, currentIndex, responses, result, pressedButtonId = pressedButtonId, authAction = authAction,
+        )
+        spy.state["opened_url"] = null
 
         for (e in outcome.events) tracker.track(e.name, e.props)
 
@@ -656,6 +665,9 @@ class SharedFixtureTest(
                 spy.state["current_step_index"] = currentIndex
                 spy.state["is_presenting"] = false
                 spy.state["flow_completed"] = true
+                // SPEC-564 — exactly as the flow host's `applyOutcome`: the completion link is recorded before
+                // completion, and the REAL completion path takes it and hands it to the opener (captured here).
+                outcome.completionLink?.let { PendingCompletionRoute.record(it) }
                 // The SDK owns the completion contract — the event name, the props, and the order the
                 // delegate is called in. Drive it rather than re-describe it.
                 OnboardingCompletion.complete(
@@ -665,6 +677,8 @@ class SharedFixtureTest(
                     responses = outcome.responses,
                     track = { name, props -> tracker.track(name, props) },
                     delegate = RecordingOnboardingDelegate(spy),
+                    // Captured instead of `ACTION_VIEW` (the production opener in OnboardingFlowManager).
+                    openRoute = { route -> spy.state["opened_url"] = route; true },
                 )
             }
             is OnboardingAdvance.Navigation.PresentPaywallTrigger -> {
@@ -718,7 +732,11 @@ class SharedFixtureTest(
         if (data.isNotEmpty() && stepId.isNotEmpty()) {
             responses[stepId] = data.filterValues { it != null }.mapValues { it.value!! }
         }
-        applyAdvance(flow, currentIndex, responses, hookResult(hook), spy, p.tracker, pressedButtonId = action.optStringOrNull("pressed_button_id"))
+        applyAdvance(
+            flow, currentIndex, responses, hookResult(hook), spy, p.tracker,
+            pressedButtonId = action.optStringOrNull("pressed_button_id"),
+            authAction = data["action"] as? String,
+        )
         spy.events += p.envelopes().map { it.toEventPair() }
     }
 
@@ -5666,6 +5684,49 @@ class SharedFixtureTest(
                 "explicit" to StepAdvanceResult.isExplicitBridgeDecision(reply),
                 "skip_target" to StepAdvanceResult.bridgeSkipTarget(reply),
             )
+        }
+        // SPEC-564: what a `complete` / `completeWithDeepLink` reply decodes to (null when it is neither).
+        spy.state["completions"] = (0 until cases.length()).map { i ->
+            val reply: Any? = (cases.getJSONObject(i).opt("reply") as? JSONObject)?.asMap()
+            when (val r = StepAdvanceResult.bridgeCompletion(reply)) {
+                is StepAdvanceResult.Complete -> mapOf("type" to "complete", "url" to null)
+                is StepAdvanceResult.CompleteWithDeepLink -> mapOf("type" to "completeWithDeepLink", "url" to r.url)
+                else -> null
+            }
+        }
+    }
+
+    /** SPEC-564 — REAL `AuthSecretRedactor.isAuthStep` / `redact`, the map every sink but the host's hook receives. */
+    private fun runAuthStepRedaction(action: JSONObject, spy: Spy) {
+        val flow = flowFromSetup()
+        val cases = action.optJSONArray("cases") ?: unsupported("auth_step_redaction without action.cases")
+        val auth = mutableListOf<Any?>()
+        val redacted = mutableListOf<Any?>()
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            val step = flow.steps.firstOrNull { it.id == c.optString("step_id") }
+                ?: unsupported("no step ${c.optString("step_id")}")
+            val data = (c.optJSONObject("data") ?: JSONObject()).asMap().filterValues { it != null }.mapValues { it.value!! }
+            auth += ai.appdna.sdk.onboarding.AuthSecretRedactor.isAuthStep(step)
+            redacted += ai.appdna.sdk.onboarding.AuthSecretRedactor.redact(data, step)
+        }
+        spy.state["auth_steps"] = auth
+        spy.state["redacted"] = redacted
+    }
+
+    /** SPEC-564 — REAL `ForgotPasswordStep.target` → `targetIndex`, the renderer's and the flow host's calls. */
+    private fun runForgotPasswordTarget(action: JSONObject, spy: Spy) {
+        val flow = flowFromSetup()
+        val cases = action.optJSONArray("cases") ?: unsupported("forgot_password_target without action.cases")
+        val currentIndex = flow.steps.indexOfFirst { it.id == action.optString("step_id") }.coerceAtLeast(0)
+        spy.state["target_step_ids"] = (0 until cases.length()).map { i ->
+            val value = cases.getJSONObject(i).optStringOrNull("action_value")
+            ai.appdna.sdk.onboarding.ForgotPasswordStep.target(value)?.let { target ->
+                ai.appdna.sdk.onboarding.ForgotPasswordStep.targetIndex(
+                    mapOf("action" to "reset_password", ai.appdna.sdk.onboarding.ForgotPasswordStep.KEY to target),
+                    flow, currentIndex,
+                )?.let { flow.steps[it].id }
+            }
         }
     }
 
