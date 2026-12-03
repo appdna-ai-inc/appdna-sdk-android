@@ -65,14 +65,33 @@ class TimelineIconStyleRenderTest {
         compose.waitForIdle()
     }
 
+    private fun renderChip(extra: Map<String, Any>) {
+        val cta = mapOf("id" to "c", "type" to "cta", "data" to (mapOf<String, Any>(
+            "footer_note_text" to "Pay with a card", "footer_note_icon" to "heart", "footer_note_text_color" to "#111111",
+            "footer_note_bg_color" to "#FFFFFF") + extra))
+        val doc = mapOf<String, Any>("id" to "pw_2848c", "name" to "Chip",
+            "background" to mapOf("type" to "color", "value" to "#FFFFFF"), "sections" to listOf(
+                mapOf("id" to "p", "type" to "plans", "data" to mapOf("plans" to listOf(
+                    mapOf("id" to "y", "product_id" to "app.synthetic.annual", "label" to "Annual", "price_display" to "\$59.99",
+                        "period" to "year", "use_store_price" to false, "is_default" to true)))), cta),
+            "cta" to mapOf("text" to "Continue"))
+        val cfg = PaywallConfigParser.parseSinglePaywall("pw_2848c", doc) ?: error("paywall did not parse")
+        if (shown == null) {
+            shown = mutableStateOf(cfg)
+            compose.setContent { key(shown!!.value) { PaywallScreen(config = shown!!.value, onPlanSelected = { _, _ -> }, onRestore = {}, onDismiss = {}) } }
+        } else shown!!.value = cfg
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.waitForIdle()
+    }
+
     /** Dark pixels inside every disc (the glyphs only: the discs are white). */
-    private fun glyphInk(): List<Int> {
+    private fun glyphInk(tag: String = PaywallPurchaseElements.TAG_TIMELINE_DISC): List<Int> {
         // Roborazzi, not `captureToImage()`: the latter waits on a redraw this tree never reports (MessageFillColourTest).
         val path = "build/tmp/timeline-icon-style/frame-${frame++}.png"
         java.io.File(path).parentFile?.mkdirs()
         compose.onRoot().captureRoboImage(path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
         val root = android.graphics.BitmapFactory.decodeFile(path) ?: error("no frame at $path")
-        return compose.onAllNodesWithTag(PaywallPurchaseElements.TAG_TIMELINE_DISC, useUnmergedTree = true).fetchSemanticsNodes().map { node ->
+        return compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().map { node ->
             val b = node.boundsInRoot
             var n = 0
             for (y in b.top.toInt().coerceAtLeast(0) until b.bottom.toInt().coerceAtMost(root.height))
@@ -100,6 +119,17 @@ class TimelineIconStyleRenderTest {
         assertTrue("disc 0 outline ${outline[0]} vs filled ${filled[0]}", outline[0] <= filled[0])
         render(mapOf("icon_style" to "hollow"))
         assertEquals("CONTROL: an unknown word keeps filled", filled, glyphInk())
+    }
+
+    @Test fun `footer_note_icon_style outline draws the chip icon hollow`() {
+        renderChip(emptyMap())
+        val filled = glyphInk(PaywallPurchaseElements.TAG_FOOTER_NOTE)
+        assertEquals("CONTROL: one chip", 1, filled.size)
+        renderChip(mapOf("footer_note_icon_style" to "outline"))
+        val outline = glyphInk(PaywallPurchaseElements.TAG_FOOTER_NOTE)
+        // Same words in both; only the heart differs (Icons.Filled.Favorite vs Icons.Outlined.Favorite).
+        assertTrue("chip ink outline ${outline[0]} vs filled ${filled[0]}", outline[0] < filled[0] - 20)
+        assertEquals("filled", PaywallPurchaseElements.footerNoteIconStyle(null))
     }
 
     @Test fun `the outlined twin is the Icons Outlined vector, the filled stays the default`() {

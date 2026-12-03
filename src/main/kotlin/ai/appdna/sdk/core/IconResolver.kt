@@ -202,7 +202,8 @@ object MaterialIconMapping {
             "check_circle" to Icons.Outlined.CheckCircle,
             "cancel" to Icons.Outlined.Close,
             "star" to Icons.Outlined.Star,
-            "favorite" to Icons.Outlined.Favorite,
+            // Material's outlined "favorite" is still a solid heart; the hollow one is favorite_border.
+            "favorite" to Icons.Outlined.FavoriteBorder,
             "home" to Icons.Outlined.Home,
             "settings" to Icons.Outlined.Settings,
             "person" to Icons.Outlined.Person,

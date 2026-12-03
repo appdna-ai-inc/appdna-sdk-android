@@ -457,8 +457,13 @@ internal object PaywallPurchaseElements {
      * (`Icons.Outlined`); anything else or unset is `filled` (today's `Icons.Filled`). iOS / console same; pinned by
      * `paywall_purchase_elements` (`timeline_icon_style`).
      */
-    fun timelineIconStyle(cfg: PaywallSectionData?): String =
-        if (cfg?.timeline_look?.icon_style?.trim()?.lowercase() == "outline") "outline" else "filled"
+    fun timelineIconStyle(cfg: PaywallSectionData?): String = iconStyle(cfg?.timeline_look?.icon_style)
+
+    /** #2848 — the cta footer note chip icon, the same choice (`footer_note_icon_style`); pinned by `footer_note_icon_style`. */
+    fun footerNoteIconStyle(cfg: PaywallSectionData?): String = iconStyle(cfg?.purchase_chrome?.footer_note_icon_style)
+
+    /** `outline` (trimmed, any case), else `filled`: the one rule both icon-style keys use. */
+    fun iconStyle(raw: String?): String = if (raw?.trim()?.lowercase() == "outline") "outline" else "filled"
 
     fun isIconDisc(cfg: PaywallSectionData?): Boolean = cfg?.timeline_look?.marker_style?.trim()?.lowercase() == "icon_disc"
 
@@ -808,7 +813,8 @@ internal fun PaywallFooterNoteChip(text: String, cfg: PaywallSectionData?, pageH
             .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
         ai.appdna.sdk.core.NamedIcon.reference(cfg?.purchase_chrome?.footer_note_icon, hexOf(textColor), 16f)?.let {
-            ai.appdna.sdk.core.IconView(ref = it, defaultSize = 16f)
+            ai.appdna.sdk.core.IconView(ref = it, defaultSize = 16f,
+                outline = PaywallPurchaseElements.footerNoteIconStyle(cfg) == "outline")
         }
         // One line that hugs its text; beside a footer Restore it gives way first, ending in an ellipsis.
         Text(text = text, color = textColor, fontSize = 14.sp, maxLines = 1,
