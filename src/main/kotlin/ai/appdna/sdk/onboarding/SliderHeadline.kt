@@ -50,6 +50,21 @@ object SliderHeadline {
         return (v as? Number)?.toFloat()?.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: INACTIVE_OPACITY
     }
 
+    /** #2872 — the stop glyph box: `stop_icon_size` (dp, a number or numeric string) clamped 16–72; else 32. */
+    fun stopSize(fc: Map<String, Any?>?): Float =
+        geoNum(fc?.get("stop_icon_size"))?.takeIf { it > 0 }?.coerceIn(16.0, 72.0)?.toFloat() ?: STOP_ICON_SIZE
+
+    /** #2872 — `slider_track_inset`: the track (and its thumb) inset from each side, dp, clamped 0–80; else 0. */
+    fun trackInset(fc: Map<String, Any?>?): Float =
+        geoNum(fc?.get("slider_track_inset"))?.takeIf { it > 0 }?.coerceAtMost(80.0)?.toFloat() ?: 0f
+
+    private fun geoNum(v: Any?): Double? = when (v) {
+        is Boolean -> null
+        is Number -> v.toDouble().takeIf { it.isFinite() }
+        is String -> v.trim().toDoubleOrNull()?.takeIf { it.isFinite() }
+        else -> null
+    }
+
     /** Which of [count] stops is nearest [value]: floor(frac × (count − 1) + 0.5), frac clamped 0..1. */
     fun activeStop(value: Double, min: Double, max: Double, count: Int): Int {
         if (count <= 1) return 0

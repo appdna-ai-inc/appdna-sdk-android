@@ -13857,7 +13857,7 @@ private fun FormInputSliderBlock(
                         stops.forEachIndexed { i, ref ->
                             val on = i == active
                             Box(
-                                modifier = Modifier.size((SliderHeadline.STOP_ICON_SIZE + 8).dp)
+                                modifier = Modifier.size((SliderHeadline.stopSize(fc) + 8).dp)
                                     .alpha(if (on) 1f else SliderHeadline.inactiveOpacity(fc))
                                     .testTag(if (on) "slider.stop_active" else "slider.stop"),
                                 contentAlignment = Alignment.Center,
@@ -13866,14 +13866,14 @@ private fun FormInputSliderBlock(
                                     // #2835 — an image stop, at the stop size, as authored (never tinted).
                                     ai.appdna.sdk.core.NetworkImage(
                                         url = ref.name,
-                                        modifier = Modifier.size(SliderHeadline.STOP_ICON_SIZE.dp).testTag("slider.stop_image"),
+                                        modifier = Modifier.size(SliderHeadline.stopSize(fc).dp).testTag("slider.stop_image"),
                                         contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                                         placeholderColor = androidx.compose.ui.graphics.Color.Transparent,
                                     )
                                 } else {
                                 // the inactive stops in the screen's ink (an unset tint would draw the vector's own black).
                                 val inkHex = String.format("#%06X", ink.toArgb() and 0xFFFFFF)
-                                ai.appdna.sdk.core.IconView(ref.copy(color = if (on) activeHex else inkHex), defaultSize = SliderHeadline.STOP_ICON_SIZE)
+                                ai.appdna.sdk.core.IconView(ref.copy(color = if (on) activeHex else inkHex), defaultSize = SliderHeadline.stopSize(fc))
                                 }
                             }
                         }
@@ -13934,7 +13934,10 @@ private fun FormInputSliderBlock(
                 activeTickColor = Color.Transparent,
                 inactiveTickColor = Color.Transparent,
             ),
-            modifier = Modifier.fillMaxWidth(),
+            // #2872 — a headline slider's track (and thumb) inset from each side; the stop row keeps the full width.
+            modifier = Modifier.fillMaxWidth()
+                .padding(horizontal = (if (SliderHeadline.isHeadline(block.field_config)) SliderHeadline.trackInset(block.field_config) else 0f).dp)
+                .testTag("slider.track"),
         )
     }
 

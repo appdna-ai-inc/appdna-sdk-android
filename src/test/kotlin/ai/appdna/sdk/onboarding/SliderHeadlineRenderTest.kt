@@ -169,4 +169,26 @@ class SliderHeadlineRenderTest {
         assertTrue("at 1 the inactive stop is solid ink: ${darkInFirstStop()}", darkInFirstStop() > 40)
         assertEquals(1f, SliderHeadline.inactiveOpacity(mapOf("stop_icon_inactive_opacity" to 3)), 0f)
     }
+
+    // #2872 — `stop_icon_size` sizes each stop's box (+8) and `slider_track_inset` insets the track from each side while
+    // the stop row keeps the full width (red before: fixed 40dp boxes, a full-width track). Control: unset keeps both.
+    @Test fun stopIconSizeAndTrackInsetAreDrawn() {
+        render(headline + mapOf("stop_icon_size" to 56, "slider_track_inset" to 25))
+        val a = compose.onNodeWithTag("slider.stop_active", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("stop box 64dp: ${a.right - a.left}", kotlin.math.abs((a.right - a.left).value - 64f) < 1f)
+        val stops = compose.onAllNodesWithTag("slider.stop", useUnmergedTree = true)
+        val left = stops[0].getUnclippedBoundsInRoot(); val right = stops[1].getUnclippedBoundsInRoot()
+        val t = compose.onNodeWithTag("slider.track", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("track starts 25dp inside the stop row: ${t.left - left.left}", kotlin.math.abs((t.left - left.left).value - 25f) < 1f)
+        assertTrue("track ends 25dp inside the stop row: ${right.right - t.right}", kotlin.math.abs((right.right - t.right).value - 25f) < 1f)
+    }
+
+    @Test fun controlUnsetKeepsTodaysStopsAndTrack() {
+        render(headline)
+        val a = compose.onNodeWithTag("slider.stop_active", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("stop box 40dp: ${a.right - a.left}", kotlin.math.abs((a.right - a.left).value - 40f) < 1f)
+        val left = compose.onAllNodesWithTag("slider.stop", useUnmergedTree = true)[0].getUnclippedBoundsInRoot()
+        val t = compose.onNodeWithTag("slider.track", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("track spans the row: ${t.left - left.left}", kotlin.math.abs((t.left - left.left).value) < 1f)
+    }
 }
