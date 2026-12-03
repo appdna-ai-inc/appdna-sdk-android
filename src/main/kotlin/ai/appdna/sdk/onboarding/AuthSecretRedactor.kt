@@ -157,7 +157,7 @@ internal object AuthSuccessLink {
         }
         flatten(step.config.content_blocks)
         step.config.sheets?.forEach { flatten(it.content_blocks) }
-        fun link(b: ContentBlock): String? = b.auth_success_link?.trim()?.takeIf { it.isNotEmpty() }
+        fun link(block: ContentBlock): String? = block.auth_success_link?.trim()?.takeIf { it.isNotEmpty() }
         if (pressedButtonId != null) all.firstOrNull { it.id == pressedButtonId }?.let(::link)?.let { return it }
         action ?: return null
         if (action == "social_login") all.firstOrNull { it.type == "social_login" }?.let(::link)?.let { return it }
