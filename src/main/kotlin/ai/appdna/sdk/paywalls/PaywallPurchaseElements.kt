@@ -162,20 +162,20 @@ internal object PaywallPurchaseElements {
         if (cfg?.cta_look?.cta_shape?.trim()?.lowercase() == "pointed") "pointed" else "rounded"
 
     /** #2775 — `circle` (trimmed, any case), else `square` (today's 5dp rounded box). iOS / console same name. */
-    fun consentCheckboxShape(l: PaywallSectionLooks?): String =
-        if (l?.consent_checkbox_shape?.trim()?.lowercase() == "circle") "circle" else "square"
+    fun consentCheckboxShape(looks: PaywallSectionLooks?): String =
+        if (looks?.consent_checkbox_shape?.trim()?.lowercase() == "circle") "circle" else "square"
 
     /** #2775 — the box's size in dp, clamped 16-40, default 22. */
-    fun consentCheckboxSize(l: PaywallSectionLooks?): Float = (l?.consent_checkbox_size ?: 22f).coerceIn(16f, 40f)
+    fun consentCheckboxSize(looks: PaywallSectionLooks?): Float = (looks?.consent_checkbox_size ?: 22f).coerceIn(16f, 40f)
 
     /** #2775 — false only when authored false: the gated CTA is then drawn at full strength (still gated). */
-    fun consentDimsCta(l: PaywallSectionLooks?): Boolean = l?.consent_dims_cta != false
+    fun consentDimsCta(looks: PaywallSectionLooks?): Boolean = looks?.consent_dims_cta != false
 
     /** #2854 — the UNTICKED ring's colour: `consent_checkbox_border_color` trimmed when non-blank, else null (the text ink at 50%). */
-    fun consentRingColor(l: PaywallSectionLooks?): String? = l?.consent_checkbox_border_color?.trim()?.takeIf { it.isNotEmpty() }
+    fun consentRingColor(looks: PaywallSectionLooks?): String? = looks?.consent_checkbox_border_color?.trim()?.takeIf { it.isNotEmpty() }
 
     /** #2854 — the ring's width in dp on both states, clamped 1-4, default 1.5. */
-    fun consentRingWidth(l: PaywallSectionLooks?): Float = (l?.consent_checkbox_border_width ?: 1.5f).coerceIn(1f, 4f)
+    fun consentRingWidth(looks: PaywallSectionLooks?): Float = (looks?.consent_checkbox_border_width ?: 1.5f).coerceIn(1f, 4f)
 
     /**
      * #2810 — the colours the gated CTA draws in while the unticked consent gates it: `cta_disabled_bg_color` (face) and
@@ -183,9 +183,9 @@ internal object PaywallPurchaseElements {
      * them unfaded. null when neither is set (today's fade). iOS / console `ctaDisabledLook`.
      */
     data class CtaDisabledLook(val bg: String?, val text: String?)
-    fun ctaDisabledLook(l: PaywallSectionLooks?): CtaDisabledLook? {
-        val bg = l?.cta_disabled_bg_color?.trim()?.takeIf { it.isNotEmpty() }
-        val text = l?.cta_disabled_text_color?.trim()?.takeIf { it.isNotEmpty() }
+    fun ctaDisabledLook(looks: PaywallSectionLooks?): CtaDisabledLook? {
+        val bg = looks?.cta_disabled_bg_color?.trim()?.takeIf { it.isNotEmpty() }
+        val text = looks?.cta_disabled_text_color?.trim()?.takeIf { it.isNotEmpty() }
         return if (bg == null && text == null) null else CtaDisabledLook(bg, text)
     }
 
