@@ -22,4 +22,7 @@ internal object SampleConfig {
     fun paywallId(context: Context): String? = meta(context, "ai.appdna.sample.PAYWALL_ID")
 
     fun walkMenu(context: Context): String? = meta(context, "ai.appdna.sample.WALK_MENU")
+
+    /** `stub` in a device-walk build that buys through [WalkPurchaseStub] (see sample/build.gradle.kts). */
+    fun walkPurchase(context: Context): String? = meta(context, "ai.appdna.sample.WALK_PURCHASE")
 }

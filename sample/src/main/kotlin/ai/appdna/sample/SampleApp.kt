@@ -59,11 +59,36 @@ private object SamplePaywallLog : AppDNAPaywallDelegate {
     ) {
         android.util.Log.i("AppDNA-E2E", "AppDNA-E2E purchase_completed product_id=$productId paywall=$paywallId")
     }
+
+    /** SPEC-561: with a paywall delegate set, a post-purchase link comes here ONLY (the deep-link delegate is not called). */
+    override fun onPostPurchaseDeepLink(paywallId: String, url: String) {
+        android.util.Log.i("AppDNA-E2E", "AppDNA-E2E post_purchase_deep_link url=$url paywall=$paywallId")
+        WalkLog.note("onPostPurchaseDeepLink $url")
+    }
+}
+
+/**
+ * A device walk's stand-in for a RevenueCat host's purchase controller (`-PappdnaWalkPurchase=stub`): the purchase
+ * succeeds without a store, so what the SDK does AFTER a purchase can be walked on an emulator. Sample code only.
+ */
+internal object WalkPurchaseStub : ai.appdna.sdk.billing.AppDNAPurchaseController {
+    override suspend fun purchase(
+        activity: android.app.Activity,
+        productId: String,
+        context: ai.appdna.sdk.billing.AppDNAPurchaseContext,
+    ): ai.appdna.sdk.billing.AppDNAPurchaseOutcome {
+        android.util.Log.i("AppDNA-E2E", "AppDNA-E2E walk purchase stub bought $productId paywall=${context.paywallId}")
+        return ai.appdna.sdk.billing.AppDNAPurchaseOutcome.Purchased(orderId = "GPA.0000-walk-stub")
+    }
+
+    override suspend fun restorePurchases(): ai.appdna.sdk.billing.AppDNARestoreOutcome =
+        ai.appdna.sdk.billing.AppDNARestoreOutcome.Restored(emptyList())
 }
 
 class SampleApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        val walkPurchaseStub = SampleConfig.walkPurchase(this) == "stub"
 
         // Configure with a sandbox key. Real apps replace this with their
         // own `adn_test_<...>` (sandbox) or `adn_live_<...>` (production)
@@ -84,10 +109,18 @@ class SampleApp : Application() {
              *
              * It is the sample app, not the SDK: an integrator's own log level is their choice.
              */
-            options = ai.appdna.sdk.AppDNAOptions(logLevel = ai.appdna.sdk.LogLevel.DEBUG),
+            options = ai.appdna.sdk.AppDNAOptions(
+                logLevel = ai.appdna.sdk.LogLevel.DEBUG,
+                // A walk build with the purchase stub buys the way a RevenueCat host does (see WalkPurchaseStub).
+                billingProvider = if (walkPurchaseStub) ai.appdna.sdk.BillingProvider.RevenueCat else ai.appdna.sdk.BillingProvider.StoreKit2,
+            ),
         )
+        if (walkPurchaseStub) AppDNA.billing.setPurchaseController(WalkPurchaseStub)
         // Register the delegate AFTER configure, the way an integrator would.
         AppDNA.paywall.setDelegate(SamplePaywallLog)
+        // SPEC-561 walks: `--es appdnaPaywallDelegate none` (persisted by MainActivity) leaves the host with NO paywall
+        // delegate, so a post-purchase link goes through the deep-link router instead of onPostPurchaseDeepLink.
+        if (getSharedPreferences("sample_walk", MODE_PRIVATE).getString("pw_mode", "now") == "none") AppDNA.paywall.setDelegate(null)
 
         // The local-server precheck line every E2E host logs after configure: the base
         // URL the SDK resolved (diagnose()'s `base_url: <v>`) and the environment configured.

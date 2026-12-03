@@ -197,6 +197,12 @@ class MainActivity : ComponentActivity() {
     private fun applyDeepLinkDelegateMode(intent: Intent?) {
         val prefs = getSharedPreferences("sample_walk", MODE_PRIVATE)
         intent?.getStringExtra("appdnaDeepLinkDelegate")?.let { prefs.edit().putString("dl_mode", it).apply() }
+        // `--es appdnaPaywallDelegate none|now`: whether the host sets a paywall delegate (read at the NEXT configure,
+        // i.e. after a force-stop, because SampleApp sets it there). `now` (default) keeps it; `none` clears it here too.
+        intent?.getStringExtra("appdnaPaywallDelegate")?.let { prefs.edit().putString("pw_mode", it).commit() }
+        val pwMode = prefs.getString("pw_mode", "now") ?: "now"
+        android.util.Log.i("AppDNA-E2E", "AppDNA-E2E paywall delegate mode $pwMode")
+        if (pwMode == "none") AppDNA.paywall.setDelegate(null)
         val mode = prefs.getString("dl_mode", "now") ?: "now"
         android.util.Log.i("AppDNA-E2E", "AppDNA-E2E deep-link delegate mode $mode")
         when {
