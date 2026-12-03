@@ -6,6 +6,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
+import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.ui.test.getBoundsInRoot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -60,13 +64,40 @@ class SegmentedWeightTimelineBodyRenderTest {
     private fun segmentWidths(): List<Float> =
         compose.onAllNodesWithTag(SEGMENTED_SEGMENT_TAG, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot.width }
 
-    @Test fun `segmented_font_weight bold widens the unselected name`() {
+    private var shot = 0
+
+    /**
+     * The dark ink of the unselected segment's name (its own bounds in a Roborazzi frame; `captureToImage` times out on a
+     * `PaywallScreen` here, #2846). Ink, not width: Robolectric draws Medium with the regular face and Bold as a synthetic
+     * bold of it, which lays down more ink at the SAME advance, so a width never moves under this harness although it does
+     * on a device. The selected name is white on its dark pill and is not counted.
+     */
+    private fun unselectedInk(): Int {
+        val b = compose.onAllNodesWithTag(SEGMENTED_SEGMENT_TAG, useUnmergedTree = true).fetchSemanticsNodes()[1].boundsInRoot
+        val path = "build/tmp/segmented-weight/${shot++}.png"
+        java.io.File(path).parentFile?.mkdirs()
+        compose.onRoot().captureRoboImage(path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
+        val bmp = android.graphics.BitmapFactory.decodeFile(path) ?: error("no frame at $path")
+        var n = 0
+        for (y in b.top.toInt().coerceAtLeast(0) until b.bottom.toInt().coerceAtMost(bmp.height))
+            for (x in b.left.toInt().coerceAtLeast(0) until b.right.toInt().coerceAtMost(bmp.width)) {
+                val c = bmp.getPixel(x, y)
+                if (android.graphics.Color.red(c) + android.graphics.Color.green(c) + android.graphics.Color.blue(c) < 3 * 128) n++
+            }
+        return n
+    }
+
+    @Test fun `segmented_font_weight bold draws the unselected name heavier`() {
         render(listOf(plansSection(emptyMap())))
-        val control = segmentWidths()
-        assertEquals("CONTROL: two segments", 2, control.size)
+        assertEquals("CONTROL: two segments", 2, segmentWidths().size)
+        val control = unselectedInk()
+        assertTrue("CONTROL: the harness sees the unselected name's ink ($control px)", control > 100)
+        render(listOf(plansSection(mapOf("segmented_font_weight" to "medium"))))
+        val medium = unselectedInk()
+        assertEquals("CONTROL: an authored medium draws what unset draws ($medium vs $control)", control.toFloat(), medium.toFloat(), control * 0.02f)
         render(listOf(plansSection(mapOf("segmented_font_weight" to "bold"))))
-        val bold = segmentWidths()
-        assertTrue("the unselected (medium by default) name is wider in bold: $bold vs $control", bold[1] > control[1] + 1f)
+        val bold = unselectedInk()
+        assertTrue("the unselected (medium by default) name is heavier in bold: $bold vs $control px", bold > control * 1.1f)
     }
 
     @Test fun `item_subtitle_font_size grows the step body`() {
