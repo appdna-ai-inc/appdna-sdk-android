@@ -94,7 +94,7 @@ class MeasurementRulerLooksTest {
     // #2853 — authored tick geometry: minor 40dp / major 60dp long, 4dp wide, 10dp apart (red before: fixed 2 x 18 / 32 in
     // 16dp columns). Control: the default ticks keep today's 2 x 18 / 32 at a 16dp pitch.
     private fun tickBounds(tag: String) = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes()
-        .map { it.boundsInRoot }.sortedBy { it.left }
+        .map { it.boundsInRoot }.filter { it.width > 0f && it.height > 0f }.sortedBy { it.left } // ticks clipped off the ruler's edges have empty bounds
 
     @Test fun authoredTickGeometryIsDrawn() {
         render(mapOf("ruler_labels" to false, "tick_width" to 4, "tick_height" to 40, "major_tick_height" to 60, "tick_spacing" to 10, "major_tick_interval" to 10))
