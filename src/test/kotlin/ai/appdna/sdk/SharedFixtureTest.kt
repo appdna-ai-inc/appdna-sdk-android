@@ -5044,7 +5044,7 @@ class SharedFixtureTest(
         spy.state["results"] = (0 until cases.length()).map { i ->
             val c = cases.getJSONObject(i)
             fun opt(k: String): String? = if (c.isNull(k)) null else c.getString(k)
-            val r = ai.appdna.sdk.paywalls.PlanOfferColours.resolve(opt("trial_text_color"), opt("savings_text_color"), opt("accent") ?: "")
+            val r = ai.appdna.sdk.paywalls.PlanOfferColours.resolve(opt("trial_text_color"), opt("savings_text_color"), opt("accent") ?: "", opt("tile"))
             mapOf("trial" to r.trial, "savings" to r.savings)
         }
     }

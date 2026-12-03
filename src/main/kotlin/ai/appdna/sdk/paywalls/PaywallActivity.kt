@@ -2870,11 +2870,16 @@ internal fun PaywallSectionView(
             // matching iOS PlanCard + the console preview (getElementStyle spread after accent).
             // The trial and savings lines' colours (`PlanOfferColours`): the section's trial_text_color /
             // savings_text_color, else the paywall accent and green. A Style-tab trial_label colour still wins.
+            val offerAccent = PaywallAccent.ctaHex(config) ?: ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"
             val offerColours = PlanOfferColours.resolve(
                 section.data?.trial_text_color,
                 section.data?.savings_text_color,
-                PaywallAccent.ctaHex(config) ?: ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1",
+                offerAccent,
             )
+            // #2913: the savings line's colour on the card it sits on: `savings_text_color`, else the default that reads
+            // at AA on [tile] (`PlanOfferColours`). It was #22C55E on every card, 2.3:1 on white.
+            fun savingsHexOn(tile: String?): String =
+                PlanOfferColours.resolve(null, section.data?.savings_text_color, offerAccent, tile).savings
             val trialStyle = StyleEngine.applyTextStyle(
                 TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = parseHexColor(offerColours.trial)),
                 section.style?.elements?.get("trial_label")?.text_style
@@ -3550,7 +3555,7 @@ internal fun PaywallSectionView(
                                 val savingsColor = if (isSelected && selectedTextColor != null) {
                                     selectedTextColor
                                 } else {
-                                    parseHexColor(offerColours.savings)
+                                    parseHexColor(savingsHexOn(if (isSelected) selectedTileHex else unselectedTileHex))
                                 }
                                 Text(
                                     text = loc("plan.$planIdx.savings", plan.savings_text),
@@ -4017,7 +4022,7 @@ internal fun PaywallSectionView(
                                             text = loc("plan.$planIdx.savings", plan.savings_text),
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = if (flipped) rowInk else parseHexColor(offerColours.savings),
+                                            color = if (flipped) rowInk else parseHexColor(savingsHexOn(rowTileHex)),
                                         )
                                     }
                                 }
@@ -4110,7 +4115,11 @@ internal fun PaywallSectionView(
                                             Spacer(Modifier.height(4.dp))
                                             Text(
                                                 text = loc("plan.$planIdx.savings", savings),
-                                                color = parseHexColor("#22C55E"),
+                                                // #2913: `savings_text_color`, else the default that reads on this
+                                                // clear row (the selected one on `selected_bg_color`); it was #22C55E.
+                                                color = parseHexColor(savingsHexOn(
+                                                    (if (isSelected) section.data?.selected_bg_color else null) ?: config.pageBackgroundHex(),
+                                                )),
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 13.sp,
                                             )
@@ -4864,7 +4873,10 @@ internal fun PaywallSectionView(
                                             }
                                             if (showSavings && !plan.savings_text.isNullOrBlank()) {
                                                 Spacer(Modifier.height(4.dp))
-                                                val savingsColor = if (isSelected && selectedTextColor != null) selectedTextColor else Color(0xFF22C55E)
+                                                // #2913: `savings_text_color`, else the default that reads on this card; it was
+                                                // a hardcoded #22C55E that ignored the authored colour too.
+                                                val savingsColor = if (isSelected && selectedTextColor != null) selectedTextColor
+                                                    else parseHexColor(savingsHexOn(if (isSelected) selectedTileHex else unselectedTileHex))
                                                 Text(text = loc("plan.$planIdx.savings", plan.savings_text), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = savingsColor)
                                             }
                                             if (showPlanFeatures && !plan.features.isNullOrEmpty()) {
