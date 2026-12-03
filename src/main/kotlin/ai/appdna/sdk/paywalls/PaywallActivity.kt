@@ -5450,13 +5450,17 @@ internal fun PaywallSectionView(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     ) {
                         PaywallPurchaseElements.footerNoteText(section.data)?.let { note ->
-                            PaywallFooterNoteChip(loc("cta.footer_note", note), section.data, config.pageBackgroundHex(),
-                                modifier = Modifier.weight(1f, fill = false))
-                            // The help glyph after the chip; with a URL a tap opens it as a `link` action (iOS / console same).
-                            PaywallPurchaseElements.footerNoteHelp(section.data)?.let { help ->
-                                Spacer(Modifier.width(PaywallPurchaseElements.FOOTER_NOTE_HELP_GAP.dp))
-                                PaywallFooterHelpGlyph(help, section.data, config.pageBackgroundHex()) { url ->
-                                    performButtonAction("link", url, "link")
+                            // The chip and its help glyph are ONE child of the SpaceBetween row, so the glyph sits
+                            // FOOTER_NOTE_HELP_GAP after the chip rather than taking a share of the free space.
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f, fill = false)) {
+                                PaywallFooterNoteChip(loc("cta.footer_note", note), section.data, config.pageBackgroundHex(),
+                                    modifier = Modifier.weight(1f, fill = false))
+                                // The help glyph after the chip; with a URL a tap opens it as a `link` action (iOS / console same).
+                                PaywallPurchaseElements.footerNoteHelp(section.data)?.let { help ->
+                                    Spacer(Modifier.width(PaywallPurchaseElements.FOOTER_NOTE_HELP_GAP.dp))
+                                    PaywallFooterHelpGlyph(help, section.data, config.pageBackgroundHex()) { url ->
+                                        performButtonAction("link", url, "link")
+                                    }
                                 }
                             }
                         }

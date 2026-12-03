@@ -35,6 +35,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.content.Intent
@@ -220,6 +223,22 @@ data class BlockGradientStyle(
 // MARK: - Block Style Modifier Extension
 
 /**
+ * A block's outer margin, any sign: what `Modifier.padding` does (the child is measured `start + end` narrower and
+ * `top + bottom` shorter, and placed `start`, `top` in), with negative sides allowed. A negative side makes the child
+ * larger than the space it reports and places it outside that space, which is what SwiftUI's `.padding` does with a
+ * negative length: the block draws past the edge, and its neighbours lay out as if it were that much smaller.
+ */
+internal fun Modifier.blockMargin(top: Dp, bottom: Dp, start: Dp, end: Dp): Modifier = this.then(
+    Modifier.layout { measurable, constraints ->
+        val s = start.roundToPx(); val e = end.roundToPx(); val t = top.roundToPx(); val b = bottom.roundToPx()
+        val placeable = measurable.measure(constraints.offset(-(s + e), -(t + b)))
+        val width = constraints.constrainWidth((placeable.width + s + e).coerceAtLeast(0))
+        val height = constraints.constrainHeight((placeable.height + t + b).coerceAtLeast(0))
+        layout(width, height) { placeable.placeRelative(s, t) }
+    },
+)
+
+/**
  * Applies `block_style` design tokens to any Composable's Modifier.
  * Order: inner padding → background → clip/border → shadow → opacity → outer margin.
  */
@@ -228,13 +247,17 @@ fun Modifier.applyBlockStyle(style: BlockStyle?, clipContent: Boolean = true): M
 
     var mod = this
 
-    // Outer margin (top/bottom/left/right)
+    // Outer margin (top/bottom/left/right), either sign, as iOS draws it (`BlockStyleModifier`: `.padding(edge, margin)`).
+    // A NEGATIVE side pulls the block out past that edge: it overlaps the block before it (top), lets the next block
+    // ride up over it (bottom), or reaches past the column's side (left / right). Compose `Modifier.padding` rejects a
+    // negative value (it threw on a mixed-sign margin and an all-negative one was dropped), so this is the same layout
+    // padding does, without the sign check: see [blockMargin].
     val mTop = style.margin_top ?: 0.0
     val mBottom = style.margin_bottom ?: 0.0
     val mLeft = style.margin_left ?: 0.0
     val mRight = style.margin_right ?: 0.0
-    if (mTop > 0 || mBottom > 0 || mLeft > 0 || mRight > 0) {
-        mod = mod.then(Modifier.padding(top = mTop.dp, bottom = mBottom.dp, start = mLeft.dp, end = mRight.dp))
+    if (mTop != 0.0 || mBottom != 0.0 || mLeft != 0.0 || mRight != 0.0) {
+        mod = mod.then(Modifier.blockMargin(top = mTop.dp, bottom = mBottom.dp, start = mLeft.dp, end = mRight.dp))
     }
 
     // Opacity
