@@ -1832,6 +1832,7 @@ fun PaywallScreen(
                     val glyphColor = config.dismiss?.color?.let { parseHexColor(it) }
                         ?: PaywallTextDefaults.readable(config.pageBackgroundHex())
                     val onLeft = (config.dismiss?.position ?: "top_right") == "top_left"
+                    val closeBacking = PaywallPurchaseElements.dismissGlyphBackground(config.dismiss?.glyph_background)
                     IconButton(
                         onClick = { triggerDismiss() },
                         modifier = Modifier
@@ -1842,6 +1843,15 @@ fun PaywallScreen(
                             .statusBarsPadding()
                             .padding(16.dp)
                             .size((glyphSize * 2).dp)
+                            // #2875 — a `rounded_square` backing is drawn HERE, on the button's own node: Material's
+                            // IconButton clips its content to a circle, so a square drawn inside came out a disc.
+                            .then(
+                                if (closeBacking == "rounded_square") Modifier
+                                    .clip(RoundedCornerShape(PaywallPurchaseElements.dismissCornerRadius(config.dismiss?.glyph_corner_radius).dp))
+                                    .background(PaywallPurchaseElements.dismissFill(config.dismiss?.glyph_bg_color)?.let { StyleEngine.parseColor(it) }
+                                        ?: Color.Black.copy(alpha = 0.3f))
+                                else Modifier,
+                            )
                             // \u2014 close X has no semantic icon
                             // (it's a Text composable with the unicode glyph),
                             // so attach an a11y label that TalkBack reads.
@@ -1852,7 +1862,8 @@ fun PaywallScreen(
                         // itself, the circle took the button's 48dp minimum touch target as its size.
                         // #2774 — the authored backing (disc / ring / none) and, for close, the glyph (✕ or ⋯).
                         PaywallTopControlCircle(sizeDp = glyphSize * 2,
-                            backing = PaywallPurchaseElements.dismissGlyphBackground(config.dismiss?.glyph_background), ink = glyphColor,
+                            // the square's fill is on the IconButton above (#2875); inside, the glyph sits bare.
+                            backing = if (closeBacking == "rounded_square") "none" else closeBacking, ink = glyphColor,
                             cornerRadius = PaywallPurchaseElements.dismissCornerRadius(config.dismiss?.glyph_corner_radius),
                             fill = PaywallPurchaseElements.dismissFill(config.dismiss?.glyph_bg_color)) {
                             Text(
