@@ -63,6 +63,9 @@ class Flows10V9nRenderTest {
                 }
             }
         }
+        // With the clock paused (`autoAdvance = false`) a swap of [current] is only recomposed on the next frame, and
+        // waitForIdle does not produce one: without this the second `show` measured the FIRST blocks again.
+        if (!compose.mainClock.autoAdvance) compose.mainClock.advanceTimeByFrame()
         compose.waitForIdle()
     }
 
