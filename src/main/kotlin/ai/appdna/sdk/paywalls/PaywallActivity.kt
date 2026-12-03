@@ -4595,6 +4595,12 @@ internal fun PaywallSectionView(
                                                 modifier = Modifier.padding(end = 12.dp).size(24.dp).testTag(PLAN_SELECTION_CIRCLE_LEADING_TAG),
                                             )
                                         }
+                                        // `strikethrough_position: before_subtitle`: the struck original price leads the
+                                        // subtitle line (drawn as text) instead of sitting with the price. iOS / console same.
+                                        val vsStruckInline = if (PaywallPurchaseElements.strikethroughPosition(section.data, PaywallSectionLooks.of(section)) == "before_subtitle" &&
+                                            showPlanSubtitles && !plan.description.isNullOrBlank() && plan.description_badge?.enabled != true
+                                        ) plan.original_price_display?.takeIf { it.isNotBlank() } else null
+                                        val vsInlineStrikeColor = section.data?.strikethrough_color?.let { parseHexColor(it) } ?: parseHexColor("#9CA3AF")
                                         // iOS leading VStack — full width, no truncation.
                                         Column(modifier = Modifier.weight(1f)) {
                                             // subtitle/description text color falls back to a
@@ -4650,7 +4656,7 @@ internal fun PaywallSectionView(
                                                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                                                         )
                                                     } else {
-                                                        Text(text = loc("plan.$planIdx.description", plan.description), fontSize = 12.sp, color = subtitleColor)
+                                                        PlanSubtitleText(loc("plan.$planIdx.description", plan.description), vsStruckInline, vsInlineStrikeColor, subtitleColor)
                                                     }
                                                 }
                                                 Spacer(Modifier.height(2.dp))
@@ -4667,7 +4673,7 @@ internal fun PaywallSectionView(
                                                 ?: parseHexColor("#9CA3AF")
                                             val vsStrikeSize = (section.data?.strikethrough_font_size ?: 12f).sp
                                             val vsStrikeGap = (section.data?.strikethrough_gap ?: 4f).dp
-                                            val vsStruck = plan.original_price_display?.takeIf { it.isNotBlank() }
+                                            val vsStruck = plan.original_price_display?.takeIf { it.isNotBlank() && vsStruckInline == null }
                                             val vsTotal = plan.price_total_display?.takeIf { it.isNotBlank() }
                                             if (PaywallPurchaseElements.isTrailingStackedPrice(section.data?.price_layout)) {
                                                 // `trailing_stacked`: drawn at the row's trailing edge, before the circle.
@@ -4803,7 +4809,7 @@ internal fun PaywallSectionView(
                                                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                                                         )
                                                     } else {
-                                                        Text(text = loc("plan.$planIdx.description", plan.description), fontSize = 12.sp, color = subtitleColor)
+                                                        PlanSubtitleText(loc("plan.$planIdx.description", plan.description), vsStruckInline, vsInlineStrikeColor, subtitleColor)
                                                     }
                                                 }
                                             }
@@ -4857,7 +4863,7 @@ internal fun PaywallSectionView(
                                             PaywallTrailingStackedPrice(
                                                 price = loc("plan.$planIdx.price", plan.displayPrice),
                                                 period = plan.displayPeriod?.takeIf { it.isNotBlank() }?.let { loc("plan.$planIdx.period", it) },
-                                                struck = plan.original_price_display?.takeIf { it.isNotBlank() },
+                                                struck = plan.original_price_display?.takeIf { it.isNotBlank() && vsStruckInline == null },
                                                 struckColor = section.data?.strikethrough_color?.let { parseHexColor(it) } ?: parseHexColor("#9CA3AF"),
                                                 priceStyle = priceStyle,
                                                 priceColor = vsPriceColor,
@@ -7864,3 +7870,22 @@ private fun PaywallHeaderBadgeChip(badge: PaywallHeaderBadge.Resolved, text: Str
 
 internal const val TESTIMONIAL_MINIMAL_AUTHOR_TAG = "paywall.testimonial.minimal_author"
 internal const val TESTIMONIAL_AUTHOR_PILL_TAG = "paywall.testimonial.author_pill"
+
+/**
+ * A stacked card's plain-text subtitle; with [struck] (`strikethrough_position: before_subtitle`) the struck original
+ * price leads the line in [struckColor], then the subtitle. iOS `PlanCard.planSubtitleView` / console same.
+ */
+@Composable
+internal fun PlanSubtitleText(text: String, struck: String?, struckColor: Color, color: Color) {
+    if (struck == null) {
+        Text(text = text, fontSize = 12.sp, color = color)
+        return
+    }
+    val line = androidx.compose.ui.text.buildAnnotatedString {
+        pushStyle(androidx.compose.ui.text.SpanStyle(color = struckColor, textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough))
+        append(struck); pop()
+        append(" ")
+        append(text)
+    }
+    Text(text = line, fontSize = 12.sp, color = color, modifier = Modifier.testTag(PaywallPurchaseElements.TAG_STRUCK_INLINE))
+}

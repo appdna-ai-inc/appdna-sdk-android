@@ -3154,6 +3154,8 @@ class SharedFixtureTest(
             if (type == "segmented") return@map "${d?.segmented?.show_selected_price != false}"
             if (type == "segmented_width") return@map e.segmentedWidth(d)
             if (type == "segmented_size") return@map e.segmentedSize(d).let { (h, f) -> "${h?.let { n(it) } ?: ""}|${f?.let { n(it) } ?: ""}" }
+            if (type == "timeline_inline") return@map "${e.timelineTitleInline(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))}"
+            if (type == "strike_position") return@map e.strikethroughPosition(d, ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))
             if (type == "timeline_tail") return@map "${n(e.connectorTail(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull())))}|${e.connectorTailHex(d) ?: ""}"
             if (type == "plan_label") return@map e.planLabelLook(d?.plans?.firstOrNull())?.let { lk -> "${lk.color ?: ""}|${lk.size?.let { n(it) } ?: ""}|${lk.weight ?: ""}" } ?: "none"
             if (type == "segmented_padding") return@map e.segmentedPadding(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))?.let { n(it) } ?: ""

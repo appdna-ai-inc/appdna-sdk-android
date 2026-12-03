@@ -93,6 +93,8 @@ internal object PaywallPurchaseElements {
     const val TAG_TIMELINE_DISC = "appdna_paywall_timeline_disc"
     /** #2813 — the rail's fading tail below the last disc. */
     const val TAG_TIMELINE_TAIL = "appdna_paywall_timeline_tail"
+    const val TAG_TIMELINE_INLINE = "appdna_paywall_timeline_inline"
+    const val TAG_STRUCK_INLINE = "appdna_paywall_plan_struck_inline"
     const val TAG_PRICE_TRAILING = "appdna_paywall_plan_price_trailing"
     const val TAG_BADGE_BOTTOM_BANNER = "appdna_paywall_plan_badge_bottom_banner"
     const val TAG_FOOTER_NOTE = "appdna_paywall_footer_note"
@@ -468,6 +470,20 @@ internal object PaywallPurchaseElements {
      */
     fun connectorTailHex(cfg: PaywallSectionData?): String? = connectorStops(cfg)?.lastOrNull()?.first ?: connectorHex(cfg)
 
+    /** `title_inline: true` draws an icon-disc item's title and subtitle as one paragraph ([PaywallSectionLooks]). */
+    fun timelineTitleInline(looks: PaywallSectionLooks?): Boolean = looks?.title_inline == true
+
+    /**
+     * where a stacked plan card draws its struck original price: `before_subtitle` (trimmed, any case, hyphens
+     * normalised) when the section's `plan_display_style` is unset, `vertical_stack` or `stack`; else `with_price`.
+     * iOS / console same; pinned by `paywall_purchase_elements` (`strike_position`).
+     */
+    fun strikethroughPosition(cfg: PaywallSectionData?, looks: PaywallSectionLooks?): String {
+        val p = looks?.strikethrough_position?.trim()?.lowercase()?.replace('-', '_') ?: ""
+        val style = cfg?.plan_display_style?.trim()?.lowercase() ?: ""
+        return if (p == "before_subtitle" && (style.isEmpty() || style == "vertical_stack" || style == "stack")) "before_subtitle" else "with_price"
+    }
+
     /** The status colour both timeline looks use. */
     fun statusHex(status: String?, cfg: PaywallSectionData?): String = when (status) {
         "completed" -> cfg?.completed_color ?: "#22C55E"
@@ -664,16 +680,37 @@ internal fun PaywallIconDiscTimeline(
                         .padding(top = ((disc - titleSize * 1.25f) / 2f).coerceAtLeast(0f).dp)
                         .padding(bottom = if (isLast) 0.dp else gap),
                 ) {
-                    item.title?.takeIf { it.isNotEmpty() }?.let {
-                        Text(
-                            text = loc("timeline.$index.title", it),
-                            color = titleColor,
-                            fontSize = titleSize.sp,
-                            fontWeight = resolveWeight(cfg?.timeline_look?.title_font_weight, FontWeight.SemiBold),
-                        )
-                    }
-                    item.subtitle?.takeIf { it.isNotEmpty() }?.let {
-                        Text(text = loc("timeline.$index.subtitle", it), color = subtitleColor, fontSize = PaywallPurchaseElements.timelineSubtitleSize(cfg).sp)
+                    val title = item.title?.takeIf { it.isNotEmpty() }
+                    val subtitle = item.subtitle?.takeIf { it.isNotEmpty() }
+                    if (PaywallPurchaseElements.timelineTitleInline(looks)) {
+                        // one paragraph: the title in its type, then the subtitle after it (iOS / console same).
+                        if (title != null || subtitle != null) {
+                            val para = androidx.compose.ui.text.buildAnnotatedString {
+                                title?.let {
+                                    pushStyle(androidx.compose.ui.text.SpanStyle(color = titleColor, fontSize = titleSize.sp,
+                                        fontWeight = resolveWeight(cfg?.timeline_look?.title_font_weight, FontWeight.SemiBold)))
+                                    append(loc("timeline.$index.title", it)); pop()
+                                    if (subtitle != null) append(" ")
+                                }
+                                subtitle?.let {
+                                    pushStyle(androidx.compose.ui.text.SpanStyle(color = subtitleColor, fontSize = PaywallPurchaseElements.timelineSubtitleSize(cfg).sp))
+                                    append(loc("timeline.$index.subtitle", it)); pop()
+                                }
+                            }
+                            Text(text = para, modifier = Modifier.testTag(PaywallPurchaseElements.TAG_TIMELINE_INLINE))
+                        }
+                    } else {
+                        title?.let {
+                            Text(
+                                text = loc("timeline.$index.title", it),
+                                color = titleColor,
+                                fontSize = titleSize.sp,
+                                fontWeight = resolveWeight(cfg?.timeline_look?.title_font_weight, FontWeight.SemiBold),
+                            )
+                        }
+                        subtitle?.let {
+                            Text(text = loc("timeline.$index.subtitle", it), color = subtitleColor, fontSize = PaywallPurchaseElements.timelineSubtitleSize(cfg).sp)
+                        }
                     }
                 }
             }

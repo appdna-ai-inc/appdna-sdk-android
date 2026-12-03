@@ -244,6 +244,10 @@ data class PaywallSectionLooks(
     val top_inset: Double? = null,
     /** A guarantee section's layout: `stacked` (unset) or `inline` (`PaywallPurchaseElements.guaranteeLook`). */
     val guarantee_layout: String? = null,
+    /** an icon-disc item's title and subtitle as one paragraph beside its disc; unset = the title on its own line. */
+    val title_inline: Boolean? = null,
+    /** `before_subtitle`: a stacked plan card's struck original price leads its subtitle line; unset = with the price. */
+    val strikethrough_position: String? = null,
 ) {
     companion object {
         /** The looks of a section, or null. */
@@ -2236,6 +2240,8 @@ internal object PaywallConfigParser {
                     button_shadow_y = m.num(SURFACE, path, "button_shadow_y")?.toDouble(),
                     top_inset = m.num(SURFACE, path, "top_inset")?.toDouble(),
                     guarantee_layout = m.str(SURFACE, path, "guarantee_layout"),
+                    title_inline = m.bool(SURFACE, path, "title_inline"),
+                    strikethrough_position = m.str(SURFACE, path, "strikethrough_position"),
                 ).takeIf { it != PaywallSectionLooks() }
             },
         )
