@@ -13852,13 +13852,23 @@ private fun FormInputSliderBlock(
                             val on = i == active
                             Box(
                                 modifier = Modifier.size((SliderHeadline.STOP_ICON_SIZE + 8).dp)
-                                    .alpha(if (on) 1f else SliderHeadline.INACTIVE_OPACITY)
+                                    .alpha(if (on) 1f else SliderHeadline.inactiveOpacity(fc))
                                     .testTag(if (on) "slider.stop_active" else "slider.stop"),
                                 contentAlignment = Alignment.Center,
                             ) {
+                                if (ref.library == "image") {
+                                    // #2835 — an image stop, at the stop size, as authored (never tinted).
+                                    ai.appdna.sdk.core.NetworkImage(
+                                        url = ref.name,
+                                        modifier = Modifier.size(SliderHeadline.STOP_ICON_SIZE.dp).testTag("slider.stop_image"),
+                                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                        placeholderColor = androidx.compose.ui.graphics.Color.Transparent,
+                                    )
+                                } else {
                                 // the inactive stops in the screen's ink (an unset tint would draw the vector's own black).
                                 val inkHex = String.format("#%06X", ink.toArgb() and 0xFFFFFF)
                                 ai.appdna.sdk.core.IconView(ref.copy(color = if (on) activeHex else inkHex), defaultSize = SliderHeadline.STOP_ICON_SIZE)
+                                }
                             }
                         }
                     }

@@ -10,6 +10,9 @@ import kotlin.math.floor
  * `value_font_size` (24–72, default 36), `value_color`, `stop_icons` (emoji / symbol strings or IconRefs, ≤ 3),
  * `stop_icon_active_color` (default: the fill colour; the others draw at 35% opacity). iOS `SliderHeadline` and
  * console `src/lib/slider-headline.ts` are the same rules, pinned by `dto_parsing/slider_headline`.
+ * #2835: a stop may be an image, `{ "image_url": "…" }` (non-blank, trimmed; an [IconReference] of library `image` whose
+ * name is the URL), drawn at the stop size as authored, never tinted; `stop_icon_inactive_opacity` (0–1, unset 0.35) is
+ * the other stops' opacity.
  */
 object SliderHeadline {
     const val DEFAULT_SIZE = 36.0
@@ -28,6 +31,8 @@ object SliderHeadline {
             if (e is String) {
                 val s = e.trim()
                 if (s.isNotEmpty()) out.add(IconReference(library = if (isEmojiGlyph(s)) "emoji" else "sf-symbols", name = s))
+            } else if (e is Map<*, *> && !(e["image_url"] as? String)?.trim().isNullOrEmpty()) {
+                out.add(IconReference(library = "image", name = (e["image_url"] as String).trim()))
             } else if (e is Map<*, *>) {
                 val lib = e["library"] as? String
                 val name = (e["name"] as? String)?.trim()
@@ -36,6 +41,13 @@ object SliderHeadline {
             if (out.size >= 3) break
         }
         return out
+    }
+
+    /** #2835 — the inactive stops' opacity: `stop_icon_inactive_opacity` (a number) clamped 0–1; unset 0.35. */
+    fun inactiveOpacity(fc: Map<String, Any?>?): Float {
+        val v = fc?.get("stop_icon_inactive_opacity")
+        if (v is Boolean) return INACTIVE_OPACITY
+        return (v as? Number)?.toFloat()?.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: INACTIVE_OPACITY
     }
 
     /** Which of [count] stops is nearest [value]: floor(frac × (count − 1) + 0.5), frac clamped 0..1. */

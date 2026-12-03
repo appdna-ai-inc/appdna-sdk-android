@@ -4600,7 +4600,9 @@ class SharedFixtureTest(
             val sizeText = if (size == Math.floor(size)) size.toInt().toString() else size.toString()
             val stops = H.stopIcons(b.field_config)
             val active = H.activeStop(c.getDouble("value"), c.getDouble("min"), c.getDouble("max"), stops.size)
-            "${H.isHeadline(b.field_config)}|$sizeText|${stops.size}|${stops.joinToString(",") { it.name }}|$active|${H.valueText(c.getDouble("value"), c.getDouble("step"), b.unit)}"
+            val op = H.inactiveOpacity(b.field_config)
+            val opText = if (op == Math.floor(op.toDouble()).toFloat()) op.toInt().toString() else op.toString()
+            "${H.isHeadline(b.field_config)}|$sizeText|${stops.size}|${stops.joinToString(",") { (if (it.library == "image") "img:" else "") + it.name }}|$active|${H.valueText(c.getDouble("value"), c.getDouble("step"), b.unit)}|$opText"
         }
     }
 

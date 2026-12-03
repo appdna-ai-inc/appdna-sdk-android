@@ -122,4 +122,47 @@ class SliderHeadlineRenderTest {
         }
         assertEquals("no tick dots on the inactive track", 0, off)
     }
+
+    // #2835 — an image stop is drawn as an image at the stop size (32dp), in place of an icon; a blank one is dropped.
+    @Test fun imageStopsAreDrawnAtTheStopSize() {
+        render(headline + mapOf("stop_icons" to listOf(mapOf("image_url" to "https://cdn.example.com/slow.png"), mapOf("image_url" to " "), "🐇",
+            mapOf("image_url" to "https://cdn.example.com/fast.png"))))
+        val imgs = compose.onAllNodesWithTag("slider.stop_image", useUnmergedTree = true).fetchSemanticsNodes()
+        assertEquals("two image stops", 2, imgs.size)
+        imgs.forEach { assertEquals("32dp wide", 32f, it.boundsInRoot.width / 2f, 1f) }
+        compose.onAllNodesWithTag("slider.stop", useUnmergedTree = true).assertCountEquals(2)
+    }
+
+    @Test fun controlIconStopsDrawNoImage() {
+        render(headline)
+        compose.onAllNodesWithTag("slider.stop_image", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    /** Dark pixels (luma < 110) inside the first inactive stop's box. */
+    private fun darkInFirstStop(): Int {
+        val path = "build/tmp/slider-headline/opacity.png"
+        java.io.File(path).parentFile?.mkdirs()
+        compose.onRoot().captureRoboImage(path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
+        val bmp = android.graphics.BitmapFactory.decodeFile(path) ?: error("no frame")
+        val b = compose.onAllNodesWithTag("slider.stop", useUnmergedTree = true)[0].getUnclippedBoundsInRoot()
+        var n = 0
+        for (y in (b.top.value * 2).toInt() until (b.bottom.value * 2).toInt().coerceAtMost(bmp.height))
+            for (x in (b.left.value * 2).toInt() until (b.right.value * 2).toInt().coerceAtMost(bmp.width)) {
+                val c = bmp.getPixel(x, y)
+                if ((android.graphics.Color.red(c) * 299 + android.graphics.Color.green(c) * 587 + android.graphics.Color.blue(c) * 114) / 1000 < 110) n++
+            }
+        return n
+    }
+
+    // #2835 — stop_icon_inactive_opacity 1 draws the other stops solid; unset (0.35) cannot reach a dark pixel.
+    @Test fun inactiveOpacityOneDrawsTheOtherStopsSolid() {
+        val stops = mapOf("stop_icons" to listOf(mapOf("library" to "material", "name" to "star"), mapOf("library" to "material", "name" to "star"), mapOf("library" to "material", "name" to "star")))
+        render(headline + stops)
+        val faded = darkInFirstStop()
+        assertEquals("CONTROL: at 0.35 no inactive pixel is dark", 0, faded)
+        render(headline + stops + mapOf("stop_icon_inactive_opacity" to 1))
+        assertTrue("at 1 the inactive stop is solid ink: ${darkInFirstStop()}", darkInFirstStop() > 40)
+        assertEquals(0.35f, SliderHeadline.inactiveOpacity(null), 0f)
+        assertEquals(1f, SliderHeadline.inactiveOpacity(mapOf("stop_icon_inactive_opacity" to 3)), 0f)
+    }
 }
