@@ -4621,11 +4621,20 @@ internal fun PaywallSectionView(
                                             } else {
                                               // An `inline` badge sits BESIDE the name, as iOS `PlanCard` draws it (`HStack(name, badge)`).
                                               Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                // #2811 — this plan's own name type merged over the section style; its colour wins. The
+                                                // same as `fun PlanCard`: this default arm is a separate implementation and drew neither.
+                                                val planLabel = PaywallPurchaseElements.planLabelLook(plan)
                                                 Text(
                                                     text = loc("plan.$planIdx.name", plan.displayName),
-                                                    style = planNameStyle,
-                                                    color = PlanTextInk.resolve(isSelected, selectedTextColor, planNameStyleColor, planTextColor),
-                                                    modifier = planNameElementModifier.weight(1f, fill = false),
+                                                    style = planLabel?.let { lk ->
+                                                        planNameStyle.merge(TextStyle(
+                                                            fontSize = lk.size?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
+                                                            fontWeight = lk.weight?.let { FontWeight(it) },
+                                                        ))
+                                                    } ?: planNameStyle,
+                                                    color = planLabel?.color?.let { parseHexColor(it) }
+                                                        ?: PlanTextInk.resolve(isSelected, selectedTextColor, planNameStyleColor, planTextColor),
+                                                    modifier = planNameElementModifier.weight(1f, fill = false).testTag(PaywallPurchaseElements.TAG_PLAN_NAME),
                                                 )
                                                 if (badgePosition == "inline") plan.badge?.takeIf { it.isNotBlank() }?.let { BadgeView(loc("plan.$planIdx.badge", it)) }
                                                 // `trailing`: the badge at the name row's trailing edge, inside the card (iOS / console same).
