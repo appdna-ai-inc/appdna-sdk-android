@@ -82,6 +82,7 @@ class SelectedPlanTileOnGradientTest {
     fun `a gradient page does not paint the selected plan white`() {
         val n = nearWhitePixels(paywall(gradient), "gradient")
         println("[selected-tile] gradient near-white=$n")
+        assertTrue("control: the plans' light glyphs are drawn, so a blank frame fails: $n", n > 3_000)
         assertTrue("near-white pixels on a dark gradient page should be glyphs only, not a white tile: $n", n < 12_000)
     }
 
@@ -89,6 +90,7 @@ class SelectedPlanTileOnGradientTest {
     fun `control - the same paywall on a flat dark page`() {
         val n = nearWhitePixels(paywall(mapOf("type" to "color", "value" to "#0F172A")), "flat")
         println("[selected-tile] flat near-white=$n")
+        assertTrue("control: the plans' light glyphs are drawn, so a blank frame fails: $n", n > 3_000)
         assertTrue("flat dark page: glyphs only: $n", n < 12_000)
     }
 }

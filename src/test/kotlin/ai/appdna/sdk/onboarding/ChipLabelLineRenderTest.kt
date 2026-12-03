@@ -66,8 +66,14 @@ class ChipLabelLineRenderTest {
 
     @Test
     fun `a label wider than the row keeps one line`() {
-        val short = render(chips("Short"), "chip-short").height
-        val long = render(chips(List(30) { "Wrapped" }.joinToString(" ")), "chip-long").height
-        assertEquals("the chip's height does not grow with its label", short, long)
+        val shortFrame = render(chips("Short"), "chip-short")
+        val longFrame = render(chips(List(30) { "Wrapped" }.joinToString(" ")), "chip-long")
+        // Control: equal heights mean nothing if no label was drawn (two blank frames are also the same height).
+        val dark = { r: Int, g: Int, b: Int -> maxOf(r, g, b) < 120 }
+        val shortInk = count(shortFrame, dark)
+        val longInk = count(longFrame, dark)
+        assertTrue("control: the short label is drawn ($shortInk dark px)", shortInk > 100)
+        assertTrue("control: the long label fills the row ($longInk dark px, short $shortInk)", longInk > shortInk * 3)
+        assertEquals("the chip's height does not grow with its label", shortFrame.height, longFrame.height)
     }
 }
