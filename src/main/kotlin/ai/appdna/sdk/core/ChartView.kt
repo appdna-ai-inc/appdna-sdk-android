@@ -6,6 +6,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -69,7 +73,21 @@ data class ChartModel(
     val barTrackColor: String = "",
     val barWidth: Double = DEFAULT_BAR_WIDTH,
     val labelPosition: String = "bottom", // "bottom" | "top" (bars)
+    /**
+     * #2836 — "" (none), "below" or "above": a flat fill of [compareColor] between the second line and the plot's
+     * bottom / top, at [compareFillOpacity] (0–1, default 0.15).
+     */
+    val compareFill: String = "",
+    val compareFillOpacity: Double = 0.15,
+    /** #2836 — points added to the second line's caption position (-120–120, default 0). */
+    val compareLabelOffsetX: Double = 0.0,
+    val compareLabelOffsetY: Double = 0.0,
+    /** #2836 — with either set, the series label is drawn as a badge at the plot's bottom-left (image, label, pill). */
+    val seriesBadgeText: String = "",
+    val seriesBadgeImageUrl: String = "",
 ) {
+    val hasSeriesBadge: Boolean get() = seriesBadgeText.isNotEmpty() || seriesBadgeImageUrl.isNotEmpty()
+
     companion object {
         const val MAX_POINTS = 12
         const val MIN_POINTS = 2
@@ -90,6 +108,12 @@ data class ChartModel(
         const val DEFAULT_BAR_WIDTH = 0.56
 
         fun barWidth(raw: Any?): Double = number(raw)?.coerceIn(0.2, 0.9) ?: DEFAULT_BAR_WIDTH
+
+        /** #2836 — `compare_fill`: "below" | "above" (trimmed, any case), anything else "" (none). */
+        fun compareFill(raw: Any?): String = (raw as? String)?.trim()?.lowercase()?.takeIf { it == "below" || it == "above" } ?: ""
+
+        /** #2836 — the series badge's row height. */
+        const val BADGE_HEIGHT = 18f
 
         /** The per-point extras (color, value_label, value_label_color) of the READABLE points, in order. */
         private fun pointExtras(raw: Any?, key: String): List<String?> {
@@ -193,6 +217,12 @@ data class ChartModel(
                 barTrackColor = text(c["bar_track_color"]) ?: "",
                 barWidth = barWidth(c["bar_width"]),
                 labelPosition = if (c["label_position"] == "top") "top" else "bottom",
+                compareFill = compareFill(c["compare_fill"]),
+                compareFillOpacity = number(c["compare_fill_opacity"])?.coerceIn(0.0, 1.0) ?: 0.15,
+                compareLabelOffsetX = number(c["compare_label_offset_x"])?.coerceIn(-120.0, 120.0) ?: 0.0,
+                compareLabelOffsetY = number(c["compare_label_offset_y"])?.coerceIn(-120.0, 120.0) ?: 0.0,
+                seriesBadgeText = text(c["series_badge_text"]) ?: "",
+                seriesBadgeImageUrl = text(c["series_badge_image_url"]) ?: "",
             )
         }
     }
@@ -271,10 +301,11 @@ fun ChartView(model: ChartModel, modifier: Modifier = Modifier, progress: Float?
     val measurer = rememberTextMeasurer()
     val color = StyleEngine.parseColor(model.color)
     val labelColor = StyleEngine.parseColor(model.labelColor)
+    // #2836 — a series badge (an image, the label and a pill) is laid out over the canvas at the plot's bottom-left.
+    androidx.compose.foundation.layout.Box(modifier.fillMaxWidth().height(model.height.dp)) {
     Canvas(
-        modifier
-            .fillMaxWidth()
-            .height(model.height.dp)
+        Modifier
+            .matchParentSize()
             .testTag("appdna_chart")
             .semantics { contentDescription = model.accessibilityLabel },
     ) {
@@ -311,6 +342,16 @@ fun ChartView(model: ChartModel, modifier: Modifier = Modifier, progress: Float?
                 val pm = PathMeasure().apply { setPath(full, false) }
                 pm.getSegment(0f, pm.length * shown, seg, true)
             }
+            if (cmp.isNotEmpty() && model.compareFill.isNotEmpty()) {
+                // #2836 — the comparison fill, between its line and the plot's bottom or top.
+                val edge = (if (model.compareFill == "above") model.top else model.top + plotH) * s
+                val area = chartLinePath(cmp, model.smooth, s).apply {
+                    lineTo(cmp.last().x * s, edge)
+                    lineTo(cmp.first().x * s, edge)
+                    close()
+                }
+                drawPath(area, StyleEngine.parseColor(model.compareColor).copy(alpha = model.compareFillOpacity.toFloat()), alpha = shown)
+            }
             if (cmp.isNotEmpty()) {
                 drawPath(trimmed(chartLinePath(cmp, model.smooth, s)), StyleEngine.parseColor(model.compareColor),
                     style = Stroke(width = 3 * s, cap = StrokeCap.Round, join = StrokeJoin.Round))
@@ -329,10 +370,11 @@ fun ChartView(model: ChartModel, modifier: Modifier = Modifier, progress: Float?
                 val t = measurer.measure(text, TextStyle(color = c, fontSize = 12.sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
                 drawText(t, topLeft = Offset(endX * s - t.size.width, baseline * s - t.firstBaseline))
             }
-            if (model.seriesLabel.isNotEmpty()) caption(model.seriesLabel, color, pts.last().x, pts.last().y - 10f)
+            if (model.seriesLabel.isNotEmpty() && !model.hasSeriesBadge) caption(model.seriesLabel, color, pts.last().x, pts.last().y - 10f)
             if (model.compareLabel.isNotEmpty() && cmp.isNotEmpty()) {
                 val cl = cmp.last()
-                caption(model.compareLabel, StyleEngine.parseColor(model.compareColor), cl.x, cl.y + if (cl.y < pts.last().y) 20f else -10f)
+                caption(model.compareLabel, StyleEngine.parseColor(model.compareColor), cl.x + model.compareLabelOffsetX.toFloat(),
+                    cl.y + (if (cl.y < pts.last().y) 20f else -10f) + model.compareLabelOffsetY.toFloat())
             }
             if (model.highlightIndex >= 0) {
                 val p = pts[model.highlightIndex]
@@ -416,6 +458,35 @@ fun ChartView(model: ChartModel, modifier: Modifier = Modifier, progress: Float?
                 val baseline = t.firstBaseline
                 drawText(t, topLeft = Offset(xs[i] * s - anchor, (total - 4) * s - baseline))
             }
+        }
+    }
+    if (model.type == "line" && model.hasSeriesBadge && shown >= 1f) {
+        val plotH = model.plotHeight(model.height.toFloat())
+        val firstX = model.linePoints(1000f, plotH).first().x
+        ChartSeriesBadge(model, color, Modifier.offset(x = firstX.dp, y = (model.top + plotH - 10f - ChartModel.BADGE_HEIGHT / 2f).dp))
+    }
+    } // Box
+}
+
+/** #2836 — the series as a badge: its image (14dp), its label (12sp semibold) and a pill in the series colour. */
+@Composable
+private fun ChartSeriesBadge(model: ChartModel, color: Color, modifier: Modifier) {
+    androidx.compose.foundation.layout.Row(
+        modifier.height(ChartModel.BADGE_HEIGHT.dp).testTag("appdna_chart_series_badge"),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        if (model.seriesBadgeImageUrl.isNotEmpty()) {
+            NetworkImage(url = model.seriesBadgeImageUrl, modifier = Modifier.size(14.dp),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit, placeholderColor = Color.Transparent)
+        }
+        if (model.seriesLabel.isNotEmpty()) {
+            androidx.compose.material3.Text(model.seriesLabel, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+        if (model.seriesBadgeText.isNotEmpty()) {
+            androidx.compose.material3.Text(model.seriesBadgeText, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                modifier = Modifier.background(color, androidx.compose.foundation.shape.RoundedCornerShape(50)).padding(horizontal = 6.dp, vertical = 2.dp)
+                    .testTag("appdna_chart_series_badge_pill"))
         }
     }
 }

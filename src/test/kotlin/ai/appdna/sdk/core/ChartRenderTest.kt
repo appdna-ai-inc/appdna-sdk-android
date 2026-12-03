@@ -204,4 +204,36 @@ class ChartRenderTest {
         )))
         assertTrue("control: without a track, above the short bar is white", isWhite(rgb(untracked, 50, 30)))
     }
+
+    // #2836 — a comparison fill, and the series badge. Main line blue, comparison red, on one scale.
+    private fun twoLines(mainValue: Int, compareValue: Int, extra: Map<String, Any> = emptyMap()) = mapOf(
+        "chart_type" to "line", "color" to "#0000FF", "compare_color" to "#FF0000", "show_fill" to false, "show_labels" to false, "animate" to false,
+        "points" to listOf(mapOf("label" to "a", "value" to mainValue), mapOf("label" to "b", "value" to mainValue)),
+        "compare_points" to listOf(mapOf("value" to compareValue), mapOf("value" to compareValue)),
+    ) + extra
+
+    @Test
+    fun aComparisonFillShadesItsSideOfTheLine() {
+        val plain = render(block(twoLines(0, 10)))
+        assertTrue("control: no fill, the middle is white", isWhite(rgb(plain, 100, 50)))
+        val below = render(block(twoLines(0, 10, mapOf("compare_fill" to "below", "compare_fill_opacity" to 1))))
+        assertTrue("below the top comparison line is red: ${rgb(below, 100, 50)}", isRed(rgb(below, 100, 50)))
+        val above = render(block(twoLines(10, 0, mapOf("compare_fill" to "above", "compare_fill_opacity" to 1))))
+        assertTrue("above the bottom comparison line is red: ${rgb(above, 100, 50)}", isRed(rgb(above, 100, 50)))
+        val half = render(block(twoLines(0, 10, mapOf("compare_fill" to "below"))))
+        val c = rgb(half, 100, 50)
+        assertTrue("unset opacity is a faint tint (0.15): $c", c.first > 240 && c.second in 200..235)
+    }
+
+    private fun isBlue(c: Triple<Int, Int, Int>) = c.third > 200 && c.first < 80 && c.second < 80
+
+    @Test
+    fun aSeriesBadgeIsDrawnAtTheBottomLeft() {
+        val plain = render(block(twoLines(0, 10)))
+        assertEquals("control: no blue above the bottom line at the left", 0, (8..60).count { isBlue(rgb(plain, it, 82)) })
+        val f = render(block(twoLines(0, 10, mapOf("series_badge_text" to "WWW"))))
+        assertTrue("the blue pill sits at the bottom-left", (8..60).count { isBlue(rgb(f, it, 82)) } > 10)
+        assertTrue("control: nothing at the right", (150..190).none { isBlue(rgb(f, it, 82)) })
+    }
 }
+

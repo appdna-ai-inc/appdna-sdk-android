@@ -4701,7 +4701,8 @@ class SharedFixtureTest(
             val block = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
             val m = ai.appdna.sdk.core.ChartModel.from(block.field_config, block.height) ?: error("a case did not resolve to a chart")
             listOf(m.barWidth, m.labelPosition, m.showPoints, m.showEndpoints, m.showGrid, m.highlightIcon, m.barTrackColor,
-                m.compareColor, m.seriesLabel, m.compareLabel, m.pointColors, m.valueLabels, m.valueLabelColors)
+                m.compareColor, m.seriesLabel, m.compareLabel, m.pointColors, m.valueLabels, m.valueLabelColors,
+                m.compareFill, m.compareFillOpacity, m.compareLabelOffsetX, m.compareLabelOffsetY, m.seriesBadgeText, m.seriesBadgeImageUrl)
         }
     }
 
