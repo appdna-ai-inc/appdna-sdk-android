@@ -69,6 +69,7 @@ import ai.appdna.sdk.onboarding.ContentBlock
 import ai.appdna.sdk.core.TemplateContext
 import ai.appdna.sdk.core.TemplateEngine
 import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
@@ -373,6 +374,7 @@ class SharedFixtureTest(
             // (SegmentedLabelWrapRenderTest proves the view draws it).
             "resolve_segmented_label" -> spy.state["max_lines"] = ai.appdna.sdk.onboarding.SEGMENTED_LABEL_MAX_LINES
             "measure_block_placement" -> runBlockPlacement(action, spy)
+            "measure_block_margin" -> runBlockMargin(action, spy)
             "parse_colour" -> runParseColour(action, spy)
             "unfold_blockquotes" -> runUnfoldBlockquotes(action, spy)
             "normalise_markdown" -> runUnfoldBlockquotes(action, spy)
@@ -5701,6 +5703,68 @@ class SharedFixtureTest(
         assertTrue("[measure_block_placement] ${failures.size} case(s) placed differently from the fixture: ${failures.take(12)}", failures.isEmpty())
         println("[block-placement] SUMMARY android asserted=$asserted failures=${failures.size} controls=$controlsSeen")
         assertTrue("[measure_block_placement] control: at least six authored-alignment controls were measured and read as authored ($controlsSeen)", controlsSeen >= 6)
+    }
+
+    /**
+     * A block_style margin of either sign: the REAL step parser → the REAL `ContentBlockRendererView`, composed in a
+     * column `column_width` dp wide and `top_inset` below the top. Each case draws two text blocks, `a` then `t`; the top
+     * of each block's own text node is measured and compared with the same block in case `none`. Asserts `a_top_delta`
+     * and `t_top_delta` within `tolerance`.
+     */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    private fun runBlockMargin(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("measure_block_margin without cases")
+        val columnDp = action.optDouble("column_width", 393.0).toFloat()
+        val insetDp = action.optDouble("top_inset", 60.0).toFloat()
+        val tol = action.optDouble("tolerance", 1.0).toFloat()
+        val tops = linkedMapOf<String, Pair<Float, Float>?>()
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            val name = c.optString("name", "?")
+            val rawBlocks = c.optJSONArray("content_blocks") ?: unsupported("measure_block_margin case without content_blocks")
+            @Suppress("UNCHECKED_CAST")
+            val list = (0 until rawBlocks.length()).map { rawBlocks.getJSONObject(it).asMap().filterValues { v -> v != null } as Map<String, Any> }
+            val step = mapOf("id" to "fixture_step", "type" to "custom", "content_blocks" to list)
+            val blocks = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(step)?.config?.content_blocks
+            val texts = list.map { it["text"] as String }
+            tops[name] = try {
+                var r: Pair<Float, Float>? = null
+                androidx.compose.ui.test.runComposeUiTest {
+                    setContent {
+                        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(top = insetDp.dp).width(columnDp.dp)) {
+                            ai.appdna.sdk.onboarding.ContentBlockRendererView(blocks = blocks ?: emptyList(), onAction = {}, toggleValues = mutableMapOf())
+                        }
+                    }
+                    mainClock.advanceTimeBy(500)
+                    waitForIdle()
+                    fun top(t: String) = with(density) { onNode(androidx.compose.ui.test.hasText(t)).fetchSemanticsNode().boundsInRoot.top.toDp().value }
+                    r = top(texts[0]) to top(texts[1])
+                }
+                r
+            } catch (e: Throwable) {
+                println("[block-margin] $name error=${e.javaClass.simpleName}: ${e.message}")
+                null
+            }
+        }
+        val base = tops["none"] ?: throw AssertionError("[measure_block_margin] case none did not render")
+        val failures = mutableListOf<String>()
+        val results = mutableListOf<Map<String, Any?>>()
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            val name = c.optString("name", "?")
+            val e = c.optJSONObject("expect") ?: JSONObject()
+            val got = tops[name]
+            val da = got?.let { it.first - base.first }
+            val dt = got?.let { it.second - base.second }
+            println("[block-margin] $name a_top_delta=$da t_top_delta=$dt")
+            results += mapOf("name" to name, "a_top_delta" to da, "t_top_delta" to dt)
+            if (da == null || dt == null) { failures += "$name did not render"; continue }
+            if (kotlin.math.abs(da - e.optDouble("a_top_delta").toFloat()) > tol) failures += "$name a_top_delta expected=${e.optDouble("a_top_delta")} got=$da"
+            if (kotlin.math.abs(dt - e.optDouble("t_top_delta").toFloat()) > tol) failures += "$name t_top_delta expected=${e.optDouble("t_top_delta")} got=$dt"
+        }
+        spy.state["results"] = results
+        failures.forEach { println("[block-margin] FAIL $it") }
+        assertTrue("[measure_block_margin] ${failures.size} case(s) differ from the fixture: $failures", failures.isEmpty())
     }
 
     /** A block's size: the REAL step parser (`sizeStr`) → the size grammar `parseSizeValue` that `applyRelativeSizing` draws. */
