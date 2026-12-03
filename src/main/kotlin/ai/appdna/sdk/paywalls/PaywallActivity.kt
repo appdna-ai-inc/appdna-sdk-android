@@ -3749,6 +3749,7 @@ internal fun PaywallSectionView(
                                 hug = segHug,
                                 height = PaywallPurchaseElements.segmentedSize(section.data).first,
                                 fontSize = PaywallPurchaseElements.segmentedSize(section.data).second,
+                                segmentPadding = PaywallPurchaseElements.segmentedPadding(PaywallSectionLooks.of(section)),
                             )
                         } else {
                         SingleChoiceSegmentedButtonRow(

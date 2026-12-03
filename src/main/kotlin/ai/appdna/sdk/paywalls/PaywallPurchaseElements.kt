@@ -243,6 +243,14 @@ internal object PaywallPurchaseElements {
     fun segmentedSize(cfg: PaywallSectionData?): Pair<Float?, Float?> =
         cfg?.segmented_height?.takeIf { it.isFinite() }?.coerceIn(24f, 64f) to cfg?.segmented_font_size?.takeIf { it.isFinite() }?.coerceIn(10f, 24f)
 
+    /**
+     * #2791 — a `hug` capsule control's per-segment padding: `segmented_padding` (4-32 dp) on each side of a plan name, so
+     * the control is as wide as the names plus twice it. Null when unset (18). A `fill` control shares the row and has
+     * none. Decoded into [PaywallSectionLooks] (#2770). iOS / console same; pinned by `paywall_purchase_elements`
+     * (`segmented_padding`).
+     */
+    fun segmentedPadding(looks: PaywallSectionLooks?): Float? = looks?.segmented_padding?.takeIf { it.isFinite() }?.coerceIn(4f, 32f)
+
     /** `price_layout: trailing_stacked` (plans section): the price at the row's trailing edge, its period beneath. */
     fun isTrailingStackedPrice(layout: String?): Boolean = layout?.trim()?.lowercase()?.replace("-", "_") == "trailing_stacked"
 
@@ -749,6 +757,8 @@ internal fun PaywallSegmentedCapsule(
     /** #2736 — `segmented_height` / `segmented_font_size`; null = 9dp above and below a 15sp name. */
     height: Float? = null,
     fontSize: Float? = null,
+    /** #2791 — `segmented_padding`: the space on each side of a name in a `hug` control; null = 18dp. */
+    segmentPadding: Float? = null,
 ) {
     val trackHex = look.trackHex?.takeUnless { it.equals("transparent", ignoreCase = true) }
     val under = trackHex ?: pageBackgroundHex
@@ -780,7 +790,7 @@ internal fun PaywallSegmentedCapsule(
                     .clickable { onSelect(idx) }
                     .testTag(SEGMENTED_SEGMENT_TAG)
                     .then(if (height != null) Modifier.height((height - 6f).coerceAtLeast(0f).dp) else Modifier)
-                    .padding(horizontal = if (hug) 18.dp else 0.dp, vertical = if (height != null) 0.dp else 9.dp),
+                    .padding(horizontal = if (hug) (segmentPadding ?: 18f).dp else 0.dp, vertical = if (height != null) 0.dp else 9.dp),
             ) {
                 Text(
                     text = name,

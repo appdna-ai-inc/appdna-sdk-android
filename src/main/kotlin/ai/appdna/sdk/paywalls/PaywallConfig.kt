@@ -226,6 +226,8 @@ data class PaywallSectionLooks(
     /** #2810 — the gated CTA's face and label colours while the unticked consent gates it (either alone). */
     val cta_disabled_bg_color: String? = null,
     val cta_disabled_text_color: String? = null,
+    /** #2791 — the space on each side of a plan name in a `hug` segmented capsule control (4-32); unset = 18. */
+    val segmented_padding: Float? = null,
 ) {
     companion object {
         /** The looks of a section, or null. */
@@ -2128,6 +2130,7 @@ internal object PaywallConfigParser {
                     pinned_fade_height = m.num(SURFACE, path, "pinned_fade_height")?.toFloat(),
                     cta_disabled_bg_color = m.str(SURFACE, path, "cta_disabled_bg_color"),
                     cta_disabled_text_color = m.str(SURFACE, path, "cta_disabled_text_color"),
+                    segmented_padding = m.num(SURFACE, path, "segmented_padding")?.toFloat(),
                 ).takeIf { it != PaywallSectionLooks() }
             },
         )
