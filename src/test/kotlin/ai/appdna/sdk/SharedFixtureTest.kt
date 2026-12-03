@@ -4444,7 +4444,17 @@ class SharedFixtureTest(
                     )
                 }
                 "segment_weights" -> {
-                    val w = ai.appdna.sdk.onboarding.SegmentedBarLook.weights(fc)
+                    // The fixture JSON's arrays reach this runner as org.json arrays inside the map; a published config
+                    // reaches the parser as plain lists, so the block is parsed again with its field_config converted.
+                    @Suppress("UNCHECKED_CAST")
+                    val plainFc = jsonValueToKotlin(c.getJSONObject("field_config")) as Map<String, Any>
+                    val reparsed = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                        mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(
+                            mapOf<String, Any>("id" to "look", "type" to "progress_bar", "field_config" to plainFc) +
+                                (c.optJSONObject("row")?.let { @Suppress("UNCHECKED_CAST") (jsonValueToKotlin(it) as Map<String, Any>) } ?: emptyMap()),
+                        ))),
+                    )?.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+                    val w = ai.appdna.sdk.onboarding.SegmentedBarLook.weights(reparsed.field_config)
                     val filled = block.filled_segments ?: 0
                     val total = w?.size ?: (block.total_segments ?: 0)
                     val look = ai.appdna.sdk.onboarding.SegmentedBarLook.resolve(fc, block.progress_value, filled, total)
