@@ -539,6 +539,23 @@ internal object PaywallPurchaseElements {
 
     /** The glyph's colour on the disc (default white). */
     fun discIconHex(item: PaywallGenericItem): String = nonBlank(item.icon_color) ?: "#FFFFFF"
+
+    /**
+     * An icon-disc timeline's step gap: `step_gap` clamped 0-48; unset = 18, or 10 with `compact: true`.
+     * iOS / console same; pinned by `paywall_purchase_elements` (`timeline_step_gap`).
+     */
+    fun timelineStepGap(cfg: PaywallSectionData?): Float =
+        cfg?.timeline_look?.step_gap?.takeIf { it.isFinite() }?.coerceIn(0f, 48f) ?: if (cfg?.compact == true) 10f else 18f
+
+    /**
+     * A disc's ring: the item's `icon_border_color` (trimmed, non-blank) drawn inside the disc's edge, the section's
+     * `disc_border_width` wide (clamped 0.5-4, unset 1); null = no ring. iOS / console same; pinned by `timeline_disc_ring`.
+     */
+    fun discRing(item: PaywallGenericItem, cfg: PaywallSectionData?): Pair<String, Float>? {
+        val hex = nonBlank(item.icon_border_color) ?: return null
+        val w = cfg?.timeline_look?.disc_border_width?.takeIf { it.isFinite() } ?: 1f
+        return hex to w.coerceIn(0.5f, 4f)
+    }
 }
 
 /**
@@ -650,7 +667,7 @@ internal fun PaywallIconDiscTimeline(
     val disc = PaywallPurchaseElements.discSize(cfg)
     val width = PaywallPurchaseElements.connectorWidth(cfg)
     val showLine = cfg?.show_line ?: true
-    val gap = if (cfg?.compact == true) 10.dp else 18.dp
+    val gap = PaywallPurchaseElements.timelineStepGap(cfg).dp
     val ink = PaywallTextDefaults.readable(pageHex)
     val titleColor = cfg?.timeline_look?.title_text_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: ink
     val subtitleColor = cfg?.timeline_look?.subtitle_text_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) }
@@ -676,7 +693,11 @@ internal fun PaywallIconDiscTimeline(
                             .testTag(PaywallPurchaseElements.TAG_TIMELINE_DISC)
                             .size(disc.dp)
                             .clip(CircleShape)
-                            .background(StyleEngine.parseColor(PaywallPurchaseElements.discFillHex(item, cfg))),
+                            .background(StyleEngine.parseColor(PaywallPurchaseElements.discFillHex(item, cfg)))
+                            // The item's ring, inside the disc's edge (iOS / console same).
+                            .then(PaywallPurchaseElements.discRing(item, cfg)?.let { (hex, w) ->
+                                Modifier.border(w.dp, StyleEngine.parseColor(hex), CircleShape)
+                            } ?: Modifier),
                     ) {
                         ai.appdna.sdk.core.NamedIcon.reference(item.icon, PaywallPurchaseElements.discIconHex(item), disc * 0.5f)?.let { ref ->
                             ai.appdna.sdk.core.IconView(ref = ref, defaultSize = disc * 0.5f,

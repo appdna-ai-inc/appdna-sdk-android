@@ -753,6 +753,10 @@ data class PaywallTimelineLook(
     val subtitle_text_color: String? = null,
     /** `outline` draws each disc glyph as its outline icon (`Icons.Outlined`); unset = today's filled. */
     val icon_style: String? = null,
+    /** The space under each `icon_disc` step (0-48); unset = 18, or 10 with `compact`. */
+    val step_gap: Float? = null,
+    /** The width of an item's disc ring (`icon_border_color`), 0.5-4; unset = 1. */
+    val disc_border_width: Float? = null,
 )
 
 // Sub-types for new paywall sections
@@ -786,6 +790,8 @@ data class PaywallGenericItem(
     /** Timeline `icon_disc`: the glyph's colour (default white) and the disc's fill (default `color`, then the status). */
     val icon_color: String? = null,
     val icon_bg_color: String? = null,
+    /** Timeline `icon_disc`: a ring inside the disc's edge, this colour (`disc_border_width` wide); unset = none. */
+    val icon_border_color: String? = null,
 )
 
 data class PaywallTableColumn(
@@ -1912,6 +1918,7 @@ internal object PaywallConfigParser {
                             color = im.str(SURFACE, "$path.items", "color"),
                             icon_color = im.str(SURFACE, "$path.items", "icon_color"),
                             icon_bg_color = im.str(SURFACE, "$path.items", "icon_bg_color"),
+                            icon_border_color = im.str(SURFACE, "$path.items", "icon_border_color"),
                         )
                     }
                 },
@@ -2213,6 +2220,8 @@ internal object PaywallConfigParser {
                     title_font_weight = d.str(SURFACE, path, "title_font_weight"),
                     subtitle_text_color = d.str(SURFACE, path, "subtitle_text_color"),
                     icon_style = d.str(SURFACE, path, "icon_style"),
+                    step_gap = d.num(SURFACE, path, "step_gap")?.toFloat(),
+                    disc_border_width = d.num(SURFACE, path, "disc_border_width")?.toFloat(),
                 ),
             )
         }
