@@ -68,19 +68,24 @@ class CalendarMonthLookRenderTest {
     }
 
     private fun count(text: String) = compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().size
-    private fun dayHeight(): Float = compose.onAllNodesWithText("3", useUnmergedTree = true)[0].getUnclippedBoundsInRoot().let { (it.bottom - it.top).value }
+    /**
+     * The numeral's laid-out WIDTH. Not its height: a Text inherits the theme's line height (Material 3 `bodyLarge`, 24sp),
+     * so a 15sp and a 22sp numeral both lay out about 24dp tall although the glyph is drawn larger. A single numeral's
+     * width is its advance at its font size, so it grows with `day_font_size` and nothing else.
+     */
+    private fun dayWidth(): Float = compose.onAllNodesWithText("3", useUnmergedTree = true)[0].getUnclippedBoundsInRoot().let { (it.right - it.left).value }
 
     @Test fun aCalendarDrawsItsAuthoredType() {
         show(emptyMap())
         assertEquals("CONTROL: unset draws no SUN", 0, count("SUN"))
         assertEquals("CONTROL: unset draws no › after the heading", 0, compose.onAllNodesWithTag("calendar-month-chevron", useUnmergedTree = true).fetchSemanticsNodes().size)
-        val unsetDay = dayHeight()
+        val unsetDay = dayWidth()
 
         show(mapOf("weekday_format" to "short_upper", "day_font_size" to 22, "month_label_chevron" to true, "month_label_font_weight" to 600))
         assertEquals("short_upper draws SUN once", 1, count("SUN"))
         assertEquals("and SAT", 1, count("SAT"))
         assertEquals("the › after the heading", 1, compose.onAllNodesWithTag("calendar-month-chevron", useUnmergedTree = true).fetchSemanticsNodes().size)
-        assertTrue("22sp numerals are taller than 15sp ones (${dayHeight()} vs $unsetDay)", dayHeight() > unsetDay * 1.2f)
+        assertTrue("22sp numerals are wider than 15sp ones (${dayWidth()} vs $unsetDay)", dayWidth() > unsetDay * 1.2f)
         assertTrue("the heading still reads", count("August 2025") >= 1)
     }
 }
