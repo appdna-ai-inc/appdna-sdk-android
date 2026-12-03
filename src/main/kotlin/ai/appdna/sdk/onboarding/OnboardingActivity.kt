@@ -4246,6 +4246,9 @@ private fun BlockBasedStepView(
         val requiresValidation = rawAction == "next" ||
             rawAction == OnboardingCTAFlag.ACTION_NAME ||
             rawAction == PendingCompletionRoute.ACTION_NAME ||
+            // The email provider is not a redirect: it sends the typed values, so its legacy `social_login:email` is
+            // held exactly as the `email_login` of the same press is.
+            (rawAction == "social_login" && actionValue == "email") ||
             rawAction in AUTH_ACTIONS_REQUIRING_VALIDATION
         if (requiresValidation) {
             val gate = if (rawAction == "reset_password") canAdvanceIgnoringSecrets() else canAdvance()

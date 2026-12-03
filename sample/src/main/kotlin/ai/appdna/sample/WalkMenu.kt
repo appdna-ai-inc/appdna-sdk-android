@@ -174,7 +174,9 @@ internal object WalkLog : ai.appdna.sdk.generated.AppDNALifecycleDelegate, AppDN
                 else ai.appdna.sdk.onboarding.StepAdvanceResult.Block("That password is not right.")
             }
             "reset_password" -> ai.appdna.sdk.onboarding.StepAdvanceResult.Stay("Check your email")
-            "social_login" -> ai.appdna.sdk.onboarding.StepAdvanceResult.CompleteWithDeepLink(
+            // The email provider opens the app's own form on the next step (#2927): both of its actions proceed.
+            "social_login" -> if (stepData["provider"] == "email") ai.appdna.sdk.onboarding.StepAdvanceResult.Proceed
+            else ai.appdna.sdk.onboarding.StepAdvanceResult.CompleteWithDeepLink(
                 "appdnasample://home?via=${stepData["provider"] as? String ?: "social"}",
             )
             else -> ai.appdna.sdk.onboarding.StepAdvanceResult.Proceed

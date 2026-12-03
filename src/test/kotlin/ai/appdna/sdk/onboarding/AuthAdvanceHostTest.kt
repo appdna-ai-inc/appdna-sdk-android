@@ -33,7 +33,10 @@ class AuthAdvanceHostTest {
                     mapOf("id" to "h", "type" to "heading", "text" to "Sign in screen"),
                     mapOf("id" to "name", "type" to "input_text", "field_id" to "nickname", "field_required" to true),
                     mapOf("id" to "email", "type" to "input_email", "field_id" to "email", "field_required" to true),
-                    mapOf("id" to "social", "type" to "social_login", "providers" to listOf(mapOf("type" to "google", "label" to "Continue with Google"))),
+                    mapOf("id" to "social", "type" to "social_login", "providers" to listOf(
+                        mapOf("type" to "google", "label" to "Continue with Google"),
+                        mapOf("type" to "email", "label" to "Continue with Email"),
+                    )),
                     mapOf("id" to "go", "type" to "button", "text" to "Sign in now", "action" to "login"),
                 )),
                 mapOf("id" to "plain", "type" to "custom", "content_blocks" to listOf(
@@ -98,6 +101,14 @@ class AuthAdvanceHostTest {
         val host = Answering(StepAdvanceResult.Proceed)
         tap(flow, "Sign in now", host)
         assertEquals("the gate refuses before the host is asked", emptyList<Any?>(), host.actions)
+        assertTrue(exists("Sign in screen"))
+    }
+
+    @Test
+    fun `the email provider is held by the required fields, both of its actions`() {
+        val host = Answering(StepAdvanceResult.Proceed)
+        tap(flow, "Continue with Email", host)
+        assertEquals(emptyList<Any?>(), host.actions)
         assertTrue(exists("Sign in screen"))
     }
 
