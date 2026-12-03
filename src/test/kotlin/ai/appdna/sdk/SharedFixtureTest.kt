@@ -4370,7 +4370,7 @@ class SharedFixtureTest(
                 "password_reveal_toggle" -> mapOf("toggle" to ai.appdna.sdk.onboarding.PasswordRevealToggle.resolve(fc))
                 "password_reveal_icon" -> ai.appdna.sdk.onboarding.PasswordRevealIconLook.resolve(fc).let { r -> mapOf("color" to (r.color ?: ""), "size" to (r.size ?: 0.0)) }
                 "grid_cell_vertical_alignment" -> mapOf("alignment" to ai.appdna.sdk.onboarding.GridCellVerticalAlignment.resolve(fc))
-                "calendar_month_look" -> mapOf("summary" to ai.appdna.sdk.onboarding.CalendarMonthLook.resolve(fc).summary)
+                "calendar_month_type" -> mapOf("summary" to ai.appdna.sdk.onboarding.CalendarMonthLook.resolve(fc).summary)
                 "select_wheel" -> ai.appdna.sdk.onboarding.SelectWheelLook.resolve(block, block.field_options.orEmpty()).let { look ->
                     mapOf("summary" to look.summary(look.startRow(null, fc?.get("default_value"))))
                 }
