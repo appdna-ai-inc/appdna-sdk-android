@@ -4421,6 +4421,13 @@ class SharedFixtureTest(
                 }
                 "radio_disc" -> ai.appdna.sdk.onboarding.RadioDiscLook.size(fc)?.let { s -> mapOf("present" to true, "size" to s) }
                     ?: mapOf("present" to false)
+                // the REAL placement of a block in its row (`mapBlockAlignment`)
+                "block_align" -> mapOf("align" to when (ai.appdna.sdk.onboarding.mapBlockAlignment(block.horizontal_align, null)) {
+                    androidx.compose.ui.Alignment.CenterStart -> "leading"
+                    androidx.compose.ui.Alignment.CenterEnd -> "trailing"
+                    androidx.compose.ui.Alignment.Center -> "center"
+                    else -> "other"
+                })
                 "rating_align" -> mapOf("align" to ai.appdna.sdk.onboarding.RatingAlignLook.resolve(block.horizontal_align))
                 "date_wheel_weight" -> ai.appdna.sdk.onboarding.DateWheelWeightLook.resolve(fc)?.let { w ->
                     mapOf("present" to true, "weight" to w)

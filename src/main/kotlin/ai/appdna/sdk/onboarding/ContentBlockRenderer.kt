@@ -482,11 +482,8 @@ object PlacementRules {
 val LocalPlacementRules = androidx.compose.runtime.staticCompositionLocalOf { PlacementRules.LEGACY }
 
 internal fun mapBlockAlignment(horizontal: String?, vertical: String?): Alignment {
-    val h = when (horizontal) {
-        "left" -> Alignment.Start
-        "right" -> Alignment.End
-        else -> Alignment.CenterHorizontally
-    }
+    // One vocabulary with the rating's own stars: `left` / `leading` / `start`, `right` / `trailing` / `end`, else centred.
+    val h = RatingAlignLook.horizontal(horizontal)
     val v = when (vertical) {
         "top" -> Alignment.Top
         "bottom" -> Alignment.Bottom
