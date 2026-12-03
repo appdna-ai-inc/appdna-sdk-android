@@ -29,7 +29,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * flows10 v10 — an authored back glyph `←` at 26 sp is drawn as a vector arrow 26 dp wide (`NavBackArrow`, the lucide
- * arrow-left geometry the console and iOS draw), not as the font's arrow, which is about half that wide.
+ * arrow-left geometry the console and iOS draw), not as the font's arrow, whose width is the font's own.
  * THE CONTROL, in the same test: the same character drawn as plain text, the way `NavGlyph` drew it before, measures
  * narrow — so the harness can tell the two apart. Mirrors iOS `NavBackGlyphRenderTests`. Synthetic data only.
  */
