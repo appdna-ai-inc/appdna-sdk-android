@@ -455,6 +455,7 @@ object BlockKeyTypes {
             "font_size" to "number",
             "font_weight" to "any",
             "icon_size" to "any",
+            "icon_spacing" to "any",
             "icon_style" to "string",
             "icon_url" to "string",
             "label" to "string",

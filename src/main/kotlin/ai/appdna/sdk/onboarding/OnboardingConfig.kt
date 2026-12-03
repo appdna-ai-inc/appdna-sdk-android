@@ -2218,6 +2218,8 @@ internal object OnboardingConfigParser {
                         font_weight = BlockLooks.number(pm["font_weight"]),
                         // the glyph's size, a number or numeric string.
                         icon_size = BlockLooks.number(pm["icon_size"]),
+                        // The glyph-to-label space, a number or numeric string.
+                        icon_spacing = BlockLooks.number(pm["icon_spacing"]),
                         show_icon = pm.bool(SURFACE, path, "show_icon"),
                     )
                 } else null

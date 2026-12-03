@@ -4438,6 +4438,12 @@ class SharedFixtureTest(
                             ?.let { if (it == kotlin.math.floor(it)) it.toLong().toString() else it.toString() } ?: "none"
                     },
                 )
+                "social_icon_spacing" -> mapOf(
+                    "spacings" to block.providers.orEmpty().map { p ->
+                        ai.appdna.sdk.onboarding.SocialIconSpacingLook.resolve(p.icon_spacing)
+                            ?.let { if (it == kotlin.math.floor(it)) it.toLong().toString() else it.toString() } ?: "none"
+                    },
+                )
                 "social_label_weight" -> mapOf(
                     "weights" to block.providers.orEmpty().map { ai.appdna.sdk.onboarding.SocialLabelWeightLook.resolve(it.font_weight) },
                 )

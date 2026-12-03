@@ -406,6 +406,19 @@ internal object SocialProviderGlyph {
 }
 
 /**
+ * A `social_login` provider's own `icon_spacing`: the space between its glyph and its label in dp (a number or numeric
+ * string), clamped 0–40. Unset, negative or unreadable is null: the button keeps the space it drew before the key existed
+ * (8, the Facebook mark's 10). iOS `SocialIconSpacingLook`, console `resolveSocialIconSpacing`; shared fixture
+ * `dto_parsing/block_look_social_icon_spacing`.
+ */
+internal object SocialIconSpacingLook {
+    fun resolve(raw: Any?): Double? {
+        val n = BlockLooks.number(raw) ?: return null
+        return if (n >= 0) BlockLooks.clamp(n, 0.0, 40.0) else null
+    }
+}
+
+/**
  * a `social_login` provider's own `icon_size`: the glyph's size in dp (a number or numeric string), clamped 10–48.
  * Unset or unreadable is null: the glyph keeps the size it drew before the key existed. iOS `SocialIconSizeLook`, console
  * `resolveSocialIconSize`; shared fixture `dto_parsing/block_look_social_icon_size`.

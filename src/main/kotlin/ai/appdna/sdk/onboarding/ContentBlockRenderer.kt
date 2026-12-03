@@ -905,6 +905,8 @@ data class SocialProvider(
     val font_weight: Double? = null,
     /** the glyph's size, 10–48 dp ([SocialIconSizeLook]); null keeps today's sizes. */
     val icon_size: Double? = null,
+    /** The space between the glyph and the label, 0–40 dp ([SocialIconSpacingLook]); null keeps today's 8 (Facebook 10). */
+    val icon_spacing: Double? = null,
     /** The provider's glyph on or off ([SocialProviderGlyph]): false draws none, true gives email an envelope. */
     val show_icon: Boolean? = null,
 )
@@ -5407,6 +5409,9 @@ private fun SocialLoginBlock(
             //  * apple emoji / email envelope / github circle keep 18sp regular
             // the provider's own `icon_size` (dp / sp); null keeps each glyph's size.
             val glyphSize: Double? = SocialIconSizeLook.resolve(provider.icon_size)
+            // The provider's own glyph-to-label space; null keeps 8 (the Facebook mark's 10). No label, no space.
+            val glyphGap: Double? = if (iconOnly) null else SocialIconSpacingLook.resolve(provider.icon_spacing)
+            val glyphGapDp = (glyphGap ?: 8.0).dp
             val providerIconFontSize = glyphSize?.sp ?: when (provider.type) {
                 "facebook" -> 20.sp
                 else -> 18.sp
@@ -5472,7 +5477,7 @@ private fun SocialLoginBlock(
                             // ContentScale.Fit (not default Crop) matches iOS .fit +
                             // preview object-contain so non-square provider logos aren't distorted.
                             contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                            modifier = Modifier.padding(end = 8.dp).size((glyphSize ?: 20.0).dp),
+                            modifier = Modifier.padding(end = glyphGapDp).size((glyphSize ?: 20.0).dp),
                         )
                     } else if (provider.type == "facebook" &&
                         ai.appdna.sdk.core.FacebookMarkBitmap.load(
@@ -5500,7 +5505,7 @@ private fun SocialLoginBlock(
                                 .size(glyphSize?.dp ?: ai.appdna.sdk.core.FacebookMark.SIZE_DP.dp)
                                 .testTag("social_login_facebook_mark_${variant.key}"),
                         )
-                        Spacer(Modifier.width(ai.appdna.sdk.core.FacebookMark.SPACING_DP.dp))
+                        Spacer(Modifier.width(glyphGap?.dp ?: ai.appdna.sdk.core.FacebookMark.SPACING_DP.dp))
                     } else if (provider.type == "google" && monoIconColor == null) {
                         /*
                          * THE OFFICIAL MARK, not a letter.
@@ -5551,16 +5556,16 @@ private fun SocialLoginBlock(
                                 modifier = Modifier.size((glyphSize ?: 18.0).dp).padding(end = 0.dp).testTag("social_login_google_mark"),
                             )
                         }
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(glyphGapDp).testTag("social_login_glyph_gap"))
                     } else if (glyph == "envelope") {
                         androidx.compose.material3.Icon(
                             imageVector = Icons.Outlined.Email,
                             contentDescription = null,
                             tint = providerIconColor,
-                            modifier = Modifier.padding(end = 8.dp).size((glyphSize ?: 20.0).dp).testTag("social_login_email_mark"),
+                            modifier = Modifier.padding(end = glyphGapDp).size((glyphSize ?: 20.0).dp).testTag("social_login_email_mark"),
                         )
                     } else if (providerIcon.isNotBlank()) {
-                        Text(providerIcon, fontSize = providerIconFontSize, fontWeight = providerIconFontWeight, modifier = Modifier.padding(end = 8.dp).testTag("social_login_glyph_text"), color = providerIconColor)
+                        Text(providerIcon, fontSize = providerIconFontSize, fontWeight = providerIconFontWeight, modifier = Modifier.padding(end = glyphGapDp).testTag("social_login_glyph_text"), color = providerIconColor)
                     }
                     // Explicit 17sp matches
                     // iOS .body.weight(.semibold) (ContentBlockRendererView.swift:759).
