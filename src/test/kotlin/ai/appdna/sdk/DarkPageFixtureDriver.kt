@@ -64,8 +64,12 @@ internal object DarkPageFixtureDriver {
             "text_color" -> styled(p.cta?.style, "text_color") ?: p.cta?.text_color
             else -> throw AssertionError("[resolve_dark_page] case $name: the driver cannot read $key")
         }
-        val d = p.sections.firstOrNull { (it.id ?: it.type) == owner }?.data ?: return null
+        val section = p.sections.firstOrNull { (it.id ?: it.type) == owner } ?: return null
+        val d = section.data ?: return null
         return when (k) {
+            "title_style.color" -> d.title_style?.color
+            "subtitle_style.color" -> d.subtitle_style?.color
+            "style.title.color" -> section.style?.elements?.get("title")?.text_style?.color
             "cta_bg_color" -> d.cta_bg_color
             "cta_text_color" -> d.cta_text_color
             "item_subtitle_color" -> d.item_subtitle_color

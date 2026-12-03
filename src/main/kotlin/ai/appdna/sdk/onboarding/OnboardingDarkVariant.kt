@@ -21,7 +21,17 @@ internal object OnboardingDarkVariant {
     /** The document with every `dark` map merged over its owner, or null when it has none. */
     @Suppress("UNCHECKED_CAST")
     fun overlaid(doc: Map<String, Any>): Map<String, Any>? {
+        val merged = Merge()
+        val out = merged.walk(doc) as Map<String, Any>
+        return if (merged.changed) out else null
+    }
+
+    /** The merge itself, for a whole document or a part of one; [changed] = some `dark` map was merged. */
+    class Merge {
         var changed = false
+            private set
+
+        @Suppress("UNCHECKED_CAST")
         fun walk(value: Any?): Any? {
             if (value is List<*>) return value.map { walk(it) }
             if (value !is Map<*, *>) return value
@@ -40,8 +50,6 @@ internal object OnboardingDarkVariant {
             for ((k, v) in obj) out[k] = walk(v)
             return out
         }
-        val out = walk(doc) as Map<String, Any>
-        return if (changed) out else null
     }
 }
 
