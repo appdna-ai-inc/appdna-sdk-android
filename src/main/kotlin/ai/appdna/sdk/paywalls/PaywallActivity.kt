@@ -50,6 +50,7 @@ import ai.appdna.sdk.core.ctaAnimation
 import ai.appdna.sdk.core.planSelectionAnimation
 import ai.appdna.sdk.core.StyleEngine
 import ai.appdna.sdk.onboarding.chunkyBottomEdge
+import ai.appdna.sdk.onboarding.buttonDropShadow
 import ai.appdna.sdk.core.StyleEngine.applyContainerStyle
 import ai.appdna.sdk.core.LocalizationEngine
 import ai.appdna.sdk.core.dismissAnimation
@@ -1327,7 +1328,7 @@ fun PaywallScreen(
                             config = config,
                             // Only the first body section sits beside the close control (iOS the same).
                             headerCloseInset = if (index == 0) headerCloseInset else 0.dp,
-                            headerTopInset = PaywallHeaderInset.topInset(isFirstSection = index == 0).dp,
+                            headerTopInset = PaywallHeaderInset.topInset(isFirstSection = index == 0, authored = section.looks?.top_inset).dp,
                             imageTopOutdent = if (heroBleedsTop && !paywallSplit) PaywallImageTopBleed.resolve(
                                 section.data?.image_look?.bleed_top, isFirstBodySection = index == 0, layoutPadding = pagePaddingOf(config),
                                 statusInset = if (fullscreenPresentation) WindowInsets.statusBars.asPaddingValues().calculateTopPadding().value.toDouble() else 0.0,
@@ -1851,7 +1852,9 @@ fun PaywallScreen(
                         // itself, the circle took the button's 48dp minimum touch target as its size.
                         // #2774 — the authored backing (disc / ring / none) and, for close, the glyph (✕ or ⋯).
                         PaywallTopControlCircle(sizeDp = glyphSize * 2,
-                            backing = PaywallPurchaseElements.dismissGlyphBackground(config.dismiss?.glyph_background), ink = glyphColor) {
+                            backing = PaywallPurchaseElements.dismissGlyphBackground(config.dismiss?.glyph_background), ink = glyphColor,
+                            cornerRadius = PaywallPurchaseElements.dismissCornerRadius(config.dismiss?.glyph_corner_radius),
+                            fill = PaywallPurchaseElements.dismissFill(config.dismiss?.glyph_bg_color)) {
                             Text(
                                 // ✕ for close, ‹ for back — the glyph is the only visual difference.
                                 text = if (dismissType == "back_button") "\u2039"
@@ -1925,17 +1928,24 @@ private fun appendPlanName(
  */
 /** The translucent circle a paywall's top-corner control (✕ or Back) is drawn in, [sizeDp] wide. */
 @Composable
-private fun PaywallTopControlCircle(sizeDp: Float, backing: String = "disc", ink: Color = Color.Unspecified, content: @Composable () -> Unit) {
+private fun PaywallTopControlCircle(
+    sizeDp: Float, backing: String = "disc", ink: Color = Color.Unspecified,
+    cornerRadius: Float = 10f, fill: String? = null, content: @Composable () -> Unit,
+) {
+    // #2833 — an authored fill for the disc / rounded square; unset = today's black at 0.3.
+    val fillColor = fill?.let { StyleEngine.parseColor(it) } ?: Color.Black.copy(alpha = 0.3f)
     Box(
         modifier = Modifier
             .size(sizeDp.dp)
             .testTag(PaywallPurchaseElements.TAG_DISMISS_GLYPH)
             .then(
-                // #2774 — `disc` (today's translucent circle), `ring` (an outline in the glyph's ink), `none` (bare).
+                // #2774 — `disc` (today's translucent circle), `ring` (an outline in the glyph's ink), `none` (bare);
+                // #2833 — `rounded_square` (the fill in a rounded square of `cornerRadius`).
                 when (backing) {
                     "none" -> Modifier
                     "ring" -> Modifier.border(PaywallPurchaseElements.DISMISS_RING_WIDTH.dp, ink, CircleShape)
-                    else -> Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.3f))
+                    "rounded_square" -> Modifier.clip(RoundedCornerShape(cornerRadius.dp)).background(fillColor)
+                    else -> Modifier.clip(CircleShape).background(fillColor)
                 },
             ),
         contentAlignment = Alignment.Center,
@@ -5169,6 +5179,9 @@ internal fun PaywallSectionView(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        // #2833 — a soft shadow / glow under the button's shape (and its chunky edge), drawn first, behind
+                        // everything: the onboarding button's own modifier, outside the face only.
+                        .buttonDropShadow(PaywallPurchaseElements.ctaShadow(section.looks), ctaShape)
                         .then(ctaChunky?.let {
                             Modifier.chunkyBottomEdge(it.width.dp, StyleEngine.parseColor(it.color ?: ctaFillHex), ctaShape)
                         } ?: Modifier)

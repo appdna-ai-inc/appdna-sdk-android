@@ -175,7 +175,29 @@ internal object PaywallPurchaseElements {
      * iOS `PaywallPurchaseElements.dismissGlyphBackground`, console `dismissGlyphBackground`.
      */
     fun dismissGlyphBackground(raw: String?): String =
-        raw?.trim()?.lowercase().let { if (it == "ring" || it == "none") it else "disc" }
+        raw?.trim()?.lowercase()?.replace("-", "_").let { if (it == "ring" || it == "none" || it == "rounded_square") it else "disc" }
+
+    /**
+     * #2833 — a `rounded_square` backing's corner radius: `glyph_corner_radius` clamped 0-24; unset 10.
+     * iOS `PaywallPurchaseElements.dismissCornerRadius`, console `dismissCornerRadius`.
+     */
+    fun dismissCornerRadius(raw: Float?): Float = raw?.takeIf { it.isFinite() }?.coerceIn(0f, 24f) ?: 10f
+
+    /** #2833 — the disc / rounded square's fill: `glyph_bg_color` trimmed when non-blank, else null (black at 0.3). */
+    fun dismissFill(raw: String?): String? = raw?.trim()?.takeIf { it.isNotEmpty() }
+
+    /**
+     * #2833 — a soft shadow / glow under the `cta` section's button: the onboarding button's keys and rule (#2808,
+     * [ai.appdna.sdk.onboarding.ButtonShadowLook.resolve]): `button_shadow_color` turns it on; blur 0-40 (unset 8);
+     * x / y -20-20 (unset 0 / 2). Decoded into [PaywallSectionLooks] (#2770). iOS `ctaShadow`, console `ctaShadow`.
+     */
+    internal fun ctaShadow(looks: PaywallSectionLooks?): ai.appdna.sdk.onboarding.ButtonShadowLook? =
+        ai.appdna.sdk.onboarding.ButtonShadowLook.resolve(buildMap {
+            looks?.button_shadow_color?.let { put("button_shadow_color", it) }
+            looks?.button_shadow_blur?.let { put("button_shadow_blur", it) }
+            looks?.button_shadow_x?.let { put("button_shadow_x", it) }
+            looks?.button_shadow_y?.let { put("button_shadow_y", it) }
+        })
 
     /** #2774 — the close glyph: `ellipsis` (trimmed, any case), else `x`. */
     fun dismissGlyph(raw: String?): String = if (raw?.trim()?.lowercase() == "ellipsis") "ellipsis" else "x"

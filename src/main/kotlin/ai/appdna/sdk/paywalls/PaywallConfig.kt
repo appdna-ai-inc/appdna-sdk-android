@@ -232,6 +232,13 @@ data class PaywallSectionLooks(
     val segmented_font_weight: String? = null,
     /** #2813 — the icon-disc rail continues this far (0-120) below the last disc, fading out; unset = none. */
     val connector_tail: Float? = null,
+    /** #2833 — a soft shadow / glow under the CTA, the onboarding button's keys ([PaywallPurchaseElements.ctaShadow]). */
+    val button_shadow_color: String? = null,
+    val button_shadow_blur: Double? = null,
+    val button_shadow_x: Double? = null,
+    val button_shadow_y: Double? = null,
+    /** #2833 — a header's space above its title (0-120); unset = 40 first / 0 below ([PaywallHeaderInset.topInset]). */
+    val top_inset: Double? = null,
 ) {
     companion object {
         /** The looks of a section, or null. */
@@ -1093,6 +1100,12 @@ data class PaywallDismiss(
      */
     val glyph_background: String? = null,
     val glyph: String? = null,
+    /**
+     * #2833 — a `rounded_square` backing's corner radius (0-24, unset 10) and the disc / square fill (unset = black at
+     * 0.3, as before); [PaywallPurchaseElements.dismissCornerRadius] / [PaywallPurchaseElements.dismissFill].
+     */
+    val glyph_corner_radius: Float? = null,
+    val glyph_bg_color: String? = null,
 )
 
 /** The second dismissal affordance. iOS parity: `PaywallBackButton`. */
@@ -1455,6 +1468,8 @@ internal object PaywallConfigParser {
                 size = (it.num(SURFACE, "dismiss", "size"))?.toFloat(),
                 glyph_background = it.str(SURFACE, "dismiss", "glyph_background"),
                 glyph = it.str(SURFACE, "dismiss", "glyph"),
+                glyph_corner_radius = (it.num(SURFACE, "dismiss", "glyph_corner_radius"))?.toFloat(),
+                glyph_bg_color = it.str(SURFACE, "dismiss", "glyph_bg_color"),
                 // The Back button's own config.
                 back = (it.objMap(SURFACE, docPath, "back"))?.let { b ->
                     PaywallBackButton(
@@ -2208,6 +2223,11 @@ internal object PaywallConfigParser {
                     segmented_padding = m.num(SURFACE, path, "segmented_padding")?.toFloat(),
                     segmented_font_weight = m.str(SURFACE, path, "segmented_font_weight"),
                     connector_tail = m.num(SURFACE, path, "connector_tail")?.toFloat(),
+                    button_shadow_color = m.str(SURFACE, path, "button_shadow_color"),
+                    button_shadow_blur = m.num(SURFACE, path, "button_shadow_blur")?.toDouble(),
+                    button_shadow_x = m.num(SURFACE, path, "button_shadow_x")?.toDouble(),
+                    button_shadow_y = m.num(SURFACE, path, "button_shadow_y")?.toDouble(),
+                    top_inset = m.num(SURFACE, path, "top_inset")?.toDouble(),
                 ).takeIf { it != PaywallSectionLooks() }
             },
         )
