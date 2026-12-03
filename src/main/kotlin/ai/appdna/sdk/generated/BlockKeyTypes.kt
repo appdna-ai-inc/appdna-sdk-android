@@ -45,6 +45,10 @@ object BlockKeyTypes {
             "padding_right" to "number",
             "padding_top" to "number",
             "shadow" to "object",
+            "signed_margin_bottom" to "number",
+            "signed_margin_left" to "number",
+            "signed_margin_right" to "number",
+            "signed_margin_top" to "number",
         ),
         "ContentBlock" to mapOf(
             "accent_color" to "string",

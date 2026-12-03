@@ -131,6 +131,7 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade alone was drawn before, with no chevron, and on a colour page only; the chevron now shows on an image page too.
 
 ### Fixed
+- A published onboarding block, message or screen whose `block_style` mixes negative and positive margins carries each negative side under `signed_margin_*` (with `0` under `margin_*` for older SDKs); the signed value is drawn where present.
 - An onboarding block's `block_style` margin may be negative, as on iOS and in the console: a negative `margin_top` lifts the block over the one before it, a negative `margin_bottom` lifts the next block, and a negative side margin reaches past the column's edge. A negative margin used to be dropped, and one mixed with a positive side could stop the step from rendering.
 - A paywall section's (or element's) `style.container` with both a `background` and a `padding` draws the background AROUND the padding, as iOS and the console do: the coloured card spans the same box it spans without padding, and the content sits the padding inside it. Android drew the padding outside the background, so the card was inset by the padding on every side and the content touched its edge.
 - A filled `unlock` / `lock-open` icon (`lock_open`, `lock.open.fill`) draws a solid lock body, as iOS and the console draw it; Android drew Material's filled open lock, whose body is cut out, so it looked hollow (an icon-disc timeline's "Today" step is the common case). An `icon_style: outline` glyph stays hollow.
