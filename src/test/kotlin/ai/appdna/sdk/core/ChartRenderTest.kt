@@ -235,5 +235,27 @@ class ChartRenderTest {
         assertTrue("the blue pill sits at the bottom-left", (8..60).count { isBlue(rgb(f, it, 82)) } > 10)
         assertTrue("control: nothing at the right", (150..190).none { isBlue(rgb(f, it, 82)) })
     }
+
+    // #2868 — `compare_fill: above_baseline`. The comparison line starts mid-plot (5 of 0-10), dips to 0, ends at 10;
+    // the main line is flat at 0. Plot y 10…94, x 8 / 100 / 192, straight segments: the baseline is y 52, and at x 170
+    // the rising line is at y ≈ 30.
+    private fun dipAndRise(fill: String) = mapOf(
+        "chart_type" to "line", "color" to "#0000FF", "compare_color" to "#FF0000", "show_fill" to false, "show_labels" to false,
+        "animate" to false, "smooth" to false, "compare_fill" to fill, "compare_fill_opacity" to 1,
+        "points" to listOf(mapOf("label" to "a", "value" to 0), mapOf("label" to "b", "value" to 0), mapOf("label" to "c", "value" to 0)),
+        "compare_points" to listOf(mapOf("value" to 5), mapOf("value" to 0), mapOf("value" to 10)),
+    )
+
+    @Test
+    fun aBaselineFillShadesOnlyWhereTheLineRisesAboveItsStart() {
+        val f = render(block(dipAndRise("above_baseline")))
+        assertTrue("between the risen line and the baseline is red: ${rgb(f, 170, 42)}", isRed(rgb(f, 170, 42)))
+        assertTrue("above the line stays white: ${rgb(f, 170, 20)}", isWhite(rgb(f, 170, 20)))
+        assertTrue("where the line dips under its start, nothing is filled: ${rgb(f, 50, 62)}", isWhite(rgb(f, 50, 62)))
+        val above = render(block(dipAndRise("above")))
+        assertTrue("control: `above` fills over the line to the top: ${rgb(above, 170, 20)}", isRed(rgb(above, 170, 20)))
+        val none = render(block(dipAndRise("above-baseline")))
+        assertTrue("control: a hyphenated spelling draws no fill: ${rgb(none, 170, 42)}", isWhite(rgb(none, 170, 42)))
+    }
 }
 
