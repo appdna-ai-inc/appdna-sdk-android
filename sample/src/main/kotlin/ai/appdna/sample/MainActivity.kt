@@ -36,11 +36,12 @@ class MainActivity : ComponentActivity() {
         // BEFORE the launching intent is handled, so a deep link that cold-starts the app is seen.
         val walk = WalkMenu.parse(SampleConfig.walkMenu(this))
         if (walk != null) WalkLog.install(applicationContext)
+        if (walk != null) applyDeepLinkDelegateMode(intent)
 
         // Deep-link and push-tap handoff on cold start. The intent that launched the activity may carry
         // a deep-link URI from the OS launcher, or the data of a tapped background push.
         intent?.let { handleDeepLinkIntent(it) }
-        intent?.let { consentWalkIfAsked(it); forwardedDisplayIfAsked(it); deferredLinkWalkIfAsked(it) }
+        intent?.let { consentWalkIfAsked(it); forwardedDisplayIfAsked(it); deferredLinkWalkIfAsked(it); postPushIfAsked(it) }
 
         setContent {
             MaterialTheme {
@@ -100,6 +101,7 @@ class MainActivity : ComponentActivity() {
         handleDeepLinkIntent(intent)
         consentWalkIfAsked(intent)
         forwardedDisplayIfAsked(intent)
+        postPushIfAsked(intent)
     }
 
     /*
@@ -112,6 +114,28 @@ class MainActivity : ComponentActivity() {
         val value = intent.getStringExtra("appdnaSdkDisplaysForwarded") ?: return
         AppDNA.push.setSdkDisplaysForwardedMessages(value == "true")
         android.util.Log.i("AppDNA-E2E", "AppDNA-E2E sdk-displays-forwarded=${value == "true"}")
+    }
+
+    /*
+     * SPEC-561 PUSH WALK without FCM: hand the SDK a push's data, as a messaging service does, so the SDK draws a REAL
+     * notification whose tap is the real PendingIntent (`handlePushTap`). The walk then taps it from the shade, warm,
+     * or after `am kill` (cold). Synthetic values only.
+     *
+     *     adb shell am start -n ai.appdna.sample/.MainActivity --es appdnaPostPush p1 --es appdnaPostPushLink appdnasample://inbox
+     */
+    private fun postPushIfAsked(intent: Intent) {
+        val id = intent.getStringExtra("appdnaPostPush") ?: return
+        val link = intent.getStringExtra("appdnaPostPushLink") ?: return
+        val data = mapOf(
+            "appdna" to "1",
+            "push_id" to id,
+            "title" to "Deep link walk $id",
+            "body" to "Tap to open the inbox",
+            "action" to org.json.JSONObject(mapOf("type" to "deep_link", "value" to link)).toString(),
+        )
+        AppDNA.push.setSdkDisplaysForwardedMessages(true)
+        val handled = AppDNA.push.handleMessageData(data)
+        android.util.Log.i("AppDNA-E2E", "AppDNA-E2E posted push $id handled=$handled")
     }
 
     /*
@@ -164,6 +188,30 @@ class MainActivity : ComponentActivity() {
         android.util.Log.i("AppDNA-E2E", "AppDNA-E2E consent-walk anon_id=$anon user_id=$uid consent=${consent ?: "(unchanged)"}")
     }
 
+    /*
+     * SPEC-561 walks: WHEN the host sets its deep-link delegate. `--es appdnaDeepLinkDelegate now` (default) keeps
+     * the walk's delegate; `none` removes it (the SDK's system fallback is what reaches the app); `late:<seconds>`
+     * sets it that long after launch (a cold-start link must be held for it). Persisted, so a later launch that
+     * carries only a push's extras keeps the mode.
+     */
+    private fun applyDeepLinkDelegateMode(intent: Intent?) {
+        val prefs = getSharedPreferences("sample_walk", MODE_PRIVATE)
+        intent?.getStringExtra("appdnaDeepLinkDelegate")?.let { prefs.edit().putString("dl_mode", it).apply() }
+        val mode = prefs.getString("dl_mode", "now") ?: "now"
+        android.util.Log.i("AppDNA-E2E", "AppDNA-E2E deep-link delegate mode $mode")
+        when {
+            mode == "none" -> AppDNA.deepLinks.setDelegate(null)
+            mode.startsWith("late:") -> {
+                AppDNA.deepLinks.setDelegate(null)
+                val ms = ((mode.removePrefix("late:").toDoubleOrNull() ?: 1.5) * 1000).toLong()
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    android.util.Log.i("AppDNA-E2E", "AppDNA-E2E deep-link delegate set late (${ms}ms)")
+                    AppDNA.deepLinks.setDelegate(WalkLog)
+                }, ms)
+            }
+        }
+    }
+
     private fun handleDeepLinkIntent(intent: Intent) {
         // A tap on a notification FCM displayed while the app was in the background launches this
         // activity with the push's data as extras. The SDK tracks the tap (`push_tapped`), calls
@@ -171,6 +219,8 @@ class MainActivity : ComponentActivity() {
         // onNewIntent, as the push integration guide says. Any other intent returns false.
         if (AppDNA.handlePushTap(intent)) return
         intent.data?.toString()?.let { url ->
+            // SPEC-561 walks: mirrored, so a walk sees the SDK's system fallback reach the app.
+            if (WalkMenu.parse(SampleConfig.walkMenu(this)) != null) WalkLog.openedBySystem(url)
             AppDNA.deepLinks.handleURL(url)
         }
     }

@@ -7,6 +7,18 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `AppDNADeepLinkDelegate.shouldOpen(url, params)` (optional, default `true`): veto a link before it is delivered, for
+  every link. The native SDK never asked it before (the generated interface declared it and nothing called it).
+- Links to screens in your own app, the same on every surface. A push `deep_link` / URL, an in-app message
+  "Open a screen in your app" CTA, an onboarding link or after-onboarding link, a paywall link or post-purchase link and
+  an AppDNA screen's deep link now go to your `AppDNADeepLinkDelegate` first, with `appdna_source` (`push`,
+  `in_app_message`, `onboarding`, `paywall`, `screen`) in `params`; with no delegate the system opens the link, so a link
+  in your app's own URL scheme comes back into the app. Before, a push link went only to the delegate (lost without one)
+  and every other surface only to the system. `deep_link_handled` carries the same `source`. A paywall's post-purchase
+  link is unchanged when you set a paywall delegate (`onPostPurchaseDeepLink` only); with no paywall delegate it now
+  goes through the deep-link delegate / system instead of being lost. It never goes to both. See Deep links → Opening
+  screens in your app.
+- A paywall CTA or restore control whose action is `link` opens `cta_url` / `restore_url` (it had no link to open).
 - `settings.status_bar_scrim` on an onboarding flow. Unset or `true` keeps the shade Android has always drawn behind the
   status bar on a step with a photo, a dark gradient or a dark colour as its background. `false` draws the background to
   the top edge with nothing over it, as iOS does.
@@ -22,6 +34,14 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade alone was drawn before, with no chevron, and on a colour page only; the chevron now shows on an image page too.
 
 ### Fixed
+- A server-driven screen's CTA footer (`cta_footer` / `sticky_footer`) authored in the console drew no button: the
+  console wrote `text` and colours at the top of the section and the SDK read only `primary_button`. A top-level
+  `text` now draws as a `next` button, and the main button's `bg_color` / `text_color` / `corner_radius` are drawn.
+- A deep link that arrives before your deep-link delegate is set (a push that cold-launched the app, routed right after
+  `configure`) is held and delivered once when you set the delegate; a link an AppDNA surface routed falls back to the
+  system after about 2 seconds with no delegate. It used to be lost, and `deep_link_handled` was recorded anyway.
+- An onboarding link to a screen in your app (`exampleapp://…`) was sent to the browser (the Custom Tab pinned the browser
+  package). It now goes to your deep-link delegate (or the system opens it in your app).
 - A paywall `testimonial` with `layout: "minimal"` draws its attribution (`— name`) on its own line under the quote, in
   the `author_name` element style, as iOS does. It was appended to the quote's last line in the quote's style.
 - A `segmented_toggle` plans section no longer draws a check mark before the selected plan's name (iOS and the

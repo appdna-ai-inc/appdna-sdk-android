@@ -286,13 +286,9 @@ internal object MessageCTADispatch {
             return
         }
         val url = action?.linkToOpen ?: return
-        // Config-driven URL — scheme-checked before the OS sees it.
-        val uri = ai.appdna.sdk.core.URLSafety.sanitized(url, activity) ?: return
-        try {
-            activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
-        } catch (e: Throwable) {
-            ai.appdna.sdk.Log.warning("$logTag open URL failed: ${e.message}")
-        }
+        // SPEC-561: a `deep_link` (or any app link) goes to the host's deep-link delegate first, else the OS; a web
+        // page opens with the system as before. Scheme-checked before the OS sees it either way.
+        ai.appdna.sdk.core.ConfigLink.open(activity, url, source = "in_app_message", forceRouter = action.type == "deep_link")
     }
 }
 

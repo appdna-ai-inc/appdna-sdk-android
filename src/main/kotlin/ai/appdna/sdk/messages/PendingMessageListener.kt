@@ -346,6 +346,11 @@ internal class PendingMessageListener(
                                 "source" to "pending_messages",
                             ),
                         )
+                        // #2767 — the host's onMessageAction, as for a message shown by its trigger (MessageManager).
+                        val ctaType = config.content.cta_action?.type ?: "dismiss"
+                        val ctaData: Map<String, Any>? = config.content.cta_action?.url?.let { mapOf("url" to it) }
+                        val host = ai.appdna.sdk.AppDNA.inAppMessages.delegate
+                        android.os.Handler(android.os.Looper.getMainLooper()).post { host?.onMessageAction(messageId, ctaType, ctaData) }
                         handleCTAAction(onActivity, config.content.cta_action)
                     },
                     onDismiss = {

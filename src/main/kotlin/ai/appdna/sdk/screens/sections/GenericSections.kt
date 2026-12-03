@@ -242,32 +242,77 @@ internal fun DividerSectionRenderer(section: ScreenSection, context: SectionCont
     )
 }
 
+/**
+ * #2768 — what a CTA footer draws, resolved once from its section data (pinned by the shared fixtures
+ * `dto_parsing/screen_cta_footer_*`, which iOS resolves identically).
+ *
+ * The renderer read only `primary_button` / `secondary_button`, while the console wrote `text`, `bg_color`, `text_color`
+ * and `corner_radius` at the top of the section, so a footer authored in the console drew NOTHING on a device. Now:
+ * `primary_button` wins; without one, a top-level `text` is the primary button (action `next`). Colours and radius come
+ * from the button, else the section, else the defaults the renderer always drew.
+ */
+internal data class CTAFooterModel(val primary: Button?, val secondary: Button?, val disclaimer: String?) {
+    data class Button(
+        val text: String,
+        val action: String,
+        val actionValue: String?,
+        val bgColor: String?,
+        val textColor: String?,
+        val cornerRadius: Double,
+    )
+
+    companion object {
+        @Suppress("UNCHECKED_CAST")
+        fun resolve(data: Map<String, Any?>): CTAFooterModel {
+            fun str(d: Map<String, Any?>, k: String): String? = (d[k] as? String)?.takeIf { it.isNotBlank() }
+            fun num(d: Map<String, Any?>, k: String): Double? = (d[k] as? Number)?.toDouble()
+            fun button(b: Map<String, Any?>, defaultText: String, inherit: Boolean) = Button(
+                text = str(b, "text") ?: defaultText,
+                action = str(b, "action") ?: "next",
+                actionValue = str(b, "action_value"),
+                bgColor = str(b, "bg_color") ?: if (inherit) str(data, "bg_color") else null,
+                textColor = str(b, "text_color") ?: if (inherit) str(data, "text_color") else null,
+                cornerRadius = num(b, "corner_radius") ?: (if (inherit) num(data, "corner_radius") else null) ?: 12.0,
+            )
+            val p = data["primary_button"] as? Map<String, Any?>
+            val primary = when {
+                p != null -> button(p, "Continue", true)
+                str(data, "text") != null -> button(mapOf("text" to data["text"]), "Continue", true)
+                else -> null
+            }
+            val secondary = (data["secondary_button"] as? Map<String, Any?>)?.let { button(it, "Skip", false) }
+            return CTAFooterModel(primary, secondary, str(data, "disclaimer_text"))
+        }
+    }
+}
+
 @Composable
 internal fun CTAFooterSectionRenderer(section: ScreenSection, context: SectionContext) {
-    @Suppress("UNCHECKED_CAST")
-    val primaryButton = section.data["primary_button"] as? Map<String, Any?>
-    @Suppress("UNCHECKED_CAST")
-    val secondaryButton = section.data["secondary_button"] as? Map<String, Any?>
-    val disclaimerText = section.data["disclaimer_text"] as? String
+    val model = CTAFooterModel.resolve(section.data)
+    val disclaimerText = model.disclaimer
 
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (primaryButton != null) {
+        model.primary?.let { primary ->
             Button(
-                onClick = { handleButtonAction(primaryButton, context) },
+                onClick = { handleButtonAction(primary, context) },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(primary.cornerRadius.dp),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = primary.bgColor?.let { StyleEngine.parseColor(it) } ?: MaterialTheme.colorScheme.primary,
+                    contentColor = primary.textColor?.let { StyleEngine.parseColor(it) } ?: MaterialTheme.colorScheme.onPrimary,
+                ),
             ) {
-                Text(primaryButton["text"] as? String ?: "Continue")
+                Text(primary.text)
             }
         }
 
-        if (secondaryButton != null) {
-            TextButton(onClick = { handleButtonAction(secondaryButton, context) }) {
-                Text(secondaryButton["text"] as? String ?: "Skip")
+        model.secondary?.let { secondary ->
+            TextButton(onClick = { handleButtonAction(secondary, context) }) {
+                Text(secondary.text)
             }
         }
 
@@ -281,9 +326,9 @@ internal fun CTAFooterSectionRenderer(section: ScreenSection, context: SectionCo
     }
 }
 
-private fun handleButtonAction(button: Map<String, Any?>, context: SectionContext) {
-    val action = button["action"] as? String ?: "next"
-    val actionValue = button["action_value"] as? String
+private fun handleButtonAction(button: CTAFooterModel.Button, context: SectionContext) {
+    val action = button.action
+    val actionValue = button.actionValue
 
     when (action) {
         "next" -> context.onAction(SectionAction.Next)
