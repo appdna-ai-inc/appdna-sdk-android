@@ -90,4 +90,52 @@ class MeasurementRulerLooksTest {
         render(mapOf("ruler_fill_color" to "   "))
         compose.onAllNodesWithTag("measurement.ruler_fill", useUnmergedTree = true).assertCountEquals(0)
     }
+
+    // #2853 — authored tick geometry: minor 40dp / major 60dp long, 4dp wide, 10dp apart (red before: fixed 2 x 18 / 32 in
+    // 16dp columns). Control: the default ticks keep today's 2 x 18 / 32 at a 16dp pitch.
+    private fun tickBounds(tag: String) = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes()
+        .map { it.boundsInRoot }.sortedBy { it.left }
+
+    @Test fun authoredTickGeometryIsDrawn() {
+        render(mapOf("ruler_labels" to false, "tick_width" to 4, "tick_height" to 40, "major_tick_height" to 60, "tick_spacing" to 10, "major_tick_interval" to 10))
+        val d = compose.density.density
+        val minor = tickBounds("measurement.ruler_tick"); val major = tickBounds("measurement.ruler_tick_major")
+        assertTrue("minor ticks drawn", minor.size > 10)
+        assertTrue("minor 40dp long: ${minor[0].height / d}", kotlin.math.abs(minor[0].height / d - 40f) < 1f)
+        assertTrue("4dp wide: ${minor[0].width / d}", kotlin.math.abs(minor[0].width / d - 4f) < 0.6f)
+        assertTrue("major 60dp long: ${major[0].height / d}", kotlin.math.abs(major[0].height / d - 60f) < 1f)
+        assertTrue("10dp apart: ${(minor[1].left - minor[0].left) / d}", kotlin.math.abs((minor[1].left - minor[0].left) / d - 10f) < 1f)
+        // a major every 10: between two majors, nine minors
+        val m0 = major[0].left; val m1 = major[1].left
+        assertTrue("major every 10 ticks", minor.count { it.left > m0 && it.left < m1 } == 9)
+    }
+
+    @Test fun controlDefaultTicksKeepTodaysLook() {
+        render(mapOf("ruler_labels" to false))
+        val d = compose.density.density
+        val minor = tickBounds("measurement.ruler_tick")
+        assertTrue("minor 18dp", kotlin.math.abs(minor[0].height / d - 18f) < 1f)
+        assertTrue("2dp wide", kotlin.math.abs(minor[0].width / d - 2f) < 0.6f)
+        assertTrue("16dp apart", kotlin.math.abs((minor[1].left - minor[0].left) / d - 16f) < 1f)
+    }
+
+    // #2853 — `unit_font_weight` reaches the unit label: a black-weight "kg" is wider than the default medium one.
+    @Test fun unitFontWeightWidensTheUnitLabel() {
+        fun block(extra: Map<String, Any>): Pair<ContentBlock, MeasurementConfig> {
+            val cfg = mapOf<String, Any>("measurement_type" to "weight", "measurement_style" to "ruler", "measurement_default" to 77,
+                "unit_default" to "kg", "units" to units, "unit_font_size" to 40) + extra
+            val b = ContentBlock(id = "w", type = "wheel_picker", field_id = "weight", field_config = cfg)
+            return b to (parseMeasurementConfig(b) ?: error("measurement mode must resolve"))
+        }
+        val (mb, mc) = block(emptyMap()); val (hb, hc) = block(mapOf("unit_font_weight" to 900))
+        compose.setContent {
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().background(Color.White)) {
+                MeasurementWheelBlock(mb, mc, mutableMapOf()); MeasurementWheelBlock(hb, hc, mutableMapOf())
+            }
+        }
+        compose.waitForIdle()
+        val w = compose.onAllNodesWithTag("measurement.unit", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot.width }
+        assertTrue("two unit labels: $w", w.size == 2)
+        assertTrue("black kg wider than medium: $w", w[1] > w[0] + 1f)
+    }
 }

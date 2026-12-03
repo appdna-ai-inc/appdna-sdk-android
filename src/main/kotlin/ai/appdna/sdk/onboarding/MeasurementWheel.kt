@@ -215,7 +215,42 @@ data class MeasurementConfig(
      * (today's look). [measurementRulerFill], fixture `dto_parsing/measurement_ruler_labels`.
      */
     val rulerFill: String? = null,
+    /**
+     * #2853 — tick width / lengths / pitch, the major interval and the unit label's weight; unset = today's look.
+     * [measurementRulerTicks], fixture `dto_parsing/measurement_ruler_ticks`.
+     */
+    val rulerTicks: MeasurementRulerTicks = measurementRulerTicks(null),
 )
+
+/** #2853 — a measurement ruler's tick geometry and its unit label's weight. Console / iOS `measurementRulerTicks`. */
+data class MeasurementRulerTicks(
+    val width: Double,
+    val height: Double,
+    val majorHeight: Double,
+    val interval: Int,
+    /** Centre-to-centre pitch; null = this platform's own 16dp column (today's look). */
+    val spacing: Double?,
+    val unitWeight: Int,
+)
+
+/**
+ * #2853 — `tick_width`, `tick_height`, `major_tick_height`, `tick_spacing`, `major_tick_interval`: a positive number (or a
+ * numeric string) wins, else 2 / 18 / 32 / null / 5; the interval is floored and must be >= 1. `unit_font_weight`: 100-900,
+ * rounded to a hundred, else 500. Console / iOS `measurementRulerTicks`, fixture `dto_parsing/measurement_ruler_ticks`.
+ */
+fun measurementRulerTicks(cfg: Map<String, Any?>?): MeasurementRulerTicks {
+    fun pos(k: String): Double? = measurementNum(cfg?.get(k))?.takeIf { it.isFinite() && it > 0 }
+    val iv = pos("major_tick_interval")?.let { kotlin.math.floor(it).toInt() } ?: 0
+    val w = pos("unit_font_weight")
+    return MeasurementRulerTicks(
+        width = pos("tick_width") ?: 2.0,
+        height = pos("tick_height") ?: 18.0,
+        majorHeight = pos("major_tick_height") ?: 32.0,
+        interval = if (iv >= 1) iv else 5,
+        spacing = pos("tick_spacing"),
+        unitWeight = w?.takeIf { it in 100.0..900.0 }?.let { Math.round(it / 100.0).toInt() * 100 } ?: 500,
+    )
+}
 
 /** `field_config.ruler_labels`: only a real `false` hides the ruler's numbers (absent = drawn, today's look). */
 fun measurementRulerLabels(cfg: Map<String, Any?>?): Boolean = cfg?.get("ruler_labels") != false
@@ -325,8 +360,7 @@ fun parseMeasurementConfig(block: ContentBlock): MeasurementConfig? {
     val base = units[0]
     val defaultBase = measurementNum(cfg["measurement_default"]) ?: ((base.min + base.max) / 2.0)
 
-    val majorRaw = (measurementNum(cfg["major_tick_interval"]) ?: 5.0).toInt()
-    val major = if (majorRaw > 0) majorRaw else 5
+    val ticks = measurementRulerTicks(cfg)
     val vfsRaw = measurementNum(cfg["value_font_size"]) ?: 34.0
     val vfs = if (vfsRaw > 0) vfsRaw else 34.0
     val ufsRaw = measurementNum(cfg["unit_font_size"]) ?: 15.0
@@ -342,12 +376,13 @@ fun parseMeasurementConfig(block: ContentBlock): MeasurementConfig? {
         trackColorHex = cfg["track_color"] as? String,
         needleColorHex = cfg["needle_color"] as? String,
         toggleActiveColorHex = cfg["toggle_active_color"] as? String,
-        majorTickInterval = major,
+        majorTickInterval = ticks.interval,
         valueFontSize = vfs,
         unitFontSize = ufs,
         rulerLabels = measurementRulerLabels(cfg),
         unitTogglePill = measurementUnitTogglePill(cfg),
         rulerFill = measurementRulerFill(cfg),
+        rulerTicks = ticks,
     )
 }
 
@@ -569,8 +604,9 @@ internal fun MeasurementWheelBlock(
                 Text(
                     text = currentUnit.label,
                     fontSize = config.unitFontSize.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight(config.rulerTicks.unitWeight),
                     color = StyleEngine.parseColor(palette.unit),
+                    modifier = Modifier.testTag("measurement.unit"),
                 )
             }
         }
@@ -663,7 +699,7 @@ internal fun MeasurementWheelBlock(
                 "dial" -> MeasurementDrum(vals, currentDisplay, currentUnit, drumColors, perspective = true) { pick(it) }
                 "wheel" -> MeasurementDrum(vals, currentDisplay, currentUnit, drumColors, perspective = false) { pick(it) }
                 else -> MeasurementRuler(vals, currentDisplay, currentUnit, tickColor, accentColor, config.majorTickInterval, config.rulerLabels,
-                    config.rulerFill?.let { StyleEngine.parseColor(it) }) { pick(it) }
+                    config.rulerFill?.let { StyleEngine.parseColor(it) }, config.rulerTicks) { pick(it) }
             }
         }
     }
@@ -687,11 +723,15 @@ private fun MeasurementRuler(
     majorInterval: Int,
     showLabels: Boolean,
     fill: Color?,
+    look: MeasurementRulerTicks = measurementRulerTicks(null),
     onPick: (Double) -> Unit,
 ) {
     val sel = nearestMeasurementIndex(currentDisplay, values)
     val selState = rememberUpdatedState(sel)
-    val tickWidth = 16.dp
+    // #2853 — `tick_spacing` is each column's width (the pitch); unset keeps today's 16dp. A narrower pitch draws more
+    // ticks either side so the window still spans ~a phone's width.
+    val tickWidth = look.spacing?.dp ?: 16.dp
+    val radius = look.spacing?.let { maxOf(MEASUREMENT_RULER_RADIUS, kotlin.math.ceil(220.0 / it).toInt()) } ?: MEASUREMENT_RULER_RADIUS
     val major = maxOf(1, majorInterval)
 
     Box(
@@ -729,7 +769,7 @@ private fun MeasurementRuler(
         }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Row(verticalAlignment = Alignment.Bottom) {
-                for (off in -MEASUREMENT_RULER_RADIUS..MEASUREMENT_RULER_RADIUS) {
+                for (off in -radius..radius) {
                     val idx = sel + off
                     Column(
                         modifier = Modifier.width(tickWidth),
@@ -755,15 +795,16 @@ private fun MeasurementRuler(
                             }
                             Box(
                                 modifier = Modifier
-                                    .width(2.dp)
-                                    .height(if (isMajor) 32.dp else 18.dp)
+                                    .width(look.width.dp)
+                                    .height(if (isMajor) look.majorHeight.dp else look.height.dp)
                                     .background(if (isCenter) accentColor else tickColor)
+                                    .testTag(if (isMajor) "measurement.ruler_tick_major" else "measurement.ruler_tick")
                                     .clickable { onPick(values[idx]) },
                             )
                         } else {
                             // Out-of-range placeholder keeps the current tick centered.
                             Spacer(Modifier.height(14.dp))
-                            Spacer(Modifier.width(2.dp).height(18.dp))
+                            Spacer(Modifier.width(look.width.dp).height(look.height.dp))
                         }
                     }
                 }

@@ -410,6 +410,7 @@ class SharedFixtureTest(
             "resolve_overlay_gradient" -> runOverlayGradient(action, spy)
             "resolve_loading_progress_rows" -> runLoadingProgressRows(action, spy)
             "resolve_measurement_ruler_labels" -> runMeasurementRulerLabels(action, spy)
+            "resolve_measurement_ruler_ticks" -> runMeasurementRulerTicks(action, spy)
             "resolve_chart" -> runChart(action, spy)
             "resolve_chart_extras" -> runChartExtras(action, spy)
             "resolve_chart_stacked_pair" -> runChartStackedPair(action, spy)
@@ -4481,6 +4482,23 @@ class SharedFixtureTest(
             val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
             val mc = ai.appdna.sdk.onboarding.parseMeasurementConfig(b) ?: error("measurement mode must resolve")
             "${mc.rulerLabels}|${mc.unitTogglePill}|${mc.rulerFill ?: "none"}"
+        }
+    }
+
+    /** #2853 — the ruler's tick geometry and unit weight through the REAL block parse and parseMeasurementConfig. */
+    private fun runMeasurementRulerTicks(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_measurement_ruler_ticks without cases")
+        fun n(d: Double): String = if (d == kotlin.math.floor(d)) d.toLong().toString() else d.toString()
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val extra = cases.getJSONObject(i).getJSONObject("extra").asMap().filterValues { it != null }.mapValues { it.value!! }
+            val block = mapOf<String, Any>("id" to "wp", "type" to "wheel_picker", "field_id" to "w",
+                "field_config" to (mapOf("measurement_type" to "weight", "measurement_style" to "ruler", "units" to listOf(mapOf("id" to "kg", "label" to "kg", "min" to 30, "max" to 200, "step" to 0.1, "decimals" to 1, "factor" to 1, "offset" to 0))) + extra))
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("a step did not parse")
+            val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            val t = (ai.appdna.sdk.onboarding.parseMeasurementConfig(b) ?: error("measurement mode must resolve")).rulerTicks
+            "${n(t.width)}|${n(t.height)}|${n(t.majorHeight)}|${t.interval}|${t.spacing?.let { n(it) } ?: "none"}|${t.unitWeight}"
         }
     }
 
