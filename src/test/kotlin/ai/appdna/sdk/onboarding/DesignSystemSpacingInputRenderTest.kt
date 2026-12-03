@@ -29,7 +29,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2753 — the design system's spacing and input tokens, RENDERED through the real step layout and block renderer.
+ * the design system's spacing and input tokens, RENDERED through the real step layout and block renderer.
  *
  * Spacing: the REAL `ThreeZoneBlockLayout` with two text blocks. With `settings.content_padding` / `block_spacing`
  * provided (as `OnboardingActivity` provides them from the flow), the first text starts at the authored inset and the

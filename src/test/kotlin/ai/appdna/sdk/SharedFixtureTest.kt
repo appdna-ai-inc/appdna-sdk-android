@@ -303,6 +303,7 @@ class SharedFixtureTest(
             "parse_window_date" -> runParseWindowDate(action, spy)
             // a flow's and a paywall's dark appearance (DarkVariantFixtureDriver.kt).
             "resolve_dark_variant" -> spy.state["results"] = DarkVariantFixtureDriver.run(action)
+            "resolve_dark_page" -> spy.state["results"] = DarkPageFixtureDriver.run(action)
             // An in-app message CTA, through the REAL message parser and the link a tap opens.
             "decode_message_cta" -> runDecodeMessageCta(action, spy)
             "decode_message_hero" -> runDecodeMessageHero(action, spy)
@@ -366,7 +367,7 @@ class SharedFixtureTest(
             "resolve_element_size" -> runElementSize(action, spy)
             // the REAL SurfaceChrome.resolve every survey + message view draws with.
             "resolve_surface_chrome" -> runSurfaceChrome(action, spy)
-            // #2753 — the design system's spacing + input tokens as a flow draws them (DesignSystemLayoutFixtureDriver.kt).
+            // the design system's spacing + input tokens as a flow draws them (DesignSystemLayoutFixtureDriver.kt).
             "resolve_design_system_layout" -> spy.state["results"] = DesignSystemLayoutFixtureDriver.run(action)
             // Keys whose type depends on the element they sit on, through the real block and paywall decoders.
             "decode_shared_type_keys" -> runSharedTypeKeys(action, spy)

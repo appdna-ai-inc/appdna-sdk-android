@@ -20,7 +20,7 @@ data class SurfaceChromeTokens(
     val ctaHeight: Double,
     val closeTarget: Double,
     val closeDisc: String,
-    /** #2753 — the free-text field (a survey's `theme.input_*`, each derived when unset). */
+    /** the free-text field (a survey's `theme.input_*`, each derived when unset). */
     val inputFill: String = surface,
     val inputStroke: String = stroke,
     val inputStrokeWidth: Double = 1.0,
@@ -146,7 +146,7 @@ object SurfaceChrome {
             ),
             closeTarget = RenderDefaults.surfaceCloseTarget.toDouble(),
             closeDisc = toHex(mix(b, t, 0.08)),
-            // #2753 — the free-text field. Width clamps 0..4 (unfocused); the focused width is never under 2.
+            // the free-text field. Width clamps 0..4 (unfocused); the focused width is never under 2.
             inputFill = toHex(parseHex(inputBackgroundColor) ?: mix(b, t, 0.06)),
             inputStroke = toHex(parseHex(inputBorderColor) ?: stroke),
             inputStrokeWidth = inputBorderWidth?.takeIf { it.isFinite() }?.coerceIn(0.0, 4.0) ?: 1.0,

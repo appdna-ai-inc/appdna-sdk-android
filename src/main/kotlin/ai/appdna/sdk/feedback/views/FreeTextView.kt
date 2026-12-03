@@ -38,7 +38,7 @@ fun FreeTextView(
 
         // `surface` fill + 1dp quiet `stroke` (accent when focused), 16dp padding,
         // INK-2 15sp placeholder, ≥ 120dp tall, no resize handle. Was Material's default outlined field.
-        // #2753 — each of those is the survey's `theme.input_*` when authored (the design system's input tokens).
+        // each of those is the survey's `theme.input_*` when authored (the design system's input tokens).
         val chrome = LocalSurveyChrome.current
         val shape = androidx.compose.foundation.shape.RoundedCornerShape(chrome.tokens.inputRadius.dp)
         var focused by remember { mutableStateOf(false) }

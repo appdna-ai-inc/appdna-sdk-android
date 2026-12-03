@@ -370,6 +370,8 @@ class OnboardingActivity : ComponentActivity() {
             // System dark-mode pref so onboarding renderers
             // can pick `dark` overrides from console content blocks.
             val isDark = isSystemInDarkTheme()
+            // the flow for the device appearance: its dark variant (every `dark` map merged) in dark mode.
+            val drawn = flow.resolved(isDark)
             // Actually apply
             // dark-mode color scheme. Was bare `MaterialTheme {}` which
             // always defaulted to lightColorScheme(); muted text labels
@@ -385,16 +387,16 @@ class OnboardingActivity : ComponentActivity() {
             ) {
                 CompositionLocalProvider(
                     LocalStepDrafts provides viewModel.stepDrafts,
-                    LocalPlacementRules provides PlacementRules.of(flow.settings.placement_rules),
-                    // #2753 — the design system's spacing: the step inset and the zone block gap.
-                    LocalStepContentPadding provides flow.settings.resolvedContentPadding(),
-                    LocalZoneBlockSpacing provides flow.settings.resolvedBlockSpacing(),
+                    LocalPlacementRules provides PlacementRules.of(drawn.settings.placement_rules),
+                    // the design system's spacing: the step inset and the zone block gap.
+                    LocalStepContentPadding provides drawn.settings.resolvedContentPadding(),
+                    LocalZoneBlockSpacing provides drawn.settings.resolvedBlockSpacing(),
                     // every event a step emits carries the flow's content (chat, sheets,
                     // permissions, widget pins and remote validation read it from here).
                     ai.appdna.sdk.core.LocalContentStamp provides flow.contentStamp,
                 ) {
                     OnboardingFlowHost(
-                        flow = flow,
+                        flow = drawn,
                         viewModel = viewModel,
                         delegate = viewModel.delegate,
                         eventTracker = viewModel.eventTracker,

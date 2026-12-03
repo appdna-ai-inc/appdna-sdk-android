@@ -11,7 +11,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 
 /**
- * `resolve_design_system_layout` (fixture `dto_parsing/design_system_spacing_input`, #2753) — the design system's
+ * `resolve_design_system_layout` (fixture `dto_parsing/design_system_spacing_input`) — the design system's
  * spacing and input-field tokens as an onboarding flow draws them, through the REAL parser and the REAL functions:
  *
  *   step_inset:    `BlockFullBleed.stepHorizontalInset(screen_width, settings.resolvedContentPadding())`, rounded to 0.1;

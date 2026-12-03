@@ -67,7 +67,7 @@ object BlockFullBleed {
      * The step layout reads this too, so the two cannot drift. iOS computes the same thing.
      */
     /*
-     * #2753 — `settings.content_padding` (the design system's screen padding): when the flow sets it, the inset IS that
+     * `settings.content_padding` (the design system's screen padding): when the flow sets it, the inset IS that
      * value on every width; unset keeps the responsive `max(24, width x 0.08)`. iOS computes the same thing.
      */
     fun stepHorizontalInset(screenWidthDp: Double, contentPadding: Double? = null): Double =

@@ -455,13 +455,13 @@ object PlacementRules {
 val LocalPlacementRules = androidx.compose.runtime.staticCompositionLocalOf { PlacementRules.LEGACY }
 
 /**
- * #2753 — the flow's authored screen padding (`settings.content_padding`), read wherever the step's horizontal inset is
+ * the flow's authored screen padding (`settings.content_padding`), read wherever the step's horizontal inset is
  * computed ([BlockFullBleed.stepHorizontalInset]) so the step layout and the full-bleed cancellation agree. Null outside
  * a flow and for a flow that does not set it: the responsive inset that shipped.
  */
 val LocalStepContentPadding = androidx.compose.runtime.staticCompositionLocalOf<Double?> { null }
 
-/** #2753 — the flow's zone block gap (`settings.block_spacing`, resolved); the step's zone stacks pass it on. Null = 12. */
+/** the flow's zone block gap (`settings.block_spacing`, resolved); the step's zone stacks pass it on. Null = 12. */
 val LocalZoneBlockSpacing = androidx.compose.runtime.staticCompositionLocalOf<Double?> { null }
 
 internal fun mapBlockAlignment(horizontal: String?, vertical: String?): Alignment {
@@ -1041,7 +1041,7 @@ data class FormFieldBlockStyle(
     val checking_border_color: String? = null,
     val valid_text_color: String? = null,
     /**
-     * #2753 — the field's colours in dark appearance, a sparse map over the light ones: a key left out is the light
+     * the field's colours in dark appearance, a sparse map over the light ones: a key left out is the light
      * value, so a field without `dark` draws exactly as before. Applied by [resolved] before the block renders.
      */
     val dark: FormFieldBlockStyleDark? = null,
@@ -1060,7 +1060,7 @@ data class FormFieldBlockStyle(
     }
 }
 
-/** `field_style.dark` (#2753): the five colours a text field draws, each optional. Mirrors iOS `FormFieldBlockStyleDark`. */
+/** `field_style.dark`: the five colours a text field draws, each optional. Mirrors iOS `FormFieldBlockStyleDark`. */
 @androidx.compose.runtime.Immutable
 data class FormFieldBlockStyleDark(
     val background_color: String? = null,
@@ -1071,7 +1071,7 @@ data class FormFieldBlockStyleDark(
 )
 
 /**
- * #2753 — a block tree with every `field_style` resolved for the appearance, children and stack children included. A
+ * a block tree with every `field_style` resolved for the appearance, children and stack children included. A
  * tree with no `field_style.dark` anywhere comes back as the same instances (nothing is copied), so a flow without
  * dark field colours draws exactly as before.
  */
@@ -2113,7 +2113,7 @@ fun ContentBlockRendererView(
      *  which is what Screens, SDUI and option sheets get. */
     stepId: String = "",
     /**
-     * #2753 — the gap between these blocks (`settings.block_spacing`), passed by the step's zone stacks only. Null = 12,
+     * the gap between these blocks (`settings.block_spacing`), passed by the step's zone stacks only. Null = 12,
      * what shipped; nested containers, sheets and Screens never pass it.
      */
     blockSpacing: Double? = null,
@@ -2124,7 +2124,7 @@ fun ContentBlockRendererView(
     val rawResolved = LocalHostDataRawResolved.current
     val rawIds = hostDataRawResolvedIds()
     // Filter blocks by visibility condition
-    // #2753 — each field drawn with its colours for the device appearance (`field_style.dark`), resolved once here.
+    // each field drawn with its colours for the device appearance (`field_style.dark`), resolved once here.
     val darkAppearance = androidx.compose.foundation.isSystemInDarkTheme()
     val appearanceBlocks = androidx.compose.runtime.remember(blocks, darkAppearance) { resolveFieldStylesForAppearance(blocks, darkAppearance) }
     val visibleBlocks = appearanceBlocks.filter { block ->

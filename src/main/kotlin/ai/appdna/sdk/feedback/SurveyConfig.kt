@@ -764,7 +764,7 @@ data class SurveyTheme(
     /** The question subtitle's size (default 15sp) and colour (default the derived INK-2). */
     val subtitleFontSize: Double? = null,
     val subtitleColor: String? = null,
-    /** #2753 — the free-text field (`input_*`); unset, each is what the field drew before (SurfaceChrome derives it). */
+    /** the free-text field (`input_*`); unset, each is what the field drew before (SurfaceChrome derives it). */
     val inputBackgroundColor: String? = null,
     val inputBorderColor: String? = null,
     val inputBorderWidth: Double? = null,
