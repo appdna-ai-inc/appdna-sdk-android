@@ -1729,6 +1729,21 @@ internal fun parseSizeValue(raw: String?): SizeValue? {
     }
 }
 
+/**
+ * The width a ROW's percentage children are a fraction of: the row's inner width, shrunk by one
+ * factor when the percentages + the row's fixed children + gaps would not fit (CSS `flex-shrink`, as the
+ * console preview draws it). `fillMaxWidth(fraction)` inside a Row is a fraction of what the EARLIER children
+ * left, so a `36%` label + `52%` value after an icon got ~half its width and broke "Entertainment" mid-word.
+ * Returns `inner × scale`; a child of fraction f is `f ×` this. Shared with iOS `rowPercentContainer` and the
+ * `resolve_row_percent_widths` fixture.
+ */
+fun rowPercentContainer(inner: Float, reserved: Float, fractionSum: Float): Float {
+    if (!inner.isFinite() || inner <= 0f) return 0f
+    if (fractionSum <= 0f) return inner
+    val scale = minOf(1f, maxOf(0f, inner - reserved) / (fractionSum * inner))
+    return inner * scale
+}
+
 fun Modifier.applyRelativeSizing(width: String?, height: String?, useMinHeight: Boolean = false): Modifier {
     var mod = this
     when (val w = parseSizeValue(width)) {
@@ -9121,8 +9136,19 @@ private fun RowBlock(
                 }
                 return
             }
+            // Percentage children resolve against this row's inner width (shrunk to fit), measured here.
+            val pctFractions = if (ratios.isEmpty()) childBlocks.mapNotNull { c ->
+                (parseSizeValue(c.element_width) as? SizeValue.Percent)?.fraction?.takeIf { it < 1f }
+            } else emptyList()
+            val pctReserved = childBlocks.sumOf { c ->
+                // a fixed-width child is drawn wrap-content with a 12dp start inset (below)
+                ((parseSizeValue(c.element_width) as? SizeValue.Px)?.let { it.value + 12f } ?: 0f).toDouble()
+            }.toFloat() + (if (leadingIcon != null) leadingIconBgSize.value else 0f) +
+                (if (distribution == "start") rowGap.value * maxOf(0, childBlocks.size - 1 + (if (leadingIcon != null) 1 else 0)) else 0f)
+            androidx.compose.foundation.layout.BoxWithConstraints(modifier = modifier.then(baseMod)) {
+            val pctContainer = if (pctFractions.isEmpty()) 0f else rowPercentContainer(maxWidth.value, pctReserved, pctFractions.sum())
             Row(
-                modifier = modifier.then(baseMod),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = hArrangement,
                 verticalAlignment = vAlignment,
             ) {
@@ -9198,7 +9224,10 @@ private fun RowBlock(
                         val overflowMod = if (child.overflow == "visible") childMod.zIndex(1f) else childMod
                         // Apply per-child element_height (px width handled above);
                         // pass-16 #16 — fractional width applied here. Skip height for input_*.
-                        val childSizeMod = overflowMod.applyRelativeSizing(if (cwFractional) cw else null, if (child.type.startsWith("input_")) null else child.element_height)
+                        val pctFraction = (parseSizeValue(cw) as? SizeValue.Percent)?.fraction?.takeIf { it < 1f && pctContainer > 0f }
+                        val childSizeMod = if (pctFraction != null)
+                            overflowMod.width((pctFraction * pctContainer).dp).applyRelativeSizing(null, if (child.type.startsWith("input_")) null else child.element_height)
+                        else overflowMod.applyRelativeSizing(if (cwFractional) cw else null, if (child.type.startsWith("input_")) null else child.element_height)
                         Box(modifier = childSizeMod) {
                             RenderBlock(
                                 block = child,
@@ -9211,6 +9240,7 @@ private fun RowBlock(
                         }
                     }
                 }
+            }
             }
         }
     }

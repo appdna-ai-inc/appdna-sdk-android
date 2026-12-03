@@ -360,6 +360,8 @@ class SharedFixtureTest(
             "measure_badge_placement" -> runBadgePlacement(action, spy)
             "resolve_text_input_border" -> runTextInputBorder(action, spy)
             "resolve_element_size" -> runElementSize(action, spy)
+            // The REAL rowPercentContainer a row hands its percentage children.
+            "resolve_row_percent_widths" -> runRowPercentWidths(action, spy)
             // the REAL SurfaceChrome.resolve every survey + message view draws with.
             "resolve_surface_chrome" -> runSurfaceChrome(action, spy)
             // Keys whose type depends on the element they sit on, through the real block and paywall decoders.
@@ -5610,6 +5612,21 @@ class SharedFixtureTest(
                 "rating" to d?.rating,
                 "review_count" to d?.review_count,
             )
+        }
+    }
+
+    private fun runRowPercentWidths(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_row_percent_widths without cases")
+        fun fmt(d: Double): String {
+            val r = kotlin.math.round(d * 10.0) / 10.0
+            return if (r == kotlin.math.floor(r)) r.toLong().toString() else r.toString()
+        }
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val fr = c.optJSONArray("fractions") ?: org.json.JSONArray()
+            val fractions = (0 until fr.length()).map { fr.getDouble(it).toFloat() }
+            val container = ai.appdna.sdk.onboarding.rowPercentContainer(c.optDouble("inner", 0.0).toFloat(), c.optDouble("reserved", 0.0).toFloat(), fractions.sum())
+            fractions.map { fmt((it * container).toDouble()) }
         }
     }
 
