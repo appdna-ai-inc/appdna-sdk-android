@@ -63,6 +63,6 @@ class SegmentedSizeRenderTest {
 
     @Test fun `segmented_size clamps and is null when unset`() {
         assertEquals(null to null, PaywallPurchaseElements.segmentedSize(PaywallSectionData()))
-        assertEquals(24f to 24f, PaywallPurchaseElements.segmentedSize(PaywallSectionData(segmented_height = 10f, segmented_font_size = 40f)))
+        assertEquals(24f to 24f, PaywallPurchaseElements.segmentedSize(PaywallSectionData(segmented = PaywallSegmentedToggleLook(segmented_height = 10f, segmented_font_size = 40f))))
     }
 }

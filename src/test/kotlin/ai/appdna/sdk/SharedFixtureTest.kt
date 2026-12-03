@@ -3149,7 +3149,7 @@ class SharedFixtureTest(
                 return@map "${r.custom}|${r.trackHex ?: ""}|${r.pillHex}@${n(r.pillAlpha)}|${r.selectedTextHex ?: ""}|${r.borderHex}"
             }
             if (type == "features_look") return@map "${e.featuresTitle(d) ?: ""}|${e.isChipsLayout(d)}"
-            if (type == "segmented") return@map "${d?.show_selected_price != false}"
+            if (type == "segmented") return@map "${d?.segmented?.show_selected_price != false}"
             if (type == "segmented_width") return@map e.segmentedWidth(d)
             if (type == "segmented_size") return@map e.segmentedSize(d).let { (h, f) -> "${h?.let { n(it) } ?: ""}|${f?.let { n(it) } ?: ""}" }
             if (type == "timeline_tail") return@map "${n(e.connectorTail(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull())))}|${e.connectorTailHex(d) ?: ""}"
@@ -4781,7 +4781,7 @@ class SharedFixtureTest(
                 "sections" to listOf(mapOf("type" to "image", "id" to "i", "config" to cfg)),
             )))["p"] ?: error("the paywall did not parse")
             val d = pw.sections.firstOrNull { it.type == "image" }?.data
-            ai.appdna.sdk.paywalls.PaywallImageTopBleed.resolve(d?.bleed_top, c.getBoolean("first"), c.getDouble("layout_padding"), c.getDouble("status_inset"))
+            ai.appdna.sdk.paywalls.PaywallImageTopBleed.resolve(d?.image_look?.bleed_top, c.getBoolean("first"), c.getDouble("layout_padding"), c.getDouble("status_inset"))
         }
     }
 
@@ -4813,7 +4813,7 @@ class SharedFixtureTest(
                 "sections" to listOf(mapOf("type" to "image", "id" to "i", "config" to cfg)),
             )))["p"] ?: error("the paywall did not parse")
             val d = pw.sections.firstOrNull { it.type == "image" }?.data
-            val f = ai.appdna.sdk.paywalls.PaywallPhoneFrame.resolve(d?.image_frame, d?.image_frame_width, d?.image_frame_color, c.getDouble("column_width"))
+            val f = ai.appdna.sdk.paywalls.PaywallPhoneFrame.resolve(d?.image_look?.image_frame, d?.image_look?.image_frame_width, d?.image_look?.image_frame_color, c.getDouble("column_width"))
             if (f == null) "none" else listOf(f.width, f.bezel, f.outerRadius, f.screenRadius, f.pillWidth, f.pillHeight, f.color)
         }
     }
@@ -4978,7 +4978,7 @@ class SharedFixtureTest(
                 )
                 val config = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("fx", doc) ?: error("did not parse")
                 val d = config.sections.first().data
-                val r = ai.appdna.sdk.paywalls.PaywallImageBleed.resolve(d?.bleed, d?.fade_bottom, d?.corner_radius?.toDouble(), v.optDouble("layout_padding", 20.0))
+                val r = ai.appdna.sdk.paywalls.PaywallImageBleed.resolve(d?.image_look?.bleed, d?.image_look?.fade_bottom, d?.corner_radius?.toDouble(), v.optDouble("layout_padding", 20.0))
                 fun n(x: Double) = if (x == Math.rint(x)) x.toInt().toString() else x.toString()
                 "image:${n(r.outdent)}|${n(r.cornerRadius)}|${r.fade}"
             } else {

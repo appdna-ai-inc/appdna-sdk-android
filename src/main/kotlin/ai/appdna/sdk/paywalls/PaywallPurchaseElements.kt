@@ -59,8 +59,8 @@ internal object PaywallPurchaseElements {
      * default 24). Null = the page shows through, today's look.
      */
     fun pinnedPanel(cfg: PaywallSectionData?): Pair<String, Float>? {
-        val hex = cfg?.pinned_panel_color?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        return hex to maxOf(0f, cfg.pinned_panel_radius ?: 24f)
+        val hex = cfg?.purchase_chrome?.pinned_panel_color?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return hex to maxOf(0f, cfg.purchase_chrome.pinned_panel_radius ?: 24f)
     }
     /**
      * #2776 — a fade into the pinned group: `pinned_fade_color` (trimmed, non-blank) paints the group on that colour, and
@@ -103,16 +103,16 @@ internal object PaywallPurchaseElements {
     private fun nonBlank(s: String?): String? = s?.trim()?.takeIf { it.isNotEmpty() }
 
     /** The consent line, or null for no checkbox. */
-    fun consentText(cfg: PaywallSectionData?): String? = nonBlank(cfg?.consent_text)
+    fun consentText(cfg: PaywallSectionData?): String? = nonBlank(cfg?.purchase_chrome?.consent_text)
 
     /** Whether the CTA can be tapped: nothing in flight, a plan to buy, and the consent ticked when there is one. */
     fun ctaEnabled(isPurchasing: Boolean, hasPlan: Boolean, consentRequired: Boolean, consentGiven: Boolean): Boolean =
         !isPurchasing && hasPlan && (!consentRequired || consentGiven)
 
     /** The CTA's second line, or null for a one-line button. */
-    fun ctaSubtitle(cfg: PaywallSectionData?): String? = nonBlank(cfg?.cta_subtitle)
+    fun ctaSubtitle(cfg: PaywallSectionData?): String? = nonBlank(cfg?.cta_look?.cta_subtitle)
 
-    fun ctaSubtitleFontSize(cfg: PaywallSectionData?): Float = (cfg?.cta_subtitle_font_size ?: DEFAULT_SUBTITLE_FONT_SIZE).coerceIn(8f, 24f)
+    fun ctaSubtitleFontSize(cfg: PaywallSectionData?): Float = (cfg?.cta_look?.cta_subtitle_font_size ?: DEFAULT_SUBTITLE_FONT_SIZE).coerceIn(8f, 24f)
 
     /**
      * #2729 — where the CTA's second line draws: `inside` the button under its label (unset, today's look) or `below`
@@ -121,7 +121,7 @@ internal object PaywallPurchaseElements {
      * `sticky_footer`). iOS `PaywallPurchaseElements.ctaSubtitlePosition`, console `ctaSubtitlePosition`.
      */
     fun ctaSubtitlePosition(cfg: PaywallSectionData?): String =
-        if (cfg?.cta_subtitle_position?.trim()?.lowercase() == "below") "below" else "inside"
+        if (cfg?.cta_look?.cta_subtitle_position?.trim()?.lowercase() == "below") "below" else "inside"
 
     /** The space between the button and a `below` second line. */
     const val CTA_SUBTITLE_BELOW_GAP = 8f
@@ -146,7 +146,7 @@ internal object PaywallPurchaseElements {
      * iOS `PaywallPurchaseElements.ctaShape`, console `ctaShape`.
      */
     fun ctaShape(cfg: PaywallSectionData?): String =
-        if (cfg?.cta_shape?.trim()?.lowercase() == "pointed") "pointed" else "rounded"
+        if (cfg?.cta_look?.cta_shape?.trim()?.lowercase() == "pointed") "pointed" else "rounded"
 
     /** #2775 — `circle` (trimmed, any case), else `square` (today's 5dp rounded box). iOS / console same name. */
     fun consentCheckboxShape(l: PaywallSectionLooks?): String =
@@ -189,7 +189,7 @@ internal object PaywallPurchaseElements {
      * iOS `PaywallPurchaseElements.ctaHeight`, console `ctaHeight`.
      */
     fun ctaHeight(cfg: PaywallSectionData?): Float? =
-        cfg?.cta_height?.takeIf { it.isFinite() }?.coerceIn(36f, 80f)
+        cfg?.cta_look?.cta_height?.takeIf { it.isFinite() }?.coerceIn(36f, 80f)
 
     /** How far in from each side a pointed end's point sits, in dp. */
     const val CTA_POINT_DEPTH = 14f
@@ -205,11 +205,11 @@ internal object PaywallPurchaseElements {
      */
     fun ctaChunkyEdge(cfg: PaywallSectionData?, fillHex: String, disabled: Boolean): ai.appdna.sdk.onboarding.ChunkyEdge.Resolved? =
         ai.appdna.sdk.onboarding.ChunkyEdge.button(
-            mapOf("border_bottom_width" to cfg?.border_bottom_width, "border_bottom_color" to cfg?.border_bottom_color),
+            mapOf("border_bottom_width" to cfg?.cta_look?.border_bottom_width, "border_bottom_color" to cfg?.cta_look?.border_bottom_color),
             fillHex, disabled,
         )
 
-    fun consentFontSize(cfg: PaywallSectionData?): Float = (cfg?.consent_font_size ?: DEFAULT_CONSENT_FONT_SIZE).coerceIn(9f, 20f)
+    fun consentFontSize(cfg: PaywallSectionData?): Float = (cfg?.purchase_chrome?.consent_font_size ?: DEFAULT_CONSENT_FONT_SIZE).coerceIn(9f, 20f)
 
     /**
      * Where the CTA section's Restore link goes: `above` / `below` the CTA (today), `top_right` (the top corner, beside
@@ -227,7 +227,7 @@ internal object PaywallPurchaseElements {
     fun topRestoreTrailingInset(closeOnRight: Boolean, glyphSize: Float): Float = if (closeOnRight) 16f + glyphSize * 2f + 8f else 16f
 
     /** The footer note chip's text, or null for none. */
-    fun footerNoteText(cfg: PaywallSectionData?): String? = nonBlank(cfg?.footer_note_text)
+    fun footerNoteText(cfg: PaywallSectionData?): String? = nonBlank(cfg?.purchase_chrome?.footer_note_text)
 
     /** Whether the row under the CTA draws: a note chip, or Restore placed there. */
     fun hasFooterRow(cfg: PaywallSectionData?): Boolean =
@@ -237,7 +237,7 @@ internal object PaywallPurchaseElements {
      * `segmented_toggle`'s width: `hug` sizes the control to its plan names and centres it, anything else (or nothing)
      * is `fill`, the full row it has always taken. Pinned by `dto_parsing/paywall_purchase_elements` (`segmented_width`).
      */
-    fun segmentedWidth(cfg: PaywallSectionData?): String = if (cfg?.segmented_width?.trim()?.lowercase() == "hug") "hug" else "fill"
+    fun segmentedWidth(cfg: PaywallSectionData?): String = if (cfg?.segmented?.segmented_width?.trim()?.lowercase() == "hug") "hug" else "fill"
 
     /**
      * #2736 — the segmented capsule control's size: `segmented_height` 24-64 (the whole control; each segment fills it
@@ -245,7 +245,7 @@ internal object PaywallPurchaseElements {
      * row is not resized. iOS / console same; pinned by `paywall_purchase_elements` (`segmented_size`).
      */
     fun segmentedSize(cfg: PaywallSectionData?): Pair<Float?, Float?> =
-        cfg?.segmented_height?.takeIf { it.isFinite() }?.coerceIn(24f, 64f) to cfg?.segmented_font_size?.takeIf { it.isFinite() }?.coerceIn(10f, 24f)
+        cfg?.segmented?.segmented_height?.takeIf { it.isFinite() }?.coerceIn(24f, 64f) to cfg?.segmented?.segmented_font_size?.takeIf { it.isFinite() }?.coerceIn(10f, 24f)
 
     /** #2811 — a plan's own name type: colour (or null), size (or null), CSS weight (or null). */
     data class PlanLabelLook(val color: String?, val size: Float?, val weight: Int?)
@@ -336,14 +336,14 @@ internal object PaywallPurchaseElements {
      * layouts that draw it at a row end (`vertical_stack`, `grouped_list`); `none` draws none (the card shows the
      * selection); anything else trails, as before. iOS / console same.
      */
-    fun radioPosition(cfg: PaywallSectionData?): String = when (cfg?.radio_position?.trim()?.lowercase()) {
+    fun radioPosition(cfg: PaywallSectionData?): String = when (cfg?.plan_indicator?.radio_position?.trim()?.lowercase()) {
         "leading" -> "leading"
         "none" -> "none"
         else -> "trailing"
     }
 
     /** The circle's authored colours: `radio_color` fills the selected one, `radio_unselected_color` rings the rest. */
-    fun radioColors(cfg: PaywallSectionData?): Pair<String?, String?> = nonBlank(cfg?.radio_color) to nonBlank(cfg?.radio_unselected_color)
+    fun radioColors(cfg: PaywallSectionData?): Pair<String?, String?> = nonBlank(cfg?.plan_indicator?.radio_color) to nonBlank(cfg?.plan_indicator?.radio_unselected_color)
 
     /**
      * `carousel_cards` `carousel_card_layout: name_row`: the plan's image (else icon) beside a large name, its description
@@ -392,18 +392,18 @@ internal object PaywallPurchaseElements {
         else -> "list"
     }
 
-    fun isIconDisc(cfg: PaywallSectionData?): Boolean = cfg?.marker_style?.trim()?.lowercase() == "icon_disc"
+    fun isIconDisc(cfg: PaywallSectionData?): Boolean = cfg?.timeline_look?.marker_style?.trim()?.lowercase() == "icon_disc"
 
-    fun discSize(cfg: PaywallSectionData?): Float = (cfg?.disc_size ?: DEFAULT_DISC_SIZE).coerceIn(16f, 72f)
+    fun discSize(cfg: PaywallSectionData?): Float = (cfg?.timeline_look?.disc_size ?: DEFAULT_DISC_SIZE).coerceIn(16f, 72f)
 
-    fun connectorWidth(cfg: PaywallSectionData?): Float = (cfg?.connector_width ?: DEFAULT_CONNECTOR_WIDTH).coerceIn(1f, 16f)
+    fun connectorWidth(cfg: PaywallSectionData?): Float = (cfg?.timeline_look?.connector_width ?: DEFAULT_CONNECTOR_WIDTH).coerceIn(1f, 16f)
 
     /** The solid connector colour: `line_color`, else the console's `connector_color`; null = the page's ink. */
-    fun connectorHex(cfg: PaywallSectionData?): String? = nonBlank(cfg?.line_color) ?: nonBlank(cfg?.connector_color)
+    fun connectorHex(cfg: PaywallSectionData?): String? = nonBlank(cfg?.line_color) ?: nonBlank(cfg?.timeline_look?.connector_color)
 
     /** The connector's gradient stops (colour, 0..1), top to bottom, when two or more are coloured; else null. */
     fun connectorStops(cfg: PaywallSectionData?): List<Pair<String, Double>>? {
-        val stops = cfg?.connector_gradient?.stops.orEmpty().mapNotNull { s ->
+        val stops = cfg?.timeline_look?.connector_gradient?.stops.orEmpty().mapNotNull { s ->
             val c = nonBlank(s.color) ?: return@mapNotNull null
             c to ((s.position ?: 0.0) / 100.0).coerceIn(0.0, 1.0)
         }
@@ -451,11 +451,11 @@ internal fun PaywallConsentRow(
     // #2775 — the authored box: a circle or the 5dp rounded square, at its size (default 22).
     val boxSize = PaywallPurchaseElements.consentCheckboxSize(looks)
     val boxShape = if (PaywallPurchaseElements.consentCheckboxShape(looks) == "circle") CircleShape else RoundedCornerShape(5.dp)
-    val ink = cfg?.consent_text_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) }
+    val ink = cfg?.purchase_chrome?.consent_text_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) }
         ?: PaywallTextDefaults.readable(pageHex)
-    val boxHex = cfg?.consent_checkbox_color?.takeIf { it.isNotBlank() } ?: accentHex
+    val boxHex = cfg?.purchase_chrome?.consent_checkbox_color?.takeIf { it.isNotBlank() } ?: accentHex
     val box = StyleEngine.parseColor(boxHex)
-    val linkColor = cfg?.consent_link_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: box
+    val linkColor = cfg?.purchase_chrome?.consent_link_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: box
     val hasLink = Regex("""\[[^]]+]\([^)]+\)""").containsMatchIn(text)
     val annotated = buildAnnotatedStringWithLinks(text, linkColor)
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -542,10 +542,10 @@ internal fun PaywallIconDiscTimeline(
     val showLine = cfg?.show_line ?: true
     val gap = if (cfg?.compact == true) 10.dp else 18.dp
     val ink = PaywallTextDefaults.readable(pageHex)
-    val titleColor = cfg?.title_text_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: ink
-    val subtitleColor = cfg?.subtitle_text_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) }
+    val titleColor = cfg?.timeline_look?.title_text_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: ink
+    val subtitleColor = cfg?.timeline_look?.subtitle_text_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) }
         ?: ink.copy(alpha = 0.7f)
-    val titleSize = cfg?.title_font_size ?: 16f
+    val titleSize = cfg?.timeline_look?.title_font_size ?: 16f
     val segments = (items.size - 1).coerceAtLeast(1)
     val stops = PaywallPurchaseElements.connectorStops(cfg)
     val solid = PaywallPurchaseElements.connectorHex(cfg)?.let { StyleEngine.parseColor(it) } ?: ink.copy(alpha = 0.25f)
@@ -617,7 +617,7 @@ internal fun PaywallIconDiscTimeline(
                             text = loc("timeline.$index.title", it),
                             color = titleColor,
                             fontSize = titleSize.sp,
-                            fontWeight = resolveWeight(cfg?.title_font_weight, FontWeight.SemiBold),
+                            fontWeight = resolveWeight(cfg?.timeline_look?.title_font_weight, FontWeight.SemiBold),
                         )
                     }
                     item.subtitle?.takeIf { it.isNotEmpty() }?.let {
@@ -689,8 +689,8 @@ internal fun PaywallBottomBadgeBanner(
 @Composable
 internal fun PaywallFooterNoteChip(text: String, cfg: PaywallSectionData?, pageHex: String?, modifier: Modifier = Modifier) {
     val ink = PaywallTextDefaults.readable(pageHex)
-    val textColor = cfg?.footer_note_text_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: ink.copy(alpha = 0.85f)
-    val bg = cfg?.footer_note_bg_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: ink.copy(alpha = 0.06f)
+    val textColor = cfg?.purchase_chrome?.footer_note_text_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: ink.copy(alpha = 0.85f)
+    val bg = cfg?.purchase_chrome?.footer_note_bg_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: ink.copy(alpha = 0.06f)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -700,7 +700,7 @@ internal fun PaywallFooterNoteChip(text: String, cfg: PaywallSectionData?, pageH
             .background(bg)
             .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
-        ai.appdna.sdk.core.NamedIcon.reference(cfg?.footer_note_icon, hexOf(textColor), 16f)?.let {
+        ai.appdna.sdk.core.NamedIcon.reference(cfg?.purchase_chrome?.footer_note_icon, hexOf(textColor), 16f)?.let {
             ai.appdna.sdk.core.IconView(ref = it, defaultSize = 16f)
         }
         // One line that hugs its text; beside a footer Restore it gives way first, ending in an ellipsis.
@@ -968,11 +968,11 @@ internal data class PaywallPlanIndicator(
         val CHECK_POINTS = listOf(28f to 52f, 44f to 67f, 73f to 36f)
 
         fun resolve(cfg: PaywallSectionData?): PaywallPlanIndicator? {
-            val st = cfg?.radio_style?.trim()?.lowercase()
-            val un = cfg?.radio_unselected_style?.trim()?.lowercase()
+            val st = cfg?.plan_indicator?.radio_style?.trim()?.lowercase()
+            val un = cfg?.plan_indicator?.radio_unselected_style?.trim()?.lowercase()
             val style = when (st) { "dot" -> "dot"; "check" -> "check"; else -> null }
             val unselected = when (un) { "filled" -> "filled"; "ring" -> "ring"; else -> null }
-            val raw = cfg?.radio_size?.takeIf { it.isFinite() }
+            val raw = cfg?.plan_indicator?.radio_size?.takeIf { it.isFinite() }
             if (style == null && unselected == null && raw == null) return null
             val size = (raw ?: 22f).coerceIn(12f, 48f)
             return PaywallPlanIndicator(style ?: "check", unselected ?: "ring", size,

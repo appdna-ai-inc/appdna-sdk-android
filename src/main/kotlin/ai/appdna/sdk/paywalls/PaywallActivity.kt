@@ -1329,7 +1329,7 @@ fun PaywallScreen(
                             headerCloseInset = if (index == 0) headerCloseInset else 0.dp,
                             headerTopInset = PaywallHeaderInset.topInset(isFirstSection = index == 0).dp,
                             imageTopOutdent = if (heroBleedsTop && !paywallSplit) PaywallImageTopBleed.resolve(
-                                section.data?.bleed_top, isFirstBodySection = index == 0, layoutPadding = pagePaddingOf(config),
+                                section.data?.image_look?.bleed_top, isFirstBodySection = index == 0, layoutPadding = pagePaddingOf(config),
                                 statusInset = if (fullscreenPresentation) WindowInsets.statusBars.asPaddingValues().calculateTopPadding().value.toDouble() else 0.0,
                             ).dp else 0.dp,
                             selectedPlanId = selectedPlanId,
@@ -3804,7 +3804,7 @@ internal fun PaywallSectionView(
                         }
                         }
                         // `show_selected_price: false` leaves the price to the page's own text (iOS same).
-                        selectedPlan?.takeIf { section.data?.show_selected_price != false }?.let { sp ->
+                        selectedPlan?.takeIf { section.data?.segmented?.show_selected_price != false }?.let { sp ->
                             Spacer(Modifier.height(12.dp))
                             Text(
                                 text = loc("plan.$selectedIdx.price", sp.displayPrice) +
@@ -4962,16 +4962,16 @@ internal fun PaywallSectionView(
                 ?: ctaColor(section.data?.cta_text_color)
                 ?: Color.White
             // PW-10: prefer authored cta_font_size over the 17.sp baseline.
-            val ctaFontSize = (section.data?.cta_font_size ?: section.data?.cta?.font_size?.toFloat() ?: 17f).sp
+            val ctaFontSize = (section.data?.cta_look?.cta_font_size ?: section.data?.cta?.font_size?.toFloat() ?: 17f).sp
             val ctaHeight = (PaywallPurchaseElements.ctaHeight(section.data) ?: section.data?.cta?.height?.toFloat() ?: 56f).dp // #2773: clamped 36-80
             val buttonTextStyle = StyleEngine.applyTextStyle(
-                TextStyle(fontWeight = resolveCtaWeight(section.data?.cta_font_weight), fontSize = ctaFontSize),
+                TextStyle(fontWeight = resolveCtaWeight(section.data?.cta_look?.cta_font_weight), fontSize = ctaFontSize),
                 section.style?.elements?.get("button")?.text_style,
             )
             // PW-10 / iOS PaywallRenderer.swift:1052+ — CTA gradient brush
             // built from gradient.stops + angle. Falls back to solid color
             // when no gradient is authored.
-            val ctaGradient = section.data?.cta_gradient
+            val ctaGradient = section.data?.cta_look?.cta_gradient
             val ctaBrush: Brush? = ctaGradient?.takeIf { (it.stops?.size ?: 0) >= 2 }?.let { g ->
                 val stops = g.stops!!.mapNotNull { s ->
                     val c = s.color ?: return@mapNotNull null
@@ -5315,7 +5315,7 @@ internal fun PaywallSectionView(
                             loc("cta.subtitle", sub).trim().takeIf { it.isNotEmpty() }?.let { line ->
                                 PaywallCtaSubtitle(
                                     text = line,
-                                    color = section.data?.cta_subtitle_color?.takeIf { it.isNotBlank() }?.let { parseHexColor(it) }
+                                    color = section.data?.cta_look?.cta_subtitle_color?.takeIf { it.isNotBlank() }?.let { parseHexColor(it) }
                                         ?: ctaLabelColor.copy(alpha = 0.85f),
                                     fontSize = PaywallPurchaseElements.ctaSubtitleFontSize(section.data),
                                 )
@@ -5331,7 +5331,7 @@ internal fun PaywallSectionView(
                             Spacer(Modifier.height(PaywallPurchaseElements.CTA_SUBTITLE_BELOW_GAP.dp))
                             PaywallCtaSubtitle(
                                 text = line,
-                                color = section.data?.cta_subtitle_color?.takeIf { it.isNotBlank() }?.let { parseHexColor(it) }
+                                color = section.data?.cta_look?.cta_subtitle_color?.takeIf { it.isNotBlank() }?.let { parseHexColor(it) }
                                     ?: PaywallTextDefaults.readable(config.pageBackgroundHex()).copy(alpha = 0.6f),
                                 fontSize = PaywallPurchaseElements.ctaSubtitleFontSize(section.data),
                                 below = true,
@@ -5690,7 +5690,7 @@ internal fun PaywallSectionView(
             }
         }
         // Missing sections
-        "image" -> if (PaywallPhoneFrame.isPhone(section.data?.image_frame) && !section.data?.image_url.isNullOrBlank()) {
+        "image" -> if (PaywallPhoneFrame.isPhone(section.data?.image_look?.image_frame) && !section.data?.image_url.isNullOrBlank()) {
             // #2731 — the image as a phone's screen in a device frame, the device cut at the section's foot.
             val sectionHeight = (section.data?.height ?: 240f).dp
             androidx.compose.foundation.layout.BoxWithConstraints(
@@ -5698,8 +5698,8 @@ internal fun PaywallSectionView(
                     .run { with(StyleEngine) { applyContainerStyle(section.style?.container) } },
                 contentAlignment = Alignment.TopCenter,
             ) {
-                val f = PaywallPhoneFrame.resolve(section.data?.image_frame, section.data?.image_frame_width,
-                    section.data?.image_frame_color, maxWidth.value.toDouble())
+                val f = PaywallPhoneFrame.resolve(section.data?.image_look?.image_frame, section.data?.image_look?.image_frame_width,
+                    section.data?.image_look?.image_frame_color, maxWidth.value.toDouble())
                 if (f != null) {
                     val ink = StyleEngine.parseColor(f.color)
                     Box(
@@ -5735,7 +5735,7 @@ internal fun PaywallSectionView(
         } else {
             // `bleed`: edge to edge (the page's side padding cancelled, no radius), optionally fading into the page.
             val bleed = PaywallImageBleed.resolve(
-                section.data?.bleed, section.data?.fade_bottom, section.data?.corner_radius?.toDouble(),
+                section.data?.image_look?.bleed, section.data?.image_look?.fade_bottom, section.data?.corner_radius?.toDouble(),
                 pagePaddingOf(config),
             )
             // #2735 — a `bleed_top` hero grows by how far it reaches up (its slot already starts at the top edge).
@@ -7532,7 +7532,7 @@ private fun PaywallStickyFooter(
                 enabled = !isPurchasing && !consentPending,
                 // Honor cta_height + cta_font_size
                 // matching iOS PaywallRenderer.swift:1067,1072. Was hardcoded.
-                modifier = Modifier.fillMaxWidth().height((section.data?.cta_height ?: 52f).dp),
+                modifier = Modifier.fillMaxWidth().height((section.data?.cta_look?.cta_height ?: 52f).dp),
                 shape = RoundedCornerShape((section.data?.cta_corner_radius ?: 14f).dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = section.data?.cta_bg_color?.let { parseHexColor(it) } ?: ai.appdna.sdk.AppDNA.brandAccentColor(),
@@ -7547,8 +7547,8 @@ private fun PaywallStickyFooter(
                         text = loc("sticky_footer.cta", ctaText).let { label ->
                             config?.let { appendPlanName(label, it, selectedPlanId, loc) } ?: label
                         },
-                        fontWeight = resolveCtaWeight(section.data?.cta_font_weight),
-                        fontSize = (section.data?.cta_font_size ?: 17f).sp,
+                        fontWeight = resolveCtaWeight(section.data?.cta_look?.cta_font_weight),
+                        fontSize = (section.data?.cta_look?.cta_font_size ?: 17f).sp,
                         color = stickyTextColor,
                     )
                     // The CTA's second line (`cta_subtitle`), as iOS `PaywallCTALabel`; under the button with `below`.
@@ -7556,7 +7556,7 @@ private fun PaywallStickyFooter(
                         loc("sticky_footer.cta_subtitle", sub).trim().takeIf { it.isNotEmpty() }?.let { line ->
                             PaywallCtaSubtitle(
                                 text = line,
-                                color = section.data?.cta_subtitle_color?.takeIf { it.isNotBlank() }?.let { parseHexColor(it) }
+                                color = section.data?.cta_look?.cta_subtitle_color?.takeIf { it.isNotBlank() }?.let { parseHexColor(it) }
                                     ?: stickyTextColor.copy(alpha = 0.85f),
                                 fontSize = PaywallPurchaseElements.ctaSubtitleFontSize(section.data),
                             )
@@ -7575,7 +7575,7 @@ private fun PaywallStickyFooter(
                     Spacer(Modifier.height(PaywallPurchaseElements.CTA_SUBTITLE_BELOW_GAP.dp))
                     PaywallCtaSubtitle(
                         text = line,
-                        color = section.data?.cta_subtitle_color?.takeIf { it.isNotBlank() }?.let { parseHexColor(it) }
+                        color = section.data?.cta_look?.cta_subtitle_color?.takeIf { it.isNotBlank() }?.let { parseHexColor(it) }
                             ?: PaywallTextDefaults.readable(section.data?.background_color ?: "#FFFFFF").copy(alpha = 0.6f),
                         fontSize = PaywallPurchaseElements.ctaSubtitleFontSize(section.data),
                         below = true,

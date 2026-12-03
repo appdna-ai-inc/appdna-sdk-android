@@ -302,18 +302,8 @@ data class PaywallSectionData(
     // Image section
     val height: Float? = null,
     val corner_radius: Float? = null,
-    /** the image runs edge to edge (no side inset, no corner radius): [PaywallImageBleed]. */
-    val bleed: Boolean? = null,
-    /** with [bleed], the photo fades into the page at its foot so a following header can overlap it. */
-    val fade_bottom: Boolean? = null,
-    /** #2735 — as the first body section, the image runs up under the status bar ([PaywallImageTopBleed]). */
-    val bleed_top: Boolean? = null,
-    /** #2731 — `image_frame: "phone"`: the image as a phone's screen in a device frame ([PaywallPhoneFrame]). */
-    val image_frame: String? = null,
-    /** #2731 — the framed device's width, % of the column (40–100, default 80). */
-    val image_frame_width: Double? = null,
-    /** #2731 — the bezel's colour (default #111111). */
-    val image_frame_color: String? = null,
+    /** Bleed, fade and phone frame (#2731 #2735), grouped for #2770: [PaywallImageLook]. */
+    val image_look: PaywallImageLook = PaywallImageLook(),
 
     // Discrete media heights mirroring iOS
     // PaywallConfig.swift:133,136. Console-authored `lottie_height: 250` /
@@ -523,10 +513,8 @@ data class PaywallSectionData(
     val badge_gradient: PaywallGradient? = null,
     val badge_text_color: String? = null,
     val badge_font_size: Float? = null,
-    /** #2732 — a header's tier badge words ([PaywallHeaderBadge]); with `badge_italic` / `badge_gap`. */
-    val badge_text: String? = null,
-    val badge_italic: Boolean? = null,
-    val badge_gap: Double? = null,
+    /** #2732 — a header's tier badge, grouped for #2770: [PaywallHeaderBadgeLook]. */
+    val header_badge: PaywallHeaderBadgeLook = PaywallHeaderBadgeLook(),
 
     // Plan-card show-flags + selection styling.
     // iOS reads these on the section.data to gate per-plan-card rendering of
@@ -549,15 +537,8 @@ data class PaywallSectionData(
     val unselected_border_color: String? = null,
     /** Background tint when card is NOT selected (iOS unselected_bg_color). */
     val unselected_bg_color: String? = null,
-    /** `vertical_stack` / `grouped_list`: `leading` draws the selection circle before the plan's text, `none` not at all; else after. */
-    val radio_position: String? = null,
-    /** The selected circle's fill (`radio_color`) and the unselected ring (`radio_unselected_color`). Unset = today's colours. */
-    val radio_color: String? = null,
-    val radio_unselected_color: String? = null,
-    /** #2728 — the indicator's look: `radio_style` check | dot, `radio_unselected_style` ring | filled, `radio_size` 12-48. Unset = today's circle. */
-    val radio_style: String? = null,
-    val radio_unselected_style: String? = null,
-    val radio_size: Float? = null,
+    /** The plan selection indicator's `radio_*` keys (#2728), grouped for #2770: [PaywallPlanIndicatorLook]. */
+    val plan_indicator: PaywallPlanIndicatorLook = PaywallPlanIndicatorLook(),
     /** `carousel_cards`: `name_row` leads each card with the plan's image (else icon) beside a large name. */
     val carousel_card_layout: String? = null,
     /** Border color when card IS selected. */
@@ -610,43 +591,16 @@ data class PaywallSectionData(
     /** Additional buttons, rendered under the CTA in authored order. */
     val extra_buttons: List<PaywallExtraButton>? = null,
 
-    // CTA gradient (iOS `ctaGradient: PaywallGradient?`).
-    // Console-authored CTA gradients silently rendered as solid before this.
-    val cta_gradient: PaywallGradient? = null,
-    val cta_height: Float? = null,
-    val cta_font_size: Float? = null,
-    // Parity: CTA text font weight (console "Font Weight" = cta_font_weight):
-    // normal | medium | semibold | bold. iOS honors it via resolveCTAFontWeight;
-    // Android dropped it (hardcoded SemiBold) before this.
-    val cta_font_weight: String? = null,
-    /**
-     * A consent checkbox above the CTA (`cta` section): a non-blank `consent_text` draws the box unticked and the CTA
-     * stays disabled until it is ticked ([PaywallPurchaseElements]). The text may carry an inline markdown link.
-     */
-    val consent_text: String? = null,
-    val consent_checkbox_color: String? = null,
-    val consent_text_color: String? = null,
-    val consent_link_color: String? = null,
-    val consent_font_size: Float? = null,
-    /** The row under the CTA: a note chip on the left; Restore on the right with `restore_position: footer_row`. */
-    val footer_note_text: String? = null,
-    val footer_note_icon: String? = null,
-    val footer_note_bg_color: String? = null,
-    val footer_note_text_color: String? = null,
-    /** An opaque panel behind the whole pinned group (`cta` section), with rounded top corners. */
-    val pinned_panel_color: String? = null,
-    val pinned_panel_radius: Float? = null,
+    /** The CTA button's look (gradient, size, weight, subtitle, chunky edge, shape), grouped for #2770: [PaywallCtaLook]. */
+    val cta_look: PaywallCtaLook = PaywallCtaLook(),
+    /** Consent checkbox, footer note row and pinned panel around the CTA, grouped for #2770: [PaywallPurchaseChrome]. */
+    val purchase_chrome: PaywallPurchaseChrome = PaywallPurchaseChrome(),
     /** A features section bound to the SELECTED plan's `features`: `included` / `excluded`. Absent = as authored. */
     val plan_filter: String? = null,
     /** A features section's rows as pills (`chips`) instead of the check list; with their text colour and size. */
     val layout_type: String? = null,
-    /** `segmented_toggle`: false hides the selected plan's price line under the toggle. */
-    val show_selected_price: Boolean? = null,
-    /** `segmented_toggle`: `hug` sizes the control to its plan names and centres it; `fill` (the default) spans the row. */
-    val segmented_width: String? = null,
-    /** #2736 — the segmented capsule control's height (24-64) and plan-name size (10-24); unset = today's size. */
-    val segmented_height: Float? = null,
-    val segmented_font_size: Float? = null,
+    /** `segmented_toggle`'s own keys (#2736), grouped for #2770: [PaywallSegmentedToggleLook]. */
+    val segmented: PaywallSegmentedToggleLook = PaywallSegmentedToggleLook(),
     /** The `card` section's console keys: fill, text colour, radius and body (`text` stays the older spelling). */
     val card_bg_color: String? = null,
     val card_text_color: String? = null,
@@ -654,6 +608,27 @@ data class PaywallSectionData(
     val body: String? = null,
     val item_text_color: String? = null,
     val item_font_size: Float? = null,
+    /** Timeline `icon_disc` look (marker, connector, title keys), grouped for #2770: [PaywallTimelineLook]. */
+    val timeline_look: PaywallTimelineLook = PaywallTimelineLook(),
+)
+
+/*
+ * #2770 — the groups below exist because [PaywallSectionData] outgrew the JVM's 255-slot method signature limit
+ * (its synthetic default constructor carries one parameter per field plus a mask int per 32 fields, and threw
+ * ClassFormatError at class load). Each group is decoded from the SAME FLAT keys under `layout.sections[].config`
+ * that it always was: the JSON shape, the console, iOS and the fixtures are unchanged; only the Kotlin model nests.
+ * `PaywallSectionDataSignatureTest` fails when the constructor creeps back toward the limit: add a group, not a field.
+ */
+
+/** The CTA button's look (`cta` and `sticky_footer` sections). */
+@Stable
+data class PaywallCtaLook(
+    /** CTA gradient (iOS `ctaGradient`); console-authored CTA gradients rendered solid before it was read. */
+    val cta_gradient: PaywallGradient? = null,
+    val cta_height: Float? = null,
+    val cta_font_size: Float? = null,
+    /** Console "Font Weight": normal | medium | semibold | bold (iOS `resolveCTAFontWeight`). */
+    val cta_font_weight: String? = null,
     /** A second, smaller line inside the CTA button under its label (`cta` and `sticky_footer` sections). */
     val cta_subtitle: String? = null,
     val cta_subtitle_color: String? = null,
@@ -665,7 +640,84 @@ data class PaywallSectionData(
     val border_bottom_color: String? = null,
     /** #2597 — `rounded` (unset) or `pointed` (`PaywallPurchaseElements.ctaShape`). */
     val cta_shape: String? = null,
-    /** Timeline: `icon_disc` draws icons in filled discs joined by a solid or gradient connector. Else today's dots. */
+)
+
+/** What sits around the CTA in a `cta` section: consent checkbox, footer note row, pinned panel. */
+@Immutable
+data class PaywallPurchaseChrome(
+    /**
+     * A consent checkbox above the CTA: a non-blank `consent_text` draws the box unticked and the CTA stays disabled
+     * until it is ticked ([PaywallPurchaseElements]). The text may carry an inline markdown link.
+     */
+    val consent_text: String? = null,
+    val consent_checkbox_color: String? = null,
+    val consent_text_color: String? = null,
+    val consent_link_color: String? = null,
+    val consent_font_size: Float? = null,
+    /** The row under the CTA: a note chip on the left; Restore on the right with `restore_position: footer_row`. */
+    val footer_note_text: String? = null,
+    val footer_note_icon: String? = null,
+    val footer_note_bg_color: String? = null,
+    val footer_note_text_color: String? = null,
+    /** An opaque panel behind the whole pinned group, with rounded top corners. */
+    val pinned_panel_color: String? = null,
+    val pinned_panel_radius: Float? = null,
+)
+
+/** The plan selection indicator (radio circle) on `vertical_stack` / `grouped_list` and friends. */
+@Immutable
+data class PaywallPlanIndicatorLook(
+    /** `leading` draws the selection circle before the plan's text, `none` not at all; else after. */
+    val radio_position: String? = null,
+    /** The selected circle's fill (`radio_color`) and the unselected ring (`radio_unselected_color`). Unset = today's colours. */
+    val radio_color: String? = null,
+    val radio_unselected_color: String? = null,
+    /** #2728 — `radio_style` check | dot, `radio_unselected_style` ring | filled, `radio_size` 12-48. Unset = today's circle. */
+    val radio_style: String? = null,
+    val radio_unselected_style: String? = null,
+    val radio_size: Float? = null,
+)
+
+/** `segmented_toggle` plan style. */
+@Immutable
+data class PaywallSegmentedToggleLook(
+    /** false hides the selected plan's price line under the toggle. */
+    val show_selected_price: Boolean? = null,
+    /** `hug` sizes the control to its plan names and centres it; `fill` (the default) spans the row. */
+    val segmented_width: String? = null,
+    /** #2736 — the capsule control's height (24-64) and plan-name size (10-24); unset = today's size. */
+    val segmented_height: Float? = null,
+    val segmented_font_size: Float? = null,
+)
+
+/** #2732 — a header's tier badge words ([PaywallHeaderBadge]), italic, and its gap to the title. */
+@Immutable
+data class PaywallHeaderBadgeLook(
+    val badge_text: String? = null,
+    val badge_italic: Boolean? = null,
+    val badge_gap: Double? = null,
+)
+
+/** An `image` section's bleed, fade and device frame. */
+@Immutable
+data class PaywallImageLook(
+    /** the image runs edge to edge (no side inset, no corner radius): [PaywallImageBleed]. */
+    val bleed: Boolean? = null,
+    /** with [bleed], the photo fades into the page at its foot so a following header can overlap it. */
+    val fade_bottom: Boolean? = null,
+    /** #2735 — as the first body section, the image runs up under the status bar ([PaywallImageTopBleed]). */
+    val bleed_top: Boolean? = null,
+    /** #2731 — `image_frame: "phone"`: the image as a phone's screen in a device frame ([PaywallPhoneFrame]). */
+    val image_frame: String? = null,
+    /** #2731 — the framed device's width, % of the column (40–100, default 80). */
+    val image_frame_width: Double? = null,
+    /** #2731 — the bezel's colour (default #111111). */
+    val image_frame_color: String? = null,
+)
+
+/** Timeline `icon_disc`: icons in filled discs joined by a solid or gradient connector. Unset `marker_style` = dots. */
+@Stable
+data class PaywallTimelineLook(
     val marker_style: String? = null,
     val disc_size: Float? = null,
     /** The console's connector colour key; `line_color` wins when both are set. */
@@ -1701,12 +1753,6 @@ internal object PaywallConfigParser {
                 guarantee_text = d.str(SURFACE, path, "guarantee_text"),
                 height = d.num(SURFACE, path, "height")?.toFloat(),
                 corner_radius = d.num(SURFACE, path, "corner_radius")?.toFloat(),
-                bleed = d.bool(SURFACE, path, "bleed"),
-                fade_bottom = d.bool(SURFACE, path, "fade_bottom"),
-                bleed_top = d.bool(SURFACE, path, "bleed_top"),
-                image_frame = d.str(SURFACE, path, "image_frame"),
-                image_frame_width = d.num(SURFACE, path, "image_frame_width")?.toDouble(),
-                image_frame_color = d.str(SURFACE, path, "image_frame_color"),
                 lottie_height = d.num(SURFACE, path, "lottie_height")?.toFloat(),
                 video_height = d.num(SURFACE, path, "video_height")?.toFloat(),
                 spacer_height = d.num(SURFACE, path, "spacer_height")?.toFloat(),
@@ -1974,9 +2020,6 @@ internal object PaywallConfigParser {
                 },
                 badge_text_color = d.str(SURFACE, path, "badge_text_color"),
                 badge_font_size = d.num(SURFACE, path, "badge_font_size")?.toFloat(),
-                badge_text = d.str(SURFACE, path, "badge_text"),
-                badge_italic = d.bool(SURFACE, path, "badge_italic"),
-                badge_gap = d.num(SURFACE, path, "badge_gap")?.toDouble(),
                 // Plan-card show-flags +
                 // selection styling. Without these, console-authored
                 // plan cards always render flat (name + price + period
@@ -1992,12 +2035,6 @@ internal object PaywallConfigParser {
                 savings_text_color = d.str(SURFACE, path, "savings_text_color"),
                 unselected_border_color = d.str(SURFACE, path, "unselected_border_color"),
                 unselected_bg_color = d.str(SURFACE, path, "unselected_bg_color"),
-                radio_position = d.str(SURFACE, path, "radio_position"),
-                radio_color = d.str(SURFACE, path, "radio_color"),
-                radio_unselected_color = d.str(SURFACE, path, "radio_unselected_color"),
-                radio_style = d.str(SURFACE, path, "radio_style"),
-                radio_unselected_style = d.str(SURFACE, path, "radio_unselected_style"),
-                radio_size = d.num(SURFACE, path, "radio_size")?.toFloat(),
                 carousel_card_layout = d.str(SURFACE, path, "carousel_card_layout"),
                 selected_border_color = d.str(SURFACE, path, "selected_border_color"),
                 selected_bg_color = d.str(SURFACE, path, "selected_bg_color"),
@@ -2041,77 +2078,107 @@ internal object PaywallConfigParser {
                     )
                 },
                 // CTA gradient + height/font_size (iOS PaywallConfig.swift extras).
-                cta_gradient = (d.objMap(SURFACE, path, "cta_gradient"))?.let { g ->
-                    @Suppress("UNCHECKED_CAST")
-                    val stopsList = (g.list(SURFACE, path, "stops"))?.mapNotNull { s ->
-                        val sm = (s as? Map<String, Any>) ?: return@mapNotNull null
-                        PaywallGradientStop(
-                            color = sm.str(SURFACE, "$path.cta_gradient.stops", "color"),
-                            position = (sm.num(SURFACE, "$path.cta_gradient.stops", "position"))?.toDouble(),
-                        )
-                    }
-                    PaywallGradient(
-                        type = g.str(SURFACE, "$path.cta_gradient", "type"),
-                        angle = (g.num(SURFACE, "$path.cta_gradient", "angle"))?.toDouble(),
-                        stops = stopsList,
-                    )
-                },
-                cta_height = d.num(SURFACE, path, "cta_height")?.toFloat(),
-                cta_font_size = d.num(SURFACE, path, "cta_font_size")?.toFloat(),
-                cta_font_weight = d.str(SURFACE, path, "cta_font_weight"),
-                consent_text = d.str(SURFACE, path, "consent_text"),
-                consent_checkbox_color = d.str(SURFACE, path, "consent_checkbox_color"),
-                consent_text_color = d.str(SURFACE, path, "consent_text_color"),
-                consent_link_color = d.str(SURFACE, path, "consent_link_color"),
-                consent_font_size = d.num(SURFACE, path, "consent_font_size")?.toFloat(),
-                footer_note_text = d.str(SURFACE, path, "footer_note_text"),
-                footer_note_icon = d.str(SURFACE, path, "footer_note_icon"),
-                footer_note_bg_color = d.str(SURFACE, path, "footer_note_bg_color"),
-                footer_note_text_color = d.str(SURFACE, path, "footer_note_text_color"),
-                pinned_panel_color = d.str(SURFACE, path, "pinned_panel_color"),
-                pinned_panel_radius = d.num(SURFACE, path, "pinned_panel_radius")?.toFloat(),
                 plan_filter = d.str(SURFACE, path, "plan_filter"),
                 layout_type = d.str(SURFACE, path, "layout_type"),
-                show_selected_price = d.bool(SURFACE, path, "show_selected_price"),
-                segmented_width = d.str(SURFACE, path, "segmented_width"),
-                segmented_height = d.num(SURFACE, path, "segmented_height")?.toFloat(),
-                segmented_font_size = d.num(SURFACE, path, "segmented_font_size")?.toFloat(),
                 card_bg_color = d.str(SURFACE, path, "card_bg_color"),
                 card_text_color = d.str(SURFACE, path, "card_text_color"),
                 card_border_radius = d.num(SURFACE, path, "card_border_radius")?.toFloat(),
                 body = d.str(SURFACE, path, "body"),
                 item_text_color = d.str(SURFACE, path, "item_text_color"),
                 item_font_size = d.num(SURFACE, path, "item_font_size")?.toFloat(),
-                cta_subtitle = d.str(SURFACE, path, "cta_subtitle"),
-                cta_subtitle_color = d.str(SURFACE, path, "cta_subtitle_color"),
-                cta_subtitle_font_size = d.num(SURFACE, path, "cta_subtitle_font_size")?.toFloat(),
-                cta_subtitle_position = d.str(SURFACE, path, "cta_subtitle_position"),
-                border_bottom_width = d.num(SURFACE, path, "border_bottom_width")?.toDouble(),
-                border_bottom_color = d.str(SURFACE, path, "border_bottom_color"),
-                cta_shape = d.str(SURFACE, path, "cta_shape"),
-                marker_style = d.str(SURFACE, path, "marker_style"),
-                disc_size = d.num(SURFACE, path, "disc_size")?.toFloat(),
-                connector_color = d.str(SURFACE, path, "connector_color"),
-                connector_gradient = (d.objMap(SURFACE, path, "connector_gradient"))?.let { g ->
-                    @Suppress("UNCHECKED_CAST")
-                    val stopsList = (g.list(SURFACE, path, "stops"))?.mapNotNull { st ->
-                        val sm = (st as? Map<String, Any>) ?: return@mapNotNull null
-                        PaywallGradientStop(
-                            color = sm.str(SURFACE, "$path.connector_gradient.stops", "color"),
-                            position = (sm.num(SURFACE, "$path.connector_gradient.stops", "position"))?.toDouble(),
+                // #2770 — the same flat config keys, filled into the groups.
+                cta_look = PaywallCtaLook(
+                    cta_gradient = (d.objMap(SURFACE, path, "cta_gradient"))?.let { g ->
+                        @Suppress("UNCHECKED_CAST")
+                        val stopsList = (g.list(SURFACE, path, "stops"))?.mapNotNull { s ->
+                            val sm = (s as? Map<String, Any>) ?: return@mapNotNull null
+                            PaywallGradientStop(
+                                color = sm.str(SURFACE, "$path.cta_gradient.stops", "color"),
+                                position = (sm.num(SURFACE, "$path.cta_gradient.stops", "position"))?.toDouble(),
+                            )
+                        }
+                        PaywallGradient(
+                            type = g.str(SURFACE, "$path.cta_gradient", "type"),
+                            angle = (g.num(SURFACE, "$path.cta_gradient", "angle"))?.toDouble(),
+                            stops = stopsList,
                         )
-                    }
-                    PaywallGradient(
-                        type = g.str(SURFACE, "$path.connector_gradient", "type"),
-                        angle = (g.num(SURFACE, "$path.connector_gradient", "angle"))?.toDouble(),
-                        stops = stopsList,
-                    )
-                },
-                connector_width = d.num(SURFACE, path, "connector_width")?.toFloat(),
-                title_text_color = d.str(SURFACE, path, "title_text_color"),
-                title_font_size = d.num(SURFACE, path, "title_font_size")?.toFloat(),
-                title_font_weight = d.str(SURFACE, path, "title_font_weight"),
-                subtitle_text_color = d.str(SURFACE, path, "subtitle_text_color"),
+                    },
+                    cta_height = d.num(SURFACE, path, "cta_height")?.toFloat(),
+                    cta_font_size = d.num(SURFACE, path, "cta_font_size")?.toFloat(),
+                    cta_font_weight = d.str(SURFACE, path, "cta_font_weight"),
+                    cta_subtitle = d.str(SURFACE, path, "cta_subtitle"),
+                    cta_subtitle_color = d.str(SURFACE, path, "cta_subtitle_color"),
+                    cta_subtitle_font_size = d.num(SURFACE, path, "cta_subtitle_font_size")?.toFloat(),
+                    cta_subtitle_position = d.str(SURFACE, path, "cta_subtitle_position"),
+                    border_bottom_width = d.num(SURFACE, path, "border_bottom_width")?.toDouble(),
+                    border_bottom_color = d.str(SURFACE, path, "border_bottom_color"),
+                    cta_shape = d.str(SURFACE, path, "cta_shape"),
+                ),
+                purchase_chrome = PaywallPurchaseChrome(
+                    consent_text = d.str(SURFACE, path, "consent_text"),
+                    consent_checkbox_color = d.str(SURFACE, path, "consent_checkbox_color"),
+                    consent_text_color = d.str(SURFACE, path, "consent_text_color"),
+                    consent_link_color = d.str(SURFACE, path, "consent_link_color"),
+                    consent_font_size = d.num(SURFACE, path, "consent_font_size")?.toFloat(),
+                    footer_note_text = d.str(SURFACE, path, "footer_note_text"),
+                    footer_note_icon = d.str(SURFACE, path, "footer_note_icon"),
+                    footer_note_bg_color = d.str(SURFACE, path, "footer_note_bg_color"),
+                    footer_note_text_color = d.str(SURFACE, path, "footer_note_text_color"),
+                    pinned_panel_color = d.str(SURFACE, path, "pinned_panel_color"),
+                    pinned_panel_radius = d.num(SURFACE, path, "pinned_panel_radius")?.toFloat(),
+                ),
+                plan_indicator = PaywallPlanIndicatorLook(
+                    radio_position = d.str(SURFACE, path, "radio_position"),
+                    radio_color = d.str(SURFACE, path, "radio_color"),
+                    radio_unselected_color = d.str(SURFACE, path, "radio_unselected_color"),
+                    radio_style = d.str(SURFACE, path, "radio_style"),
+                    radio_unselected_style = d.str(SURFACE, path, "radio_unselected_style"),
+                    radio_size = d.num(SURFACE, path, "radio_size")?.toFloat(),
+                ),
+                segmented = PaywallSegmentedToggleLook(
+                    show_selected_price = d.bool(SURFACE, path, "show_selected_price"),
+                    segmented_width = d.str(SURFACE, path, "segmented_width"),
+                    segmented_height = d.num(SURFACE, path, "segmented_height")?.toFloat(),
+                    segmented_font_size = d.num(SURFACE, path, "segmented_font_size")?.toFloat(),
+                ),
+                header_badge = PaywallHeaderBadgeLook(
+                    badge_text = d.str(SURFACE, path, "badge_text"),
+                    badge_italic = d.bool(SURFACE, path, "badge_italic"),
+                    badge_gap = d.num(SURFACE, path, "badge_gap")?.toDouble(),
+                ),
+                image_look = PaywallImageLook(
+                    bleed = d.bool(SURFACE, path, "bleed"),
+                    fade_bottom = d.bool(SURFACE, path, "fade_bottom"),
+                    bleed_top = d.bool(SURFACE, path, "bleed_top"),
+                    image_frame = d.str(SURFACE, path, "image_frame"),
+                    image_frame_width = d.num(SURFACE, path, "image_frame_width")?.toDouble(),
+                    image_frame_color = d.str(SURFACE, path, "image_frame_color"),
+                ),
+                timeline_look = PaywallTimelineLook(
+                    marker_style = d.str(SURFACE, path, "marker_style"),
+                    disc_size = d.num(SURFACE, path, "disc_size")?.toFloat(),
+                    connector_color = d.str(SURFACE, path, "connector_color"),
+                    connector_gradient = (d.objMap(SURFACE, path, "connector_gradient"))?.let { g ->
+                        @Suppress("UNCHECKED_CAST")
+                        val stopsList = (g.list(SURFACE, path, "stops"))?.mapNotNull { st ->
+                            val sm = (st as? Map<String, Any>) ?: return@mapNotNull null
+                            PaywallGradientStop(
+                                color = sm.str(SURFACE, "$path.connector_gradient.stops", "color"),
+                                position = (sm.num(SURFACE, "$path.connector_gradient.stops", "position"))?.toDouble(),
+                            )
+                        }
+                        PaywallGradient(
+                            type = g.str(SURFACE, "$path.connector_gradient", "type"),
+                            angle = (g.num(SURFACE, "$path.connector_gradient", "angle"))?.toDouble(),
+                            stops = stopsList,
+                        )
+                    },
+                    connector_width = d.num(SURFACE, path, "connector_width")?.toFloat(),
+                    title_text_color = d.str(SURFACE, path, "title_text_color"),
+                    title_font_size = d.num(SURFACE, path, "title_font_size")?.toFloat(),
+                    title_font_weight = d.str(SURFACE, path, "title_font_weight"),
+                    subtitle_text_color = d.str(SURFACE, path, "subtitle_text_color"),
+                ),
             )
         }
 
@@ -2431,7 +2498,7 @@ object PaywallImageTopBleed {
         if (bleedTop != true || !isFirstBodySection) 0.0 else maxOf(0.0, layoutPadding) + maxOf(0.0, statusInset)
 
     /** Whether [first] (the first body section) is a hero that bleeds up under the status bar. */
-    fun applies(first: PaywallSection?): Boolean = first?.type == "image" && first.data?.bleed_top == true
+    fun applies(first: PaywallSection?): Boolean = first?.type == "image" && first.data?.image_look?.bleed_top == true
 }
 
 /**
@@ -2486,17 +2553,17 @@ internal object PaywallHeaderBadge {
     private val POSITIONS = setOf("top_left", "top_center", "top_right", "inline")
 
     fun resolve(d: PaywallSectionData?): Resolved? {
-        val text = d?.badge_text?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val text = d?.header_badge?.badge_text?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val p = (d.badge_position ?: "").trim().lowercase().replace('-', '_')
         val size = (d.badge_font_size?.toDouble() ?: 14.0).coerceIn(8.0, 32.0)
         return Resolved(
             text = text,
             position = if (p in POSITIONS) p else "top_center",
             fontSize = size,
-            italic = d.badge_italic == true,
+            italic = d.header_badge.badge_italic == true,
             textColor = d.badge_text_color?.trim()?.takeIf { it.isNotEmpty() } ?: "#FFFFFF",
             fill = PaywallBadgeFill.resolve(d.badge_bg_color, d.badge_gradient, null),
-            gap = (d.badge_gap ?: 8.0).coerceIn(0.0, 120.0),
+            gap = (d.header_badge.badge_gap ?: 8.0).coerceIn(0.0, 120.0),
             padV = Math.round(size * 0.35).toDouble(),
             padH = Math.round(size * 0.75).toDouble(),
         )
