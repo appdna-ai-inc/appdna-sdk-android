@@ -379,6 +379,7 @@ class SharedFixtureTest(
             "resolve_shadow" -> runResolveShadow(action, spy)
             "resolve_header_inset" -> runHeaderCloseInset(action, spy)
             "resolve_paywall_section_key_fallbacks" -> runPaywallSectionKeyFallbacks(action, spy)
+            "resolve_paywall_cta_button_element" -> runPaywallCtaButtonElement(action, spy)
             "resolve_close_first_section" -> runCloseFirstSection(action, spy)
             "resolve_paywall_rebuild_looks" -> runPaywallRebuildLooks(action, spy)
             "resolve_page_gradient" -> runPageGradient(action, spy)
@@ -5198,6 +5199,33 @@ class SharedFixtureTest(
                 "author_font_size" -> ai.appdna.sdk.paywalls.PaywallTestimonialStyle.author(s.style?.elements?.get("author_name")?.text_style, s.data)?.font_size?.toDouble()
                 else -> unsupported("unknown read $read")
             }
+        }
+    }
+
+    /**
+     * The CTA button's element style (`elements.button`, else `elements.button_text`), through the REAL paywall
+     * parser and the REAL accessor the CTA renderer reads (`SectionStyleConfig.ctaButton`).
+     */
+    private fun runPaywallCtaButtonElement(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_cta_button_element without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val section = mapOf(
+                "id" to "s$i", "type" to c.optString("section_type", "cta"),
+                "data" to emptyMap<String, Any>(),
+                "style" to mapOf("elements" to jsonToMap(c.optJSONObject("elements") ?: JSONObject())),
+            )
+            val pw = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall(
+                "pw_cta_button",
+                mapOf(
+                    "id" to "pw_cta_button", "name" to "CTA button",
+                    "background" to mapOf("type" to "color", "value" to "#FFFFFF"),
+                    "sections" to listOf(section),
+                    "cta" to mapOf("text" to "Continue"),
+                ),
+            ) ?: unsupported("paywall did not parse")
+            val el = pw.sections.first().style?.ctaButton ?: return@map null
+            listOf(el.text_style?.color, el.text_style?.font_size, el.elementContainer?.border?.width)
         }
     }
 

@@ -185,7 +185,17 @@ data class ElementStyleConfig(
 data class SectionStyleConfig(
     val container: ElementStyleConfig? = null,
     val elements: Map<String, ElementStyleConfig>? = null,
-)
+) {
+    /**
+     * The CTA button's element style (`cta` and `sticky_footer` sections): `elements.button`, else
+     * `elements.button_text`. `button` is the key both SDKs, the paywall generator and the publisher use;
+     * the console's Style tab used to write `button_text`, so a paywall published before the console
+     * moved to `button` still carries its authored CTA style under that name. iOS
+     * `SectionStyleConfig.ctaButton`; shared fixture `paywall_cta_button_element_key`.
+     */
+    val ctaButton: ElementStyleConfig?
+        get() = elements?.get("button") ?: elements?.get("button_text")
+}
 
 data class AnimationConfig(
     val entry_animation: String? = null,
