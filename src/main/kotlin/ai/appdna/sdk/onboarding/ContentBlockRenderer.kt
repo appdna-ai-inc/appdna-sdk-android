@@ -5744,34 +5744,35 @@ private fun SocialLoginBlock(
                 providers.forEachIndexed { idx, provider -> renderProvider(idx, provider) }
             }
             if (showDivider && dividerPosition != "top") dividerRow()
-            return@Column
-        }
+        } else {
+            // An `else`, not an early `return@Column`: returning out of the inline Column lambda corrupted the slot table
+            // when a social_login block moved between the two layouts in one composition (IndexOutOfBounds -1).
+            if (showDivider && dividerSlot == 0) dividerRow()
 
-        if (showDivider && dividerSlot == 0) dividerRow()
+            // Render top group (email-first when
+            // `below_inputs` placement, full author-order list otherwise),
+            // then optional spacer, then the remaining providers below.
+            topGroup.forEachIndexed { idx, provider ->
+                renderProvider(idx, provider)
+                if (showDivider && dividerSlot == idx + 1 && dividerSlot < topGroup.size) dividerRow()
+            }
+            if (placement == "below_inputs" && bottomGroup.isNotEmpty()) {
+                // Column already inserts `spacing` between adjacent items
+                // via verticalArrangement, so the additional gap to add is
+                // `email_cta_spacing_below - spacing` (matches iOS
+                // ContentBlockRendererView.swift:707).
+                Spacer(modifier = Modifier.height(maxOf(0.dp, emailSpacer - spacing)))
+            }
+            bottomGroup.forEachIndexed { idx, provider ->
+                renderProvider(topGroup.size + idx, provider)
+            }
 
-        // Render top group (email-first when
-        // `below_inputs` placement, full author-order list otherwise),
-        // then optional spacer, then the remaining providers below.
-        topGroup.forEachIndexed { idx, provider ->
-            renderProvider(idx, provider)
-            if (showDivider && dividerSlot == idx + 1 && dividerSlot < topGroup.size) dividerRow()
+            // The end slot. Guarded on the slot rather than "not top", so an interior slot does not
+            // also draw one down here — which is exactly what a `!= top` test would do.
+            // `topGroup.isNotEmpty()` closes the head/end overlap: with no providers "bottom" also
+            // resolves to slot 0, so the head slot above and this one both drew. Head owns the empty case.
+            if (showDivider && dividerSlot >= topGroup.size && topGroup.isNotEmpty()) dividerRow()
         }
-        if (placement == "below_inputs" && bottomGroup.isNotEmpty()) {
-            // Column already inserts `spacing` between adjacent items
-            // via verticalArrangement, so the additional gap to add is
-            // `email_cta_spacing_below - spacing` (matches iOS
-            // ContentBlockRendererView.swift:707).
-            Spacer(modifier = Modifier.height(maxOf(0.dp, emailSpacer - spacing)))
-        }
-        bottomGroup.forEachIndexed { idx, provider ->
-            renderProvider(topGroup.size + idx, provider)
-        }
-
-        // The end slot. Guarded on the slot rather than "not top", so an interior slot does not
-        // also draw one down here — which is exactly what a `!= top` test would do.
-        // `topGroup.isNotEmpty()` closes the head/end overlap: with no providers "bottom" also
-        // resolves to slot 0, so the head slot above and this one both drew. Head owns the empty case.
-        if (showDivider && dividerSlot >= topGroup.size && topGroup.isNotEmpty()) dividerRow()
     }
 }
 
