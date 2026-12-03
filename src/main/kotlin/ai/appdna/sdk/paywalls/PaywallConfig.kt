@@ -226,6 +226,8 @@ data class PaywallSectionLooks(
     /** a fade into the pinned group: its colour and height (16-200, default 64). */
     val pinned_fade_color: String? = null,
     val pinned_fade_height: Float? = null,
+    /** The scrolling body continues under the pinned group (`PaywallPurchaseElements.pinnedOverlaysBody`). */
+    val pinned_overlays_body: Boolean? = null,
     /** the gated CTA's face and label colours while the unticked consent gates it (either alone). */
     val cta_disabled_bg_color: String? = null,
     val cta_disabled_text_color: String? = null,
@@ -2238,6 +2240,7 @@ internal object PaywallConfigParser {
                     consent_checkbox_border_width = m.num(SURFACE, path, "consent_checkbox_border_width")?.toFloat(),
                     pinned_fade_color = m.str(SURFACE, path, "pinned_fade_color"),
                     pinned_fade_height = m.num(SURFACE, path, "pinned_fade_height")?.toFloat(),
+                    pinned_overlays_body = m.bool(SURFACE, path, "pinned_overlays_body"),
                     cta_disabled_bg_color = m.str(SURFACE, path, "cta_disabled_bg_color"),
                     cta_disabled_text_color = m.str(SURFACE, path, "cta_disabled_text_color"),
                     segmented_padding = m.num(SURFACE, path, "segmented_padding")?.toFloat(),

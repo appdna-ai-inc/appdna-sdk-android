@@ -3148,6 +3148,7 @@ class SharedFixtureTest(
             c.optJSONObject("dismiss")?.let { doc["dismiss"] = it.asMap().filterValues { v -> v != null }.mapValues { kv -> kv.value!! } }
             val parsed = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("p", doc)
             val d = parsed?.sections?.firstOrNull()?.data
+            if (type == "pinned_overlays_body") return@map ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()).let { l -> "${e.pinnedOverlaysBody(l)}|${e.pinnedOverlayBackdrop(d, l, c.optString("page").takeIf { c.has("page") }) ?: ""}" }
             if (type == "pinned_fade") return@map e.pinnedFade(d, ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))?.let { (hex, h) -> "$hex|${n(h)}" } ?: ""
             if (type == "consent_ring") return@map ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()).let { l -> "${e.consentRingColor(l) ?: ""}|${n(e.consentRingWidth(l))}" }
             if (type == "consent_look") return@map ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()).let { l -> "${e.consentCheckboxShape(l)}|${n(e.consentCheckboxSize(l))}|${e.consentDimsCta(l)}" }

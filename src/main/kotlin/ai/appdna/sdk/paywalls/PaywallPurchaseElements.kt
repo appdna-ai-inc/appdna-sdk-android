@@ -81,6 +81,24 @@ internal object PaywallPurchaseElements {
         if (pinnedPanel(cfg) != null) return null
         return hex to (looks.pinned_fade_height ?: 64f).coerceIn(16f, 200f)
     }
+    /**
+     * Whether the scrolling body continues UNDER the pinned group (`pinned_overlays_body: true` on the `cta` section),
+     * seen through the group's backdrop ([pinnedOverlayBackdrop]): a translucent `pinned_fade_color` shows the body's
+     * last rows faded. Anything else: the body stops at the group's top edge (the default on every surface).
+     * iOS `PaywallPurchaseElements.pinnedOverlaysBody`, console `pinnedOverlaysBody`.
+     */
+    fun pinnedOverlaysBody(looks: PaywallSectionLooks?): Boolean = looks?.pinned_overlays_body == true
+    /**
+     * What the pinned group is drawn on when the body runs under it: an authored panel, else the fade colour, else the
+     * page's solid colour, else nothing (null: an image, video or gradient page shows the body through). Null too when
+     * the body does not run under the group.
+     */
+    fun pinnedOverlayBackdrop(cfg: PaywallSectionData?, looks: PaywallSectionLooks?, pageHex: String?): String? {
+        if (!pinnedOverlaysBody(looks)) return null
+        pinnedPanel(cfg)?.let { return it.first }
+        pinnedFade(cfg, looks)?.let { return it.first }
+        return pageHex?.trim()?.takeIf { it.isNotEmpty() }
+    }
     const val DEFAULT_CONSENT_FONT_SIZE = 13f
     const val DEFAULT_SUBTITLE_FONT_SIZE = 12f
     const val DEFAULT_DISC_SIZE = 32f
@@ -92,6 +110,8 @@ internal object PaywallPurchaseElements {
     const val TAG_PLAN_NAME = "appdna_paywall_plan_name"
     /** the pinned group when it carries an authored fade. */
     const val TAG_PINNED_FADE = "appdna_paywall_pinned_fade"
+    /** The scrolling body when it runs on under the pinned group (`pinned_overlays_body`). */
+    const val TAG_BODY_UNDER_PINNED = "appdna_paywall_body_under_pinned"
     /** The `guarantee_layout: inline` row. */
     const val TAG_GUARANTEE_INLINE = "appdna_paywall_guarantee_inline"
     /** the close / back glyph's backing box. */

@@ -1271,6 +1271,14 @@ fun PaywallScreen(
             val pinnedFade = PaywallPurchaseElements.pinnedFade(ctaSection?.data, ctaSection?.looks)
             val bodyFadeColor = if (pinnedPanel != null || pinnedFade != null) null
                 else config.pageBackgroundHex()?.let { runCatching { parseHexColor(it) }.getOrNull() }
+            // `pinned_overlays_body`: the body runs on under the pinned group instead of ending at its top edge (the
+            // default here, on iOS and in the console). The list is laid out the group's height taller, down under it,
+            // with that much room after its last row so the row can still scroll clear; the group (drawn after it) sits
+            // on top, on its backdrop (`pinnedOverlayBackdrop`).
+            val overlaysBody = PaywallPurchaseElements.pinnedOverlaysBody(ctaSection?.looks)
+            val overlayBackdrop = PaywallPurchaseElements.pinnedOverlayBackdrop(ctaSection?.data, ctaSection?.looks, config.pageBackgroundHex())
+            val underPinnedPx = if (overlaysBody) pinnedHeightPx else 0
+            val underPinnedDp = with(androidx.compose.ui.platform.LocalDensity.current) { underPinnedPx.toDp() }
             // How much body (dp) is still below the visible area, for the overflow scroll cue (`PaywallScrollCue`).
             val cueDensity = androidx.compose.ui.platform.LocalDensity.current
             val showsScrollCue by remember {
@@ -1289,13 +1297,22 @@ fun PaywallScreen(
             LazyColumn(
                 state = lazyListState,
                 modifier = Modifier
+                    // `pinned_overlays_body`: laid out down under the pinned group (the box keeps its own height).
+                    .then(if (underPinnedPx > 0) Modifier.layout { measurable, constraints ->
+                        val h = if (constraints.hasBoundedHeight) constraints.maxHeight + underPinnedPx else constraints.maxHeight
+                        val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
+                        layout(placeable.width, constraints.maxHeight) { placeable.placeRelative(0, 0) }
+                    }.testTag(PaywallPurchaseElements.TAG_BODY_UNDER_PINNED) else Modifier)
                     .fillMaxSize()
                     // a `bleed_top` hero first takes the top padding (the list clips above its own top).
                     .padding(
                         start = (config.layout.padding ?: 20f).dp, end = (config.layout.padding ?: 20f).dp,
-                        bottom = (config.layout.padding ?: 20f).dp,
+                        bottom = if (overlaysBody) 0.dp else (config.layout.padding ?: 20f).dp,
                         top = if (heroBleedsTop && !paywallSplit) 0.dp else (config.layout.padding ?: 20f).dp,
                     ),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    bottom = if (overlaysBody) underPinnedDp + (config.layout.padding ?: 20f).dp else 0.dp,
+                ),
             ) {
                 // the close control floats over the top corner; when the first section does not own the top
                 // (a plan card first, on a sheet), the body starts below the control instead of under it.
@@ -1417,7 +1434,10 @@ fun PaywallScreen(
                             Modifier
                                 .background(parseHexColor(hex), RoundedCornerShape(topStart = radius.dp, topEnd = radius.dp))
                                 .padding(top = PaywallPurchaseElements.pinnedPanelTopInset(ctaSection?.data).dp)
-                        } ?: pinnedFade?.let { (hex, h) ->
+                        } ?: (if (overlaysBody && pinnedFade == null) overlayBackdrop?.let { hex ->
+                            // the body runs on under the group: the group on the page's solid colour, as iOS draws it.
+                            Modifier.background(parseHexColor(hex))
+                        } else null) ?: pinnedFade?.let { (hex, h) ->
                             val c = parseHexColor(hex)
                             Modifier
                                 .testTag(PaywallPurchaseElements.TAG_PINNED_FADE)
