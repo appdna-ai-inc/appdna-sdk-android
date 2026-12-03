@@ -9008,6 +9008,7 @@ private fun RowBlock(
     // Editor writes `spacing` (preview reads `spacing`); `gap` is the legacy/imported
     // key. Read spacing first so authored row gap isn't lost on-device.
     val rowGap = (block.spacing ?: block.gap ?: 8.0).dp
+    val spacingAuthored = (block.spacing ?: block.gap) != null
     val direction = block.row_direction ?: "horizontal"
     val distribution = block.row_distribution ?: "start"
     // unset, an icon / small mark + text row is content-sized (`RowChildFill`).
@@ -9097,7 +9098,16 @@ private fun RowBlock(
             }
             Column(
                 modifier = modifier.then(baseMod),
-                verticalArrangement = if (rowGap.value > 0 && distribution == "start") Arrangement.spacedBy(rowGap) else vArrangement,
+                // An authored spacing is kept whatever the distribution, except under a `space_*` that distributes
+                // (a row that does not fill), as iOS draws it. Unset, only `start` takes the default gap, as before.
+                verticalArrangement = when {
+                    rowGap.value > 0 && distribution == "start" -> Arrangement.spacedBy(rowGap)
+                    !spacingAuthored || rowGap.value <= 0 -> vArrangement
+                    distribution == "center" -> Arrangement.spacedBy(rowGap, Alignment.CenterVertically)
+                    distribution == "end" -> Arrangement.spacedBy(rowGap, Alignment.Bottom)
+                    childFill -> Arrangement.spacedBy(rowGap)
+                    else -> vArrangement
+                },
                 horizontalAlignment = hAlignment,
             ) {
                 LeadingIconSlot()
@@ -9135,6 +9145,16 @@ private fun RowBlock(
                 "space-around", "space_around" -> Arrangement.SpaceAround
                 "space-evenly", "space_evenly" -> Arrangement.SpaceEvenly
                 else -> Arrangement.spacedBy(rowGap)
+            }.let { base ->
+                // An authored spacing is kept under `center` / `end`, and where the children take the whole row (a ratio
+                // row, or filling columns), so a `space_*` has nothing left to distribute. Unset is as before.
+                when {
+                    distribution == "start" || !spacingAuthored || rowGap.value <= 0 -> base
+                    distribution == "center" -> Arrangement.spacedBy(rowGap, Alignment.CenterHorizontally)
+                    distribution == "end" -> Arrangement.spacedBy(rowGap, Alignment.End)
+                    ratios.isNotEmpty() || childBlocks.any { RowChildSizing.mode(it.element_width, childFill) == "fill" } -> Arrangement.spacedBy(rowGap)
+                    else -> base
+                }
             }
             val vAlignment = when (block.align_items) {
                 "top" -> Alignment.Top
@@ -9176,7 +9196,7 @@ private fun RowBlock(
                 // a fixed-width child is drawn wrap-content with a 12dp start inset (below)
                 ((parseSizeValue(c.element_width) as? SizeValue.Px)?.let { it.value + 12f } ?: 0f).toDouble()
             }.toFloat() + (if (leadingIcon != null) leadingIconBgSize.value else 0f) +
-                (if (distribution == "start") rowGap.value * maxOf(0, childBlocks.size - 1 + (if (leadingIcon != null) 1 else 0)) else 0f)
+                (if (distribution == "start" || (spacingAuthored && (distribution == "center" || distribution == "end"))) rowGap.value * maxOf(0, childBlocks.size - 1 + (if (leadingIcon != null) 1 else 0)) else 0f)
             androidx.compose.foundation.layout.BoxWithConstraints(modifier = modifier.then(baseMod)) {
             val pctContainer = if (pctFractions.isEmpty()) 0f else rowPercentContainer(maxWidth.value, pctReserved, pctFractions.sum())
             Row(
