@@ -191,6 +191,15 @@ data class HeaderBand(
     val hidden: Boolean? = null,
 )
 
+/** a hairline at the foot of the chrome ([StepPresentation.navDivider]); a step's `hidden: true` removes the flow's. */
+@Immutable
+@androidx.annotation.Keep
+data class NavDivider(
+    val color: String? = null,
+    val thickness: Double? = null,
+    val hidden: Boolean? = null,
+)
+
 @Immutable
 @androidx.annotation.Keep
 data class OnboardingSettings(
@@ -243,6 +252,8 @@ data class OnboardingSettings(
     /** / a centred nav-row title and a header band, for every step that does not author its own. */
     val nav_title: NavTitle? = null,
     val header_band: HeaderBand? = null,
+    /** a hairline under the chrome on every step that does not author its own. */
+    val nav_divider: NavDivider? = null,
     /**
      * Whether Android shades the top of a photo or dark step behind the status bar ([StatusBarScrim]). Null or true
      * keeps the shade Android has always drawn; false draws the step's background to the top edge with nothing over
@@ -353,6 +364,8 @@ data class OnboardingStep(
     val nav_title: NavTitle? = null,
     val page_sheet: PageSheetStyle? = null,
     val header_band: HeaderBand? = null,
+    /** this step's own nav divider (root → layout → config); `hidden: true` removes the flow's here. */
+    val nav_divider: NavDivider? = null,
     val swipe_advances: Boolean? = null,
     /** This step's own `back_button_style` (overrides the flow's key by key) and `hide_nav_logo`. Root → layout → config. */
     val back_button_style: BackButtonStyle? = null,
@@ -1322,6 +1335,7 @@ internal object OnboardingConfigParser {
             nav_logo_height = (settingsMap.num(SURFACE, "settings", "nav_logo_height"))?.toDouble(),
             nav_title = parseNavTitle(settingsMap.objMap(SURFACE, docPath, "nav_title"), "settings.nav_title"),
             header_band = parseHeaderBand(settingsMap.objMap(SURFACE, docPath, "header_band"), "settings.header_band"),
+            nav_divider = parseNavDivider(settingsMap.objMap(SURFACE, docPath, "nav_divider"), "settings.nav_divider"),
             status_bar_scrim = settingsMap.bool(SURFACE, "settings", "status_bar_scrim"),
         )
 
@@ -1455,6 +1469,14 @@ internal object OnboardingConfigParser {
             corner_radius = (p.num(SURFACE, path, "corner_radius"))?.toDouble(),
             peek = p.bool(SURFACE, path, "peek"),
             peek_color = p.str(SURFACE, path, "peek_color"),
+        )
+    }
+
+    private fun parseNavDivider(m: Map<String, Any>?, path: String): NavDivider? = m?.let { d ->
+        NavDivider(
+            color = d.str(SURFACE, path, "color"),
+            thickness = (d.num(SURFACE, path, "thickness"))?.toDouble(),
+            hidden = d.bool(SURFACE, path, "hidden"),
         )
     }
 
@@ -1811,6 +1833,7 @@ internal object OnboardingConfigParser {
             nav_title = parseNavTitle(stepObj(map, path, "nav_title"), "$path.nav_title"),
             page_sheet = parsePageSheet(stepObj(map, path, "page_sheet"), "$path.page_sheet"),
             header_band = parseHeaderBand(stepObj(map, path, "header_band"), "$path.header_band"),
+            nav_divider = parseNavDivider(stepObj(map, path, "nav_divider"), "$path.nav_divider"),
             back_button_style = parseBackButtonStyle(stepObj(map, path, "back_button_style"), "$path.back_button_style"),
             hide_nav_logo = map.bool(SURFACE, path, "hide_nav_logo")
                 ?: map.objMap(SURFACE, path, "layout")?.bool(SURFACE, "$path.layout", "hide_nav_logo")

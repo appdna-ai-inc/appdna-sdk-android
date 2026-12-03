@@ -38,6 +38,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.layout
@@ -1924,6 +1925,19 @@ internal fun OnboardingFlowHost(
                     // #2796 — measured, and drawn over the content on a `content_on_nav_row` step.
                     .onSizeChanged { navChromeHeightPx = it.height }
                     .zIndex(if (chromePresentation.contentOnNavRow) 1f else 0f)
+                    // a hairline across the full width at the column's foot (under the band's padding), drawn
+                    // over it in no height of its own; only where the column has height. iOS / console same.
+                    .then(chromePresentation.navDivider?.let { line ->
+                        val lineColor = ai.appdna.sdk.core.StyleEngine.parseColor(line.color)
+                        Modifier.drawWithContent {
+                            drawContent()
+                            if (size.height > 0f) {
+                                val t = line.thickness.dp.toPx()
+                                drawRect(lineColor, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - t),
+                                    size = androidx.compose.ui.geometry.Size(size.width, t))
+                            }
+                        }
+                    } ?: Modifier)
                     .then(chromePresentation.headerBand?.let { Modifier.background(ai.appdna.sdk.core.StyleEngine.parseColor(it.color)).padding(bottom = it.bottomPadding.dp) } ?: Modifier),
             ) {
             if (showsProgressBar && navChrome.placement == "top") {

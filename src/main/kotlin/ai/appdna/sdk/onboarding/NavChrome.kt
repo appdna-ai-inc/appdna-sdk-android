@@ -342,7 +342,10 @@ internal data class StepPresentation(
     val headerBand: Band?,
     /** #2796 — `content_on_nav_row`: the step's content starts at the top of the chrome rows, which are drawn over it. */
     val contentOnNavRow: Boolean = false,
+    /** a hairline at the foot of the chrome column (a step's own `nav_divider`, else the flow's). */
+    val navDivider: NavLine? = null,
 ) {
+    data class NavLine(val color: String, val thickness: Double)
     data class Sheet(val backdropColor: String, val topInset: Double, val cornerRadius: Double, val peek: Boolean, val peekColor: String?)
     data class Band(val color: String, val bottomPadding: Double)
 
@@ -351,7 +354,8 @@ internal data class StepPresentation(
             fun fmt(n: Double): String = if (n == kotlin.math.floor(n)) n.toLong().toString() else n.toString()
             val s = pageSheet?.let { "${it.backdropColor}@${fmt(it.topInset)}/r${fmt(it.cornerRadius)}/peek:${if (it.peek) it.peekColor ?: "default" else "off"}" } ?: "-"
             val b = headerBand?.let { "${it.color}@${fmt(it.bottomPadding)}" } ?: "-"
-            return "swipe:${if (swipeAdvances) 1 else 0}|sheet:$s|band:$b${if (contentOnNavRow) "|onnav" else ""}"
+            val d = navDivider?.let { "|navdiv:${it.color}@${fmt(it.thickness)}" } ?: ""
+            return "swipe:${if (swipeAdvances) 1 else 0}|sheet:$s|band:$b${if (contentOnNavRow) "|onnav" else ""}$d"
         }
 
     companion object {
@@ -359,6 +363,9 @@ internal data class StepPresentation(
         const val DEFAULT_TOP_INSET = 12.0
         const val DEFAULT_CORNER_RADIUS = 12.0
         const val DEFAULT_BAND_PADDING = 12.0
+        const val DEFAULT_DIVIDER_THICKNESS = 1.0
+        const val MIN_DIVIDER_THICKNESS = 0.25
+        const val MAX_DIVIDER_THICKNESS = 8.0
         /** A swipe must travel this far (dp), mostly sideways, to count. */
         const val SWIPE_MIN_DISTANCE = 60.0
         const val SWIPE_DOMINANCE = 1.5
@@ -370,6 +377,10 @@ internal data class StepPresentation(
             val sheet = step?.page_sheet
             val band = step?.header_band ?: settings.header_band
             val bandColor = if (band?.hidden == true) null else nonBlank(band?.color)
+            val divider = step?.nav_divider ?: settings.nav_divider
+            val dividerColor = if (divider?.hidden == true) null else nonBlank(divider?.color)
+            val dividerThickness = divider?.thickness?.takeIf { it.isFinite() && it in MIN_DIVIDER_THICKNESS..MAX_DIVIDER_THICKNESS }
+                ?: DEFAULT_DIVIDER_THICKNESS
             return StepPresentation(
                 swipeAdvances = step?.swipe_advances == true,
                 pageSheet = sheet?.let {
@@ -383,6 +394,7 @@ internal data class StepPresentation(
                 },
                 headerBand = bandColor?.let { Band(it, nonNegative(band?.bottom_padding, DEFAULT_BAND_PADDING)) },
                 contentOnNavRow = step?.content_on_nav_row == true,
+                navDivider = dividerColor?.let { NavLine(it, dividerThickness) },
             )
         }
 
