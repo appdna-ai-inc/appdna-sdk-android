@@ -840,6 +840,10 @@ data class PaywallPlan(
      * out from the others; anything that could override it would defeat it. iOS parity.
      */
     val price_color: String? = null,
+    /** #2811 — this plan's NAME type on its card ([PaywallPurchaseElements.planLabelLook]): colour, size 8-48, weight. */
+    val label_color: String? = null,
+    val label_font_size: Float? = null,
+    val label_font_weight: String? = null,
     /**
      * This plan's subtitle type. Section-level `elements.description` styles every plan
      * identically, which is the opposite of what an author wants when one tier should read
@@ -2312,6 +2316,9 @@ internal object PaywallConfigParser {
             // numeric string) for the same reason the prices above do: the console writes them
             // through a slider, but an imported or AI-generated paywall can carry "13".
             price_color = map.str(SURFACE, path, "price_color"),
+            label_color = map.str(SURFACE, path, "label_color"),
+            label_font_size = looseFloat(map["label_font_size"]),
+            label_font_weight = map.str(SURFACE, path, "label_font_weight"),
             subtitle_color = map.str(SURFACE, path, "subtitle_color"),
             subtitle_font_size = looseFloat(map["subtitle_font_size"]),
             subtitle_align = map.str(SURFACE, path, "subtitle_align"),

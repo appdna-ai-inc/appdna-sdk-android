@@ -3152,6 +3152,7 @@ class SharedFixtureTest(
             if (type == "segmented") return@map "${d?.show_selected_price != false}"
             if (type == "segmented_width") return@map e.segmentedWidth(d)
             if (type == "segmented_size") return@map e.segmentedSize(d).let { (h, f) -> "${h?.let { n(it) } ?: ""}|${f?.let { n(it) } ?: ""}" }
+            if (type == "plan_label") return@map e.planLabelLook(d?.plans?.firstOrNull())?.let { lk -> "${lk.color ?: ""}|${lk.size?.let { n(it) } ?: ""}|${lk.weight ?: ""}" } ?: "none"
             if (type == "segmented_padding") return@map e.segmentedPadding(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))?.let { n(it) } ?: ""
             if (type == "plans_indicator") {
                 val look = ai.appdna.sdk.paywalls.PaywallPlanIndicator.resolve(d) ?: return@map "none"

@@ -3209,13 +3209,21 @@ internal fun PaywallSectionView(
                             } else {
                               // An `inline` badge sits BESIDE the name, as iOS `PlanCard` draws it (`HStack(name, badge)`).
                               Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                // #2811 — this plan's own name type merged over the section style; its colour wins.
+                                val planLabel = PaywallPurchaseElements.planLabelLook(plan)
                                 Text(
                                     text = loc("plan.$planIdx.name", plan.displayName),
-                                    style = planNameStyle,
+                                    style = planLabel?.let { lk ->
+                                        planNameStyle.merge(TextStyle(
+                                            fontSize = lk.size?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
+                                            fontWeight = lk.weight?.let { FontWeight(it) },
+                                        ))
+                                    } ?: planNameStyle,
                                     // The selected colour (when selected and set), else the Style tab's
                                     // plan-name colour, else the tile ink. `resolvedTextColor` alone beat the style.
-                                    color = PlanTextInk.resolve(isSelected, selectedTextColor, planNameStyleColor, resolvedTextColor),
-                                    modifier = planNameElementModifier.weight(1f, fill = false),
+                                    color = planLabel?.color?.let { parseHexColor(it) }
+                                        ?: PlanTextInk.resolve(isSelected, selectedTextColor, planNameStyleColor, resolvedTextColor),
+                                    modifier = planNameElementModifier.weight(1f, fill = false).testTag(PaywallPurchaseElements.TAG_PLAN_NAME),
                                 )
                                 if (badgePosition == "inline") plan.badge?.let { BadgeView(loc("plan.$planIdx.badge", it)) }
                               }

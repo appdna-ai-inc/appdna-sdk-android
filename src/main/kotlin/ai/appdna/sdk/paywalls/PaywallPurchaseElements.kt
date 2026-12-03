@@ -79,6 +79,8 @@ internal object PaywallPurchaseElements {
 
     /** Test tags the render tests read. */
     const val TAG_CONSENT_BOX = "appdna_paywall_consent_box"
+    /** #2811 — a `vertical_stack` plan card's name. */
+    const val TAG_PLAN_NAME = "appdna_paywall_plan_name"
     /** #2776 — the pinned group when it carries an authored fade. */
     const val TAG_PINNED_FADE = "appdna_paywall_pinned_fade"
     /** #2774 — the close / back glyph's backing box. */
@@ -242,6 +244,22 @@ internal object PaywallPurchaseElements {
      */
     fun segmentedSize(cfg: PaywallSectionData?): Pair<Float?, Float?> =
         cfg?.segmented_height?.takeIf { it.isFinite() }?.coerceIn(24f, 64f) to cfg?.segmented_font_size?.takeIf { it.isFinite() }?.coerceIn(10f, 24f)
+
+    /** #2811 — a plan's own name type: colour (or null), size (or null), CSS weight (or null). */
+    data class PlanLabelLook(val color: String?, val size: Float?, val weight: Int?)
+
+    /**
+     * #2811 — a plan's own name type on its card: `label_color` (trimmed, non-blank), `label_font_size` (8-48) and
+     * `label_font_weight` (`regular`/`normal` 400, `medium` 500, `semibold` 600, `bold` 700, any case; anything else is
+     * ignored). Each wins over the section's `elements.label` style and the selected / unselected text colour. Null when
+     * none resolves (today's name). iOS / console same; pinned by `paywall_purchase_elements` (`plan_label`).
+     */
+    fun planLabelLook(plan: PaywallPlan?): PlanLabelLook? {
+        val color = plan?.label_color?.trim()?.takeIf { it.isNotEmpty() }
+        val size = plan?.label_font_size?.takeIf { it.isFinite() }?.coerceIn(8f, 48f)
+        val weight = fontWeightValue(plan?.label_font_weight, 0).takeIf { it > 0 }
+        return if (color == null && size == null && weight == null) null else PlanLabelLook(color, size, weight)
+    }
 
     /**
      * #2791 — a `hug` capsule control's per-segment padding: `segmented_padding` (4-32 dp) on each side of a plan name, so
