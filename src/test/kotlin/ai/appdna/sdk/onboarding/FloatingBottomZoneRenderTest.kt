@@ -14,9 +14,11 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -71,28 +73,27 @@ class FloatingBottomZoneRenderTest {
         compose.mainClock.advanceTimeBy(1_000)
     }
 
-    /** Blue (row text) pixels in the CTA's band, left of the CTA. */
-    private fun bluePixelsBesideTheCta(): Int {
-        val cta = compose.onNodeWithText("Go", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val bmp = frame()
-        val top = (cta.top.value * 2).toInt().coerceIn(0, bmp.height - 1)
-        val bottom = (cta.bottom.value * 2).toInt().coerceIn(0, bmp.height)
-        val left = (cta.left.value * 2).toInt() - 60
-        var n = 0
-        for (y in top until bottom) for (x in 0 until left.coerceIn(0, bmp.width)) {
-            val p = bmp.getPixel(x, y)
-            val r = (p shr 16) and 0xFF; val g = (p shr 8) and 0xFF; val b = p and 0xFF
-            if (b > 180 && r < 120 && g < 120) n++
-        }
-        return n
-    }
+    /**
+     * How far down the step's rows are DRAWN: the lowest clipped bottom (boundsInRoot is clipped by the scroll viewport)
+     * of any row that is on screen, against the CTA's top. Floating, rows are drawn under the CTA; unset, the viewport
+     * stops above it.
+     */
+    private fun lowestDrawnRowBottom(): Float = (0 until 30).mapNotNull { i ->
+        compose.onAllNodesWithText("Row $i", useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()?.boundsInRoot
+            ?.takeIf { it.height > 0f }?.bottom
+    }.maxOrNull() ?: 0f
+
+    private fun ctaTop(): Float = compose.onNodeWithText("Go", useUnmergedTree = true).getUnclippedBoundsInRoot().top.value
 
     @Test fun theContentRunsUnderAFloatingCtaAndTheLastRowStillScrollsClear() {
         show(mapOf("bottom_zone_floats" to true))
-        val beside = bluePixelsBesideTheCta()
-        println("[floating-zone] floats: blue px beside the CTA=$beside")
-        assertTrue("rows are drawn in the CTA's band ($beside)", beside > 50)
-        compose.onNodeWithText("Row 29", useUnmergedTree = true).performScrollTo()
+        val drawn = lowestDrawnRowBottom() / 2f   // px (xhdpi) -> dp
+        println("[floating-zone] floats: lowest drawn row bottom=${drawn}dp cta top=${ctaTop()}dp")
+        assertTrue("rows are drawn under the CTA (${drawn} > ${ctaTop()} + 10)", drawn > ctaTop() + 10f)
+        // Scroll the step to its END (performScrollTo would stop as soon as the row is inside the viewport, which now
+        // runs on under the CTA): the reserve inside the scroll is what lets the last row clear the CTA.
+        compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.ScrollBy))
+            .onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) { it(0f, 100_000f) }
         compose.mainClock.advanceTimeBy(500)
         val last = compose.onNodeWithText("Row 29", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val cta = compose.onNodeWithText("Go", useUnmergedTree = true).getUnclippedBoundsInRoot()
@@ -115,9 +116,9 @@ class FloatingBottomZoneRenderTest {
 
     @Test fun theControlUnsetEndsTheContentAboveTheCta() {
         show(mapOf("bottom_zone_fade" to mapOf("color" to "#FF00FF")))
-        val beside = bluePixelsBesideTheCta()
-        println("[floating-zone] unset: blue px beside the CTA=$beside")
-        assertTrue("unset: no row is drawn in the CTA's band ($beside)", beside == 0)
+        val drawn = lowestDrawnRowBottom() / 2f
+        println("[floating-zone] unset: lowest drawn row bottom=${drawn}dp cta top=${ctaTop()}dp")
+        assertTrue("unset: no row is drawn under the CTA (${drawn} <= ${ctaTop()} + 1)", drawn <= ctaTop() + 1f)
         compose.onAllNodesWithTag(BOTTOM_ZONE_FADE_TAG).assertCountEquals(0)
     }
 }
