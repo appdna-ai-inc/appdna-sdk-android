@@ -1106,7 +1106,7 @@ interface AppDNAOnboardingDelegate {
         stepType: String,
         responses: Map<String, Any>,
         stepData: Map<String, Any>?
-    ): StepAdvanceResult = StepAdvanceResult.Proceed
+    ): StepAdvanceResult = AuthAdvanceGuard.unhandled
 
     // Optional hook to modify step config before rendering.
     suspend fun onBeforeStepRender(

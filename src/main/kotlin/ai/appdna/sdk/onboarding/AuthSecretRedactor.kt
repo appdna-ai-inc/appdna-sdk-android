@@ -104,20 +104,6 @@ internal object AuthSecretRedactor {
             )
         }
 
-    /**
-     * SPEC-564 — [blocks] without the sign-in credentials (secret blocks and email / phone inputs), at any depth: the
-     * gate a `social_login` press runs. The provider supplies the identity, so a sign-in step's required Email and
-     * Password must not stop "Continue with Google"; any other required field on the step still gates it.
-     */
-    fun withoutCredentialBlocks(blocks: List<ContentBlock>): List<ContentBlock> = blocks
-        .filter { it.type !in SECRET_BLOCK_TYPES && it.type !in CONTACT_BLOCK_TYPES }
-        .map { b ->
-            b.copy(
-                children = b.children?.let { kotlinx.collections.immutable.persistentListOf<ContentBlock>().addAll(withoutCredentialBlocks(it)) },
-                stack_children = b.stack_children?.let { kotlinx.collections.immutable.persistentListOf<ContentBlock>().addAll(withoutCredentialBlocks(it)) },
-            )
-        }
-
     /** Is this block type a secret (its value must never be persisted or emitted)? */
     fun isSecretBlockType(type: String): Boolean = type in SECRET_BLOCK_TYPES
 

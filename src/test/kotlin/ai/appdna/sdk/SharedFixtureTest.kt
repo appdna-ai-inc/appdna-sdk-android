@@ -496,6 +496,7 @@ class SharedFixtureTest(
             // SPEC-564 sign-in.
             "auth_step_redaction" -> runAuthStepRedaction(action, spy)
             "forgot_password_target" -> runForgotPasswordTarget(action, spy)
+            "auth_unhandled_decision" -> runAuthUnhandledDecision(action, spy)
             // Billing — the REAL billing core, FakeBillingClient-driven.
             "billing_ownership" -> runBillingOwnership(action, spy)
             "billing_setup_report" -> runBillingSetupReport(action, spy)
@@ -5712,6 +5713,25 @@ class SharedFixtureTest(
         }
         spy.state["auth_steps"] = auth
         spy.state["redacted"] = redacted
+    }
+
+    /** #2909 — REAL `AuthAdvanceGuard`: the delegate interface's own default answer is the `unhandled` case. */
+    private fun runAuthUnhandledDecision(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("auth_unhandled_decision without action.cases")
+        val silentHost = object : ai.appdna.sdk.onboarding.AppDNAOnboardingDelegate {}
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val answer = when (c.getString("answer")) {
+                "unhandled" -> kotlinx.coroutines.runBlocking { silentHost.onBeforeStepAdvance("f", "s", 0, "custom", emptyMap(), null) }
+                "proceed" -> ai.appdna.sdk.onboarding.StepAdvanceResult.Proceed
+                "block" -> ai.appdna.sdk.onboarding.StepAdvanceResult.Block("no")
+                "complete" -> ai.appdna.sdk.onboarding.StepAdvanceResult.Complete
+                else -> unsupported("answer ${c.getString("answer")}")
+            }
+            ai.appdna.sdk.onboarding.stepAdvanceResultName(
+                ai.appdna.sdk.onboarding.AuthAdvanceGuard.resolve(answer, c.optStringOrNull("action")),
+            )
+        }
     }
 
     /** SPEC-564 — REAL `ForgotPasswordStep.target` → `targetIndex`, the renderer's and the flow host's calls. */

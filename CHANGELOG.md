@@ -7,6 +7,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Sign-in inside onboarding: `onBeforeStepAdvance` can answer `StepAdvanceResult.Complete` or
+  `StepAdvanceResult.CompleteWithDeepLink(url)`. The flow ends and the link (or the pressed button's "After sign-in,
+  open") opens. "Forgot password?" can open its own step. On a step with a sign-in action, email and phone are removed
+  from responses, events and the step webhook, as passwords already were.
 - `settings.status_bar_scrim` on an onboarding flow. Unset or `true` keeps the shade Android has always drawn behind the
   status bar on a step with a photo, a dark gradient or a dark colour as its background. `false` draws the background to
   the top edge with nothing over it, as iOS does.
@@ -22,6 +26,10 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade alone was drawn before, with no chevron, and on a colour page only; the chevron now shows on an image page too.
 
 ### Fixed
+- A `social_login` press is no longer held by the step's required fields: the user goes to the provider. The step still
+  waits for your `onBeforeStepAdvance` answer.
+- A sign-in or account press no longer advances when the onboarding delegate does not implement `onBeforeStepAdvance`.
+  The step stays and shows "Sign-in isn't available right now. Please try again later." Other steps advance as before.
 - A paywall `testimonial` with `layout: "minimal"` draws its attribution (`— name`) on its own line under the quote, in
   the `author_name` element style, as iOS does. It was appended to the quote's last line in the quote's style.
 - A `segmented_toggle` plans section no longer draws a check mark before the selected plan's name (iOS and the
