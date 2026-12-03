@@ -40,9 +40,9 @@ class DateWheelLoopTest {
     @Before fun save() { savedZone = AppDNA.appTimeZoneId; AppDNA.appTimeZoneId = null }
     @After fun restore() { AppDNA.appTimeZoneId = savedZone }
 
-    private fun show(mode: String, default: String? = null) {
+    private fun show(mode: String, default: String? = null, timeFormat: String = "24h") {
         val block = ContentBlock(id = "wheel", type = "date_wheel_picker", field_id = "born", picker_mode = mode,
-            default_date_value = default, wheel_height = 200.0, field_config = mapOf("picker_variant" to "wheel"))
+            default_date_value = default, wheel_height = 200.0, field_config = mapOf("picker_variant" to "wheel", "time_format" to timeFormat))
         compose.setContent { DateWheelPickerBlock(block, inputs) }
         compose.mainClock.advanceTimeBy(500)
         compose.waitForIdle()
@@ -78,6 +78,14 @@ class DateWheelLoopTest {
         show("time")
         assertEquals("12", band("hour"))
         assertEquals("00", band("minute"))
+        assertEquals("11", above("hour").lastOrNull())
+        assertEquals("59", above("minute").lastOrNull())
+    }
+
+    /** A 12-hour wheel's hour drum loops inside its half: 11 above 12. */
+    @Test fun aTwelveHourWheelAtNoonHasElevenAboveTwelve() {
+        show("time", timeFormat = "12h")
+        assertEquals("12", band("hour"))
         assertEquals("11", above("hour").lastOrNull())
         assertEquals("59", above("minute").lastOrNull())
     }

@@ -94,6 +94,27 @@ private fun PaywallHeaderSection(section: ScreenSection) {
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // the header's graphic, above the title, as iOS's embedded header (HeaderSection) draws it: fitted,
+        // at most `image_max_height` tall (default 200), aligned by `image_alignment` (leading | center | trailing),
+        // and read by the header's Alt Text (`alt`): its description, or decorative when blank.
+        (section.data["image_url"] as? String)?.takeIf { it.isNotBlank() }?.let { url ->
+            val maxH = (section.data["image_max_height"] as? Number)?.toFloat() ?: 200f
+            val align = when (section.data["image_alignment"] as? String) {
+                "leading" -> Alignment.CenterStart
+                "trailing" -> Alignment.CenterEnd
+                else -> Alignment.Center
+            }
+            Box(Modifier.fillMaxWidth(), contentAlignment = align) {
+                ai.appdna.sdk.core.NetworkImage(
+                    url = url,
+                    modifier = Modifier
+                        .heightIn(max = maxH.dp)
+                        .authoredImageSemantics(ai.appdna.sdk.core.AuthoredImageAccessibility.label(section.data["alt"])),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+        }
         (section.data["title"] as? String)?.let {
             Text(it, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         }
@@ -357,7 +378,9 @@ private fun PaywallLegalSection(section: ScreenSection, context: SectionContext)
             else -> TextAlign.Center
         }
         (section.data["text"] as? String)?.let { legalText ->
-            val annotated = ai.appdna.sdk.paywalls.buildAnnotatedStringWithLinks(legalText, accent)
+            val annotated = ai.appdna.sdk.paywalls.buildAnnotatedStringWithLinks(
+                legalText, accent, ai.appdna.sdk.onboarding.LinkUnderline.resolveValue(section.data["link_underline"]),
+            )
             androidx.compose.foundation.text.ClickableText(
                 text = annotated,
                 style = androidx.compose.ui.text.TextStyle(

@@ -49,8 +49,8 @@ object InlineRichText {
         get() = StyleEngine.parseColor(ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1")
 
     /** The string as drawn: parsed when it carries markup, verbatim otherwise. */
-    fun annotated(text: String, linkColor: Color = defaultLinkColor): AnnotatedString =
-        if (has(text)) ai.appdna.sdk.onboarding.parseMarkdownToAnnotatedString(text, TextStyle.Default, linkColor)
+    fun annotated(text: String, linkColor: Color = defaultLinkColor, linkUnderline: Boolean = true): AnnotatedString =
+        if (has(text)) ai.appdna.sdk.onboarding.parseMarkdownToAnnotatedString(text, TextStyle.Default, linkColor, linkUnderline = linkUnderline)
         else AnnotatedString(text)
 
     /** The plain characters a reader sees (markers removed). */
