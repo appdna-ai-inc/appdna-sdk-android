@@ -198,6 +198,12 @@ internal object PaywallPurchaseElements {
     fun consentRingWidth(looks: PaywallSectionLooks?): Float = (looks?.consent_checkbox_border_width ?: 1.5f).coerceIn(1f, 4f)
 
     /**
+     * The space between the consent row and the CTA under it: `consent_gap` clamped 0-40; null when unset (8 dp, as
+     * always). iOS / console same; pinned by `paywall_purchase_elements` (`consent_gap`).
+     */
+    fun consentGap(looks: PaywallSectionLooks?): Float? = looks?.consent_gap?.takeIf { it.isFinite() }?.coerceIn(0f, 40f)
+
+    /**
      * the colours the gated CTA draws in while the unticked consent gates it: `cta_disabled_bg_color` (face) and
      * `cta_disabled_text_color` (label), each non-blank (trimmed), either alone; with either set the button is drawn in
      * them unfaded. null when neither is set (today's fade). iOS / console `ctaDisabledLook`.

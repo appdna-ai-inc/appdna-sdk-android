@@ -3175,6 +3175,7 @@ class SharedFixtureTest(
             }
             if (type == "timeline_icon_style") return@map e.timelineIconStyle(d)
             if (type == "footer_note_icon_style") return@map e.footerNoteIconStyle(d)
+            if (type == "consent_gap") return@map e.consentGap(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))?.let { n(it) } ?: ""
             if (type == "timeline_step_gap") return@map n(e.timelineStepGap(d))
             if (type == "timeline_disc_ring") return@map d?.items?.firstOrNull()?.let { e.discRing(it, d) }?.let { (hex, w) -> "$hex|${n(w)}" } ?: "none"
             if (type == "plans_indicator") {

@@ -5170,7 +5170,8 @@ internal fun PaywallSectionView(
                         pageHex = config.pageBackgroundHex(),
                         looks = section.looks,
                     )
-                    Spacer(Modifier.height(8.dp))
+                    // An authored `consent_gap` (0-40), else 8 dp (iOS / console same).
+                    Spacer(Modifier.height((PaywallPurchaseElements.consentGap(section.looks) ?: 8f).dp))
                 }
                 // CTA Button — paints gradient if present, else solid color.
                 // Gate enabled state by both

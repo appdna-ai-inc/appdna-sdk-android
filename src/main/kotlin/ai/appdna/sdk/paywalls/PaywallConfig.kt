@@ -223,6 +223,8 @@ data class PaywallSectionLooks(
     /** the unticked ring's colour (blank = the text ink at 50%) and the ring's width on both states (1-4, default 1.5). */
     val consent_checkbox_border_color: String? = null,
     val consent_checkbox_border_width: Float? = null,
+    /** The space between the consent row and the CTA under it (0-40); unset = 8. */
+    val consent_gap: Float? = null,
     /** a fade into the pinned group: its colour and height (16-200, default 64). */
     val pinned_fade_color: String? = null,
     val pinned_fade_height: Float? = null,
@@ -2247,6 +2249,7 @@ internal object PaywallConfigParser {
                     consent_dims_cta = m.bool(SURFACE, path, "consent_dims_cta"),
                     consent_checkbox_border_color = m.str(SURFACE, path, "consent_checkbox_border_color"),
                     consent_checkbox_border_width = m.num(SURFACE, path, "consent_checkbox_border_width")?.toFloat(),
+                    consent_gap = m.num(SURFACE, path, "consent_gap")?.toFloat(),
                     pinned_fade_color = m.str(SURFACE, path, "pinned_fade_color"),
                     pinned_fade_height = m.num(SURFACE, path, "pinned_fade_height")?.toFloat(),
                     pinned_overlays_body = m.bool(SURFACE, path, "pinned_overlays_body"),
