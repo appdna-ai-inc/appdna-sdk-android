@@ -2260,8 +2260,9 @@ internal fun PaywallSectionView(
                 section.data?.subtitle?.let {
                     Spacer(Modifier.height(8.dp))
                     val subtitleStyle = StyleEngine.applyTextStyle(
-                        // The shared muted default, lighter on a dark page ([PaywallTextDefaults.mutedHex], iOS the same).
-                        TextStyle(color = parseHexColor(PaywallTextDefaults.mutedHex(config.pageBackgroundHex())), fontSize = 16.sp, textAlign = TextAlign.Center),
+                        // Shared cross-platform default: muted grey #6B7280 (iOS uses the same),
+                        // legible on both light and dark backgrounds.
+                        TextStyle(color = Color(0xFF6B7280), fontSize = 16.sp, textAlign = TextAlign.Center),
                         section.data.subtitle_style ?: section.style?.elements?.get("subtitle")?.text_style
                     )
                     ai.appdna.sdk.core.RichText(
