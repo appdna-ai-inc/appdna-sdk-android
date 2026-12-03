@@ -30,6 +30,7 @@ class PendingMessageTappedTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val actions = mutableListOf<Triple<String, String, Map<String, Any>?>>()
+    private var hostScreen: android.app.Dialog? = null
     private val links = mutableListOf<Pair<String, String?>>()
 
     @After
@@ -46,7 +47,11 @@ class PendingMessageTappedTest {
             }
         })
         AppDNA.deepLinks.setDelegate(object : AppDNADeepLinkDelegate {
-            override fun onDeepLinkReceived(url: String, params: Map<String, String>) { links += url to params["appdna_source"] }
+            override fun onDeepLinkReceived(url: String, params: Map<String, String>) {
+                links += url to params["appdna_source"]
+                // As a host that answers the link with its own window over whatever is on screen.
+                hostScreen = android.app.Dialog(compose.activity).apply { setTitle("host screen"); show() }
+            }
         })
         var consumed = 0
         val listener = PendingMessageListener(
@@ -73,5 +78,7 @@ class PendingMessageTappedTest {
         assertEquals(listOf(Triple("d3", "deep_link", mapOf<String, Any>("url" to "exampleapp://offer"))), actions)
         assertEquals(listOf("exampleapp://offer" to "in_app_message"), links)
         compose.onAllNodesWithText("Open the offer").assertCountEquals(0)
+        // The order: our message leaving must not take the host's screen with it.
+        assertTrue("the host's screen is up after the message closed", hostScreen?.isShowing == true)
     }
 }
