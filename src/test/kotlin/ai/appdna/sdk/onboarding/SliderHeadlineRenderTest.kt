@@ -192,7 +192,7 @@ class SliderHeadlineRenderTest {
         assertTrue("track spans the row: ${t.left - left.left}", kotlin.math.abs((t.left - left.left).value) < 1f)
     }
 
-    // The headline slider's own thumb: `slider_thumb_size` draws a round 28dp thumb, and a shadow colour lays a dark halo
+    // The headline slider's own thumb: `slider_thumb_size` draws a circular 28dp thumb, and a shadow colour lays a dark halo
     // under it (red before: the Material thumb only). Control: unset keeps the Material thumb (no custom node).
     @Test fun authoredThumbSizeAndShadowAreDrawn() {
         render(headline + mapOf("slider_thumb_size" to 28, "slider_thumb_shadow_color" to "#000000", "slider_thumb_shadow_blur" to 16,
