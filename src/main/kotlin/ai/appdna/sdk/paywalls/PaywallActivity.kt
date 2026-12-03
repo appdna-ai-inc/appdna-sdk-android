@@ -2879,7 +2879,7 @@ internal fun PaywallSectionView(
             // #2913: the savings line's colour on the card it sits on: `savings_text_color`, else the default that reads
             // at AA on [tile] (`PlanOfferColours`). It was #22C55E on every card, 2.3:1 on white.
             fun savingsHexOn(tile: String?): String =
-                PlanOfferColours.resolve(null, section.data?.savings_text_color, offerAccent, tile).savings
+                PlanOfferColours.resolve(null, section.data?.savings_text_color, offerAccent, tile, config.pageBackgroundHex()).savings
             val trialStyle = StyleEngine.applyTextStyle(
                 TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = parseHexColor(offerColours.trial)),
                 section.style?.elements?.get("trial_label")?.text_style
