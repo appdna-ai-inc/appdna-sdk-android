@@ -4372,6 +4372,12 @@ class SharedFixtureTest(
                         "packed" to look.packed, "gap" to look.gap, "sizer_present" to (sizer != null),
                     ) + (sizer?.let { mapOf("sizer" to it) } ?: emptyMap())
                 }
+                "wheel_rows" -> ai.appdna.sdk.onboarding.WheelRowLook.resolve(fc).let { look ->
+                    mapOf(
+                        "selected_size_present" to (look.selectedFontSize != null), "vertical_only" to look.verticalOnly,
+                        "scale_x" to ai.appdna.sdk.onboarding.WheelRowLook.scaleX(look.verticalOnly, c.optDouble("scale", 1.0)),
+                    ) + (look.selectedFontSize?.let { mapOf("selected_size" to it) } ?: emptyMap())
+                }
                 "wheel_curve" -> {
                     val h = ai.appdna.sdk.onboarding.WheelCurveLook.rowHeight(fc)
                     val angle = ai.appdna.sdk.onboarding.WheelCurveLook.angle(fc)

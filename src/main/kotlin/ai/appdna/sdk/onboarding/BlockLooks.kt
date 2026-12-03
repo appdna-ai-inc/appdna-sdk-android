@@ -771,6 +771,7 @@ internal fun androidx.compose.ui.Modifier.wheelCurve(
     state: androidx.compose.foundation.lazy.LazyListState,
     index: Int,
     angle: Double,
+    verticalOnly: Boolean = false,
 ): androidx.compose.ui.Modifier = if (angle <= 0.0) this else this.then(
     androidx.compose.ui.Modifier.graphicsLayer {
         val info = state.layoutInfo
@@ -780,7 +781,8 @@ internal fun androidx.compose.ui.Modifier.wheelCurve(
         val d = ((item.offset + item.size / 2f) - centre) / item.size
         val t = WheelCurveLook.transform(d.toDouble(), item.size.toDouble(), angle)
         translationY = t.offset.toFloat()
-        scaleX = t.scale.toFloat()
+        // #2826 — `wheel_row_scale: "vertical"` keeps the row's width (`WheelRowLook.scaleX`).
+        scaleX = WheelRowLook.scaleX(verticalOnly, t.scale).toFloat()
         scaleY = t.scale.toFloat()
         alpha = if (t.visible) 1f else 0f
     },
@@ -827,4 +829,23 @@ internal object WheelLayoutLook {
         "day", "hour", "minute" -> "00"
         else -> null
     }
+}
+
+/**
+ * #2826 — a `date_wheel_picker`'s band row and the drum's squash. `field_config.wheel_selected_font_size` (points, a number
+ * or numeric string, clamped 10–48) is the font size of the row in the band; null keeps it at `font_size`.
+ * `field_config.wheel_row_scale: "vertical"` (trimmed, any case) squashes rows on a curved drum only vertically, so the
+ * edge rows keep their width; anything else keeps the uniform shrink. iOS `WheelRowLook`, console `resolveWheelRows` /
+ * `wheelRowScaleX`; shared fixture `dto_parsing/block_look_wheel_rows`.
+ */
+internal object WheelRowLook {
+    data class Look(val selectedFontSize: Double?, val verticalOnly: Boolean)
+
+    fun resolve(fc: Map<String, Any?>?): Look = Look(
+        selectedFontSize = BlockLooks.number(fc?.get("wheel_selected_font_size"))?.let { BlockLooks.clamp(it, 10.0, 48.0) },
+        verticalOnly = (fc?.get("wheel_row_scale") as? String)?.trim()?.lowercase() == "vertical",
+    )
+
+    /** The horizontal scale of a row the drum scales by [scale]: 1 when the squash is vertical only. */
+    fun scaleX(verticalOnly: Boolean, scale: Double): Double = if (verticalOnly) 1.0 else scale
 }

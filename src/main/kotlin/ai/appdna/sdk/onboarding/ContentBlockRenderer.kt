@@ -8030,7 +8030,10 @@ internal fun DateWheelPickerBlock(
     val centreWeight = remember(block.field_config) { DateWheelWeightLook.resolve(block.field_config)?.let { FontWeight(it) } ?: FontWeight.Bold }
     // #2784 — an authored `font_size` draws every row at that size, as iOS `ThemedDateWheel` and the console do (the
     // console's Font Size slider writes it). Unset keeps the 18 / 14 rows this wheel has always drawn.
-    val centreSize = block.font_size?.sp ?: 18.sp
+    // #2826 — `wheel_selected_font_size` (the band row's size) and `wheel_row_scale: "vertical"` (the drum squashes rows only
+    // vertically), `WheelRowLook`; unset keeps the band row at `font_size` (else 18) and the uniform shrink.
+    val wheelRows = remember(block.field_config) { WheelRowLook.resolve(block.field_config) }
+    val centreSize = wheelRows.selectedFontSize?.sp ?: block.font_size?.sp ?: 18.sp
     val rowSize = block.font_size?.sp ?: 14.sp
     // #2807 — `wheel_band_shape` (a capsule band) and `wheel_column_layout: "packed"` (each column its widest value wide,
     // `wheel_column_gap` apart, the group centred), `WheelLayoutLook`; unset keeps the radius-8 band and even columns.
@@ -8041,7 +8044,7 @@ internal fun DateWheelPickerBlock(
     // the heavier of its weight and regular, plus 4dp; null (even columns) when not packed.
     val packedColumnWidth: (String, List<String>) -> androidx.compose.ui.unit.Dp? = { kind, labels ->
         if (!wheelLayout.packed) null else {
-            val style = TextStyle(fontSize = centreSize, fontWeight = if (centreWeight.weight < 400) FontWeight.Normal else centreWeight)
+            val style = TextStyle(fontSize = if (centreSize.value >= rowSize.value) centreSize else rowSize, fontWeight = if (centreWeight.weight < 400) FontWeight.Normal else centreWeight)
             val texts = WheelLayoutLook.sizer(kind)?.let { listOf(it) } ?: labels
             val widest = texts.maxOfOrNull { wheelMeasurer.measure(it, style, maxLines = 1, softWrap = false).size.width } ?: 0
             with(wheelDensity) { widest.toDp() } + 4.dp
@@ -8305,7 +8308,7 @@ internal fun DateWheelPickerBlock(
                         color = if (isCenter) highlightColor else wheelTextColor,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(monthListState, index, rowAngle)
+                            .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(monthListState, index, rowAngle, wheelRows.verticalOnly)
                             .clickable {
                                 hasUserInteracted = true
                                 selectedMonth = index + 1
@@ -8345,7 +8348,7 @@ internal fun DateWheelPickerBlock(
                         color = if (isCenter) highlightColor else wheelTextColor,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(dayListState, index, rowAngle)
+                            .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(dayListState, index, rowAngle, wheelRows.verticalOnly)
                             .clickable {
                                 hasUserInteracted = true
                                 selectedDay = day
@@ -8383,7 +8386,7 @@ internal fun DateWheelPickerBlock(
                         color = if (isCenter) highlightColor else wheelTextColor,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(yearListState, index, rowAngle)
+                            .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(yearListState, index, rowAngle, wheelRows.verticalOnly)
                             .clickable {
                                 hasUserInteracted = true
                                 selectedYear = year
@@ -8432,7 +8435,7 @@ internal fun DateWheelPickerBlock(
                             color = if (isCenter) highlightColor else wheelTextColor,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(hourListState, row, rowAngle)
+                                .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(hourListState, row, rowAngle, wheelRows.verticalOnly)
                                 .clickable {
                                     hasUserInteracted = true
                                     selectedHour = DateWheelModel.hourAt(index, selectedHour, is24Hour)
@@ -8464,7 +8467,7 @@ internal fun DateWheelPickerBlock(
                             color = if (isCenter) highlightColor else wheelTextColor,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(minuteListState, row, rowAngle)
+                                .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(minuteListState, row, rowAngle, wheelRows.verticalOnly)
                                 .clickable {
                                     hasUserInteracted = true
                                     selectedMinute = index
@@ -8495,7 +8498,7 @@ internal fun DateWheelPickerBlock(
                                 color = if (isCenter) highlightColor else wheelTextColor,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(meridiemListState, index, rowAngle)
+                                    .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(meridiemListState, index, rowAngle, wheelRows.verticalOnly)
                                     .clickable {
                                         hasUserInteracted = true
                                         selectedHour = DateWheelModel.withMeridiem(selectedHour, pm = index == 1)
