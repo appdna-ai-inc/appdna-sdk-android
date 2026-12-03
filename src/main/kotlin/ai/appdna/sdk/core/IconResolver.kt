@@ -279,6 +279,7 @@ object MaterialIconMapping {
             "link" to Icons.Outlined.Link,
             "list" to Icons.Outlined.List,
             "local_fire_department" to Icons.Outlined.LocalFireDepartment,
+            "local_fire_department_outline" to Icons.Outlined.LocalFireDepartment,
             "lock_open" to Icons.Outlined.LockOpen,
             "memory" to Icons.Outlined.Memory,
             "monetization_on" to Icons.Outlined.MonetizationOn,
@@ -403,6 +404,8 @@ object MaterialIconMapping {
         "link" to Icons.Filled.Link,
         "list" to Icons.Filled.List,
         "local_fire_department" to Icons.Filled.LocalFireDepartment,
+        // the outline flame the lucide `fire` maps to: outline whether or not the slot asks for outlines.
+        "local_fire_department_outline" to Icons.Outlined.LocalFireDepartment,
         "lock_open" to SolidLockOpen,
         "memory" to Icons.Filled.Memory,
         "monetization_on" to Icons.Filled.MonetizationOn,
@@ -449,6 +452,8 @@ object MaterialIconMapping {
 object LucideIconMapping {
     val toMaterial: Map<String, String> = mapOf(
         "check" to "done",
+        // an outline flame on every surface, as the console draws lucide `Flame` (no longer the colour emoji).
+        "fire" to "local_fire_department_outline",
         "check-circle" to "check_circle",
         "x" to "clear",
         "star" to "star",
