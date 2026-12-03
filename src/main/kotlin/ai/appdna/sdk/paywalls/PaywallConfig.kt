@@ -65,6 +65,11 @@ data class PaywallConfig(
     val cta: PaywallCTA? = null,
     /** the item whose content this paywall is serving (Serve instead); null when not swapped. */
     val served_from: ai.appdna.sdk.core.ServedFrom? = null,
+    /**
+     * This paywall with its `dark` maps merged in, parsed beside it; null when it has none. Derived from
+     * the document, never authored. Drawn through [resolved].
+     */
+    val darkVariant: PaywallConfig? = null,
 ) {
     /** `content_version` + `content_source_id` for every event this paywall emits. */
     internal val contentStamp: Map<String, Any>
@@ -1136,7 +1141,7 @@ internal object PaywallConfigParser {
             if (value is Map<*, *>) {
                 try {
                     val map = value as Map<String, Any>
-                    parsed[key] = parsePaywallConfig(key, map)
+                    parsed[key] = parseWithDarkVariant(key, map)
                 } catch (_: Exception) {}
             }
         }
@@ -1147,10 +1152,24 @@ internal object PaywallConfigParser {
     @Suppress("UNCHECKED_CAST")
     fun parseSinglePaywall(id: String, data: Map<String, Any>): PaywallConfig? {
         return try {
-            parsePaywallConfig(id, data)
+            parseWithDarkVariant(id, data)
         } catch (_: Exception) {
             null
         }
+    }
+
+    /**
+     * The paywall and its dark variant beside it ([PaywallDarkVariant]). A variant that fails to parse
+     * is dropped rather than the paywall: it then draws its light colours in dark appearance, as before.
+     */
+    internal fun parseWithDarkVariant(id: String, map: Map<String, Any>): PaywallConfig {
+        val light = parsePaywallConfig(id, map)
+        val darkDoc = PaywallDarkVariant.overlaid(map) ?: return light
+        val dark = try { parsePaywallConfig(id, darkDoc) } catch (e: Exception) {
+            ai.appdna.sdk.Log.error { "Paywall dark variant parse failed, drawing the light colours in dark appearance: ${e.message}" }
+            null
+        }
+        return light.copy(darkVariant = dark)
     }
 
     @Suppress("UNCHECKED_CAST")

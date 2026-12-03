@@ -747,13 +747,14 @@ fun PaywallScreen(
     onPromoCodeSubmit: ((String, (Boolean) -> Unit) -> Unit)? = null,
     // System dark-mode pref. Renderers/blocks may apply
     // `dark` overrides from console-designed paywall content based on this.
-    @Suppress("UNUSED_PARAMETER") isDark: Boolean = false,
+    isDark: Boolean = false,
 ) {
     // A paywall with no authored background paints the system's; every default ink reads THAT page.
     val systemPage = MaterialTheme.colorScheme.background
+    // in dark appearance the paywall's dark variant (its `dark` maps merged in), else the config itself.
     @Suppress("NAME_SHADOWING")
-    val config = remember(config, systemPage) {
-        config.withSystemPage(String.format("#%06X", systemPage.toArgb() and 0xFFFFFF))
+    val config = remember(config, systemPage, isDark) {
+        config.resolved(isDark).withSystemPage(String.format("#%06X", systemPage.toArgb() and 0xFFFFFF))
     }
     // The status and navigation bar icons contrast with the page the paywall draws, not the phone's theme (the onboarding
     // rule, `systemBarsUseDarkIcons`): a light paywall in a dark phone keeps dark icons, and the reverse.

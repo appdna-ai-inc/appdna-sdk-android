@@ -301,9 +301,13 @@ class SharedFixtureTest(
             "decode_polyline" -> runDecodePolyline(action, spy)
             // An in-app message's start_date / end_date, through the REAL MessageManager reader.
             "parse_window_date" -> runParseWindowDate(action, spy)
+            // a flow's and a paywall's dark appearance (DarkVariantFixtureDriver.kt).
+            "resolve_dark_variant" -> spy.state["results"] = DarkVariantFixtureDriver.run(action)
             // An in-app message CTA, through the REAL message parser and the link a tap opens.
             "decode_message_cta" -> runDecodeMessageCta(action, spy)
             "decode_message_hero" -> runDecodeMessageHero(action, spy)
+            // the design system's light/dark pairs.
+            "resolve_dark_pairs" -> runResolveDarkPairs(action, spy)
             "decode_pending_delivery" -> runDecodePendingDelivery(action, spy)
             // The ids the journey in-app message listener follows, through the REAL follow().
             "follow_pending_messages" -> {
@@ -4094,6 +4098,48 @@ class SharedFixtureTest(
                 "light" to msg.content.resolved(isDark = false).image_url,
                 "dark" to msg.content.resolved(isDark = true).image_url,
             )
+        }
+    }
+
+    /**
+     * the light/dark pairs a message and a survey draw: the REAL
+     * `MessageConfigParser.parseSingleMessage` → `MessageContent.resolved(isDark)`, and the REAL
+     * `SurveyAppearance.fromMap` → `resolveTheme(isDark)` (what SurveyActivity draws from).
+     */
+    private fun runResolveDarkPairs(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_dark_pairs without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val name = c.optString("name", "?")
+            when (c.optString("surface")) {
+                "in_app_message" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    val content = (c.optJSONObject("content") ?: unsupported("resolve_dark_pairs case without content"))
+                        .asMap().filterValues { it != null } as Map<String, Any>
+                    val msg = ai.appdna.sdk.messages.MessageConfigParser.parseSingleMessage(
+                        mapOf("name" to name, "message_type" to "modal", "content" to content, "trigger_rules" to mapOf("event" to "e")),
+                    ) ?: throw AssertionError("[resolve_dark_pairs] case $name: the message did not parse")
+                    fun colours(m: ai.appdna.sdk.messages.MessageContent) = mapOf(
+                        "background_color" to m.background_color, "text_color" to m.text_color,
+                        "button_color" to m.button_color, "button_text_color" to m.button_text_color,
+                    )
+                    mapOf("light" to colours(msg.content.resolved(isDark = false)), "dark" to colours(msg.content.resolved(isDark = true)))
+                }
+                "survey" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    val appearance = (c.optJSONObject("appearance") ?: unsupported("resolve_dark_pairs case without appearance"))
+                        .asMap().filterValues { it != null } as Map<String, Any>
+                    val a = ai.appdna.sdk.feedback.SurveyAppearance.fromMap(appearance)
+                    fun colours(t: ai.appdna.sdk.feedback.SurveyTheme?) = mapOf(
+                        "background_color" to t?.backgroundColor, "text_color" to t?.textColor, "accent_color" to t?.accentColor,
+                        "button_color" to t?.buttonColor, "button_text_color" to t?.buttonTextColor,
+                        "option_stroke_color" to t?.optionStrokeColor, "option_selected_color" to t?.optionSelectedColor,
+                        "progress_track_color" to t?.progressTrackColor, "progress_fill_color" to t?.progressFillColor,
+                    )
+                    mapOf("light" to colours(a.resolveTheme(isDark = false)), "dark" to colours(a.resolveTheme(isDark = true)))
+                }
+                else -> unsupported("resolve_dark_pairs case $name: unknown surface")
+            }
         }
     }
 

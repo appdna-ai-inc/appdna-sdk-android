@@ -7,6 +7,11 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Dark mode colours for onboarding flows and paywalls. `settings.dark` (`progress_color`, `progress_track_color`) colours
+  a flow's progress bar on a device in dark appearance; on a paywall, a `dark` map beside the light colours it pairs
+  (`cta.style.dark`, a section's `config.dark`, a section's `config.cta.style.dark`) is written over them in dark
+  appearance. Keys left out keep their light colours; a surface without `dark` draws as before. Store prices fill in the
+  same way in both appearances. Shared fixture `dto_parsing/design_system_dark_surfaces`.
 - `settings.status_bar_scrim` on an onboarding flow. Unset or `true` keeps the shade Android has always drawn behind the
   status bar on a step with a photo, a dark gradient or a dark colour as its background. `false` draws the background to
   the top edge with nothing over it, as iOS does.
