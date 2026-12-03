@@ -453,6 +453,7 @@ object BlockKeyTypes {
             "corner_radius" to "number",
             "enabled" to "bool",
             "font_size" to "number",
+            "font_weight" to "any",
             "icon_style" to "string",
             "icon_url" to "string",
             "label" to "string",

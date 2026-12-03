@@ -2171,6 +2171,8 @@ internal object OnboardingConfigParser {
                         // writes and this line omits is null forever and the renderer silently uses
                         // its default. That is the exact class this file's own comments record.
                         font_size = (pm.num(SURFACE, path, "font_size"))?.toFloat(),
+                        // #2825 — a number or numeric string, as the other surfaces read it.
+                        font_weight = BlockLooks.number(pm["font_weight"]),
                         show_icon = pm.bool(SURFACE, path, "show_icon"),
                     )
                 } else null

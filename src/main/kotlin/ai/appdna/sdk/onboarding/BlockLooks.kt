@@ -406,6 +406,20 @@ internal object SocialProviderGlyph {
 }
 
 /**
+ * #2825 — a `social_login` provider's own `font_weight`: a CSS-style weight (a number or numeric string, rounded to the
+ * nearest 100, clamped 100–900). Unset or unreadable is 600, the semibold every surface drew before the key existed.
+ * iOS `SocialLabelWeightLook`, console `resolveSocialLabelWeight`; shared fixture `dto_parsing/block_look_social_label_weight`.
+ */
+internal object SocialLabelWeightLook {
+    const val DEFAULT_WEIGHT = 600
+
+    fun resolve(raw: Any?): Int {
+        val w = BlockLooks.number(raw) ?: return DEFAULT_WEIGHT
+        return BlockLooks.clamp(Math.round(w / 100.0) * 100.0, 100.0, 900.0).toInt()
+    }
+}
+
+/**
  * An `orbiting_icons` loader: `orbit_duration_ms` 0 (or below) keeps the icons still at their authored
  * `icon_orbit_angle`s (any positive value is the period of one turn, default 6000), and `show_progress_line: true`
  * draws a thin progress line above the orbit — a 2dp track in `ring_color` (default #D1D5DB), filled in the loader's

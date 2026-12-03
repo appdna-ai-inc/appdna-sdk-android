@@ -901,6 +901,8 @@ data class SocialProvider(
      * everywhere except its type.
      */
     val font_size: Float? = null,
+    /** #2825 — the label's weight, 100–900 ([SocialLabelWeightLook]); null draws SemiBold as before. */
+    val font_weight: Double? = null,
     /** The provider's glyph on or off ([SocialProviderGlyph]): false draws none, true gives email an envelope. */
     val show_icon: Boolean? = null,
 )
@@ -5551,7 +5553,8 @@ private fun SocialLoginBlock(
                         Text(
                             displayLabel,
                             fontSize = (provider.font_size ?: 17f).sp,
-                            fontWeight = FontWeight.SemiBold,
+                            // #2825 — the provider's own `font_weight`, else the SemiBold it always was.
+                            fontWeight = FontWeight(SocialLabelWeightLook.resolve(provider.font_weight)),
                             color = textColor,
                         )
                     }

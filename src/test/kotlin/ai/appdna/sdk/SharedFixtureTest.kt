@@ -4403,6 +4403,9 @@ class SharedFixtureTest(
                 "date_wheel_columns" -> ai.appdna.sdk.onboarding.DateWheelColumnsLook.resolve(fc).let { r ->
                     mapOf("columns" to (r.order ?: emptyList()), "full_month_names" to r.fullMonthNames)
                 }
+                "social_label_weight" -> mapOf(
+                    "weights" to block.providers.orEmpty().map { ai.appdna.sdk.onboarding.SocialLabelWeightLook.resolve(it.font_weight) },
+                )
                 "social_provider_icon" -> mapOf(
                     "glyphs" to block.providers.orEmpty().map { ai.appdna.sdk.onboarding.SocialProviderGlyph.resolve(it.type, it.show_icon) },
                 )
