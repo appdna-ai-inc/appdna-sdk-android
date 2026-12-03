@@ -5621,7 +5621,32 @@ internal fun PaywallSectionView(
                 || section.data?.title != null
                 || section.data?.text != null
                 || section.data?.description != null
-            if (hasContent) {
+            val look = PaywallPurchaseElements.guaranteeLook(section.data, section.looks)
+            val inlineLine = section.data?.guarantee_text ?: section.data?.text
+            if (hasContent && look.inline && inlineLine != null) {
+                // `guarantee_layout: inline` — ONE centred row: the icon, then the text, no capsule (iOS / console same).
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .testTag(PaywallPurchaseElements.TAG_GUARANTEE_INLINE)
+                        .run { with(StyleEngine) { applyContainerStyle(section.style?.container) } },
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconView(
+                        ref = IconReference(library = "sf-symbols", name = look.symbol, color = look.iconHex, size = look.iconSize),
+                        defaultSize = look.iconSize,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = loc("guarantee.badge", inlineLine),
+                        fontSize = look.fontSize.sp,
+                        color = look.textHex?.let { StyleEngine.parseColor(it) } ?: PaywallTextDefaults.readable(config.pageBackgroundHex()),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            } else if (hasContent) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()

@@ -83,6 +83,8 @@ internal object PaywallPurchaseElements {
     const val TAG_PLAN_NAME = "appdna_paywall_plan_name"
     /** #2776 — the pinned group when it carries an authored fade. */
     const val TAG_PINNED_FADE = "appdna_paywall_pinned_fade"
+    /** The `guarantee_layout: inline` row. */
+    const val TAG_GUARANTEE_INLINE = "appdna_paywall_guarantee_inline"
     /** #2774 — the close / back glyph's backing box. */
     const val TAG_DISMISS_GLYPH = "appdna_paywall_dismiss_glyph"
     const val TAG_CONSENT_TEXT = "appdna_paywall_consent_text"
@@ -301,6 +303,25 @@ internal object PaywallPurchaseElements {
      */
     fun segmentedFontWeight(looks: PaywallSectionLooks?): Int? =
         fontWeightValue(looks?.segmented_font_weight, 0).takeIf { it != 0 }
+
+    /**
+     * A `guarantee` section's look. `guarantee_layout` (trimmed, any case): `stacked` (unset, today's look) is the 28dp
+     * icon in the accent above a tinted capsule; `inline` is ONE centred row: the icon at `font_size + 4` in `icon_color`
+     * (else the accent), then the text at `font_size` (8-40, default 13) in `text_color` (else the page ink), no
+     * capsule. Accent `accent_color`, default #22C55E. iOS / console same; pinned by `paywall_purchase_elements`
+     * (`guarantee_look`).
+     */
+    data class GuaranteeLook(val inline: Boolean, val symbol: String, val iconSize: Float, val iconHex: String, val fontSize: Float, val textHex: String?)
+
+    fun guaranteeLook(cfg: PaywallSectionData?, looks: PaywallSectionLooks?): GuaranteeLook {
+        val raw = looks?.guarantee_layout?.trim()?.lowercase().orEmpty()
+        val accent = cfg?.accent_color?.trim()?.takeIf { it.isNotEmpty() } ?: "#22C55E"
+        val symbol = GuaranteeIcon.symbol(cfg?.icon)
+        if (raw != "inline") return GuaranteeLook(false, symbol, 28f, accent, 12f, null)
+        val size = cfg?.font_size?.takeIf { it.isFinite() }?.coerceIn(8f, 40f) ?: 13f
+        return GuaranteeLook(true, symbol, size + 4f, cfg?.icon_color?.trim()?.takeIf { it.isNotEmpty() } ?: accent, size,
+            cfg?.text_color?.trim()?.takeIf { it.isNotEmpty() })
+    }
 
     /** #2834 — an icon-disc timeline step's body size: `item_subtitle_font_size` clamped 10-24; unset = 14, as before. */
     fun timelineSubtitleSize(cfg: PaywallSectionData?): Float =

@@ -239,6 +239,8 @@ data class PaywallSectionLooks(
     val button_shadow_y: Double? = null,
     /** #2833 — a header's space above its title (0-120); unset = 40 first / 0 below ([PaywallHeaderInset.topInset]). */
     val top_inset: Double? = null,
+    /** A guarantee section's layout: `stacked` (unset) or `inline` (`PaywallPurchaseElements.guaranteeLook`). */
+    val guarantee_layout: String? = null,
 ) {
     companion object {
         /** The looks of a section, or null. */
@@ -2228,6 +2230,7 @@ internal object PaywallConfigParser {
                     button_shadow_x = m.num(SURFACE, path, "button_shadow_x")?.toDouble(),
                     button_shadow_y = m.num(SURFACE, path, "button_shadow_y")?.toDouble(),
                     top_inset = m.num(SURFACE, path, "top_inset")?.toDouble(),
+                    guarantee_layout = m.str(SURFACE, path, "guarantee_layout"),
                 ).takeIf { it != PaywallSectionLooks() }
             },
         )
