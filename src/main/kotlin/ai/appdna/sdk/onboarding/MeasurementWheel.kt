@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -209,6 +210,11 @@ data class MeasurementConfig(
     val rulerLabels: Boolean = true,
     /** flows10 — `field_config.unit_toggle_style: "pill"`: a small hugging pill; anything else = today's segmented bar. */
     val unitTogglePill: Boolean = false,
+    /**
+     * #2829 — `field_config.ruler_fill_color`: the ruler band shaded from its leading edge to the needle; null = no shade
+     * (today's look). [measurementRulerFill], fixture `dto_parsing/measurement_ruler_labels`.
+     */
+    val rulerFill: String? = null,
 )
 
 /** `field_config.ruler_labels`: only a real `false` hides the ruler's numbers (absent = drawn, today's look). */
@@ -216,6 +222,13 @@ fun measurementRulerLabels(cfg: Map<String, Any?>?): Boolean = cfg?.get("ruler_l
 
 /** `field_config.unit_toggle_style`: only `"pill"` draws the hugging pill; anything else is the segmented bar. */
 fun measurementUnitTogglePill(cfg: Map<String, Any?>?): Boolean = cfg?.get("unit_toggle_style") == "pill"
+
+/**
+ * #2829 — `field_config.ruler_fill_color`: a non-blank string (trimmed) is the shade's colour; absent, blank or not a
+ * string = no shade. Console / iOS `measurementRulerFill`.
+ */
+fun measurementRulerFill(cfg: Map<String, Any?>?): String? =
+    (cfg?.get("ruler_fill_color") as? String)?.trim()?.takeIf { it.isNotEmpty() }
 
 private val measurementValidStyles = setOf("ruler", "gauge", "dial", "wheel", "linear")
 
@@ -334,6 +347,7 @@ fun parseMeasurementConfig(block: ContentBlock): MeasurementConfig? {
         unitFontSize = ufs,
         rulerLabels = measurementRulerLabels(cfg),
         unitTogglePill = measurementUnitTogglePill(cfg),
+        rulerFill = measurementRulerFill(cfg),
     )
 }
 
@@ -648,7 +662,8 @@ internal fun MeasurementWheelBlock(
                 "gauge" -> MeasurementGauge(currentDisplay, currentUnit, trackColor, accentColor) { pick(it) }
                 "dial" -> MeasurementDrum(vals, currentDisplay, currentUnit, drumColors, perspective = true) { pick(it) }
                 "wheel" -> MeasurementDrum(vals, currentDisplay, currentUnit, drumColors, perspective = false) { pick(it) }
-                else -> MeasurementRuler(vals, currentDisplay, currentUnit, tickColor, accentColor, config.majorTickInterval, config.rulerLabels) { pick(it) }
+                else -> MeasurementRuler(vals, currentDisplay, currentUnit, tickColor, accentColor, config.majorTickInterval, config.rulerLabels,
+                    config.rulerFill?.let { StyleEngine.parseColor(it) }) { pick(it) }
             }
         }
     }
@@ -671,6 +686,7 @@ private fun MeasurementRuler(
     accentColor: Color,
     majorInterval: Int,
     showLabels: Boolean,
+    fill: Color?,
     onPick: (Double) -> Unit,
 ) {
     val sel = nearestMeasurementIndex(currentDisplay, values)
@@ -700,6 +716,17 @@ private fun MeasurementRuler(
             },
         contentAlignment = Alignment.Center,
     ) {
+        // #2829 — the passed side of the tape: the band from the leading edge to the needle, behind the ticks.
+        if (fill != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .fillMaxWidth(0.5f)
+                    .fillMaxHeight()
+                    .background(fill)
+                    .testTag("measurement.ruler_fill"),
+            )
+        }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Row(verticalAlignment = Alignment.Bottom) {
                 for (off in -MEASUREMENT_RULER_RADIUS..MEASUREMENT_RULER_RADIUS) {

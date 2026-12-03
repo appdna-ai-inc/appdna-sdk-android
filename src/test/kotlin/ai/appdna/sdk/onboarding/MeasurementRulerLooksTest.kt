@@ -69,4 +69,25 @@ class MeasurementRulerLooksTest {
         render(emptyMap())
         assertTrue(compose.onAllNodesWithTag("measurement.ruler_label", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
+
+    // #2829 — `ruler_fill_color` shades the ruler band from its leading edge to the needle (red before: no such node).
+    @Test fun rulerFillColorShadesTheLeadingHalfOfTheRuler() {
+        render(mapOf("ruler_fill_color" to "#E4E4E8"))
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
+        val f = compose.onNodeWithTag("measurement.ruler_fill", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val mid = (root.left + root.right).value / 2
+        assertTrue("from the leading edge: ${f.left}", kotlin.math.abs((f.left - root.left).value) < 1f)
+        assertTrue("to the needle (centre $mid): ${f.right}", kotlin.math.abs(f.right.value - mid) < 1.5f)
+        assertTrue("the ruler band's height (84dp): ${f.bottom - f.top}", kotlin.math.abs((f.bottom - f.top).value - 84f) < 1f)
+    }
+
+    @Test fun controlNoShadeWhenUnsetOrBlank() {
+        render(emptyMap())
+        compose.onAllNodesWithTag("measurement.ruler_fill", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test fun controlABlankColourIsNoShade() {
+        render(mapOf("ruler_fill_color" to "   "))
+        compose.onAllNodesWithTag("measurement.ruler_fill", useUnmergedTree = true).assertCountEquals(0)
+    }
 }
