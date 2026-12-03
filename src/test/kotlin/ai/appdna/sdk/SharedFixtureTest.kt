@@ -5699,12 +5699,14 @@ class SharedFixtureTest(
             @Suppress("UNCHECKED_CAST")
             val config = (c.optJSONObject("config") ?: unsupported("resolve_paywall_image_alt case without config"))
                 .asMap().filterValues { it != null } as Map<String, Any>
+            // #2814 — `section_type: "header"` puts the config on a HEADER section (its image_url is the header image).
+            val type = c.optString("section_type", "image").ifEmpty { "image" }
             val paywall = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall(
                 "pw_alt_$name",
-                mapOf("id" to "pw_alt_$name", "layout" to mapOf("type" to "stack", "sections" to listOf(mapOf("id" to "s1", "type" to "image", "config" to config)))),
+                mapOf("id" to "pw_alt_$name", "layout" to mapOf("type" to "stack", "sections" to listOf(mapOf("id" to "s1", "type" to type, "config" to config)))),
             ) ?: throw AssertionError("[resolve_paywall_image_alt] case $name: the paywall did not parse")
-            val section = paywall.sections.firstOrNull { it.type == "image" }
-                ?: throw AssertionError("[resolve_paywall_image_alt] case $name: the image section was dropped")
+            val section = paywall.sections.firstOrNull { it.type == type }
+                ?: throw AssertionError("[resolve_paywall_image_alt] case $name: the $type section was dropped")
             ai.appdna.sdk.paywalls.PaywallImageAccessibility.label(section.data)
         }
     }

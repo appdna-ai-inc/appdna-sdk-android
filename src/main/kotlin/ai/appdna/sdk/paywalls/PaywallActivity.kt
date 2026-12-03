@@ -2363,7 +2363,12 @@ internal fun PaywallSectionView(
                     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = imgAlignment) {
                         ai.appdna.sdk.core.NetworkImage(
                             url = url,
-                            modifier = Modifier.heightIn(max = imgMaxHeight),
+                            // #2814 — the header image's Alt Text (`alt`), the same rule as an image section's
+                            // ([PaywallImageAccessibility]): TalkBack reads it as the image's description, on the
+                            // image's own node; blank makes it decorative and skipped.
+                            modifier = Modifier
+                                .heightIn(max = imgMaxHeight)
+                                .then(Modifier.authoredImageSemantics(PaywallImageAccessibility.label(section.data))),
                             contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                         )
                     }
