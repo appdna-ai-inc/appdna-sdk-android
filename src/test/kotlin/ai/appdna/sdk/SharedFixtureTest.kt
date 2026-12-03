@@ -304,6 +304,7 @@ class SharedFixtureTest(
             // a flow's and a paywall's dark appearance (DarkVariantFixtureDriver.kt).
             "resolve_dark_variant" -> spy.state["results"] = DarkVariantFixtureDriver.run(action)
             "resolve_dark_page" -> spy.state["results"] = DarkPageFixtureDriver.run(action)
+            "resolve_promo_field" -> spy.state["results"] = PromoFieldFixtureDriver.run(action)
             // An in-app message CTA, through the REAL message parser and the link a tap opens.
             "decode_message_cta" -> runDecodeMessageCta(action, spy)
             "decode_message_hero" -> runDecodeMessageHero(action, spy)
