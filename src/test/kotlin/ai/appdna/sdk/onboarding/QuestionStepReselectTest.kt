@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
@@ -116,7 +117,16 @@ class QuestionStepReselectTest {
 
     private fun tapOption(label: String) = tap(label)
 
-    private fun back() = tap("←")
+    /**
+     * #2861 — Back by its accessibility label, as TalkBack finds it. Tapping the text "←" stopped working when the
+     * default arrow became a drawn vector (flows10 v10 `NavBackGlyph`), which left no "←" text node to find; the control
+     * and what it does did not change.
+     */
+    private fun back() {
+        val label = ApplicationProvider.getApplicationContext<Context>().getString(ai.appdna.sdk.R.string.appdna_a11y_onboarding_back)
+        compose.onNode(hasContentDescription(label) and hasClickAction(), useUnmergedTree = false).performClick()
+        settle()
+    }
 
     /** The labels of the option cards marked selected. */
     private fun selected(vararg labels: String): List<String> = labels.filter { label ->
