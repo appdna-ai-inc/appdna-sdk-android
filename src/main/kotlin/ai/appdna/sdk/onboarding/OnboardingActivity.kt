@@ -2244,7 +2244,11 @@ internal fun OnboardingFlowHost(
                 androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
                 AutoAdvanceIndicatorOverlay(step = step, placement = "top")
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                androidx.compose.runtime.CompositionLocalProvider(LocalStepHostDataWiring provides stepWiring) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalStepHostDataWiring provides stepWiring,
+                    // this step's own presentation, for a floating bottom zone in its three-zone layout.
+                    LocalStepPresentation provides StepPresentation.resolve(flow.settings, step),
+                ) {
                 OnboardingStepView(
                     step = step,
                     effectiveConfig = effectiveConfig,
@@ -3703,6 +3707,10 @@ internal fun ThreeZoneBlockLayout(
     val density = LocalDensity.current
 
     val onlyCenterContent = top.isEmpty() && center.isNotEmpty()
+    // `bottom_zone_floats`: the bottom zone floats over the scrolling content, which runs on under it.
+    val stepPresentation = LocalStepPresentation.current
+    val bottomFloats = stepPresentation?.bottomZoneFloats == true && bottom.isNotEmpty()
+    val bottomFade = if (bottomFloats) stepPresentation?.bottomZoneFade else null
 
     // iOS uses `max(24, screenWidth * 0.08)` for responsive
     // horizontal margins (`ThreeZoneStepLayout.swift:106`). Mirror the
@@ -3806,10 +3814,13 @@ internal fun ThreeZoneBlockLayout(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(bottom = bottomZoneReserve(bottom.isNotEmpty(), measuredBottomHeight))
+                    // a floating bottom zone: the scroll runs to the foot under the zone and the reserve is
+                    // room INSIDE it (the last block still scrolls clear); otherwise the scroll ends above the zone.
+                    .then(if (bottomFloats) Modifier else Modifier.padding(bottom = bottomZoneReserve(bottom.isNotEmpty(), measuredBottomHeight)))
                     // `enabled = false` while a map child holds the gesture.
                     .verticalScroll(stepScroll, enabled = stepScrollClaimable)
-                    .padding(horizontal = horizontalPadding),
+                    .padding(horizontal = horizontalPadding)
+                    .then(if (bottomFloats) Modifier.padding(bottom = bottomZoneReserve(true, measuredBottomHeight)) else Modifier),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (top.isNotEmpty()) {
@@ -3861,6 +3872,19 @@ internal fun ThreeZoneBlockLayout(
             }
         }
 
+        // the fade behind a floating bottom zone: clear `height` above the zone's top to the colour at its foot,
+        // across the full width, under the zone and taking no taps. iOS / console same.
+        if (bottomFade != null) {
+            val fadeColor = ai.appdna.sdk.core.StyleEngine.parseColor(bottomFade.color)
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(measuredBottomHeight + bottomFade.height.dp)
+                    .background(Brush.verticalGradient(listOf(fadeColor.copy(alpha = 0f), fadeColor)))
+                    .testTag(BOTTOM_ZONE_FADE_TAG),
+            )
+        }
         // ── BOTTOM (sticky, keyboard-aware) ──────────────────────────────
         // iOS pins the CTA via `safeAreaInset(edge: .bottom)`
         // and explicitly calls `ignoresSafeArea(.keyboard, edges: .bottom)`
@@ -5715,3 +5739,6 @@ internal fun Modifier.pullUnder(px: Int): Modifier = this.then(
         layout(placeable.width, h) { placeable.place(0, -grow) }
     },
 )
+
+/** the fade behind a floating bottom zone, for tests. */
+internal const val BOTTOM_ZONE_FADE_TAG = "appdna_onboarding_bottom_zone_fade"

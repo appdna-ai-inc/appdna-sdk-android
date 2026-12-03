@@ -344,8 +344,12 @@ internal data class StepPresentation(
     val contentOnNavRow: Boolean = false,
     /** a hairline at the foot of the chrome column (a step's own `nav_divider`, else the flow's). */
     val navDivider: NavLine? = null,
+    /** the bottom zone floats over the scrolling content (which runs on under it), and the fade behind it. */
+    val bottomZoneFloats: Boolean = false,
+    val bottomZoneFade: Fade? = null,
 ) {
     data class NavLine(val color: String, val thickness: Double)
+    data class Fade(val color: String, val height: Double)
     data class Sheet(val backdropColor: String, val topInset: Double, val cornerRadius: Double, val peek: Boolean, val peekColor: String?)
     data class Band(val color: String, val bottomPadding: Double)
 
@@ -355,7 +359,8 @@ internal data class StepPresentation(
             val s = pageSheet?.let { "${it.backdropColor}@${fmt(it.topInset)}/r${fmt(it.cornerRadius)}/peek:${if (it.peek) it.peekColor ?: "default" else "off"}" } ?: "-"
             val b = headerBand?.let { "${it.color}@${fmt(it.bottomPadding)}" } ?: "-"
             val d = navDivider?.let { "|navdiv:${it.color}@${fmt(it.thickness)}" } ?: ""
-            return "swipe:${if (swipeAdvances) 1 else 0}|sheet:$s|band:$b${if (contentOnNavRow) "|onnav" else ""}$d"
+            val fl = if (bottomZoneFloats) "|float" + (bottomZoneFade?.let { ":${it.color}@${fmt(it.height)}" } ?: "") else ""
+            return "swipe:${if (swipeAdvances) 1 else 0}|sheet:$s|band:$b${if (contentOnNavRow) "|onnav" else ""}$d$fl"
         }
 
     companion object {
@@ -366,6 +371,8 @@ internal data class StepPresentation(
         const val DEFAULT_DIVIDER_THICKNESS = 1.0
         const val MIN_DIVIDER_THICKNESS = 0.25
         const val MAX_DIVIDER_THICKNESS = 8.0
+        const val DEFAULT_FADE_HEIGHT = 48.0
+        const val MAX_FADE_HEIGHT = 300.0
         /** A swipe must travel this far (dp), mostly sideways, to count. */
         const val SWIPE_MIN_DISTANCE = 60.0
         const val SWIPE_DOMINANCE = 1.5
@@ -377,6 +384,7 @@ internal data class StepPresentation(
             val sheet = step?.page_sheet
             val band = step?.header_band ?: settings.header_band
             val bandColor = if (band?.hidden == true) null else nonBlank(band?.color)
+            val floats = step?.bottom_zone_floats == true
             val divider = step?.nav_divider ?: settings.nav_divider
             val dividerColor = if (divider?.hidden == true) null else nonBlank(divider?.color)
             val dividerThickness = divider?.thickness?.takeIf { it.isFinite() && it in MIN_DIVIDER_THICKNESS..MAX_DIVIDER_THICKNESS }
@@ -395,6 +403,10 @@ internal data class StepPresentation(
                 headerBand = bandColor?.let { Band(it, nonNegative(band?.bottom_padding, DEFAULT_BAND_PADDING)) },
                 contentOnNavRow = step?.content_on_nav_row == true,
                 navDivider = dividerColor?.let { NavLine(it, dividerThickness) },
+                bottomZoneFloats = floats,
+                bottomZoneFade = if (floats) nonBlank(step?.bottom_zone_fade?.color)?.let { c ->
+                    Fade(c, step?.bottom_zone_fade?.height?.takeIf { it.isFinite() && it in 0.0..MAX_FADE_HEIGHT } ?: DEFAULT_FADE_HEIGHT)
+                } else null,
             )
         }
 
@@ -422,3 +434,9 @@ internal object PageDotWidth {
         return if (w != null && w.isFinite() && w > 0) w else dotSize
     }
 }
+
+/**
+ * the presented step's [StepPresentation], for the three-zone layout inside it (a floating bottom zone and its
+ * fade). Provided by the host around each step; null (a step drawn on its own) keeps the zone ending the content.
+ */
+internal val LocalStepPresentation = androidx.compose.runtime.staticCompositionLocalOf<StepPresentation?> { null }

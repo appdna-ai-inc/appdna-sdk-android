@@ -191,6 +191,14 @@ data class HeaderBand(
     val hidden: Boolean? = null,
 )
 
+/** the fade behind a floating bottom zone ([StepPresentation.bottomZoneFade]). */
+@Immutable
+@androidx.annotation.Keep
+data class BottomZoneFade(
+    val color: String? = null,
+    val height: Double? = null,
+)
+
 /** a hairline at the foot of the chrome ([StepPresentation.navDivider]); a step's `hidden: true` removes the flow's. */
 @Immutable
 @androidx.annotation.Keep
@@ -372,6 +380,9 @@ data class OnboardingStep(
     val hide_nav_logo: Boolean? = null,
     /** #2796 — the step's content starts on the nav row, the chrome drawn over it. Root → layout → config. */
     val content_on_nav_row: Boolean? = null,
+    /** the bottom zone floats over the scrolling content, and the fade behind it. Root → layout → config. */
+    val bottom_zone_floats: Boolean? = null,
+    val bottom_zone_fade: BottomZoneFade? = null,
     /** #2781 — how full the continuous progress bar is drawn on this step (0–1), over the step count. Root → layout → config. */
     val progress_override: Double? = null,
 ) {
@@ -1841,6 +1852,15 @@ internal object OnboardingConfigParser {
             content_on_nav_row = map.bool(SURFACE, path, "content_on_nav_row")
                 ?: map.objMap(SURFACE, path, "layout")?.bool(SURFACE, "$path.layout", "content_on_nav_row")
                 ?: map.objMap(SURFACE, path, "config")?.bool(SURFACE, "$path.config", "content_on_nav_row"),
+            bottom_zone_floats = map.bool(SURFACE, path, "bottom_zone_floats")
+                ?: map.objMap(SURFACE, path, "layout")?.bool(SURFACE, "$path.layout", "bottom_zone_floats")
+                ?: map.objMap(SURFACE, path, "config")?.bool(SURFACE, "$path.config", "bottom_zone_floats"),
+            bottom_zone_fade = stepObj(map, path, "bottom_zone_fade")?.let { fm ->
+                BottomZoneFade(
+                    color = fm.str(SURFACE, "$path.bottom_zone_fade", "color"),
+                    height = fm.num(SURFACE, "$path.bottom_zone_fade", "height")?.toDouble(),
+                )
+            },
             progress_override = (map.num(SURFACE, path, "progress_override")
                 ?: map.objMap(SURFACE, path, "layout")?.num(SURFACE, "$path.layout", "progress_override")
                 ?: map.objMap(SURFACE, path, "config")?.num(SURFACE, "$path.config", "progress_override"))?.toDouble(),
