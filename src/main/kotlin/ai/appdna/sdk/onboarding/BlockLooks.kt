@@ -879,3 +879,31 @@ internal object OrbitSpacing {
         ringOpacity = BlockLooks.number(fc?.get("ring_opacity"))?.let { BlockLooks.clamp(it, 0.0, 1.0) } ?: 0.5,
     )
 }
+
+/**
+ * #2828 — a segmented `progress_bar`'s fill and track. `field_config.segment_fill: "proportional"` fills the segments
+ * continuously to [Look.fraction] — `progress_value` (0–1, or 0–100 when above 1; clamped) when set, else `filled / total`
+ * — so the fill can end part-way through a segment; anything else fills whole segments, as before.
+ * `field_config.segment_track_shape: "capsule"` rounds only the track's two outer ends (half the bar height) and leaves
+ * every inner segment end square; anything else rounds each segment by `corner_radius`, as before. iOS
+ * `SegmentedBarLook`, console `resolveSegmentedBar`; shared fixture `dto_parsing/block_look_segmented_bar`.
+ */
+internal object SegmentedBarLook {
+    data class Look(val proportional: Boolean, val capsule: Boolean, val fraction: Double)
+
+    fun resolve(fc: Map<String, Any?>?, progressValue: Any?, filled: Int, total: Int): Look {
+        val proportional = BlockLooks.string(fc?.get("segment_fill"))?.trim()?.lowercase() == "proportional"
+        val capsule = BlockLooks.string(fc?.get("segment_track_shape"))?.trim()?.lowercase() == "capsule"
+        val pv = BlockLooks.number(progressValue)
+        val fraction = when {
+            !proportional -> if (total > 0) BlockLooks.clamp(minOf(filled, total).toDouble() / total, 0.0, 1.0) else 0.0
+            pv != null -> BlockLooks.clamp(if (pv > 1) pv / 100 else pv, 0.0, 1.0)
+            else -> if (total > 0) BlockLooks.clamp(filled.toDouble() / total, 0.0, 1.0) else 0.0
+        }
+        return Look(proportional, capsule, fraction)
+    }
+
+    /** How much of segment [index] (0-based, of [total]) is filled, 0–1. Whole segments unless proportional. */
+    fun fill(look: Look, index: Int, total: Int, filled: Int): Double =
+        if (!look.proportional) (if (index < filled) 1.0 else 0.0) else BlockLooks.clamp(look.fraction * total - index, 0.0, 1.0)
+}

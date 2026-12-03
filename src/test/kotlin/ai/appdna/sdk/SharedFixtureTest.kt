@@ -4403,6 +4403,16 @@ class SharedFixtureTest(
                 "date_wheel_columns" -> ai.appdna.sdk.onboarding.DateWheelColumnsLook.resolve(fc).let { r ->
                     mapOf("columns" to (r.order ?: emptyList()), "full_month_names" to r.fullMonthNames)
                 }
+                "segmented_bar" -> {
+                    val filled = block.filled_segments ?: 0
+                    val total = block.total_segments ?: 0
+                    val look = ai.appdna.sdk.onboarding.SegmentedBarLook.resolve(fc, block.progress_value, filled, total)
+                    val r4 = { v: Double -> Math.round(v * 10000.0) / 10000.0 }
+                    mapOf(
+                        "proportional" to look.proportional, "capsule" to look.capsule, "fraction" to r4(look.fraction),
+                        "fills" to (0 until total).map { r4(ai.appdna.sdk.onboarding.SegmentedBarLook.fill(look, it, total, filled)) },
+                    )
+                }
                 "social_label_weight" -> mapOf(
                     "weights" to block.providers.orEmpty().map { ai.appdna.sdk.onboarding.SocialLabelWeightLook.resolve(it.font_weight) },
                 )

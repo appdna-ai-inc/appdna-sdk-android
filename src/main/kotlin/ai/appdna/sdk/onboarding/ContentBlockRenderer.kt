@@ -6415,6 +6415,8 @@ private fun ProgressBarBlock(block: ContentBlock, loc: ((String, String) -> Stri
     val barHeight = minOf(block.bar_height ?: block.height ?: 8.0, 24.0).dp // Unset default 8 to match editor+preview (was 6)
     val cornerRadius = (block.corner_radius ?: 3.0).dp
     val segmentGap = (block.segment_gap ?: 4.0).dp
+    // #2828 — the segmented variant's fill and track (`field_config.segment_fill` / `segment_track_shape`).
+    val segLook = SegmentedBarLook.resolve(block.field_config, block.progress_value, activeSegments, segmentCount)
     val showLabel = block.show_label ?: true // Unset default true to match editor+preview (was false)
     // Explicit continuous fill from `progress_value` (0–1
     // fraction OR 0–100 percent), clamped 0..1. When unset the bar keeps
@@ -6480,7 +6482,32 @@ private fun ProgressBarBlock(block: ContentBlock, loc: ((String, String) -> Stri
 
     val barContent: @Composable () -> Unit = {
         when (variant) {
-            "segmented" -> {
+            "segmented" -> if (segLook.proportional || segLook.capsule) {
+                // #2828 — a proportional fill (a segment can be part-filled) and/or a capsule track (only the two outer
+                // ends rounded; inner segment ends square). [SegmentedBarLook].
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(if (segLook.capsule) barHeight / 2 else 0.dp))
+                        .testTag("progress_segmented_look"),
+                    horizontalArrangement = Arrangement.spacedBy(segmentGap),
+                ) {
+                    for (i in 0 until segmentCount) {
+                        val amount = SegmentedBarLook.fill(segLook, i, segmentCount, activeSegments).toFloat()
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(barHeight)
+                                .clip(RoundedCornerShape(if (segLook.capsule) 0.dp else cornerRadius))
+                                .background(trackColor),
+                        ) {
+                            if (amount > 0f) {
+                                Box(Modifier.fillMaxWidth(amount).fillMaxHeight().background(fillColor))
+                            }
+                        }
+                    }
+                }
+            } else {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(segmentGap),

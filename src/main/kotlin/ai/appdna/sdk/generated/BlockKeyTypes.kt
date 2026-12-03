@@ -707,6 +707,8 @@ object BlockKeyTypes {
             "route_show" to "bool",
             "row_padding" to "number",
             "ruler_fill_color" to "string",
+            "segment_fill" to "string",
+            "segment_track_shape" to "string",
             "selected_border_bottom_color" to "string",
             "selected_border_color" to "string",
             "selected_image_overlay_color" to "string",
