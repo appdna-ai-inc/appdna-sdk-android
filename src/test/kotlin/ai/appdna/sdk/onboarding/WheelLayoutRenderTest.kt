@@ -92,4 +92,22 @@ class WheelLayoutRenderTest {
         for (c in s.columns) assertTrue("an even column takes about a third (${c.width}px)", c.width > s.wheel.width / 4)
         assertTrue(cornerIsTinted(s))
     }
+
+    // #2859 — `wheel_band_color`: the band drawn in that colour as authored (a pure magenta), not the green highlight at
+    // 10%. RED before: the band was always the highlight. Control: unset, the band reads green-tinted (isBand).
+    @Test fun anAuthoredBandColourIsDrawnAsAuthored() {
+        val s = render(mapOf("wheel_band_color" to "#FF00FF"), "band-color")
+        val midY = ((s.columns[0].top + s.columns[0].bottom) / 2).toInt()
+        val magenta = (0 until s.bmp.width).count { x ->
+            val c = s.bmp.getPixel(x, midY)
+            android.graphics.Color.red(c) > 230 && android.graphics.Color.blue(c) > 230 && android.graphics.Color.green(c) < 30
+        }
+        assertTrue("the band row is magenta across the wheel ($magenta px)", magenta > s.bmp.width / 3)
+    }
+
+    @Test fun theControlUnsetBandIsTheHighlightTint() {
+        val s = render(emptyMap(), "band-color-control")
+        val midY = ((s.columns[0].top + s.columns[0].bottom) / 2).toInt()
+        assertTrue("unset: the band is the green tint", (0 until s.bmp.width).count { isBand(s.bmp.getPixel(it, midY)) } > s.bmp.width / 3)
+    }
 }

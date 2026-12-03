@@ -8071,6 +8071,8 @@ internal fun DateWheelPickerBlock(
     // #2807 — `wheel_band_shape` (a capsule band) and `wheel_column_layout: "packed"` (each column its widest value wide,
     // `wheel_column_gap` apart, the group centred), `WheelLayoutLook`; unset keeps the radius-8 band and even columns.
     val wheelLayout = remember(block.field_config) { WheelLayoutLook.resolve(block.field_config) }
+    // #2859 — `wheel_band_color` (`WheelBandColorLook`): the band in that colour as authored; unset keeps the highlight at 10%.
+    val wheelBandHex = remember(block.field_config) { WheelBandColorLook.resolve(block.field_config) }
     val wheelMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
     val wheelDensity = LocalDensity.current
     // A packed column's width: its widest value (`WheelLayoutLook.sizer`, else its own labels) at the band row's size and
@@ -8569,7 +8571,7 @@ internal fun DateWheelPickerBlock(
                 .height(rowDp.dp)
                 .align(Alignment.Center)
                 // #2807 — a capsule band rounds to half the pitch; unset keeps radius 8.
-                .background(highlightColor.copy(alpha = WheelBand.OPACITY.toFloat()), RoundedCornerShape(WheelLayoutLook.bandRadius(wheelLayout, rowDp.toDouble()).dp))
+                .background(wheelBandHex?.let { StyleEngine.parseColor(it) } ?: highlightColor.copy(alpha = WheelBand.OPACITY.toFloat()), RoundedCornerShape(WheelLayoutLook.bandRadius(wheelLayout, rowDp.toDouble()).dp))
                 // Authored selection-line top/bottom rules (parity with preview's
                 // borderTop/borderBottom + iOS). Only when a line color is set.
                 .then(

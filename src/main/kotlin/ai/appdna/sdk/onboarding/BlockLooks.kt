@@ -822,6 +822,15 @@ internal object GridCellVerticalAlignment {
  * apart, the group centred; anything else keeps today's even columns. iOS `WheelLayoutLook`, console `resolveWheelLayout`;
  * shared fixture `dto_parsing/block_look_wheel_layout`.
  */
+/**
+ * #2859 — `field_config.wheel_band_color`: the date wheel's selection band in that colour, drawn as authored (its own alpha);
+ * absent, blank or not a string = null, the highlight at [WheelBand.OPACITY] (today's look). iOS `WheelBandColorLook`,
+ * console `resolveWheelBandColor`; shared fixture `dto_parsing/block_look_wheel_band_color`.
+ */
+internal object WheelBandColorLook {
+    fun resolve(fc: Map<String, Any?>?): String? = BlockLooks.string(fc?.get("wheel_band_color"))?.trim()?.takeIf { it.isNotEmpty() }
+}
+
 internal object WheelLayoutLook {
     data class Look(val capsule: Boolean, val packed: Boolean, val gap: Double)
 

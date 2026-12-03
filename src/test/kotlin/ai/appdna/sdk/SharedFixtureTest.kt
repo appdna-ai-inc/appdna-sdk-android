@@ -4366,6 +4366,8 @@ class SharedFixtureTest(
                 "option_indicator_gap" -> ai.appdna.sdk.onboarding.OptionIndicatorGapLook.resolve(fc)?.let { g ->
                     mapOf("present" to true, "gap" to g)
                 } ?: mapOf("present" to false)
+                "wheel_band_color" -> ai.appdna.sdk.onboarding.WheelBandColorLook.resolve(fc)?.let { mapOf("present" to true, "color" to it) }
+                    ?: mapOf("present" to false)
                 "wheel_layout" -> {
                     val look = ai.appdna.sdk.onboarding.WheelLayoutLook.resolve(fc)
                     val sizer = ai.appdna.sdk.onboarding.WheelLayoutLook.sizer(c.optString("column", ""))
