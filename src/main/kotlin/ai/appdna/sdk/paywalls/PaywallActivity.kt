@@ -4982,7 +4982,7 @@ internal fun PaywallSectionView(
             // paints the intended white button.
             val explicitCtaBg: Color? = ctaColor(ctaStyleMap?.get("bg_color") as? String)
                 ?: ctaColor(sectionCtaStyleMap?.get("bg_color") as? String)
-                ?: ctaColor(section.style?.elements?.get("button")?.background?.color)
+                ?: ctaColor(section.style?.ctaButton?.background?.color)
                 ?: ctaColor(config.cta?.bg_color)
                 ?: ctaColor(section.data?.cta?.bg_color)
                 ?: ctaColor(section.data?.cta_bg_color)
@@ -4992,7 +4992,7 @@ internal fun PaywallSectionView(
             // (= `styleObj?.text_color ?? text_color ?? "#FFFFFF"`).
             val buttonTextColor = ctaColor(ctaStyleMap?.get("text_color") as? String)
                 ?: ctaColor(sectionCtaStyleMap?.get("text_color") as? String)
-                ?: ctaColor(section.style?.elements?.get("button")?.text_style?.color)
+                ?: ctaColor(section.style?.ctaButton?.text_style?.color)
                 ?: ctaColor(config.cta?.text_color)
                 ?: ctaColor(section.data?.cta?.text_color)
                 ?: ctaColor(section.data?.cta_text_color)
@@ -5002,7 +5002,7 @@ internal fun PaywallSectionView(
             val ctaHeight = (PaywallPurchaseElements.ctaHeight(section.data) ?: section.data?.cta?.height?.toFloat() ?: 56f).dp // clamped 36-80
             val buttonTextStyle = StyleEngine.applyTextStyle(
                 TextStyle(fontWeight = resolveCtaWeight(section.data?.cta_look?.cta_font_weight), fontSize = ctaFontSize),
-                section.style?.elements?.get("button")?.text_style,
+                section.style?.ctaButton?.text_style,
             )
             // PW-10 / iOS PaywallRenderer.swift:1052+ — CTA gradient brush
             // built from gradient.stops + angle. Falls back to solid color
@@ -5253,7 +5253,7 @@ internal fun PaywallSectionView(
                         // different radius.
                         .run {
                             with(StyleEngine) {
-                                applyContainerStyle(section.style?.elements?.get("button")?.withoutBackground)
+                                applyContainerStyle(section.style?.ctaButton?.withoutBackground)
                             }
                         }
                         .clickable(
