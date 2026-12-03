@@ -3142,6 +3142,7 @@ class SharedFixtureTest(
             val parsed = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("p", doc)
             val d = parsed?.sections?.firstOrNull()?.data
             if (type == "pinned_fade") return@map e.pinnedFade(d, ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))?.let { (hex, h) -> "$hex|${n(h)}" } ?: ""
+            if (type == "consent_ring") return@map ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()).let { l -> "${e.consentRingColor(l) ?: ""}|${n(e.consentRingWidth(l))}" }
             if (type == "consent_look") return@map ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()).let { l -> "${e.consentCheckboxShape(l)}|${n(e.consentCheckboxSize(l))}|${e.consentDimsCta(l)}" }
             if (type == "cta_disabled_look") return@map e.ctaDisabledLook(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))?.let { "${it.bg ?: ""}|${it.text ?: ""}" } ?: "none"
             if (type == "dismiss_look") return@map "${e.dismissGlyphBackground(parsed?.dismiss?.glyph_background)}|${e.dismissGlyph(parsed?.dismiss?.glyph)}"

@@ -322,6 +322,41 @@ class PaywallCtaLooksRenderTest {
         assertEquals(22f, (box.right - box.left).value, 0.5f)
     }
 
+    // ── #2854 ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+    /** The longest run of near-magenta pixels along the consent box's middle row, from its left edge (the ring's width in px). */
+    private fun magentaRingRun(): Int {
+        val box = compose.onNodeWithTag(PaywallPurchaseElements.TAG_CONSENT_BOX, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val img = compose.onRoot().captureToImage().asAndroidBitmap()
+        val y = ((box.top + box.bottom) / 2).toInt()
+        var best = 0; var run = 0
+        for (x in box.left.toInt() until box.right.toInt().coerceAtMost(img.width)) {
+            val px = img.getPixel(x, y)
+            val r = (px shr 16) and 0xFF; val g = (px shr 8) and 0xFF; val b = px and 0xFF
+            if (r > 200 && g < 80 && b > 200) { run++; best = maxOf(best, run) } else run = 0
+        }
+        return best
+    }
+
+    @Test fun `an authored ring colour and width draw the unticked box, and ticking it still buys`() {
+        render(mapOf("consent_text" to "I agree", "consent_checkbox_border_color" to "#FF00FF", "consent_checkbox_border_width" to 4))
+        snap("consent-ring-magenta-4")
+        // 4dp at the test density (2x) is ~8px; anti-aliasing may eat one edge pixel.
+        val ring = magentaRingRun()
+        assertTrue("a ~8px magenta ring, got $ring", ring in 6..9)
+        compose.onNodeWithTag(PaywallPurchaseElements.TAG_CONSENT_BOX, useUnmergedTree = true).performClick(); settle()
+        tapCta()
+        assertEquals(listOf("y"), bought)
+    }
+
+    @Test fun `CONTROL an unset ring draws no magenta, and a thin authored one is thinner`() {
+        render(mapOf("consent_text" to "I agree"))
+        assertEquals(0, magentaRingRun())
+        render(mapOf("consent_text" to "I agree", "consent_checkbox_border_color" to "#FF00FF", "consent_checkbox_border_width" to 1))
+        val thin = magentaRingRun()
+        assertTrue("a ~2px magenta ring, got $thin", thin in 1..3)
+    }
+
     // ── #2776 ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
     @Test fun `pinned_fade_color paints the group and fades the body above it, and the CTA still buys`() {

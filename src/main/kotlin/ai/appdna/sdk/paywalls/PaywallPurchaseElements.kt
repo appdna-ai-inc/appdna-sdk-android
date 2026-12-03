@@ -160,6 +160,12 @@ internal object PaywallPurchaseElements {
     /** #2775 — false only when authored false: the gated CTA is then drawn at full strength (still gated). */
     fun consentDimsCta(l: PaywallSectionLooks?): Boolean = l?.consent_dims_cta != false
 
+    /** #2854 — the UNTICKED ring's colour: `consent_checkbox_border_color` trimmed when non-blank, else null (the text ink at 50%). */
+    fun consentRingColor(l: PaywallSectionLooks?): String? = l?.consent_checkbox_border_color?.trim()?.takeIf { it.isNotEmpty() }
+
+    /** #2854 — the ring's width in dp on both states, clamped 1-4, default 1.5. */
+    fun consentRingWidth(l: PaywallSectionLooks?): Float = (l?.consent_checkbox_border_width ?: 1.5f).coerceIn(1f, 4f)
+
     /**
      * #2810 — the colours the gated CTA draws in while the unticked consent gates it: `cta_disabled_bg_color` (face) and
      * `cta_disabled_text_color` (label), each non-blank (trimmed), either alone; with either set the button is drawn in
@@ -515,7 +521,10 @@ internal fun PaywallConsentRow(
                 .size(boxSize.dp)
                 .clip(boxShape)
                 .background(if (checked) box else Color.Transparent)
-                .border(1.5.dp, if (checked) box else ink.copy(alpha = 0.5f), boxShape)
+                // #2854 — the authored ring: the unticked colour (else the ink at 50%) and the width on both states.
+                .border(PaywallPurchaseElements.consentRingWidth(looks).dp,
+                    if (checked) box else PaywallPurchaseElements.consentRingColor(looks)?.let { StyleEngine.parseColor(it) } ?: ink.copy(alpha = 0.5f),
+                    boxShape)
                 .clickable { onCheckedChange(!checked) }
                 .semantics {
                     role = Role.Checkbox
