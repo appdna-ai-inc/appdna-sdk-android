@@ -72,7 +72,7 @@ class AuthAdvanceHostTest {
         ): StepAdvanceResult { actions += stepData?.get("action"); return answer }
     }
 
-    private fun tap(flow: OnboardingFlowConfig, label: String, delegate: AppDNAOnboardingDelegate) {
+    private fun tap(flow: OnboardingFlowConfig, label: String, delegate: AppDNAOnboardingDelegate?) {
         compose.setContent {
             OnboardingFlowHost(
                 flow = flow, viewModel = null, delegate = delegate,
@@ -131,4 +131,47 @@ class AuthAdvanceHostTest {
         tap(plainFlow, "Continue", object : AppDNAOnboardingDelegate {})
         assertTrue(exists("Second screen"))
     }
+
+    private fun testFlow() = flow.copy(settings = flow.settings.copy(sign_in_test_mode = true))
+
+    private fun withConfiguration(env: ai.appdna.sdk.Environment, key: String?, body: () -> Unit) {
+        val saved = SignInTestMode.configuration
+        SignInTestMode.configuration = { env to key }
+        try { body() } finally { SignInTestMode.configuration = saved }
+    }
+
+    @Test
+    fun `test mode in sandbox advances a social press with no delegate and never asks a host`() =
+        withConfiguration(ai.appdna.sdk.Environment.SANDBOX, "adn_test_1") {
+            val host = Answering(StepAdvanceResult.Block("no"))
+            tap(testFlow(), "Continue with Google", host)
+            assertEquals(emptyList<Any?>(), host.actions)
+            assertTrue(exists("Second screen"))
+            assertTrue(exists(SignInTestMode.MESSAGE))
+        }
+
+    @Test
+    fun `test mode is refused with a live key, and the host decides`() =
+        withConfiguration(ai.appdna.sdk.Environment.SANDBOX, "adn_live_1") {
+            val host = Answering(StepAdvanceResult.Block("no"))
+            tap(testFlow(), "Continue with Google", host)
+            assertEquals(listOf<Any?>("social_login"), host.actions)
+            assertFalse(exists("Second screen"))
+        }
+
+    @Test
+    fun `test mode is refused in production, and the host decides`() =
+        withConfiguration(ai.appdna.sdk.Environment.PRODUCTION, "adn_test_1") {
+            val host = Answering(StepAdvanceResult.Block("no"))
+            tap(testFlow(), "Continue with Google", host)
+            assertEquals(listOf<Any?>("social_login"), host.actions)
+            assertFalse(exists("Second screen"))
+        }
+
+    @Test
+    fun `test mode needs no delegate in sandbox`() =
+        withConfiguration(ai.appdna.sdk.Environment.SANDBOX, "adn_test_1") {
+            tap(testFlow(), "Continue with Google", null)
+            assertTrue(exists("Second screen"))
+        }
 }

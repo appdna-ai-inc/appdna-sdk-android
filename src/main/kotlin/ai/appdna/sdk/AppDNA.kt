@@ -2585,6 +2585,9 @@ object AppDNA {
      */
     internal fun getApiKey(): String? = apiKey
 
+    /** The environment [configure] was called with. Production before that. */
+    internal fun configuredEnvironment(): Environment = environment
+
     /**
      * The Option Set store's client. Mirrors iOS `AppDNA.optionSetClient`.
      * Null before [configure] runs, which the store treats as "no refresh possible" rather than an

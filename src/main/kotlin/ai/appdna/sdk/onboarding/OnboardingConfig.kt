@@ -179,6 +179,8 @@ data class OnboardingSettings(
      * it, as iOS always has (iOS draws no shade, so the key changes nothing there).
      */
     val status_bar_scrim: Boolean? = null,
+    /** #2909 — skip sign-in while testing. Honoured only with a sandbox key and environment ([SignInTestMode]). */
+    val sign_in_test_mode: Boolean? = null,
 )
 
 /**
@@ -1269,6 +1271,7 @@ internal object OnboardingConfigParser {
             background = settingsMap.objMap(SURFACE, docPath, "background")?.let { parseBackgroundStyle(it, "$docPath.settings.background") },
             placement_rules = (settingsMap.num(SURFACE, "settings", "placement_rules"))?.toInt(),
             status_bar_scrim = settingsMap.bool(SURFACE, "settings", "status_bar_scrim"),
+            sign_in_test_mode = settingsMap.bool(SURFACE, "settings", "sign_in_test_mode"),
         )
 
         // Every step that authors no background draws the flow's. Shared fixture:

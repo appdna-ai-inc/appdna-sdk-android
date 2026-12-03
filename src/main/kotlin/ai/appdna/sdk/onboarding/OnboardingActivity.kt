@@ -747,6 +747,14 @@ internal fun OnboardingFlowHost(
     // Activity recreation. When the VM is null (test / preview path) fall
     // back to local `remember`-backed state seeded from the legacy
     // process-death restore route below.
+    // #2909 — read once per presentation; refused everywhere but sandbox + a test key.
+    val signInTestMode = remember(flow.id) {
+        SignInTestMode.isActive(flow).also {
+            if (!it && flow.settings.sign_in_test_mode == true) {
+                ai.appdna.sdk.Log.warning("[Onboarding] sign_in_test_mode is ignored: it needs the sandbox environment and an adn_test_ key.")
+            }
+        }
+    }
     val currentIndexState = viewModel?.currentIndex
         ?: remember { mutableIntStateOf(0) }
     val responses: SnapshotStateMap<String, Any> = viewModel?.responses
@@ -2039,7 +2047,7 @@ internal fun OnboardingFlowHost(
                     // not the global `AppDNA.onboarding.listener`, or a native host that passed its
                     // delegate to `presentOnboarding(...)` gets a veto seam that works and an auth
                     // gate that thinks there is no delegate at all.
-                    delegate = delegate,
+                    delegate = delegate ?: SignInTestMode.StandIn.takeIf { signInTestMode },
                     // The interaction seam reaches the step through
                     // LocalStepHostDataWiring above (the coordinator is per presentation).
                     // Pass accumulated responses (immutable
@@ -2146,6 +2154,18 @@ internal fun OnboardingFlowHost(
                         // same, at the same seam.
                         if (delegate != null || step.hook?.enabled == true) {
                             pendingStepCompletion = Triple(step.id, currentIndex, safeData)
+                        }
+
+                        // #2909 — sign-in test mode: the host is not asked, and the press counts as a success.
+                        val testAction = data?.get("action") as? String
+                        if (signInTestMode && testAction in SignInTestMode.ACTIONS) {
+                            if (SignInTestMode.ignores(testAction, data?.get("provider") as? String)) return@advance
+                            ai.appdna.sdk.Log.warning("[Onboarding] ${SignInTestMode.MESSAGE} ('$testAction'). Nobody was signed in.")
+                            pendingStepCompletion = Triple(step.id, currentIndex, safeData)
+                            handleHookResult(SignInTestMode.answer(step, OnboardingPressedButton.peek(), testAction!!), step)
+                            successMessage = SignInTestMode.MESSAGE
+                            showSuccess = true
+                            return@advance
                         }
 
                         // Determine hook type — client delegate takes priority

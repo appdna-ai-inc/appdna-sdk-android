@@ -498,6 +498,7 @@ class SharedFixtureTest(
             "forgot_password_target" -> runForgotPasswordTarget(action, spy)
             "auth_unhandled_decision" -> runAuthUnhandledDecision(action, spy)
             "step_self_advance" -> runStepSelfAdvance(action, spy)
+            "sign_in_test_mode" -> runSignInTestMode(action, spy)
             // Billing — the REAL billing core, FakeBillingClient-driven.
             "billing_ownership" -> runBillingOwnership(action, spy)
             "billing_setup_report" -> runBillingSetupReport(action, spy)
@@ -5714,6 +5715,32 @@ class SharedFixtureTest(
         }
         spy.state["auth_steps"] = auth
         spy.state["redacted"] = redacted
+    }
+
+    /** #2909 — REAL `SignInTestMode`: the refusals and the answers, plus the real settings parse. */
+    private fun runSignInTestMode(action: JSONObject, spy: Spy) {
+        val flow = flowFromSetup()
+        val step = flow.steps.first()
+        spy.state["parsed"] = flow.settings.sign_in_test_mode
+        val cases = action.getJSONArray("cases")
+        spy.state["active"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val env = if (c.getString("environment") == "sandbox") Environment.SANDBOX else Environment.PRODUCTION
+            val setting = if (c.isNull("setting")) null else c.getBoolean("setting")
+            ai.appdna.sdk.onboarding.SignInTestMode.isActive(setting, env, c.optStringOrNull("api_key"))
+        }
+        val presses = action.getJSONArray("presses")
+        spy.state["answers"] = (0 until presses.length()).map { i ->
+            val c = presses.getJSONObject(i)
+            val a = c.getString("action")
+            when {
+                a !in ai.appdna.sdk.onboarding.SignInTestMode.ACTIONS -> "not_answered"
+                ai.appdna.sdk.onboarding.SignInTestMode.ignores(a, c.optStringOrNull("provider")) -> "ignored"
+                else -> ai.appdna.sdk.onboarding.stepAdvanceResultName(
+                    ai.appdna.sdk.onboarding.SignInTestMode.answer(step, c.optStringOrNull("button"), a),
+                )
+            }
+        }
     }
 
     /** #2909 — REAL `StepAutoAdvance.delaySeconds(step)` / `tapAnywhereAdvances`, the flow host's two questions. */
