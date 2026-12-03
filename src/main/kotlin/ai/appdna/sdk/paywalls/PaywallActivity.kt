@@ -72,6 +72,7 @@ import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import ai.appdna.sdk.onboarding.blockMargin
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material.icons.automirrored.filled.StarHalf
 import androidx.compose.ui.platform.LocalView
@@ -1987,6 +1988,10 @@ private fun PaywallTopControlCircle(
     ) { content() }
 }
 
+private fun Modifier.featuresOuterGap(gap: Float): Modifier = (-gap.coerceAtLeast(0f) / 2f).dp.let { half ->
+    this.blockMargin(top = half, bottom = half, start = 0.dp, end = 0.dp)
+}
+
 @Composable
 private fun PaywallPitchPane(
     sections: List<PaywallSection>,
@@ -2558,8 +2563,11 @@ internal fun PaywallSectionView(
                 } else
                 // `layout_type: centered`: the column spans the section and centres every row, text centre-aligned.
                 Column(
-                    modifier = if (featuresCentered) Modifier.fillMaxWidth().testTag(FEATURES_CENTERED_TAG)
-                    else Modifier.wrapContentWidth(Alignment.CenterHorizontally),
+                    // Every row pads half the gap above and below itself; the list gives back the half above the first row and
+                    // below the last, so the gap is only BETWEEN rows, as iOS's stack spaces them.
+                    modifier = (if (featuresCentered) Modifier.fillMaxWidth().testTag(FEATURES_CENTERED_TAG)
+                    else Modifier.wrapContentWidth(Alignment.CenterHorizontally))
+                        .featuresOuterGap(PaywallPurchaseElements.featureLayout(section.data).second),
                     horizontalAlignment = if (featuresCentered) Alignment.CenterHorizontally else Alignment.Start,
                 ) {
                     planBound.first.forEachIndexed { index, feature ->
