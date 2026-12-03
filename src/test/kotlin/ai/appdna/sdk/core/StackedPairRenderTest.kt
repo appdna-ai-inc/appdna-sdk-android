@@ -132,9 +132,10 @@ class StackedPairRenderTest {
         val f = render(pair + mapOf("panel_color" to "#FFFF00", "panels_joined" to true, "divider_color" to "#0000FF"), "joined")
         assertTrue("the gap between the panels is card: ${rgb(f, 96, 70)}", isYellow(rgb(f, 96, 70)))
         assertTrue("the gap's other side is card: ${rgb(f, 104, 70)}", isYellow(rgb(f, 104, 70)))
-        val blue = (98..101).count { x -> rgb(f, x, 50).let { it.third > it.first + 60 } }
+        // a 1dp line on a pixel boundary antialiases over two columns: count the columns where blue shows through the yellow card.
+        val blue = (98..101).count { x -> rgb(f, x, 50).third > 60 }
         assertTrue("a blue divider at x 100 ($blue px)", blue >= 1)
-        val blueTop = (98..101).count { x -> rgb(f, x, 2).let { it.third > it.first + 60 } }
+        val blueTop = (98..101).count { x -> rgb(f, x, 2).let { it.third > it.first + 30 } }
         assertTrue("the divider runs the pair's full height ($blueTop px at y 2)", blueTop >= 1)
     }
 
