@@ -45,7 +45,7 @@ internal object DesignSystemLayoutFixtureDriver {
                 val b = find(resolved, readId) ?: throw AssertionError("[resolve_design_system_layout] case $name: no block $readId")
                 val st = b.field_style
                 return linkedMapOf(
-                    "step_inset" to round1(BlockFullBleed.stepHorizontalInset(width, flow.settings.resolvedContentPadding())),
+                    "step_inset" to toTenth(BlockFullBleed.stepHorizontalInset(width, flow.settings.resolvedContentPadding())),
                     "block_spacing" to flow.settings.resolvedBlockSpacing(),
                     "field" to linkedMapOf(
                         "background_color" to st?.background_color,
@@ -70,7 +70,7 @@ internal object DesignSystemLayoutFixtureDriver {
         return null
     }
 
-    private fun round1(v: Double): Double = BigDecimal(v).setScale(1, RoundingMode.HALF_UP).toDouble()
+    private fun toTenth(v: Double): Double = BigDecimal(v).setScale(1, RoundingMode.HALF_UP).toDouble()
 
     @Suppress("UNCHECKED_CAST")
     private fun JSONObject.asMap(): Map<String, Any> = keys().asSequence().mapNotNull { k ->
