@@ -849,3 +849,19 @@ internal object WheelRowLook {
     /** The horizontal scale of a row the drum scales by [scale]: 1 when the squash is vertical only. */
     fun scaleX(verticalOnly: Boolean, scale: Double): Double = if (verticalOnly) 1.0 else scale
 }
+
+/**
+ * #2830 — an `orbiting_icons` loader's spacing and ring. `field_config.progress_line_gap` (points, a number or numeric
+ * string, clamped 20–120, default 20) is the space between the progress line and the orbit; the caption stays
+ * [STACK_SPACING] below the orbit, so the two can differ. `field_config.ring_opacity` (0–1, default 0.5) is the orbit
+ * ring's opacity. iOS `OrbitSpacing`, console `resolveOrbitSpacing`; shared fixture `dto_parsing/block_look_orbit_spacing`.
+ */
+internal object OrbitSpacing {
+    const val STACK_SPACING = 20.0
+    data class Resolved(val lineGap: Double, val ringOpacity: Double)
+
+    fun resolve(fc: Map<String, Any?>?): Resolved = Resolved(
+        lineGap = BlockLooks.number(fc?.get("progress_line_gap"))?.let { BlockLooks.clamp(it, STACK_SPACING, 120.0) } ?: STACK_SPACING,
+        ringOpacity = BlockLooks.number(fc?.get("ring_opacity"))?.let { BlockLooks.clamp(it, 0.0, 1.0) } ?: 0.5,
+    )
+}

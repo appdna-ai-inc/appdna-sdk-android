@@ -202,6 +202,34 @@ class Flows10V9nRenderTest {
         assertEquals(1, hub)
     }
 
+    // ── #2830 orbiting_icons: the line-to-orbit gap (progress_line_gap) ──────
+
+    /** The hub's centre (blue) minus the line's top, in dp, with an invisible ring (ring_opacity 0) and a yellow icon. */
+    private fun lineToHub(extra: Map<String, Any>): Float {
+        compose.mainClock.autoAdvance = false
+        show(blocks(mapOf(
+            "id" to "o", "type" to "animated_loading", "loading_variant" to "orbiting_icons", "text" to "",
+            "auto_advance" to false, "total_duration_ms" to 60000, "progress_color" to "#00FF00",
+            "loading_items" to listOf(mapOf("label" to "Working", "icon_bg_color" to "#FFFF00", "icon_size" to 30, "icon_orbit_angle" to 0, "duration_ms" to 60000)),
+            "field_config" to (mapOf<String, Any>("size" to 200, "orbit_radius" to 80, "central_size" to 24, "central_bg_color" to "#0000FF",
+                "ring_color" to "#FF00FF", "ring_opacity" to 0, "show_progress_line" to true, "orbit_duration_ms" to 0) + extra),
+        )))
+        val line = compose.onNodeWithTag("orbit_progress_line", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val f = frame()
+        val hub = centre(f) { isBlue(it) } ?: error("harness: the blue hub is visible")
+        val density = f.width / 390f
+        return hub.second / density - line.top.value
+    }
+
+    @Test
+    fun progressLineGapMovesTheOrbitAwayFromTheLine() {
+        val control = lineToHub(emptyMap())
+        // 2dp line + 20dp spacing + half the 200dp box.
+        assertEquals("control: the default 20dp gap", 122f, control, 3f)
+        val gapped = lineToHub(mapOf("progress_line_gap" to 58))
+        assertEquals("the gap adds 38dp between the line and the orbit", 38f, gapped - control, 2f)
+    }
+
     // ── social_login: an envelope on the email provider ───────────────────
 
     private fun social(email: Map<String, Any>): Map<String, Any> = mapOf(

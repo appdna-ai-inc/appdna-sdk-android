@@ -4406,6 +4406,7 @@ class SharedFixtureTest(
                 "social_provider_icon" -> mapOf(
                     "glyphs" to block.providers.orEmpty().map { ai.appdna.sdk.onboarding.SocialProviderGlyph.resolve(it.type, it.show_icon) },
                 )
+                "orbit_spacing" -> ai.appdna.sdk.onboarding.OrbitSpacing.resolve(fc).let { r -> mapOf("line_gap" to r.lineGap, "ring_opacity" to r.ringOpacity) }
                 "orbit" -> ai.appdna.sdk.onboarding.OrbitLook.resolve(fc).let { r -> mapOf("still" to r.still, "progress_line" to r.progressLine) }
                 "input_text_align" -> mapOf("align" to (ai.appdna.sdk.onboarding.InputTextAlign.resolve(fc) ?: "default"))
                 "input_text_transform" -> mapOf(

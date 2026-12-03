@@ -7310,7 +7310,9 @@ private fun OrbitingIconsLoader(
     val centralBgHex = cfg?.get("central_bg_color") as? String ?: "#FEE2E2"
     val ringColorHex = cfg?.get("ring_color") as? String ?: "#D1D5DB"
     val ringWidth = (cfgDouble("ring_width") ?: 1.0).dp
-    val ringOpacity = (cfgDouble("ring_opacity") ?: 0.5).toFloat()
+    // #2830 — `progress_line_gap` (line to orbit) and `ring_opacity` (`OrbitSpacing`); the caption stays 20 below.
+    val orbitSpacing = OrbitSpacing.resolve(cfg)
+    val ringOpacity = orbitSpacing.ringOpacity.toFloat()
     val labelSize = (cfgDouble("label_font_size") ?: 17.0).sp
     val subtitleSize = (cfgDouble("subtitle_font_size") ?: 14.0).sp
     val labelColor = StyleEngine.parseColor(cfg?.get("label_color") as? String ?: "#0F172A")
@@ -7354,12 +7356,13 @@ private fun OrbitingIconsLoader(
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(OrbitSpacing.STACK_SPACING.dp),
     ) {
         // `show_progress_line`: a thin line above the orbit, filled as the loader runs. iOS + console parity.
         if (orbitLook.progressLine) {
             Box(
                 modifier = Modifier
+                    .padding(bottom = (orbitSpacing.lineGap - OrbitSpacing.STACK_SPACING).dp)
                     .fillMaxWidth()
                     .height(2.dp)
                     .background(StyleEngine.parseColor(ringColorHex))
