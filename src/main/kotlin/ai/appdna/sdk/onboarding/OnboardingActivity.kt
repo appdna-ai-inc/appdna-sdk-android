@@ -2085,6 +2085,8 @@ internal fun OnboardingFlowHost(
                         // else. No host call, no event, nothing stored. iOS `handleStepCompleted`.
                         ForgotPasswordStep.targetIndex(rawData, flow, currentIndex)?.let { target ->
                             OnboardingPressedButton.clear()
+                            // A press still with the host did not complete this step.
+                            pendingStepCompletion = null
                             applyOutcome(OnboardingAdvance.AdvanceOutcome(
                                 navigation = OnboardingAdvance.Navigation.GoToIndex(target),
                                 responses = responses.toMap(),

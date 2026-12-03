@@ -174,4 +174,47 @@ class AuthAdvanceHostTest {
             tap(testFlow(), "Continue with Google", null)
             assertTrue(exists("Second screen"))
         }
+
+    @Test
+    fun `Forgot password during a slow sign-in does not complete the sign-in step`() {
+        val slow = OnboardingConfigParser.parseFlowForTest(
+            "s",
+            mapOf(
+                "id" to "s", "name" to "s", "version" to 1, "settings" to emptyMap<String, Any>(),
+                "steps" to listOf(
+                    mapOf("id" to "sign_in", "type" to "custom", "content_blocks" to listOf(
+                        mapOf("id" to "go", "type" to "button", "text" to "Sign in now", "action" to "login"),
+                        mapOf("id" to "fp", "type" to "button", "text" to "Forgot password?", "action" to "reset_password", "action_value" to "forgot"),
+                    )),
+                    mapOf("id" to "forgot", "type" to "custom", "content_blocks" to listOf(
+                        mapOf("id" to "h2", "type" to "heading", "text" to "Reset your password"),
+                    )),
+                ),
+            ),
+        )
+        val completed = mutableListOf<String>()
+        var asked = 0
+        val never = object : AppDNAOnboardingDelegate {
+            override suspend fun onBeforeStepAdvance(
+                flowId: String, fromStepId: String, stepIndex: Int, stepType: String,
+                responses: Map<String, Any>, stepData: Map<String, Any>?,
+            ): StepAdvanceResult { asked++; return kotlinx.coroutines.CompletableDeferred<StepAdvanceResult>().await() }
+        }
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            OnboardingFlowHost(
+                flow = slow, viewModel = null, delegate = never,
+                onStepViewed = { _, _ -> }, onStepCompleted = { id, _, _ -> completed += id }, onStepSkipped = { _, _ -> },
+                onFlowCompleted = {}, onFlowDismissed = { _, _ -> },
+            )
+        }
+        compose.mainClock.advanceTimeBy(1000)
+        compose.onNodeWithText("Sign in now").performClick()
+        compose.mainClock.advanceTimeBy(100)
+        compose.onNodeWithText("Forgot password?").performClick()
+        compose.mainClock.advanceTimeBy(1500)
+        assertEquals("control: the sign-in press reached the host", 1, asked)
+        assertTrue(exists("Reset your password"))
+        assertEquals(emptyList<String>(), completed)
+    }
 }
