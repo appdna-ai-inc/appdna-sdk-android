@@ -7,6 +7,8 @@ import ai.appdna.sdk.paywalls.PaywallConfigParser
 import ai.appdna.sdk.paywalls.PaywallScreen
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
@@ -151,6 +153,56 @@ class StackedPairRenderTest {
         val m = StackedPairModel.from(pair + mapOf("title_font_weights" to listOf(300, 700)))!!
         assertEquals(listOf(300, 700), m.titleWeights)
         assertEquals("control: unset is medium on both lines", listOf(500, 500), StackedPairModel.from(pair)!!.titleWeights)
+    }
+
+    /** #2865 — panel 1's average at 8 of 10 sits at y 26; the longest run of dark columns along it, x 110..196. */
+    private fun averageRun(f: Bitmap): Pair<Int, Int> {
+        val dark = (110..196).map { x -> (25..27).minOf { y -> rgb(f, x, y).first } < 160 }
+        var best = 0; var run = 0
+        for (d in dark) { run = if (d) run + 1 else 0; best = maxOf(best, run) }
+        return best to dark.count { it }
+    }
+    private val withAverage = pair + mapOf("average_color" to "#000000", "panels" to listOf(
+        (pair["panels"] as List<*>)[0],
+        mapOf("average" to 8, "days" to listOf(mapOf("label" to "a", "segments" to listOf(mapOf("value" to 5, "color" to "#0000FF"))))),
+    ))
+
+    @Test
+    fun dottedAverageDrawsDotsNotDashes() {
+        val (longest, inked) = averageRun(render(withAverage + mapOf("average_line_style" to "dotted"), "avg-dotted"))
+        assertTrue("dots: no dark run longer than 2 px (longest $longest)", longest <= 2)
+        assertTrue("dots: the line is still drawn ($inked dark columns)", inked >= 10)
+    }
+
+    @Test
+    fun controlUnsetAverageIsDashed() {
+        val (longest, inked) = averageRun(render(withAverage, "avg-dashed"))
+        assertTrue("control: a 4-on-3 dash has runs of 3+ px (longest $longest)", longest >= 3)
+        assertTrue("control: the harness sees the line ($inked dark columns)", inked >= 20)
+    }
+
+    /**
+     * #2865 — `value_font_weight`: a heavier figure lays down more ink than a light one, same text and colour. One
+     * composition (a test may set content once), the block swapped from weight 200 to 900.
+     */
+    @Test
+    fun valueWeightThickensTheFigure() {
+        fun fc(weight: Int) = pair + mapOf("value_color" to "#000000", "value_font_weight" to weight, "panels" to listOf(
+            ((pair["panels"] as List<*>)[0] as Map<*, *>) + mapOf("value_text" to "88h 88m"),
+            (pair["panels"] as List<*>)[1],
+        ))
+        var b by androidx.compose.runtime.mutableStateOf(block(fc(200)))
+        compose.setContent {
+            Box(Modifier.size(200.dp, 100.dp).background(Color.White)) { RenderBlock(b, onAction = {}, toggleValues = mutableMapOf()) }
+        }
+        // ink = how much darker than white, summed: a thin weight antialiases to grey, so a dark-pixel count misses it.
+        fun ink(f: Bitmap) = (0 until 94).sumOf { x -> (0 until 40).sumOf { y -> 255 - rgb(f, x, y).first } }
+        val light = ink(frame("value-200"))
+        b = block(fc(900))
+        val heavy = ink(frame("value-900"))
+        assertTrue("control: the figure is drawn at all (ink $light at 200)", light > 3_000)
+        assertTrue("900 lays down more ink than 200 ($heavy vs $light)", heavy > light * 1.15)
+        assertEquals("control: unset is semibold", 600, StackedPairModel.from(pair)!!.valueWeight)
     }
 
     @Test

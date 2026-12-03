@@ -14,6 +14,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -50,6 +51,10 @@ data class StackedPairModel(
     val dividerColor: String = "",
     /** `title_font_weights`: line 1 and line 2's weights, 100-900. */
     val titleWeights: List<Int> = listOf(DEFAULT_TITLE_WEIGHT, DEFAULT_TITLE_WEIGHT),
+    /** `value_font_weight`: the big figures' weight, 100-900 (unset 600). */
+    val valueWeight: Int = DEFAULT_VALUE_WEIGHT,
+    /** `average_line_style`: "dashed" (unset) or "dotted". */
+    val averageStyle: String = "dashed",
 ) {
     data class Segment(val value: Double, val color: String, val fraction: Double)
     data class Day(val label: String, val segments: List<Segment>)
@@ -85,6 +90,20 @@ data class StackedPairModel(
         const val DAY_ROW = 16f
         const val CARD_RADIUS = 12f
         const val DEFAULT_TITLE_WEIGHT = 500
+        const val DEFAULT_VALUE_WEIGHT = 600
+
+        /**
+         * `value_font_weight`: rounded to the nearest 100 and clamped 100-900; unset or unreadable = 600. Console
+         * `stackedPairValueWeight`, iOS `StackedPairModel.valueWeight`.
+         */
+        fun valueWeight(raw: Any?): Int {
+            val n = ChartModel.number(raw) ?: return DEFAULT_VALUE_WEIGHT
+            return (Math.round(n / 100.0) * 100).toInt().coerceIn(100, 900)
+        }
+
+        /** `average_line_style`: "dotted" (trimmed, any case); anything else is "dashed". Console `stackedPairAverageStyle`. */
+        fun averageStyle(raw: Any?): String =
+            if ((raw as? String)?.trim()?.lowercase() == "dotted") "dotted" else "dashed"
 
         /**
          * `title_font_weights`: [line 1, line 2], each rounded to the nearest 100 and clamped 100-900; a missing or
@@ -174,6 +193,8 @@ data class StackedPairModel(
                 panelsJoined = flag(c["panels_joined"], false),
                 dividerColor = text(c["divider_color"]) ?: "",
                 titleWeights = titleWeights(c["title_font_weights"]),
+                valueWeight = valueWeight(c["value_font_weight"]),
+                averageStyle = averageStyle(c["average_line_style"]),
             )
         }
 
@@ -297,7 +318,7 @@ fun StackedPairView(model: StackedPairModel, modifier: Modifier = Modifier, prog
                 text(p.label, TextStyle(color = labelColor, fontSize = 11.sp), innerX, r.titleH + StackedPairModel.CARD_PAD + 12f, 0f)
             }
             if (p.valueText.isNotEmpty()) {
-                val style = TextStyle(color = valueColor, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                val style = TextStyle(color = valueColor, fontSize = 22.sp, fontWeight = FontWeight(model.valueWeight))
                 text(p.valueText, style, innerX, r.titleH + StackedPairModel.CARD_PAD + r.captionH + 22f, 0f)
             }
             if (model.showGrid) {
@@ -317,8 +338,11 @@ fun StackedPairView(model: StackedPairModel, modifier: Modifier = Modifier, prog
             }
             if (p.averageFraction >= 0) {
                 val y = (r.plotTop + (1 - p.averageFraction.toFloat()) * r.plotH) * s
+                // `average_line_style`: a 1.5 dash 4 on 3, or round 1.5 dots 4 apart (a zero-length dash with a round cap).
+                val dotted = model.averageStyle == "dotted"
                 drawLine(StyleEngine.parseColor(model.averageColor), Offset(innerX * s, y), Offset((innerX + innerW) * s, y), strokeWidth = 1.5f * s,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4 * s, 3 * s)))
+                    cap = if (dotted) StrokeCap.Round else StrokeCap.Butt,
+                    pathEffect = PathEffect.dashPathEffect(if (dotted) floatArrayOf(0.01f * s, 4 * s) else floatArrayOf(4 * s, 3 * s)))
             }
             if (r.dayH > 0f) {
                 val xs = model.dayCentres(width, pi)
