@@ -305,6 +305,9 @@ class SharedFixtureTest(
             "resolve_dark_variant" -> spy.state["results"] = DarkVariantFixtureDriver.run(action)
             "resolve_dark_page" -> spy.state["results"] = DarkPageFixtureDriver.run(action)
             "resolve_promo_field" -> spy.state["results"] = PromoFieldFixtureDriver.run(action)
+            "resolve_muted_text_colour" -> spy.state["results"] = action.getJSONArray("cases").let { a ->
+                (0 until a.length()).map { ai.appdna.sdk.paywalls.PaywallTextDefaults.mutedHex(a.getJSONObject(it).let { c -> if (c.isNull("value")) null else c.getString("value") }) }
+            }
             // An in-app message CTA, through the REAL message parser and the link a tap opens.
             "decode_message_cta" -> runDecodeMessageCta(action, spy)
             "decode_message_hero" -> runDecodeMessageHero(action, spy)

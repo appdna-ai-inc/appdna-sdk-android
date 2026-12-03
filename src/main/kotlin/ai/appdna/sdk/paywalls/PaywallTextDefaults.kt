@@ -54,6 +54,21 @@ object PaywallTextDefaults {
         return if (lightRatio >= darkRatio) LIGHT else DARK
     }
 
+    const val MUTED = "#6B7280"
+    const val MUTED_ON_DARK = "#9CA3AF"
+
+    /**
+     * The colour of a SECONDARY line nobody authored (a header's subtitle). The shared muted grey, except on a dark page
+     * where it does not pass AA (3.7:1 on a near-black page): there the lighter grey, or the readable ink where that fails
+     * too. An unknown page keeps the muted grey. Shared fixture `dto_parsing/paywall_muted_text_colour`.
+     */
+    fun mutedHex(background: String?): String {
+        val bgL = background?.let { luminance(it) } ?: return MUTED
+        if (readableHex(background) != LIGHT) return MUTED
+        if (contrast(luminance(MUTED)!!, bgL) >= 4.5) return MUTED
+        return if (contrast(luminance(MUTED_ON_DARK)!!, bgL) >= 4.5) MUTED_ON_DARK else LIGHT
+    }
+
     /** The same answer as a Compose [Color], for a renderer to apply directly. */
     fun readable(background: String?): Color = StyleEngine.parseColor(readableHex(background))
 
