@@ -155,6 +155,18 @@ internal object PaywallPurchaseElements {
     fun consentDimsCta(l: PaywallSectionLooks?): Boolean = l?.consent_dims_cta != false
 
     /**
+     * #2810 — the colours the gated CTA draws in while the unticked consent gates it: `cta_disabled_bg_color` (face) and
+     * `cta_disabled_text_color` (label), each non-blank (trimmed), either alone; with either set the button is drawn in
+     * them unfaded. null when neither is set (today's fade). iOS / console `ctaDisabledLook`.
+     */
+    data class CtaDisabledLook(val bg: String?, val text: String?)
+    fun ctaDisabledLook(l: PaywallSectionLooks?): CtaDisabledLook? {
+        val bg = l?.cta_disabled_bg_color?.trim()?.takeIf { it.isNotEmpty() }
+        val text = l?.cta_disabled_text_color?.trim()?.takeIf { it.isNotEmpty() }
+        return if (bg == null && text == null) null else CtaDisabledLook(bg, text)
+    }
+
+    /**
      * #2774 — the close / back control's backing shape: `ring` or `none` (trimmed, any case), else `disc` (today's).
      * iOS `PaywallPurchaseElements.dismissGlyphBackground`, console `dismissGlyphBackground`.
      */

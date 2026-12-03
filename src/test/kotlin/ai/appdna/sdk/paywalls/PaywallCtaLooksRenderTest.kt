@@ -345,4 +345,27 @@ class PaywallCtaLooksRenderTest {
         render(emptyMap())
         assertEquals(0, tagged(PaywallPurchaseElements.TAG_PINNED_FADE).size)
     }
+
+    // ── #2810 ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+    @Test fun `authored disabled colours draw the consent-gated CTA grey with a grey label, unfaded, until ticked`() {
+        render(mapOf("consent_text" to "I agree", "cta_disabled_bg_color" to "#9E9EA0", "cta_disabled_text_color" to "#FF00FF"))
+        snap("cta-disabled-colours")
+        assertTrue("the gated face is the authored grey at full strength", rows(0x9E, 0x9E, 0xA0, minRun = 300) != null)
+        assertTrue("the gated label is the authored ink", rows(0xFF, 0x00, 0xFF, minRun = 2) != null)
+        assertEquals("CONTROL in the same frame: no black face while gated", null, rows(0, 0, 0, minRun = 300))
+        tapCta()
+        assertEquals("still gated: nothing bought", emptyList<String>(), bought)
+        compose.onNodeWithTag(PaywallPurchaseElements.TAG_CONSENT_BOX, useUnmergedTree = true).performClick(); settle()
+        assertTrue("ticked: the enabled black face is back", rows(0, 0, 0, minRun = 300) != null)
+        assertEquals("ticked: the gated ink is gone", null, rows(0xFF, 0x00, 0xFF, minRun = 2))
+        tapCta()
+        assertEquals(listOf("y"), bought)
+    }
+
+    @Test fun `CONTROL unset the consent-gated CTA keeps its faded own colours`() {
+        render(mapOf("consent_text" to "I agree"))
+        assertEquals("no authored grey face", null, rows(0x9E, 0x9E, 0xA0, minRun = 300))
+        assertTrue("the faded face (~50% black)", rows(0x80, 0x80, 0x80, minRun = 300) != null)
+    }
 }

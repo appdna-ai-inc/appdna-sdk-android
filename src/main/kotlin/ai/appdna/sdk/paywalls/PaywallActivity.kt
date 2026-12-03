@@ -5115,6 +5115,11 @@ internal fun PaywallSectionView(
                     consentRequired = consentLine != null,
                     consentGiven = consentState.value,
                 )
+                // #2810 — the authored gated colours, while the unticked consent is what gates the button. iOS parity.
+                val ctaGatedLook = if (consentLine != null && !consentState.value && !isPurchasing && selectedPlanId != null)
+                    PaywallPurchaseElements.ctaDisabledLook(section.looks) else null
+                val ctaFaceColor = ctaGatedLook?.bg?.let { StyleEngine.parseColor(it) } ?: buttonBgColor
+                val ctaLabelColor = ctaGatedLook?.text?.let { StyleEngine.parseColor(it) } ?: buttonTextColor
                 // QA-R9 — disable Compose's default M3 ripple so the CTA
                 // doesn't flash `colorScheme.primary` (purple on the default
                 // M3 dark scheme) on tap. iOS `Button` has no ripple equivalent
@@ -5144,7 +5149,7 @@ internal fun PaywallSectionView(
                 ).dp)
                 // #2733 — the chunky bottom edge (the onboarding button's `ChunkyEdge`): drawn by the outermost node, so
                 // the clip a section or element style applies further in cannot cut it; flat, in the fill, when disabled.
-                val ctaFillHex = String.format(java.util.Locale.ROOT, "#%06X", 0xFFFFFF and buttonBgColor.toArgb())
+                val ctaFillHex = String.format(java.util.Locale.ROOT, "#%06X", 0xFFFFFF and ctaFaceColor.toArgb())
                 val ctaChunky = PaywallPurchaseElements.ctaChunkyEdge(section.data, ctaFillHex, disabled = !ctaEnabled)
                 Box(
                     modifier = Modifier
@@ -5166,13 +5171,13 @@ internal fun PaywallSectionView(
                         // which rendered transparent on-device despite buttonBgColor=white per logcat).
                         // explicit solid bg_color (#ffffff) WINS over a cta_gradient.
                         .background(
-                            brush = if (explicitCtaBg == null && ctaBrush != null) ctaBrush
-                                else androidx.compose.ui.graphics.SolidColor(buttonBgColor),
+                            brush = if (ctaGatedLook?.bg == null && explicitCtaBg == null && ctaBrush != null) ctaBrush
+                                else androidx.compose.ui.graphics.SolidColor(ctaFaceColor),
                             // The one shape resolved above (`ctaShape`), shared with the chunky edge.
                             shape = ctaShape,
                         )
                         // #2775 — unfaded when the unticked consent is the one thing gating it and the author said so.
-                        .alpha(if (ctaEnabled || (consentLine != null && !consentState.value && !isPurchasing && selectedPlanId != null &&
+                        .alpha(if (ctaEnabled || ctaGatedLook != null || (consentLine != null && !consentState.value && !isPurchasing && selectedPlanId != null &&
                             !PaywallPurchaseElements.consentDimsCta(section.looks))) 1f else 0.5f)
                         // The `button` ELEMENT's own container, which is a different thing
                         // from the section's.
@@ -5287,7 +5292,7 @@ internal fun PaywallSectionView(
                             // (was hardcoded Color.White). An authored white-bg
                             // CTA with black text now actually renders the
                             // authored black instead of white-on-white.
-                            style = buttonTextStyle.copy(color = buttonTextColor),
+                            style = buttonTextStyle.copy(color = ctaLabelColor),
                         )
                         // The CTA's second line (`cta_subtitle`), as iOS `CTAButton`'s `PaywallCTALabel`; under the
                         // button instead with `cta_subtitle_position: below` (#2729).
@@ -5296,7 +5301,7 @@ internal fun PaywallSectionView(
                                 PaywallCtaSubtitle(
                                     text = line,
                                     color = section.data?.cta_subtitle_color?.takeIf { it.isNotBlank() }?.let { parseHexColor(it) }
-                                        ?: buttonTextColor.copy(alpha = 0.85f),
+                                        ?: ctaLabelColor.copy(alpha = 0.85f),
                                     fontSize = PaywallPurchaseElements.ctaSubtitleFontSize(section.data),
                                 )
                             }
