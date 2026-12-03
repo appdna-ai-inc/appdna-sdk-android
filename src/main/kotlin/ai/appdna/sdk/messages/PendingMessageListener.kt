@@ -346,11 +346,7 @@ internal class PendingMessageListener(
                                 "source" to "pending_messages",
                             ),
                         )
-                        // #2767 — the host's onMessageAction, as for a message shown by its trigger (MessageManager).
-                        val ctaType = config.content.cta_action?.type ?: "dismiss"
-                        val ctaData: Map<String, Any>? = config.content.cta_action?.url?.let { mapOf("url" to it) }
-                        val host = ai.appdna.sdk.AppDNA.inAppMessages.delegate
-                        android.os.Handler(android.os.Looper.getMainLooper()).post { host?.onMessageAction(messageId, ctaType, ctaData) }
+                        notifyHostOfCTA(messageId, config.content.cta_action)
                         handleCTAAction(onActivity, config.content.cta_action)
                     },
                     onDismiss = {
@@ -407,6 +403,22 @@ internal class PendingMessageListener(
     }
 
     internal companion object {
+        /**
+         * #2767 — the host's `onMessageAction` for a CTA tap on a journey-delivered message, exactly as [MessageManager]
+         * calls it for a message shown by its trigger: the action type (`dismiss` when none) and `{"url": ...}` when the
+         * action carries a link. [post] puts it on the main thread (a seam for tests).
+         */
+        fun notifyHostOfCTA(
+            messageId: String,
+            action: CTAAction?,
+            post: (() -> Unit) -> Unit = { work -> Handler(Looper.getMainLooper()).post { work() } },
+        ) {
+            val ctaType = action?.type ?: "dismiss"
+            val ctaData: Map<String, Any>? = action?.url?.let { mapOf("url" to it) }
+            val host = ai.appdna.sdk.AppDNA.inAppMessages.delegate
+            post { host?.onMessageAction(messageId, ctaType, ctaData) }
+        }
+
         /** How many times a delivery that could not be drawn (no activity yet, at a cold launch) is retried. */
         internal const val MAX_PRESENT_ATTEMPTS = 5
 
