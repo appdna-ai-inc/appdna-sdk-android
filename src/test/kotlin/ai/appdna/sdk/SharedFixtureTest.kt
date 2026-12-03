@@ -419,6 +419,7 @@ class SharedFixtureTest(
             "resolve_measurement_ruler_major_tick_color" -> runMeasurementRulerMajorTickColor(action, spy)
             "resolve_chart" -> runChart(action, spy)
             "resolve_chart_extras" -> runChartExtras(action, spy)
+            "resolve_chart_grid_top" -> runChartGridTop(action, spy)
             "resolve_chart_stacked_pair" -> runChartStackedPair(action, spy)
             "resolve_features_layout" -> runFeaturesLayout(action, spy)
             "resolve_features_list_layout" -> runFeaturesListLayout(action, spy)
@@ -4819,6 +4820,22 @@ class SharedFixtureTest(
             listOf(m.barWidth, m.labelPosition, m.showPoints, m.showEndpoints, m.showGrid, m.highlightIcon, m.barTrackColor,
                 m.compareColor, m.seriesLabel, m.compareLabel, m.pointColors, m.valueLabels, m.valueLabelColors,
                 m.compareFill, m.compareFillOpacity, m.compareLabelOffsetX, m.compareLabelOffsetY, m.seriesBadgeText, m.seriesBadgeImageUrl)
+        }
+    }
+
+    /** A chart's `grid_top_value` through the REAL block parse and ChartModel. */
+    private fun runChartGridTop(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_chart_grid_top without cases")
+        fun n(d: Double): String = if (d == kotlin.math.floor(d)) d.toLong().toString() else d.toString()
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(
+                    mapOf("id" to "chart", "type" to "chart", "field_config" to plainJson(c.getJSONObject("field_config"))),
+                ))),
+            ) ?: error("a step did not parse")
+            val block = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            n((ai.appdna.sdk.core.ChartModel.from(block.field_config, block.height) ?: error("a case did not resolve to a chart")).gridTop)
         }
     }
 

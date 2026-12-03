@@ -257,5 +257,26 @@ class ChartRenderTest {
         val none = render(block(dipAndRise("above-baseline")))
         assertTrue("control: a hyphenated spelling draws no fill: ${rgb(none, 170, 42)}", isWhite(rgb(none, 170, 42)))
     }
-}
 
+    // `grid_top_value`: the main line runs 0 -> 10 (plot y 10…94, no labels), guide lines in pure green at 35%. With the
+    // top guide line at 5 the lines sit at y 52 / 73 / 94 (red before: always 10 / 52 / 94). Control: unset keeps y 10.
+    private fun gridLine(b: Bitmap, y: Int) = (0 until b.width).any { x ->
+        (-1..1).any { dy -> rgb(b, x, y + dy).let { it.second > 240 && it.first < 235 && it.third < 235 && it.first > 60 } }
+    }
+    private fun gridChart(extra: Map<String, Any>) = mapOf(
+        "chart_type" to "line", "color" to "#FF0000", "label_color" to "#00FF00", "show_fill" to false, "show_labels" to false,
+        "animate" to false, "show_grid" to true,
+        "points" to listOf(mapOf("label" to "a", "value" to 0), mapOf("label" to "b", "value" to 10)),
+    ) + extra
+
+    @Test
+    fun theTopGuideLineSitsAtTheAuthoredValue() {
+        val f = render(block(gridChart(mapOf("grid_top_value" to 5))))
+        assertTrue("a guide line at the value's level (y 52)", gridLine(f, 52))
+        assertTrue("the middle one halfway to the bottom (y 73)", gridLine(f, 73))
+        assertTrue("none at the plot's top (y 10)", !gridLine(f, 10))
+        val plain = render(block(gridChart(emptyMap())))
+        assertTrue("control: unset keeps a guide line at the plot's top (y 10)", gridLine(plain, 10))
+        assertTrue("control: and none at y 73", !gridLine(plain, 73))
+    }
+}
