@@ -337,4 +337,26 @@ class Flows10V9nRenderTest {
             compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Show password"), useUnmergedTree = true).fetchSemanticsNodes().size)
         assertTrue("the field itself is still drawn", compose.onAllNodesWithText("A synthetic placeholder", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
+
+    /** #2822 — `reveal_icon_color` / `reveal_icon_size` tint and size the eye; CONTROL: unset draws the 24dp eye, no magenta. */
+    @Test fun aPasswordEyeTakesItsAuthoredColourAndSize() {
+        fun pw(fc: Map<String, Any>) = blocks(mapOf("id" to "pw", "type" to "input_password", "field_id" to "pw",
+            "field_placeholder" to "A synthetic placeholder", "field_config" to fc))
+        fun eye() = compose.onNode(androidx.compose.ui.test.hasContentDescription("Show password"), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        fun magentaIn(b: androidx.compose.ui.unit.DpRect): Int {
+            val f = frame(); val d = compose.density.density; var n = 0
+            for (x in (b.left.value * d).toInt() until (b.right.value * d).toInt()) for (y in (b.top.value * d).toInt() until (b.bottom.value * d).toInt())
+                if (x in 0 until f.width && y in 0 until f.height && isMagenta(f.getPixel(x, y))) n++
+            return n
+        }
+        show(pw(emptyMap())); compose.waitForIdle()
+        val unset = eye()
+        assertEquals("CONTROL: unset is the 24dp icon", 24f, (unset.right - unset.left).value, 0.6f)
+        assertEquals("CONTROL: unset draws no magenta", 0, magentaIn(unset))
+        show(pw(mapOf("reveal_icon_color" to "#FF00FF", "reveal_icon_size" to 32))); compose.waitForIdle()
+        val authored = eye()
+        assertEquals("authored 32dp", 32f, (authored.right - authored.left).value, 0.6f)
+        assertTrue("the eye is drawn in the authored colour", magentaIn(authored) > 20)
+    }
 }
+

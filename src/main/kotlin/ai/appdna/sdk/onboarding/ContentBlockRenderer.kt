@@ -11346,6 +11346,8 @@ private fun FormInputPasswordBlock(
                 // proper Material icons so the eye toggle scales correctly
                 // with system font size and renders consistently across
                 // OEM emoji fonts.
+                // #2822 — `reveal_icon_color` / `reveal_icon_size` ([PasswordRevealIconLook]); unset as before.
+                val eye = PasswordRevealIconLook.resolve(block.field_config)
                 androidx.compose.material3.IconButton(onClick = { passwordVisible = !passwordVisible }) {
                     androidx.compose.material3.Icon(
                         imageVector = if (passwordVisible)
@@ -11353,7 +11355,8 @@ private fun FormInputPasswordBlock(
                         else
                             androidx.compose.material.icons.Icons.Filled.Visibility,
                         contentDescription = if (passwordVisible) "Hide password" else "Show password",
-                        tint = iconCol,
+                        tint = eye.color?.let { StyleEngine.parseColor(it) } ?: iconCol,
+                        modifier = eye.size?.let { Modifier.size(it.dp) } ?: Modifier,
                     )
                 }
             }),

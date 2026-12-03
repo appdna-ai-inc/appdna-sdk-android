@@ -301,6 +301,21 @@ internal object PasswordRevealToggle {
 }
 
 /**
+ * #2822 — the password field's show / hide eye (Material Visibility / VisibilityOff). `field_config.reveal_icon_color`
+ * (hex) tints it; `reveal_icon_size` is the icon's box in dp, clamped 12–40. Unset: null, the eye drawn as before (a
+ * 24dp icon in the unstyled icon ink). iOS `PasswordRevealIconLook`, console `resolvePasswordRevealIcon`; shared fixture
+ * `dto_parsing/block_look_password_reveal_icon`.
+ */
+internal data class PasswordRevealIconLook(val color: String?, val size: Double?) {
+    companion object {
+        fun resolve(fc: Map<String, Any?>?): PasswordRevealIconLook = PasswordRevealIconLook(
+            color = BlockLooks.string(fc?.get("reveal_icon_color")),
+            size = BlockLooks.number(fc?.get("reveal_icon_size"))?.let { BlockLooks.clamp(it, 12.0, 40.0) },
+        )
+    }
+}
+
+/**
  * #2780 — a button's label drawn underlined (a link-style "log in"). `field_config.button_underline` true (or the string
  * "true") underlines the label on every variant; unset or anything else draws it as before. The icon is never
  * underlined. iOS `ButtonUnderline`, console `resolveButtonUnderline`; shared fixture `dto_parsing/block_look_button_underline`.

@@ -698,6 +698,8 @@ object BlockKeyTypes {
             "radio_size" to "number",
             "radio_stroke_width" to "number",
             "radio_unselected_fill_color" to "string",
+            "reveal_icon_color" to "string",
+            "reveal_icon_size" to "number",
             "rotation" to "number",
             "route_casing_color" to "string",
             "route_color" to "string",
