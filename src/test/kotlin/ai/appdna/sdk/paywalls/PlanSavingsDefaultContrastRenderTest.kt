@@ -11,7 +11,6 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -26,15 +25,8 @@ import java.io.File
  *
  * `#22C55E` is 2.3:1 on white. A plans section with no `savings_text_color`, on a white page, drew an unselected
  * plan's "Save 53%" in it. The shared fixture `dto_parsing/plan_offer_colours` pins the resolver; this pins what the
- * REAL Compose plans section draws, in each layout that draws a savings line:
- *
- *     unset      no savings_text_color
- *     expected   savings_text_color #166534, the ladder's answer on a white page with the default indigo accent
- *     shipped    savings_text_color #22C55E, what every layout drew before
- *
- * unset == expected: the default drawn is the readable one. unset != shipped: the harness can SEE the old green, so
- * the first comparison is not two blank frames agreeing. On a dark page the default stays #22C55E (nothing that read
- * before moves). Synthetic plans.
+ * REAL Compose plans section draws, read back as pixels, in three independent groups: the unset default on white, a
+ * dark-page control that holds before and after the change, and an authored colour being drawn. Synthetic plans.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -95,31 +87,55 @@ class PlanSavingsDefaultContrastRenderTest {
         System.setProperty("roborazzi.test.record", "true")
     }
 
-    /** The Annual plan carries the savings line; [selectedIndex] picks which plan is selected while it is drawn. */
+    /** Pixels within a few levels of [hex] in a rendered frame. */
+    private fun ink(png: ByteArray, hex: Int): Int {
+        val b = android.graphics.BitmapFactory.decodeByteArray(png, 0, png.size) ?: error("the frame did not decode")
+        val px = IntArray(b.width * b.height)
+        b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
+        fun near(c: Int, shift: Int) = kotlin.math.abs(((c shr shift) and 0xFF) - ((hex shr shift) and 0xFF)) <= 10
+        return px.count { near(it, 16) && near(it, 8) && near(it, 0) }
+    }
+
+    private val shippedGreen = 0x22C55E
+    private val readableGreen = 0x166534
+
+    /** The unset default alone, whatever an authored colour does. [selectedIndex]: the plan selected (0 carries the line). */
     private fun assertReadableDefault(style: String, selectedIndex: Int) {
         val unset = render(config(style, null, "#FFFFFF"), selectedIndex, "${style}_unset")
-        val expected = render(config(style, "#166534", "#FFFFFF"), selectedIndex, "${style}_expected")
-        val shipped = render(config(style, "#22C55E", "#FFFFFF"), selectedIndex, "${style}_shipped")
-        assertFalse("[$style] negative control: the harness must SEE the old #22C55E as different", expected.contentEquals(shipped))
-        assertFalse("[$style] the unauthored savings line must not be the 2.3:1 #22C55E on a white page", unset.contentEquals(shipped))
-        assertTrue("[$style] the unauthored savings line must be the readable #166534, to the pixel", unset.contentEquals(expected))
+        assertTrue("[$style] unset on white must not draw the 2.3:1 #22C55E: ${ink(unset, shippedGreen)}px", ink(unset, shippedGreen) < 5)
+        assertTrue("[$style] unset on white must draw #166534: ${ink(unset, readableGreen)}px", ink(unset, readableGreen) > 20)
     }
 
-    @Test fun `vertical_stack - an unselected plan's savings line reads on a white page`() = assertReadableDefault("vertical_stack", 1)
-
-    @Test fun `radio_list - an unselected plan's savings line reads on a white page`() = assertReadableDefault("radio_list", 1)
-
-    @Test fun `grid (the shared card) - an unselected plan's savings line reads on a white page`() = assertReadableDefault("grid", 1)
-
-    /** The accordion draws the savings line only in the expanded (selected) plan. */
-    @Test fun `accordion - the expanded plan's savings line reads on a white page`() = assertReadableDefault("accordion", 0)
-
-    @Test
-    fun `on a dark page the unauthored savings line stays #22C55E`() {
-        val unset = render(config("vertical_stack", null, "#111827"), 1, "dark_unset")
-        val green = render(config("vertical_stack", "#22C55E", "#111827"), 1, "dark_green")
-        val dark = render(config("vertical_stack", "#166534", "#111827"), 1, "dark_darkgreen")
-        assertFalse("negative control", green.contentEquals(dark))
-        assertTrue("a dark card keeps the #22C55E that already read there", unset.contentEquals(green))
+    /**
+     * CONTROL, true before and after the change: on a dark page the unset line IS #22C55E and the counter sees it, so
+     * "no #22C55E on white" is not a line that was never drawn or a counter that sees nothing.
+     */
+    private fun assertDarkControl(style: String, selectedIndex: Int) {
+        val dark = render(config(style, null, "#111827"), selectedIndex, "${style}_dark")
+        assertTrue("[$style] dark control: ${ink(dark, shippedGreen)}px", ink(dark, shippedGreen) > 20)
+        assertTrue("[$style] dark control", ink(dark, readableGreen) < 5)
     }
+
+    /** A separate defect: an authored colour is drawn (vertical_stack and accordion ignored it). */
+    private fun assertAuthoredHonoured(style: String, selectedIndex: Int) {
+        val authored = render(config(style, "#7C3C70", "#FFFFFF"), selectedIndex, "${style}_authored")
+        assertTrue("[$style] savings_text_color must be drawn: ${ink(authored, 0x7C3C70)}px", ink(authored, 0x7C3C70) > 20)
+    }
+
+    @Test fun `unset reads on white - vertical_stack`() = assertReadableDefault("vertical_stack", 1)
+    @Test fun `unset reads on white - radio_list`() = assertReadableDefault("radio_list", 1)
+    @Test fun `unset reads on white - grid, the shared card`() = assertReadableDefault("grid", 1)
+
+    // The accordion draws the savings line only in the expanded (selected) plan.
+    @Test fun `unset reads on white - accordion`() = assertReadableDefault("accordion", 0)
+
+    @Test fun `control dark page - vertical_stack`() = assertDarkControl("vertical_stack", 1)
+    @Test fun `control dark page - radio_list`() = assertDarkControl("radio_list", 1)
+    @Test fun `control dark page - grid`() = assertDarkControl("grid", 1)
+    @Test fun `control dark page - accordion`() = assertDarkControl("accordion", 0)
+
+    @Test fun `authored colour drawn - vertical_stack`() = assertAuthoredHonoured("vertical_stack", 1)
+    @Test fun `authored colour drawn - radio_list`() = assertAuthoredHonoured("radio_list", 1)
+    @Test fun `authored colour drawn - grid`() = assertAuthoredHonoured("grid", 1)
+    @Test fun `authored colour drawn - accordion`() = assertAuthoredHonoured("accordion", 0)
 }
