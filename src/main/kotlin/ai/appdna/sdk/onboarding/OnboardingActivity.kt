@@ -386,6 +386,9 @@ class OnboardingActivity : ComponentActivity() {
                 CompositionLocalProvider(
                     LocalStepDrafts provides viewModel.stepDrafts,
                     LocalPlacementRules provides PlacementRules.of(flow.settings.placement_rules),
+                    // #2753 — the design system's spacing: the step inset and the zone block gap.
+                    LocalStepContentPadding provides flow.settings.resolvedContentPadding(),
+                    LocalZoneBlockSpacing provides flow.settings.resolvedBlockSpacing(),
                     // every event a step emits carries the flow's content (chat, sheets,
                     // permissions, widget pins and remote validation read it from here).
                     ai.appdna.sdk.core.LocalContentStamp provides flow.contentStamp,
@@ -3447,7 +3450,7 @@ internal fun ThreeZoneBlockLayout(
     // has to cancel it. A constant there and a formula here is how a background "reaching
     // the screen edges" stopped short on iOS.
     // A fraction of the COLUMN (or pane) the content is in, not of the screen.
-    val horizontalPadding = BlockFullBleed.stepHorizontalInset(ai.appdna.sdk.core.surfaceColumnWidthDp().toDouble()).dp
+    val horizontalPadding = BlockFullBleed.stepHorizontalInset(ai.appdna.sdk.core.surfaceColumnWidthDp().toDouble(), LocalStepContentPadding.current).dp
 
     val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
@@ -3515,6 +3518,7 @@ internal fun ThreeZoneBlockLayout(
                     fieldOptionsOverrides = fieldOptionsOverrides,
                     stepBlocks = stepGateBlocks,
                     stepId = stepId,
+                    blockSpacing = LocalZoneBlockSpacing.current,
                 )
                 }
             }
@@ -3566,6 +3570,7 @@ internal fun ThreeZoneBlockLayout(
                     fieldOptionsOverrides = fieldOptionsOverrides,
                     stepBlocks = stepGateBlocks,
                     stepId = stepId,
+                    blockSpacing = LocalZoneBlockSpacing.current,
                     scrollOffset = scrolledDp,
                         )
                     }
@@ -3589,6 +3594,7 @@ internal fun ThreeZoneBlockLayout(
                     fieldOptionsOverrides = fieldOptionsOverrides,
                     stepBlocks = stepGateBlocks,
                     stepId = stepId,
+                    blockSpacing = LocalZoneBlockSpacing.current,
                     scrollOffset = scrolledDp,
                         )
                     }
@@ -3634,6 +3640,7 @@ internal fun ThreeZoneBlockLayout(
                     fieldOptionsOverrides = fieldOptionsOverrides,
                     stepBlocks = stepGateBlocks,
                     stepId = stepId,
+                    blockSpacing = LocalZoneBlockSpacing.current,
                 )
             }
         }
@@ -3665,7 +3672,7 @@ private fun OnboardingHeroPane(
     stepGateBlocks: List<ContentBlock>,
     stepId: String,
 ) {
-    val inset = BlockFullBleed.stepHorizontalInset(ai.appdna.sdk.core.surfaceColumnWidthDp().toDouble()).dp
+    val inset = BlockFullBleed.stepHorizontalInset(ai.appdna.sdk.core.surfaceColumnWidthDp().toDouble(), LocalStepContentPadding.current).dp
     BoxWithConstraints(modifier = Modifier.fillMaxSize().testTag("appdna_split_lead")) {
         val viewport = maxHeight
         Column(
@@ -3691,6 +3698,7 @@ private fun OnboardingHeroPane(
                 fieldOptionsOverrides = fieldOptionsOverrides,
                 stepBlocks = stepGateBlocks,
                 stepId = stepId,
+                blockSpacing = LocalZoneBlockSpacing.current,
             )
         }
     }

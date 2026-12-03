@@ -454,6 +454,16 @@ object PlacementRules {
 /** The placement rules of the flow being drawn. 1 outside a flow (screens, previews, tests that set nothing). */
 val LocalPlacementRules = androidx.compose.runtime.staticCompositionLocalOf { PlacementRules.LEGACY }
 
+/**
+ * #2753 — the flow's authored screen padding (`settings.content_padding`), read wherever the step's horizontal inset is
+ * computed ([BlockFullBleed.stepHorizontalInset]) so the step layout and the full-bleed cancellation agree. Null outside
+ * a flow and for a flow that does not set it: the responsive inset that shipped.
+ */
+val LocalStepContentPadding = androidx.compose.runtime.staticCompositionLocalOf<Double?> { null }
+
+/** #2753 — the flow's zone block gap (`settings.block_spacing`, resolved); the step's zone stacks pass it on. Null = 12. */
+val LocalZoneBlockSpacing = androidx.compose.runtime.staticCompositionLocalOf<Double?> { null }
+
 internal fun mapBlockAlignment(horizontal: String?, vertical: String?): Alignment {
     val h = when (horizontal) {
         "left" -> Alignment.Start
@@ -1030,7 +1040,59 @@ data class FormFieldBlockStyle(
     val valid_border_color: String? = null,
     val checking_border_color: String? = null,
     val valid_text_color: String? = null,
+    /**
+     * #2753 — the field's colours in dark appearance, a sparse map over the light ones: a key left out is the light
+     * value, so a field without `dark` draws exactly as before. Applied by [resolved] before the block renders.
+     */
+    val dark: FormFieldBlockStyleDark? = null,
+) {
+    /** The style for the device appearance: in dark, each colour the dark map sets replaces the light one. */
+    fun resolved(isDark: Boolean): FormFieldBlockStyle {
+        val d = dark ?: return this
+        if (!isDark) return this
+        return copy(
+            background_color = d.background_color?.takeIf { it.isNotEmpty() } ?: background_color,
+            border_color = d.border_color?.takeIf { it.isNotEmpty() } ?: border_color,
+            focused_border_color = d.focused_border_color?.takeIf { it.isNotEmpty() } ?: focused_border_color,
+            text_color = d.text_color?.takeIf { it.isNotEmpty() } ?: text_color,
+            placeholder_color = d.placeholder_color?.takeIf { it.isNotEmpty() } ?: placeholder_color,
+        )
+    }
+}
+
+/** `field_style.dark` (#2753): the five colours a text field draws, each optional. Mirrors iOS `FormFieldBlockStyleDark`. */
+@androidx.compose.runtime.Immutable
+data class FormFieldBlockStyleDark(
+    val background_color: String? = null,
+    val border_color: String? = null,
+    val focused_border_color: String? = null,
+    val text_color: String? = null,
+    val placeholder_color: String? = null,
 )
+
+/**
+ * #2753 — a block tree with every `field_style` resolved for the appearance, children and stack children included. A
+ * tree with no `field_style.dark` anywhere comes back as the same instances (nothing is copied), so a flow without
+ * dark field colours draws exactly as before.
+ */
+internal fun resolveFieldStylesForAppearance(blocks: List<ContentBlock>, isDark: Boolean): List<ContentBlock> {
+    if (!isDark) return blocks
+    var changed = false
+    val out = blocks.map { b -> val r = b.resolvedFieldStyle(true); if (r !== b) changed = true; r }
+    return if (changed) out else blocks
+}
+
+private fun ContentBlock.resolvedFieldStyle(isDark: Boolean): ContentBlock {
+    val style = field_style?.let { if (it.dark != null) it.resolved(isDark) else it }
+    val kids = children?.let { resolveFieldStylesForAppearance(it, isDark) }
+    val stack = stack_children?.let { resolveFieldStylesForAppearance(it, isDark) }
+    if (style === field_style && kids === children && stack === stack_children) return this
+    return copy(
+        field_style = style,
+        children = if (kids === children) children else kids?.toImmutableList(),
+        stack_children = if (stack === stack_children) stack_children else stack?.toImmutableList(),
+    )
+}
 
 /**
  * The input text's size — `field_style.font_size` first, then the two `field_config`
@@ -2050,6 +2112,11 @@ fun ContentBlockRendererView(
      *  evaluates against what the control holds right now ([VisibilityScope]). Empty = no merge,
      *  which is what Screens, SDUI and option sheets get. */
     stepId: String = "",
+    /**
+     * #2753 — the gap between these blocks (`settings.block_spacing`), passed by the step's zone stacks only. Null = 12,
+     * what shipped; nested containers, sheets and Screens never pass it.
+     */
+    blockSpacing: Double? = null,
 ) {
     // Inside an onboarding step the raw host-data pass resolved, every block here is
     // already resolved AND layered (options, patches): the view-level pass must not run again, or it
@@ -2057,7 +2124,10 @@ fun ContentBlockRendererView(
     val rawResolved = LocalHostDataRawResolved.current
     val rawIds = hostDataRawResolvedIds()
     // Filter blocks by visibility condition
-    val visibleBlocks = blocks.filter { block ->
+    // #2753 — each field drawn with its colours for the device appearance (`field_style.dark`), resolved once here.
+    val darkAppearance = androidx.compose.foundation.isSystemInDarkTheme()
+    val appearanceBlocks = androidx.compose.runtime.remember(blocks, darkAppearance) { resolveFieldStylesForAppearance(blocks, darkAppearance) }
+    val visibleBlocks = appearanceBlocks.filter { block ->
         evaluateVisibilityCondition(
             block.visibility_condition,
             responses = responses,
@@ -2073,7 +2143,7 @@ fun ContentBlockRendererView(
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy((blockSpacing?.takeIf { it.isFinite() && it >= 0.0 } ?: 12.0).dp),
         horizontalAlignment = if (centresNarrow) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         var animationCount = 0
@@ -2250,7 +2320,7 @@ internal fun RenderBlock(
     val density = androidx.compose.ui.platform.LocalDensity.current
     val bleed = BlockFullBleed.resolve(
         block.field_config,
-        stepInset = BlockFullBleed.stepHorizontalInset(ai.appdna.sdk.core.surfaceColumnWidthDp().toDouble()),
+        stepInset = BlockFullBleed.stepHorizontalInset(ai.appdna.sdk.core.surfaceColumnWidthDp().toDouble(), LocalStepContentPadding.current),
         edgeTop = edgeDistances.first,
         edgeBottom = edgeDistances.second,
     )

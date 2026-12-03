@@ -56,6 +56,12 @@ data class SurveyChrome(
     val subtitleFontSize: Double = 15.0,
     val subtitleColor: Color? = null,
     val subtitleFontFamily: androidx.compose.ui.text.font.FontFamily? = null,
+    /**
+     * #2753 — whether the survey authored `input_border_width`. Android's free-text field has drawn 1dp in BOTH states
+     * (iOS draws the selected width when focused), so an unauthored field keeps 1dp focused and nothing moves; an
+     * authored width draws the shared tokens (`inputStrokeWidth`, `inputFocusStrokeWidth`), as iOS does.
+     */
+    val inputWidthAuthored: Boolean = false,
 ) {
     val surface: Color get() = SurfaceChrome.color(tokens.surface)
     val stroke: Color get() = SurfaceChrome.color(tokens.stroke)
@@ -64,6 +70,14 @@ data class SurveyChrome(
     val ink2: Color get() = SurfaceChrome.color(tokens.ink2)
     val progressTrack: Color get() = SurfaceChrome.color(tokens.progressTrack)
     val progressFill: Color get() = SurfaceChrome.color(tokens.progressFill)
+    /** #2753 — the free-text field. [inputInk] null = the survey's ink. */
+    val inputFill: Color get() = SurfaceChrome.color(tokens.inputFill)
+    val inputStroke: Color get() = SurfaceChrome.color(tokens.inputStroke)
+    val inputFocusStroke: Color get() = SurfaceChrome.color(tokens.inputFocusStroke)
+    val inputInk: Color get() = tokens.inputInk?.let { SurfaceChrome.color(it) } ?: ink
+    val inputPlaceholder: Color get() = SurfaceChrome.color(tokens.inputPlaceholder)
+    val inputStrokeWidthDp: Double get() = if (inputWidthAuthored) tokens.inputStrokeWidth else 1.0
+    val inputFocusStrokeWidthDp: Double get() = if (inputWidthAuthored) tokens.inputFocusStrokeWidth else 1.0
 
     companion object {
         /** A light survey with nothing authored — the default for callers outside `SurveyScreen`. */

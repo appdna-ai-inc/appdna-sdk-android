@@ -366,6 +366,8 @@ class SharedFixtureTest(
             "resolve_element_size" -> runElementSize(action, spy)
             // the REAL SurfaceChrome.resolve every survey + message view draws with.
             "resolve_surface_chrome" -> runSurfaceChrome(action, spy)
+            // #2753 — the design system's spacing + input tokens as a flow draws them (DesignSystemLayoutFixtureDriver.kt).
+            "resolve_design_system_layout" -> spy.state["results"] = DesignSystemLayoutFixtureDriver.run(action)
             // Keys whose type depends on the element they sit on, through the real block and paywall decoders.
             "decode_shared_type_keys" -> runSharedTypeKeys(action, spy)
             // Live validation through the host (RemoteValidationFixtureDriver.kt).
@@ -6371,6 +6373,13 @@ class SharedFixtureTest(
                 progressTrackColor = str("progress_track_color"),
                 progressFillColor = str("progress_fill_color"),
                 ctaHeight = num("cta_height"),
+                inputBackgroundColor = str("input_background_color"),
+                inputBorderColor = str("input_border_color"),
+                inputBorderWidth = num("input_border_width"),
+                inputFocusColor = str("input_focus_color"),
+                inputTextColor = str("input_text_color"),
+                inputPlaceholderColor = str("input_placeholder_color"),
+                inputCornerRadius = num("input_corner_radius"),
             ).toMap()
         }
     }
