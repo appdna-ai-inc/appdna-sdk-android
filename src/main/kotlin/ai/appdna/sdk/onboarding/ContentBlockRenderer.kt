@@ -13781,6 +13781,7 @@ private fun SelectGridTooltip(block: ContentBlock, displayStyle: String) {
 }
 
 /** Slider input for single numeric value. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FormInputSliderBlock(
     block: ContentBlock,
@@ -13943,7 +13944,41 @@ private fun FormInputSliderBlock(
         val sliderLastBucket = remember(fieldId) {
             mutableStateOf(if (stepVal > 0f) ((value - minVal) / stepVal).toInt() else 0)
         }
+        // A headline slider's own thumb size and drop shadow (`slider_thumb_size`, `slider_thumb_shadow_*`). Unset keeps the
+        // Material thumb; either key draws a round thumb in the thumb colour (24dp and the iOS faint shadow by default).
+        val headlineFc = if (SliderHeadline.isHeadline(block.field_config)) block.field_config else null
+        val customThumbSize = SliderHeadline.thumbSize(headlineFc)
+        val customThumbShadow = SliderHeadline.thumbShadow(headlineFc)
+        val sliderThumbColor = block.field_style?.thumb_color?.let { StyleEngine.parseColor(it) } ?: StyleEngine.parseColor("#FFFFFF")
+        val sliderColors = SliderDefaults.colors(
+            // Device QA: honor authored thumb_color; else default to a WHITE thumb
+            // to match iOS FormInputSliderBlock + the console preview (previously
+            // fell back to the accent fillCol, diverging from both).
+            thumbColor = sliderThumbColor,
+            activeTrackColor = fillCol,
+            inactiveTrackColor = trackCol,
+            // A stepped Material slider dots its track at every step, which read as a DASHED track; iOS and the
+            // console draw a plain one (DEFECTS calai-10).
+            activeTickColor = Color.Transparent,
+            inactiveTickColor = Color.Transparent,
+        )
+        val sliderInteraction = remember { MutableInteractionSource() }
         Slider(
+            interactionSource = sliderInteraction,
+            thumb = {
+                if (customThumbSize != null || customThumbShadow != null) {
+                    Box(
+                        Modifier
+                            .size((customThumbSize ?: 24f).dp)
+                            .buttonDropShadow(customThumbShadow ?: SliderHeadline.DEFAULT_THUMB_SHADOW, CircleShape)
+                            .clip(CircleShape)
+                            .background(sliderThumbColor)
+                            .testTag("slider.thumb"),
+                    )
+                } else {
+                    SliderDefaults.Thumb(interactionSource = sliderInteraction, colors = sliderColors)
+                }
+            },
             value = value,
             onValueChange = { v ->
                 value = v
@@ -13958,18 +13993,7 @@ private fun FormInputSliderBlock(
             },
             valueRange = minVal..maxVal,
             steps = stepCount,
-            colors = SliderDefaults.colors(
-                // Device QA: honor authored thumb_color; else default to a WHITE thumb
-                // to match iOS FormInputSliderBlock + the console preview (previously
-                // fell back to the accent fillCol, diverging from both).
-                thumbColor = block.field_style?.thumb_color?.let { StyleEngine.parseColor(it) } ?: StyleEngine.parseColor("#FFFFFF"),
-                activeTrackColor = fillCol,
-                inactiveTrackColor = trackCol,
-                // A stepped Material slider dots its track at every step, which read as a DASHED track; iOS and the
-                // console draw a plain one (DEFECTS calai-10).
-                activeTickColor = Color.Transparent,
-                inactiveTickColor = Color.Transparent,
-            ),
+            colors = sliderColors,
             // a headline slider's track (and thumb) inset from each side; the stop row keeps the full width.
             modifier = Modifier.fillMaxWidth()
                 .padding(horizontal = (if (SliderHeadline.isHeadline(block.field_config)) SliderHeadline.trackInset(block.field_config) else 0f).dp)

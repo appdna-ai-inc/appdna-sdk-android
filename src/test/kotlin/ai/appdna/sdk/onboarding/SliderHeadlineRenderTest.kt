@@ -191,4 +191,28 @@ class SliderHeadlineRenderTest {
         val t = compose.onNodeWithTag("slider.track", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue("track spans the row: ${t.left - left.left}", kotlin.math.abs((t.left - left.left).value) < 1f)
     }
+
+    // The headline slider's own thumb: `slider_thumb_size` draws a round 28dp thumb, and a shadow colour lays a dark halo
+    // under it (red before: the Material thumb only). Control: unset keeps the Material thumb (no custom node).
+    @Test fun authoredThumbSizeAndShadowAreDrawn() {
+        render(headline + mapOf("slider_thumb_size" to 28, "slider_thumb_shadow_color" to "#000000", "slider_thumb_shadow_blur" to 16,
+            "slider_thumb_shadow_y" to 4, "default_value" to 0.8))
+        val t = compose.onNodeWithTag("slider.thumb", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("thumb 28dp wide: ${t.right - t.left}", kotlin.math.abs((t.right - t.left).value - 28f) < 1f)
+        assertTrue("thumb 28dp tall: ${t.bottom - t.top}", kotlin.math.abs((t.bottom - t.top).value - 28f) < 1f)
+        // the shadow: below the thumb (y 4, blur 16) the pixels darken; a sized thumb with no colour keeps a faint one
+        val path = "build/tmp/slider-thumb/authored.png"
+        java.io.File(path).parentFile?.mkdirs()
+        compose.onRoot().captureRoboImage(path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
+        val bmp = android.graphics.BitmapFactory.decodeFile(path) ?: error("no frame")
+        val d = compose.density.density
+        val cx = ((t.left + t.right).value / 2 * d).toInt(); val below = ((t.bottom.value + 6f) * d).toInt()
+        val lum = android.graphics.Color.red(bmp.getPixel(cx, below))
+        assertTrue("a dark shadow under the thumb: red $lum", lum < 235)
+    }
+
+    @Test fun controlUnsetThumbIsTheMaterialThumb() {
+        render(headline)
+        compose.onAllNodesWithTag("slider.thumb", useUnmergedTree = true).assertCountEquals(0)
+    }
 }

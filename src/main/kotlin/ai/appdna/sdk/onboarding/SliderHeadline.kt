@@ -58,6 +58,26 @@ object SliderHeadline {
     fun trackInset(fc: Map<String, Any?>?): Float =
         geoNum(fc?.get("slider_track_inset"))?.takeIf { it > 0 }?.coerceAtMost(80.0)?.toFloat() ?: 0f
 
+    /** `slider_thumb_size`: the thumb's diameter, dp (a number or numeric string), clamped 12–48; else null (the Material thumb). */
+    fun thumbSize(fc: Map<String, Any?>?): Float? =
+        geoNum(fc?.get("slider_thumb_size"))?.takeIf { it > 0 }?.coerceIn(12.0, 48.0)?.toFloat()
+
+    /**
+     * The thumb's drop shadow, the shape of a button's ([ButtonShadowLook]): `slider_thumb_shadow_color` turns it on;
+     * `slider_thumb_shadow_blur` (a CSS blur, 0–40, unset 8; drawn as a radius of `blur / 2`), `slider_thumb_shadow_x` /
+     * `slider_thumb_shadow_y` (-20–20, unset 0 / 2). No colour: null. Console `sliderThumbShadow`, iOS
+     * `SliderHeadline.thumbShadow`; shared fixture `dto_parsing/slider_headline_thumb`.
+     */
+    internal fun thumbShadow(fc: Map<String, Any?>?): ButtonShadowLook? {
+        val color = (fc?.get("slider_thumb_shadow_color") as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        fun n(k: String, d: Double, lo: Double, hi: Double): Double = (geoNum(fc?.get(k)) ?: d).coerceIn(lo, hi)
+        return ButtonShadowLook(color, n("slider_thumb_shadow_blur", 8.0, 0.0, 40.0), n("slider_thumb_shadow_x", 0.0, -20.0, 20.0),
+            n("slider_thumb_shadow_y", 2.0, -20.0, 20.0))
+    }
+
+    /** A sized thumb with no authored shadow keeps the faint one iOS draws (black 15%, radius 2, down 1). */
+    internal val DEFAULT_THUMB_SHADOW = ButtonShadowLook("#00000026", 4.0, 0.0, 1.0)
+
     private fun geoNum(v: Any?): Double? = when (v) {
         is Boolean -> null
         is Number -> v.toDouble().takeIf { it.isFinite() }

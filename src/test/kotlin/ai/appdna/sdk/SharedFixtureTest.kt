@@ -408,6 +408,7 @@ class SharedFixtureTest(
             "resolve_animated_loading_percent" -> runAnimatedLoadingPercent(action, spy)
             "resolve_slider_headline" -> runSliderHeadline(action, spy)
             "resolve_slider_headline_geometry" -> runSliderHeadlineGeometry(action, spy)
+            "resolve_slider_headline_thumb" -> runSliderHeadlineThumb(action, spy)
             "resolve_input_trailing_button" -> runInputTrailingButton(action, spy)
             "resolve_text_gradient" -> runTextGradient(action, spy)
             "resolve_overlay_gradient" -> runOverlayGradient(action, spy)
@@ -4682,6 +4683,25 @@ class SharedFixtureTest(
             val op = H.inactiveOpacity(b.field_config)
             val opText = if (op == Math.floor(op.toDouble()).toFloat()) op.toInt().toString() else op.toString()
             "${H.isHeadline(b.field_config)}|$sizeText|${stops.size}|${stops.joinToString(",") { (if (it.library == "image") "img:" else "") + it.name }}|$active|${H.valueText(c.getDouble("value"), c.getDouble("step"), b.unit)}|$opText"
+        }
+    }
+
+    /** The headline slider's thumb size and drop shadow through the REAL block parse. */
+    private fun runSliderHeadlineThumb(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_slider_headline_thumb without cases")
+        fun n(d: Double): String = if (d == Math.floor(d)) d.toLong().toString() else d.toString()
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val block = mapOf<String, Any>("id" to "sl", "type" to "input_slider",
+                "field_config" to c.getJSONObject("field_config").asMap().filterValues { it != null }.mapValues { it.value!! })
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("a step did not parse")
+            val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            val H = ai.appdna.sdk.onboarding.SliderHeadline
+            val size = H.thumbSize(b.field_config)?.let { n(it.toDouble()) } ?: "none"
+            val sh = H.thumbShadow(b.field_config)?.let { "${it.color},${n(it.blur)},${n(it.x)},${n(it.y)}" } ?: "none"
+            "$size|$sh"
         }
     }
 
