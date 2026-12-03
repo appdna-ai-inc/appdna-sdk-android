@@ -67,6 +67,8 @@ internal data class NavChrome(
         val fontSize: Double,
         val backgroundColor: String?,   // a pill's fill, or an icon button's disc
         val borderColor: String? = null, // an icon button's ring
+        val buttonSize: Double? = null,  // an icon button's authored circle diameter (16–64); null = DEFAULT_ICON_BUTTON_SIZE
+        val borderWidth: Double? = null, // an icon button's authored ring weight (0.5–6); null = DEFAULT_ICON_RING_WIDTH
         val action: String,             // next | skip | link | go_to_step | dismiss | none
         val actionValue: String?,
     )
@@ -79,7 +81,8 @@ internal data class NavChrome(
             val back = "${backLabel?.let { "$it@${fmt(backLabelSize)}" } ?: "-"}/${backDiscColor?.let { "$it@${fmt(backDiscSize)}" } ?: "-"}"
             val acc = accessory?.let { a ->
                 "${a.type}:${a.text}${a.emphasis?.let { "+$it" } ?: ""}@${fmt(a.fontSize)}" +
-                    "${a.backgroundColor?.let { "#bg=$it" } ?: ""}${a.borderColor?.let { "#ring=$it" } ?: ""}>${a.action}${a.actionValue?.let { "=$it" } ?: ""}"
+                    "${a.backgroundColor?.let { "#bg=$it" } ?: ""}${a.borderColor?.let { "#ring=$it" } ?: ""}" +
+                    "${a.buttonSize?.let { "#box=${fmt(it)}" } ?: ""}${a.borderWidth?.let { "#rw=${fmt(it)}" } ?: ""}>${a.action}${a.actionValue?.let { "=$it" } ?: ""}"
             } ?: "-"
             val logo = logoUrl?.let { "$it@${fmt(logoHeight)}" } ?: "-"
             val t = title?.let { "${it.text}@${fmt(it.fontSize)}/${it.fontWeight}${it.color?.let { c -> "/c=$c" } ?: ""}" } ?: "-"
@@ -97,6 +100,9 @@ internal data class NavChrome(
         const val DEFAULT_PILL_BACKGROUND = "#F2F2F7"
         const val DEFAULT_ICON_GLYPH = "\u22EF"
         const val DEFAULT_ICON_SIZE = 18.0
+        /** an `icon` button's circle and ring when none is authored (what the host always drew). */
+        const val DEFAULT_ICON_BUTTON_SIZE = 32.0
+        const val DEFAULT_ICON_RING_WIDTH = 1.5
         const val DEFAULT_TITLE_SIZE = 17.0
         const val DEFAULT_TITLE_WEIGHT = "semibold"
 
@@ -141,6 +147,9 @@ internal data class NavChrome(
                     else -> null
                 },
                 borderColor = if (type == "icon") nonBlank(raw.border_color) else null,
+                // A JSON number only (a string is null), clamped; icon buttons only.
+                buttonSize = if (type == "icon") raw.button_size?.coerceIn(16.0, 64.0) else null,
+                borderWidth = if (type == "icon") raw.border_width?.coerceIn(0.5, 6.0) else null,
                 action = action,
                 actionValue = if (action == "none") null else value,
             )
@@ -261,10 +270,12 @@ internal fun NavAccessoryFace(accessory: NavChrome.Accessory, plainInk: Color, a
         "icon" -> Box(
             modifier = modifier
                 .padding(end = 8.dp)
-                .size(32.dp)
+                .size((accessory.buttonSize ?: NavChrome.DEFAULT_ICON_BUTTON_SIZE).dp)
                 .clip(CircleShape)
                 .background(accessory.backgroundColor?.let { StyleEngine.parseColor(it) } ?: Color.Transparent)
-                .then(accessory.borderColor?.let { Modifier.border(1.5.dp, StyleEngine.parseColor(it), CircleShape) } ?: Modifier),
+                .then(accessory.borderColor?.let {
+                    Modifier.border((accessory.borderWidth ?: NavChrome.DEFAULT_ICON_RING_WIDTH).dp, StyleEngine.parseColor(it), CircleShape)
+                } ?: Modifier),
             contentAlignment = Alignment.Center,
         ) {
             Text(accessory.text, fontSize = size, fontWeight = FontWeight.SemiBold, color = textColor ?: plainInk, maxLines = 1, softWrap = false)
