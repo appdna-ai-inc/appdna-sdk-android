@@ -221,13 +221,18 @@ class Flows10V9nRenderTest {
         return hub.second / density - line.top.value
     }
 
+    // One look per test: this harness does not redraw a swapped orbit loader reliably (aProgressLineIsDrawnAboveTheOrbit…
+    // finds no line after a swap), so the control and the gap are separate tests with absolute positions.
+    @Test
+    fun progressLineGapControlKeepsTheDefault20() {
+        // 2dp line + 20dp spacing + half the 200dp box.
+        assertEquals("control: the default 20dp gap", 122f, lineToHub(emptyMap()), 3f)
+    }
+
     @Test
     fun progressLineGapMovesTheOrbitAwayFromTheLine() {
-        val control = lineToHub(emptyMap())
-        // 2dp line + 20dp spacing + half the 200dp box.
-        assertEquals("control: the default 20dp gap", 122f, control, 3f)
-        val gapped = lineToHub(mapOf("progress_line_gap" to 58))
-        assertEquals("the gap adds 38dp between the line and the orbit", 38f, gapped - control, 2f)
+        // 2dp line + 58dp gap + half the 200dp box: 38dp further than the control.
+        assertEquals("the gap adds 38dp between the line and the orbit", 160f, lineToHub(mapOf("progress_line_gap" to 58)), 3f)
     }
 
     // ── social_login: an envelope on the email provider ───────────────────
