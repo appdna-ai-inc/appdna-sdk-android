@@ -9,14 +9,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
+import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -40,9 +41,17 @@ class NavBackGlyphRenderTest {
 
     private val plainText = mutableStateOf(false)
 
-    /** The width (dp) of the red pixels drawn. xhdpi: 2 px per dp. */
+    private var shot = 0
+
+    /**
+     * The width (dp) of the red pixels drawn. xhdpi: 2 px per dp. Read from a Roborazzi frame: `captureToImage` waits on a
+     * window redraw that never comes under Robolectric NATIVE graphics (`ComposeTimeoutException`, as in #2846).
+     */
     private fun redWidthDp(): Float {
-        val img = compose.onRoot().captureToImage().asAndroidBitmap()
+        val path = "build/tmp/nav-back-glyph/${shot++}.png"
+        java.io.File(path).parentFile?.mkdirs()
+        compose.onRoot().captureRoboImage(path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
+        val img = android.graphics.BitmapFactory.decodeFile(path) ?: error("no frame at $path")
         var minX = Int.MAX_VALUE; var maxX = -1
         for (y in 0 until img.height) for (x in 0 until img.width) {
             val p = img.getPixel(x, y)
