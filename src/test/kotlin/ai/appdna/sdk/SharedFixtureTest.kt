@@ -4759,6 +4759,7 @@ class SharedFixtureTest(
                 m.panels.map { it.averageFraction },
                 m.titleColor, m.valueColor, m.labelColor, m.panelColor, m.averageColor, m.barWidth,
                 m.showGrid, m.showLabels, m.animate, m.height, m.accessibilityLabel,
+                m.panelsJoined, m.dividerColor, m.titleWeights,
             )
         }
     }

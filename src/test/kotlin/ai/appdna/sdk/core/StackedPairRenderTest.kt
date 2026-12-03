@@ -124,6 +124,34 @@ class StackedPairRenderTest {
         compose.onAllNodesWithTag("appdna_chart", useUnmergedTree = true).assertCountEquals(0)
     }
 
+    private fun isYellow(c: Triple<Int, Int, Int>) = c.first > 200 && c.second > 200 && c.third < 80
+
+    /** #2793 — `panels_joined`: one card across the gap between the panels, and a divider down its middle (x 100). */
+    @Test
+    fun joinedPanelsDrawOneCardAcrossTheGapAndADivider() {
+        val f = render(pair + mapOf("panel_color" to "#FFFF00", "panels_joined" to true, "divider_color" to "#0000FF"), "joined")
+        assertTrue("the gap between the panels is card: ${rgb(f, 96, 70)}", isYellow(rgb(f, 96, 70)))
+        assertTrue("the gap's other side is card: ${rgb(f, 104, 70)}", isYellow(rgb(f, 104, 70)))
+        val blue = (98..101).count { x -> rgb(f, x, 50).let { it.third > it.first + 60 } }
+        assertTrue("a blue divider at x 100 ($blue px)", blue >= 1)
+        val blueTop = (98..101).count { x -> rgb(f, x, 2).let { it.third > it.first + 60 } }
+        assertTrue("the divider runs the pair's full height ($blueTop px at y 2)", blueTop >= 1)
+    }
+
+    @Test
+    fun controlUnjoinedPanelsLeaveTheGapAndDrawNoDivider() {
+        val f = render(pair + mapOf("panel_color" to "#FFFF00", "divider_color" to "#0000FF"), "unjoined")
+        assertTrue("control: the gap is white: ${rgb(f, 100, 70)}", isWhite(rgb(f, 100, 70)))
+        assertTrue("control: each panel has its card: ${rgb(f, 20, 70)}", isYellow(rgb(f, 20, 70)))
+    }
+
+    @Test
+    fun titleWeightsAreReadPerLine() {
+        val m = StackedPairModel.from(pair + mapOf("title_font_weights" to listOf(300, 700)))!!
+        assertEquals(listOf(300, 700), m.titleWeights)
+        assertEquals("control: unset is medium on both lines", listOf(500, 500), StackedPairModel.from(pair)!!.titleWeights)
+    }
+
     @Test
     fun talkBackReadsTheTitlesAndFigures() {
         val m = StackedPairModel.from(mapOf(

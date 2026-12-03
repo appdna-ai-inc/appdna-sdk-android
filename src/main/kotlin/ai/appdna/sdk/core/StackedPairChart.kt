@@ -44,6 +44,12 @@ data class StackedPairModel(
     val showLabels: Boolean,
     val animate: Boolean,
     val height: Double,
+    /** `panels_joined`: one card behind both panels and a divider down the middle of the gap. */
+    val panelsJoined: Boolean = false,
+    /** `divider_color`; "" = the label colour at 35%. */
+    val dividerColor: String = "",
+    /** `title_font_weights`: line 1 and line 2's weights, 100-900. */
+    val titleWeights: List<Int> = listOf(DEFAULT_TITLE_WEIGHT, DEFAULT_TITLE_WEIGHT),
 ) {
     data class Segment(val value: Double, val color: String, val fraction: Double)
     data class Day(val label: String, val segments: List<Segment>)
@@ -78,6 +84,19 @@ data class StackedPairModel(
         const val PLOT_GAP = 6f
         const val DAY_ROW = 16f
         const val CARD_RADIUS = 12f
+        const val DEFAULT_TITLE_WEIGHT = 500
+
+        /**
+         * `title_font_weights`: [line 1, line 2], each rounded to the nearest 100 and clamped 100-900; a missing or
+         * unreadable entry is 500. Console `stackedPairTitleWeights`, iOS `StackedPairModel.titleWeights`.
+         */
+        fun titleWeights(raw: Any?): List<Int> {
+            val list = raw as? List<*> ?: emptyList<Any?>()
+            return (0 until 2).map { i ->
+                val n = ChartModel.number(list.getOrNull(i)) ?: return@map DEFAULT_TITLE_WEIGHT
+                (Math.round(n / 100.0) * 100).toInt().coerceIn(100, 900)
+            }
+        }
 
         private fun text(raw: Any?): String? = (raw as? String)?.trim()?.takeIf { it.isNotEmpty() }
         private fun flag(raw: Any?, fallback: Boolean): Boolean = (raw as? Boolean) ?: fallback
@@ -152,6 +171,9 @@ data class StackedPairModel(
                 showLabels = flag(c["show_labels"], true),
                 animate = flag(c["animate"], true),
                 height = ChartModel.height(blockHeight ?: c["height"]),
+                panelsJoined = flag(c["panels_joined"], false),
+                dividerColor = text(c["divider_color"]) ?: "",
+                titleWeights = titleWeights(c["title_font_weights"]),
             )
         }
 
@@ -242,11 +264,24 @@ fun StackedPairView(model: StackedPairModel, modifier: Modifier = Modifier, prog
             val t = measurer.measure(str, style, maxLines = 1)
             drawText(t, topLeft = Offset(x * s - t.size.width * anchor, baseline * s - t.firstBaseline))
         }
+        // `panels_joined`: one card behind both panels, and a divider down the middle of the gap, the full height.
+        if (model.panelsJoined && model.panelColor.isNotEmpty()) {
+            drawRoundRect(
+                StyleEngine.parseColor(model.panelColor),
+                topLeft = Offset(0f, r.titleH * s),
+                size = Size(width * s, (total - r.titleH) * s),
+                cornerRadius = CornerRadius(StackedPairModel.CARD_RADIUS * s),
+            )
+        }
+        if (model.panelsJoined) {
+            val divider = if (model.dividerColor.isEmpty()) labelColor.copy(alpha = 0.35f) else StyleEngine.parseColor(model.dividerColor)
+            drawLine(divider, Offset(width / 2 * s, 0f), Offset(width / 2 * s, total * s), strokeWidth = 1 * s)
+        }
         model.panels.forEachIndexed { pi, p ->
             val (px, pw) = StackedPairModel.panelFrame(width, pi)
             val innerX = px + StackedPairModel.CARD_PAD
             val innerW = pw - 2 * StackedPairModel.CARD_PAD
-            if (model.panelColor.isNotEmpty()) {
+            if (model.panelColor.isNotEmpty() && !model.panelsJoined) {
                 drawRoundRect(
                     StyleEngine.parseColor(model.panelColor),
                     topLeft = Offset(px * s, r.titleH * s),
@@ -255,7 +290,7 @@ fun StackedPairView(model: StackedPairModel, modifier: Modifier = Modifier, prog
                 )
             }
             StackedPairModel.titleLines(p.title).forEachIndexed { j, line ->
-                val style = TextStyle(color = titleColor, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                val style = TextStyle(color = titleColor, fontSize = 18.sp, fontWeight = FontWeight(model.titleWeights.getOrElse(j) { StackedPairModel.DEFAULT_TITLE_WEIGHT }))
                 text(line, style, px + pw / 2, (j + 1) * StackedPairModel.TITLE_LINE - 5f, 0.5f)
             }
             if (p.label.isNotEmpty()) {
