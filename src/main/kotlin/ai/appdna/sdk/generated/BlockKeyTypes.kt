@@ -633,6 +633,7 @@ object BlockKeyTypes {
             "loading_item_size" to "number",
             "loading_order" to "any",
             "loading_text_align" to "string",
+            "major_tick_color" to "string",
             "major_tick_height" to "number",
             "map_alt" to "string",
             "map_aspect" to "string",
