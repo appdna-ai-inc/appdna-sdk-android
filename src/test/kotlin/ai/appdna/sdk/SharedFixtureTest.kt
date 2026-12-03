@@ -3195,6 +3195,7 @@ class SharedFixtureTest(
                 } ?: "#6366F1"
             }
             if (type == "pinned_panel") return@map e.pinnedPanel(d)?.let { "${it.first}|${it.second.toInt()}" } ?: ""
+            if (type == "pinned_panel_inset") return@map e.pinnedPanelTopInset(d).toInt().toString()
             if (type == "cta_restore") return@map "${e.restorePlacement(d)}|${e.hasFooterRow(d)}|${e.footerNoteText(d) ?: ""}"
             if (type == "plans") return@map "${ai.appdna.sdk.paywalls.PaywallPlanBadge.cardPosition(d?.badge_position)}|${e.isTrailingStackedPrice(d?.price_layout)}"
             if (type == "features") {

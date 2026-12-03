@@ -678,6 +678,8 @@ data class PaywallPurchaseChrome(
     /** An opaque panel behind the whole pinned group, with rounded top corners. */
     val pinned_panel_color: String? = null,
     val pinned_panel_radius: Float? = null,
+    /** #2866 — the space between the panel's top edge and the first pinned row (0-40, unset 20). */
+    val pinned_panel_top_inset: Float? = null,
 )
 
 /** The plan selection indicator (radio circle) on `vertical_stack` / `grouped_list` and friends. */
@@ -2150,6 +2152,7 @@ internal object PaywallConfigParser {
                     footer_note_text_color = d.str(SURFACE, path, "footer_note_text_color"),
                     pinned_panel_color = d.str(SURFACE, path, "pinned_panel_color"),
                     pinned_panel_radius = d.num(SURFACE, path, "pinned_panel_radius")?.toFloat(),
+                    pinned_panel_top_inset = d.num(SURFACE, path, "pinned_panel_top_inset")?.toFloat(),
                 ),
                 plan_indicator = PaywallPlanIndicatorLook(
                     radio_position = d.str(SURFACE, path, "radio_position"),

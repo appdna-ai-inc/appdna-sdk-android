@@ -51,8 +51,17 @@ import androidx.compose.ui.unit.sp
  * preview. Absent keys draw exactly what was drawn before.
  */
 internal object PaywallPurchaseElements {
-    /** The space between an authored pinned panel's top edge and the first pinned row (iOS the same). */
+    /** The space between an authored pinned panel's top edge and the first pinned row, when unset (iOS the same). */
     const val PINNED_PANEL_TOP_INSET = 20f
+
+    /**
+     * #2866 — the space between an authored panel's top edge and the first pinned row: `pinned_panel_top_inset`
+     * clamped 0-40, unset 20. No panel = 0. Console `pinnedPanelTopInset`, iOS `PaywallPurchaseElements.pinnedPanelTopInset`.
+     */
+    fun pinnedPanelTopInset(cfg: PaywallSectionData?): Float {
+        if (pinnedPanel(cfg) == null) return 0f
+        return (cfg?.purchase_chrome?.pinned_panel_top_inset ?: PINNED_PANEL_TOP_INSET).coerceIn(0f, 40f)
+    }
 
     /**
      * An opaque panel behind the whole pinned group, rounded at the top: (`pinned_panel_color`, `pinned_panel_radius`

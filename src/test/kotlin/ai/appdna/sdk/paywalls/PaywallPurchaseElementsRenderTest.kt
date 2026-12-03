@@ -1,5 +1,7 @@
 package ai.appdna.sdk.paywalls
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -436,6 +438,51 @@ class PaywallPurchaseElementsRenderTest {
     @Test fun `CONTROL without pinned_panel_color the pinned group sits on the page`() {
         render(mapOf("cta_action" to "purchase"))
         assertTrue("no panel colour without the key", panelPixels() < 20)
+    }
+
+    /**
+     * The first row (dp) that is the panel colour #E8D9B5, down a column 6dp in from the left edge: outside the CTA
+     * (inset 16dp), so a first row at the panel's very top does not hide the edge. The rounded corner lowers it the
+     * same few dp at every inset.
+     */
+    private fun panelTopDp(): Float {
+        val img = capturedBitmap()
+        val x = 12
+        for (y in 0 until img.height) {
+            val px = img.getPixel(x, y)
+            val r = (px shr 16) and 0xFF; val g = (px shr 8) and 0xFF; val b = px and 0xFF
+            if (kotlin.math.abs(r - 0xE8) < 6 && kotlin.math.abs(g - 0xD9) < 6 && kotlin.math.abs(b - 0xB5) < 6) return y / 2f
+        }
+        error("no panel")
+    }
+
+    /**
+     * #2866 — `pinned_panel_top_inset`: the space between the panel's top edge and the first pinned row. The same
+     * paywall drawn with the key unset (20, the CONTROL) and at 0: the CTA sits 20dp nearer the panel's top, and the
+     * panel itself is 20dp shorter (its top 20dp lower) because the group above the CTA is the same.
+     */
+    @Test fun `pinned_panel_top_inset moves the first pinned row to the panel top`() {
+        val base = mapOf<String, Any>("pinned_panel_color" to "#E8D9B5", "cta_action" to "purchase")
+        val doc = { cta: Map<String, Any> -> PaywallConfigParser.parseSinglePaywall("pw_inset", mapOf(
+            "id" to "pw_inset", "name" to "Inset", "background" to mapOf("type" to "color", "value" to "#FFFFFF"),
+            "sections" to listOf(mapOf("id" to "p", "type" to "plans", "data" to mapOf("plans" to plans)), mapOf("id" to "c", "type" to "cta", "data" to cta)),
+            "cta" to mapOf("text" to "Start trial"),
+        )) ?: error("paywall did not parse") }
+        var cfg by androidx.compose.runtime.mutableStateOf(doc(base))
+        compose.setContent { PaywallScreen(config = cfg, onPlanSelected = { _, _ -> }, onRestore = {}, onDismiss = {}) }
+        settle()
+        fun gap(): Pair<Float, Float> {
+            val ctaTop = compose.onNodeWithText("Start trial", substring = true, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top / 2f
+            val panelTop = panelTopDp()
+            return panelTop to ctaTop - panelTop
+        }
+        val (topUnset, gapUnset) = gap()
+        cfg = doc(base + mapOf("pinned_panel_top_inset" to 0))
+        settle()
+        val (topZero, gapZero) = gap()
+        assertTrue("CONTROL: unset leaves room above the first row ($gapUnset dp)", gapUnset >= 20f)
+        assertEquals("inset 0: the first row is 20dp nearer the panel top ($gapUnset -> $gapZero)", 20f, gapUnset - gapZero, 1.5f)
+        assertEquals("inset 0: the panel's top edge is 20dp lower ($topUnset -> $topZero)", 20f, topZero - topUnset, 1.5f)
     }
 
     /**

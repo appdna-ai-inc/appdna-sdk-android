@@ -1416,7 +1416,7 @@ fun PaywallScreen(
                         pinnedPanel?.let { (hex, radius) ->
                             Modifier
                                 .background(parseHexColor(hex), RoundedCornerShape(topStart = radius.dp, topEnd = radius.dp))
-                                .padding(top = PaywallPurchaseElements.PINNED_PANEL_TOP_INSET.dp)
+                                .padding(top = PaywallPurchaseElements.pinnedPanelTopInset(ctaSection?.data).dp)
                         } ?: pinnedFade?.let { (hex, h) ->
                             val c = parseHexColor(hex)
                             Modifier
