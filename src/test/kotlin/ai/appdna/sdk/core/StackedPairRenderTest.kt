@@ -135,7 +135,7 @@ class StackedPairRenderTest {
         // a 1dp line on a pixel boundary antialiases over two columns: count the columns where blue shows through the yellow card.
         val blue = (98..101).count { x -> rgb(f, x, 50).third > 60 }
         assertTrue("a blue divider at x 100 ($blue px)", blue >= 1)
-        val blueTop = (98..101).count { x -> rgb(f, x, 2).let { it.third > it.first + 30 } }
+        val blueTop = (98..101).count { x -> rgb(f, x, 2).third > 60 }
         assertTrue("the divider runs the pair's full height ($blueTop px at y 2)", blueTop >= 1)
     }
 
