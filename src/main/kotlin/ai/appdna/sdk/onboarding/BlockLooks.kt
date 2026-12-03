@@ -783,3 +783,33 @@ internal object GridCellVerticalAlignment {
         return if (v == "top" || v == "bottom") v else "center"
     }
 }
+
+/**
+ * #2807 — a `date_wheel_picker`'s selection band and columns. `field_config.wheel_band_shape: "capsule"` rounds the band
+ * to half the row pitch; anything else keeps radius 8. `field_config.wheel_column_layout: "packed"` sizes each column to
+ * its widest value ([sizer]) at the wheel's font size and band weight, `field_config.wheel_column_gap` (0–80, default 24)
+ * apart, the group centred; anything else keeps today's even columns. iOS `WheelLayoutLook`, console `resolveWheelLayout`;
+ * shared fixture `dto_parsing/block_look_wheel_layout`.
+ */
+internal object WheelLayoutLook {
+    data class Look(val capsule: Boolean, val packed: Boolean, val gap: Double)
+
+    const val ROUNDED_RADIUS = 8.0
+    const val DEFAULT_GAP = 24.0
+
+    fun resolve(fc: Map<String, Any?>?): Look {
+        val shape = BlockLooks.string(fc?.get("wheel_band_shape"))?.trim()?.lowercase()
+        val layout = BlockLooks.string(fc?.get("wheel_column_layout"))?.trim()?.lowercase()
+        val gap = BlockLooks.number(fc?.get("wheel_column_gap"))?.let { BlockLooks.clamp(it, 0.0, 80.0) } ?: DEFAULT_GAP
+        return Look(capsule = shape == "capsule", packed = layout == "packed", gap = gap)
+    }
+
+    fun bandRadius(look: Look, rowHeight: Double): Double = if (look.capsule) rowHeight / 2 else ROUNDED_RADIUS
+
+    /** "0000" for the year, "00" for the day, hour and minute; null for month and AM/PM (their own widest label). */
+    fun sizer(column: String): String? = when (column) {
+        "year" -> "0000"
+        "day", "hour", "minute" -> "00"
+        else -> null
+    }
+}

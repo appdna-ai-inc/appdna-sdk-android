@@ -8032,6 +8032,21 @@ internal fun DateWheelPickerBlock(
     // console's Font Size slider writes it). Unset keeps the 18 / 14 rows this wheel has always drawn.
     val centreSize = block.font_size?.sp ?: 18.sp
     val rowSize = block.font_size?.sp ?: 14.sp
+    // #2807 — `wheel_band_shape` (a capsule band) and `wheel_column_layout: "packed"` (each column its widest value wide,
+    // `wheel_column_gap` apart, the group centred), `WheelLayoutLook`; unset keeps the radius-8 band and even columns.
+    val wheelLayout = remember(block.field_config) { WheelLayoutLook.resolve(block.field_config) }
+    val wheelMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val wheelDensity = LocalDensity.current
+    // A packed column's width: its widest value (`WheelLayoutLook.sizer`, else its own labels) at the band row's size and
+    // the heavier of its weight and regular, plus 4dp; null (even columns) when not packed.
+    val packedColumnWidth: (String, List<String>) -> androidx.compose.ui.unit.Dp? = { kind, labels ->
+        if (!wheelLayout.packed) null else {
+            val style = TextStyle(fontSize = centreSize, fontWeight = if (centreWeight.weight < 400) FontWeight.Normal else centreWeight)
+            val texts = WheelLayoutLook.sizer(kind)?.let { listOf(it) } ?: labels
+            val widest = texts.maxOfOrNull { wheelMeasurer.measure(it, style, maxLines = 1, softWrap = false).size.width } ?: 0
+            with(wheelDensity) { widest.toDp() } + 4.dp
+        }
+    }
     val months = remember(locale, wheelLook.fullMonthNames) {
         val symbols = java.text.DateFormatSymbols.getInstance(locale)
         (if (wheelLook.fullMonthNames) symbols.months else symbols.shortMonths).take(12)
@@ -8266,7 +8281,7 @@ internal fun DateWheelPickerBlock(
     val dateColumns: @Composable RowScope.() -> Unit = {
         if (showDate) {
         val monthColumn: @Composable RowScope.() -> Unit = {
-        Box(modifier = Modifier.weight(1f).testTag("date_wheel.month").semantics { stateDescription = months.getOrElse(monthCentered) { "" } }) {
+        Box(modifier = (packedColumnWidth("month", months)?.let { Modifier.width(it) } ?: Modifier.weight(1f)).testTag("date_wheel.month").semantics { stateDescription = months.getOrElse(monthCentered) { "" } }) {
             LazyColumn(
                 state = monthListState,
                 modifier = Modifier.fillMaxSize(),
@@ -8306,7 +8321,7 @@ internal fun DateWheelPickerBlock(
         }
         }
         val dayColumn: @Composable RowScope.() -> Unit = {
-        Box(modifier = Modifier.weight(1f).testTag("date_wheel.day").semantics { stateDescription = (dayCentered + 1).toString() }) {
+        Box(modifier = (packedColumnWidth("day", emptyList())?.let { Modifier.width(it) } ?: Modifier.weight(1f)).testTag("date_wheel.day").semantics { stateDescription = (dayCentered + 1).toString() }) {
             LazyColumn(
                 state = dayListState,
                 modifier = Modifier.fillMaxSize(),
@@ -8346,7 +8361,7 @@ internal fun DateWheelPickerBlock(
         }
         }
         val yearColumn: @Composable RowScope.() -> Unit = {
-        Box(modifier = Modifier.weight(1f).testTag("date_wheel.year").semantics { stateDescription = years.getOrNull(yearCentered)?.toString().orEmpty() }) {
+        Box(modifier = (packedColumnWidth("year", emptyList())?.let { Modifier.width(it) } ?: Modifier.weight(1f)).testTag("date_wheel.year").semantics { stateDescription = years.getOrNull(yearCentered)?.toString().orEmpty() }) {
             LazyColumn(
                 state = yearListState,
                 modifier = Modifier.fillMaxSize(),
@@ -8399,7 +8414,7 @@ internal fun DateWheelPickerBlock(
             // Hour column: 00–23 for a 24-hour wheel; 12, 1 … 11 of the current half for a 12-hour one, with an AM/PM drum
             // after the minutes, as iOS `ThemedDateWheel` draws it. Tagged and described like the date columns, so
             // TalkBack reads the value in the band.
-            Box(modifier = Modifier.weight(1f).testTag("date_wheel.hour").semantics { stateDescription = hourLabels.getOrElse(hourCentered) { "" } }) {
+            Box(modifier = (packedColumnWidth("hour", hourLabels)?.let { Modifier.width(it) } ?: Modifier.weight(1f)).testTag("date_wheel.hour").semantics { stateDescription = hourLabels.getOrElse(hourCentered) { "" } }) {
                 LazyColumn(
                     state = hourListState,
                     modifier = Modifier.fillMaxSize(),
@@ -8431,7 +8446,7 @@ internal fun DateWheelPickerBlock(
             }
             // Minute column (00–59). Both time columns loop ([CyclicWheel]); the AM/PM drum stays finite.
             val minuteLabels = remember { CyclicWheel.timeLabels("minute") }
-            Box(modifier = Modifier.weight(1f).testTag("date_wheel.minute").semantics { stateDescription = String.format(java.util.Locale.US, "%02d", minuteCentered) }) {
+            Box(modifier = (packedColumnWidth("minute", minuteLabels)?.let { Modifier.width(it) } ?: Modifier.weight(1f)).testTag("date_wheel.minute").semantics { stateDescription = String.format(java.util.Locale.US, "%02d", minuteCentered) }) {
                 LazyColumn(
                     state = minuteListState,
                     modifier = Modifier.fillMaxSize(),
@@ -8463,7 +8478,7 @@ internal fun DateWheelPickerBlock(
             }
             // AM / PM (12-hour only): picking one keeps the hour on the clock face and moves it to that half.
             if (!is24Hour) {
-                Box(modifier = Modifier.weight(1f).testTag("date_wheel.meridiem").semantics { stateDescription = meridiemLabels.getOrElse(meridiemCentered) { "" } }) {
+                Box(modifier = (packedColumnWidth("meridiem", meridiemLabels)?.let { Modifier.width(it) } ?: Modifier.weight(1f)).testTag("date_wheel.meridiem").semantics { stateDescription = meridiemLabels.getOrElse(meridiemCentered) { "" } }) {
                     LazyColumn(
                         state = meridiemListState,
                         modifier = Modifier.fillMaxSize(),
@@ -8517,7 +8532,8 @@ internal fun DateWheelPickerBlock(
                 .fillMaxWidth()
                 .height(rowDp.dp)
                 .align(Alignment.Center)
-                .background(highlightColor.copy(alpha = WheelBand.OPACITY.toFloat()), RoundedCornerShape(8.dp))
+                // #2807 — a capsule band rounds to half the pitch; unset keeps radius 8.
+                .background(highlightColor.copy(alpha = WheelBand.OPACITY.toFloat()), RoundedCornerShape(WheelLayoutLook.bandRadius(wheelLayout, rowDp.toDouble()).dp))
                 // Authored selection-line top/bottom rules (parity with preview's
                 // borderTop/borderBottom + iOS). Only when a line color is set.
                 .then(
@@ -8552,7 +8568,9 @@ internal fun DateWheelPickerBlock(
                 drawContent()
                 drawRect(brush = rowFade, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             },
-        horizontalArrangement = Arrangement.spacedBy(colSpacing),
+        // #2807 — packed columns sit `wheel_column_gap` apart, the group centred.
+        horizontalArrangement = if (wheelLayout.packed) Arrangement.spacedBy(wheelLayout.gap.dp, Alignment.CenterHorizontally)
+            else Arrangement.spacedBy(colSpacing),
     ) {
         // The columns in the order this locale writes a date; a year-only wheel has just the one.
         columns()
