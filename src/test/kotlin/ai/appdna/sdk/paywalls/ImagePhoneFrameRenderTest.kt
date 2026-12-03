@@ -1,8 +1,6 @@
 package ai.appdna.sdk.paywalls
 
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -52,12 +50,9 @@ class ImagePhoneFrameRenderTest {
         // radius round(280 × 0.15) = 42: the device runs 42dp past the 300dp section and is cut there.
         assertEquals("taller than the section by its corner radius", 342f, (device.bottom - device.top).value, 1f)
         compose.onAllNodesWithTag(PaywallPhoneFrame.PILL_TAG, useUnmergedTree = true).assertCountEquals(1)
-        val px = compose.onNodeWithTag(PaywallPhoneFrame.DEVICE_TAG, useUnmergedTree = true).captureToImage().toPixelMap()
-        var bezel = 0
-        for (y in 0 until px.height) for (x in 0 until px.width) {
-            val c = px[x, y]
-            if (c.red > 0.9f && c.green < 0.15f && c.blue > 0.55f && c.blue < 0.8f) bezel++
-        }
+        val px = compose.onNodeWithTag(PaywallPhoneFrame.DEVICE_TAG, useUnmergedTree = true).roboBitmap("phone-frame")
+        // #FF00AA: red > 0.9, green < 0.15, blue 0.55-0.8 of 255.
+        val bezel = px.countPixels { r, g, b -> r > 229 && g < 38 && b in 141..203 }
         assertTrue("the bezel draws in image_frame_color ($bezel px)", bezel > 500)
     }
 

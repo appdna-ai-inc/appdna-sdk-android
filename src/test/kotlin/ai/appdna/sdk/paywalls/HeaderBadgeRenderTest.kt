@@ -1,8 +1,6 @@
 package ai.appdna.sdk.paywalls
 
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -54,12 +52,9 @@ class HeaderBadgeRenderTest {
         val t = title()
         assertEquals("the badge's right edge is the column's", 370f, b.right.value, 2f)
         assertEquals("badge_gap 40 between the badge and the title", 40f, (t.top - b.bottom).value, 2f)
-        val px = compose.onNodeWithTag(PaywallHeaderBadge.TAG, useUnmergedTree = true).captureToImage().toPixelMap()
-        var fill = 0
-        for (y in 0 until px.height) for (x in 0 until px.width) {
-            val c = px[x, y]
-            if (c.red > 0.9f && c.green < 0.15f && c.blue > 0.55f && c.blue < 0.8f) fill++
-        }
+        val px = compose.onNodeWithTag(PaywallHeaderBadge.TAG, useUnmergedTree = true).roboBitmap("header-badge")
+        // #FF00AA: red > 0.9, green < 0.15, blue 0.55-0.8 of 255.
+        val fill = px.countPixels { r, g, b -> r > 229 && g < 38 && b in 141..203 }
         assertTrue("the pill is filled with badge_bg_color ($fill px)", fill > 100)
     }
 

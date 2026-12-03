@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
@@ -163,7 +164,14 @@ class PaywallLayoutCausesRenderTest {
         val results = mutableListOf<TextLayoutResult>()
         node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
         val layout = results.single()
-        assertFalse("Restore is not clipped (it drew ${layout.size.width}px of ${layout.multiParagraph.width}px)", layout.hasVisualOverflow)
+        // #2846 — `hasVisualOverflow` is not the measure here: a `softWrap = false` Text lays its paragraph out at the
+        // row's whole width (620px) and sizes itself to the line (203px), so `didOverflowWidth` reads true while every
+        // glyph is drawn. Clipped means the line's right edge runs past the box the Text drew (the old "Restore purchas").
+        val lineRight = layout.getLineRight(0)
+        assertTrue("Restore is not clipped (line 0 ends at char ${layout.getLineEnd(0, visibleEnd = true)} of " +
+            "${layout.layoutInput.text.length}, at ${lineRight}px in a ${layout.size.width}px box)",
+            layout.getLineEnd(0, visibleEnd = true) == layout.layoutInput.text.length && lineRight <= layout.size.width + 0.5f)
+        assertFalse("Restore is not ellipsized", layout.isLineEllipsized(0))
         assertEquals("one line", 1, layout.lineCount)
         val chip = bounds(PaywallPurchaseElements.TAG_FOOTER_NOTE).single()
         assertTrue("the chip gave way: it ends before Restore starts", chip.right <= node.boundsInRoot.left)
@@ -181,7 +189,10 @@ class PaywallLayoutCausesRenderTest {
         panelPaywall(null)
         val r = bounds(PaywallPurchaseElements.TAG_TEXT_LINK_DISMISS).single()
         val img = frame("dismiss-on-panel")
-        assertTrue("dark glyph pixels on the white panel", count(img, r, "#000000", tol = 120) > 20)
+        // #2846 — the ink is the readable dark at 60% over the white panel, about #70747D at its darkest, so the
+        // tolerance is 145 (was 120, just under it). The defect this guards, ink read off the dark page, is white at 60%
+        // over white: no pixel in the box is anywhere near this dark.
+        assertTrue("dark glyph pixels on the white panel", count(img, r, "#000000", tol = 145) > 20)
     }
 
     @Test fun `an authored dismiss colour inks the text_link`() {
@@ -254,8 +265,17 @@ class PaywallLayoutCausesRenderTest {
 
     @Test fun `a header below another section draws no 40dp band above its title`() {
         val below = headerGap(headerFirst = false)
-        // The title sits at spacer (100dp) + the layout spacing, not + 40dp more: well under 100 + 40 + 24 dp at xhdpi.
-        assertTrue("title top ${below}px", below < (100f + 40f + 20f) * 2f)
+        // #2846 — measured from the close control's reserve (a spacer first does not own the top corner, so the body
+        // starts below the close button) rather than from the screen top, which the old bound assumed. Below the reserve
+        // come the 100dp spacer, the 16dp layout spacing and the header's own few dp: about 24dp past the spacer, where the
+        // 40dp band this guards would put it at about 64dp. xhdpi: 2 px per dp.
+        // The reserve ends 8dp under the close control's bottom (`PaywallHeaderInset.closeControlBottom` + 8).
+        val closeBottom = compose.onAllNodesWithContentDescription("Close", substring = true, ignoreCase = true, useUnmergedTree = true)
+            .fetchSemanticsNodes().maxOfOrNull { it.boundsInRoot.bottom } ?: error("no close control")
+        val reserveBottom = closeBottom + 8f * 2f
+        val pastSpacer = below - reserveBottom - 100f * 2f
+        assertTrue("title top ${below}px, ${pastSpacer / 2f}dp past the spacer (close bottom ${closeBottom}px, " +
+            "reserve nodes ${bounds(PAYWALL_CLOSE_RESERVE_TAG)})", pastSpacer in 0f..(40f * 2f))
     }
 
     // ── balanced header wrap ───────────────────────────────────────────────────────────────────────────────────

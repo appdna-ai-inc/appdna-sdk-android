@@ -1,7 +1,5 @@
 package ai.appdna.sdk.paywalls
 
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -93,7 +91,7 @@ class PaywallCtaLooksRenderTest {
 
     /** The rows (first, last) holding at least `minRun` pixels near the colour, or null. */
     private fun rows(r0: Int, g0: Int, b0: Int, minRun: Int = 4): Pair<Int, Int>? {
-        val img = compose.onRoot().captureToImage().asAndroidBitmap()
+        val img = compose.onRoot().roboBitmap("cta-looks")
         var first = -1; var last = -1
         for (y in 0 until img.height) {
             var n = 0
@@ -160,7 +158,7 @@ class PaywallCtaLooksRenderTest {
     // ── #2734 ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
     private fun magentaInk(): Int {
-        val img = compose.onRoot().captureToImage().asAndroidBitmap()
+        val img = compose.onRoot().roboBitmap("cta-looks")
         var n = 0
         for (y in 0 until img.height) for (x in 0 until img.width) {
             val px = img.getPixel(x, y)
@@ -204,7 +202,7 @@ class PaywallCtaLooksRenderTest {
 
     /** Leftmost black x on the button's second row and on its middle row, in px. */
     private fun ends(): Pair<Int, Int> {
-        val img = compose.onRoot().captureToImage().asAndroidBitmap()
+        val img = compose.onRoot().roboBitmap("cta-looks")
         val (top, bottom) = rows(0, 0, 0, minRun = 300) ?: error("no button drawn")
         fun left(y: Int) = (0 until img.width).first { x ->
             val px = img.getPixel(x, y); ((px shr 16) and 0xFF) < 14 && ((px shr 8) and 0xFF) < 14 && (px and 0xFF) < 14
@@ -265,7 +263,7 @@ class PaywallCtaLooksRenderTest {
     /** Pixels inside the close glyph's backing box near the colour (xhdpi: 2px per dp). */
     private fun glyphBoxCount(r0: Int, g0: Int, b0: Int, tol: Int = 20): Int {
         val bx = compose.onNodeWithTag(PaywallPurchaseElements.TAG_DISMISS_GLYPH, useUnmergedTree = true).getBoundsInRoot()
-        val img = compose.onRoot().captureToImage().asAndroidBitmap()
+        val img = compose.onRoot().roboBitmap("cta-looks")
         var n = 0
         for (y in (bx.top.value * 2).toInt() until (bx.bottom.value * 2).toInt().coerceAtMost(img.height))
             for (x in (bx.left.value * 2).toInt() until (bx.right.value * 2).toInt().coerceAtMost(img.width)) {
@@ -327,7 +325,7 @@ class PaywallCtaLooksRenderTest {
     /** The longest run of near-magenta pixels along the consent box's middle row, from its left edge (the ring's width in px). */
     private fun magentaRingRun(): Int {
         val box = compose.onNodeWithTag(PaywallPurchaseElements.TAG_CONSENT_BOX, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val img = compose.onRoot().captureToImage().asAndroidBitmap()
+        val img = compose.onRoot().roboBitmap("cta-looks")
         val y = ((box.top + box.bottom) / 2).toInt()
         var best = 0; var run = 0
         for (x in box.left.toInt() until box.right.toInt().coerceAtMost(img.width)) {
@@ -363,12 +361,14 @@ class PaywallCtaLooksRenderTest {
         render(mapOf("pinned_fade_color" to "#0000FF", "pinned_fade_height" to 100))
         snap("pinned-fade")
         val zone = compose.onNodeWithTag(PaywallPurchaseElements.TAG_PINNED_FADE, useUnmergedTree = true).getBoundsInRoot()
-        val img = compose.onRoot().captureToImage().asAndroidBitmap()
+        val img = compose.onRoot().roboBitmap("cta-looks")
         val x = img.width / 2
-        fun blue(yDp: Float) = img.getPixel(x, (yDp * 2).toInt()) and 0xFF
-        fun red(yDp: Float) = (img.getPixel(x, (yDp * 2).toInt()) shr 16) and 0xFF
-        // Inside the group, beside the CTA: the authored colour. 50dp above it: halfway from the white page to blue.
-        assertTrue("the group sits on blue", red(zone.top.value + 4) < 30 && blue(zone.top.value + 4) > 220)
+        fun blue(yDp: Float, at: Int = x) = img.getPixel(at, (yDp * 2).toInt()) and 0xFF
+        fun red(yDp: Float, at: Int = x) = (img.getPixel(at, (yDp * 2).toInt()) shr 16) and 0xFF
+        // Inside the group, BESIDE the CTA: the authored colour. #2846 — sampled in the 20dp side margin (x 10px), since
+        // the group's top is the CTA's top and the centre column there is the button's own face.
+        assertTrue("the group sits on blue (red ${red(zone.top.value + 4, 10)}, blue ${blue(zone.top.value + 4, 10)})",
+            red(zone.top.value + 4, 10) < 30 && blue(zone.top.value + 4, 10) > 220)
         val mid = red(zone.top.value - 50)
         assertTrue("half-faded 50dp above (red $mid)", mid in 90..170)
         assertTrue("white well above the fade", red(zone.top.value - 110) > 240)

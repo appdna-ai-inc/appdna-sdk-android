@@ -10,8 +10,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.graphics.asAndroidBitmap
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -381,7 +379,7 @@ class PaywallPurchaseElementsRenderTest {
         ))))
         snap("card-console-keys")
         assertTrue("the body draws", has("say it helped."))
-        val img = compose.onRoot().captureToImage().asAndroidBitmap()
+        val img = compose.onRoot().roboBitmap("purchase-elements")
         val title = compose.onNodeWithText("80%", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val px = img.getPixel((title.left - 8f).toInt().coerceAtLeast(0), title.center.y.toInt())
         val r = (px shr 16) and 0xFF; val g = (px shr 8) and 0xFF; val b = px and 0xFF
@@ -389,37 +387,52 @@ class PaywallPurchaseElementsRenderTest {
             kotlin.math.abs(r - 0x2C) < 6 && kotlin.math.abs(g - 0x3A) < 6 && kotlin.math.abs(b - 0xA8) < 6)
     }
 
+    /**
+     * #2846 — the note's line as drawn: the whole text on line 0 (`getLineEnd(0, visibleEnd = true)`), ending inside the
+     * box the Text drew. `hasVisualOverflow` / `didOverflowWidth` cannot say this: an Ellipsis Text lays its paragraph
+     * out at the whole width it was OFFERED and then hugs a shorter line, so both read "overflow" for a note that fits.
+     */
+    private fun noteLine(text: String): androidx.compose.ui.text.TextLayoutResult {
+        val node = compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+        val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        return results.first()
+    }
+    private fun androidx.compose.ui.text.TextLayoutResult.wholeLineFits(): Boolean =
+        getLineEnd(0, visibleEnd = true) == layoutInput.text.length && getLineRight(0) <= size.width + 0.5f
+
     @Test fun `the footer note chip hugs its text on one line`() {
         render2(weekPlans(), mapOf("show_restore" to true, "restore_text" to "Restore purchase", "restore_position" to "footer_row",
             "footer_note_text" to "Use an eligible benefits card"))
         snap("footer-note-one-line")
         assertTrue("the whole note is drawn", has("Use an eligible benefits card"))
-        val node = compose.onNodeWithText("Use an eligible benefits card", useUnmergedTree = true).fetchSemanticsNode()
-        val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-        node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(results)
-        assertEquals("one line", 1, results.first().lineCount)
-        assertTrue("not cut", !results.first().hasVisualOverflow)
+        val layout = noteLine("Use an eligible benefits card")
+        assertEquals("one line", 1, layout.lineCount)
+        assertTrue("not cut: line 0 ends at char ${layout.getLineEnd(0, visibleEnd = true)} of ${layout.layoutInput.text.length}, " +
+            "at ${layout.getLineRight(0)}px in a ${layout.size.width}px box", !layout.isLineEllipsized(0) && layout.wholeLineFits())
     }
 
     @Test fun `a footer note too long for the row shrinks to at most 0_8 then ellipsizes, never clips`() {
+        // #2846 — a note that cannot fit beside Restore on a 390dp screen (it used to be the short note above, so this
+        // test could not fail for the reason it names).
+        val long = "Use eligible pre-tax health savings funds or a benefits card at checkout"
         render2(weekPlans(), mapOf("show_restore" to true, "restore_text" to "Restore purchase", "restore_position" to "footer_row",
-            "footer_note_text" to "Use an eligible benefits card"))
+            "footer_note_text" to long))
         settle()
         snap("footer-note-long")
-        val node = compose.onNodeWithText("Use an eligible benefits card", useUnmergedTree = true).fetchSemanticsNode()
-        val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-        node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(results)
-        val layout = results.first()
+        val layout = noteLine(long)
         val size = layout.layoutInput.style.fontSize.value
         assertTrue("never below 0.8 of 14sp: ${size}sp", size >= 14f * 0.8f - 0.01f)
         assertEquals("one line", 1, layout.lineCount)
-        assertTrue("fits at its scale, or ends in an ellipsis: ${size}sp, ${layout.size.width}px for ${layout.multiParagraph.width}px",
-            !layout.didOverflowWidth || layout.isLineEllipsized(0))
+        assertTrue("too long to fit, so it ends in an ellipsis (never cut mid-word): line 0 ends at char " +
+            "${layout.getLineEnd(0, visibleEnd = true)} of ${long.length}", layout.isLineEllipsized(0))
+        assertTrue("the ellipsized line ends inside its box: ${layout.getLineRight(0)}px in ${layout.size.width}px",
+            layout.getLineRight(0) <= layout.size.width + 0.5f)
         assertTrue("Restore stays on its one line beside it", has("Restore purchase"))
     }
 
     private fun panelPixels(): Int {
-        val img = compose.onRoot().captureToImage().asAndroidBitmap()
+        val img = compose.onRoot().roboBitmap("purchase-elements")
         var n = 0
         for (y in 0 until img.height step 2) for (x in 0 until img.width step 2) {
             val px = img.getPixel(x, y)
