@@ -155,14 +155,18 @@ class SliderHeadlineRenderTest {
     }
 
     // #2835 — stop_icon_inactive_opacity 1 draws the other stops solid; unset (0.35) cannot reach a dark pixel.
-    @Test fun inactiveOpacityOneDrawsTheOtherStopsSolid() {
-        val stops = mapOf("stop_icons" to listOf(mapOf("library" to "material", "name" to "star"), mapOf("library" to "material", "name" to "star"), mapOf("library" to "material", "name" to "star")))
-        render(headline + stops)
-        val faded = darkInFirstStop()
-        assertEquals("CONTROL: at 0.35 no inactive pixel is dark", 0, faded)
-        render(headline + stops + mapOf("stop_icon_inactive_opacity" to 1))
-        assertTrue("at 1 the inactive stop is solid ink: ${darkInFirstStop()}", darkInFirstStop() > 40)
+    // (One render per test: setContent runs once per test.)
+    private val starStops = mapOf("stop_icons" to listOf(mapOf("library" to "material", "name" to "star"), mapOf("library" to "material", "name" to "star"), mapOf("library" to "material", "name" to "star")))
+
+    @Test fun controlUnsetOpacityFadesTheOtherStops() {
+        render(headline + starStops)
+        assertEquals("CONTROL: at 0.35 no inactive pixel is dark", 0, darkInFirstStop())
         assertEquals(0.35f, SliderHeadline.inactiveOpacity(null), 0f)
+    }
+
+    @Test fun inactiveOpacityOneDrawsTheOtherStopsSolid() {
+        render(headline + starStops + mapOf("stop_icon_inactive_opacity" to 1))
+        assertTrue("at 1 the inactive stop is solid ink: ${darkInFirstStop()}", darkInFirstStop() > 40)
         assertEquals(1f, SliderHeadline.inactiveOpacity(mapOf("stop_icon_inactive_opacity" to 3)), 0f)
     }
 }

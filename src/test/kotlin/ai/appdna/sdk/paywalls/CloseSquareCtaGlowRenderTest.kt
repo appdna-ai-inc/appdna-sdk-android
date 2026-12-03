@@ -48,6 +48,9 @@ class CloseSquareCtaGlowRenderTest {
         val cfg = PaywallConfigParser.parseSinglePaywall("pw_2833", doc) ?: error("paywall did not parse")
         if (shown == null) {
             shown = mutableStateOf(cfg)
+            // A paywall screen keeps an animation running, so the compose clock never idles on its own (the shared
+            // PaywallCtaLooksRenderTest times out on it): the clock is driven by hand, as PaywallCloseCircleSizeTest does.
+            compose.mainClock.autoAdvance = false
             compose.setContent {
                 key(shown!!.value) {
                     PaywallScreen(config = shown!!.value, onPlanSelected = { p, _ -> bought += p.id }, onRestore = {}, onDismiss = { dismissed++ })
@@ -55,9 +58,8 @@ class CloseSquareCtaGlowRenderTest {
             }
         } else shown!!.value = cfg
         compose.mainClock.advanceTimeBy(1_500)
-        compose.waitForIdle()
     }
-    private fun settle() { compose.mainClock.advanceTimeBy(500); compose.waitForIdle() }
+    private fun settle() { compose.mainClock.advanceTimeBy(500) }
 
     private val plans = mapOf("id" to "p", "type" to "plans", "data" to mapOf("plans" to listOf(
         mapOf("id" to "y", "product_id" to "app.synthetic.annual", "label" to "Annual", "price_display" to "\$59.99",
