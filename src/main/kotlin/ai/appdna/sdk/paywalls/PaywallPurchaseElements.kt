@@ -479,6 +479,20 @@ internal object PaywallPurchaseElements {
     /** `layout_type: chips`: the rows as wrapping pills. */
     fun isChipsLayout(cfg: PaywallSectionData?): Boolean = featuresListLayout(cfg) == "chips"
 
+    /** A features chip's box: one text line, its padding and the gap between chips. */
+    data class FeatureChipBox(val line: Float, val height: Float, val padV: Float, val padH: Float, val gap: Float)
+
+    /**
+     * A features chip's box (`layout_type: chips`): ONE line of its text (1.2 x the item size, 14 unset) with 8 above and
+     * below and 14 each side, the ring drawn on its edge, chips 8 apart both ways. iOS `PaywallFeatureChips` draws this;
+     * console `featureChipBox`; pinned by `paywall_purchase_elements` (`feature_chip_box`).
+     */
+    fun featureChipBox(size: Float?): FeatureChipBox {
+        val s = size?.takeIf { it.isFinite() && it > 0f } ?: 14f
+        val line = Math.round(s * 1.2f * 100f) / 100f
+        return FeatureChipBox(line, Math.round((line + 16f) * 100f) / 100f, 8f, 14f, 8f)
+    }
+
     /**
      * a features section's `layout_type`, trimmed and case-folded: `chips`, `centered` (also `center` /
      * `centred`: every row centred in the section, its text centre-aligned), else `list`. iOS
@@ -935,9 +949,12 @@ internal fun PaywallFeaturesTitle(text: String, style: ai.appdna.sdk.core.TextSt
 internal fun PaywallFeatureChips(chips: List<String>, cfg: PaywallSectionData?, pageHex: String?) {
     val ink = PaywallTextDefaults.readable(pageHex)
     val textColor = cfg?.item_text_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: ink
+    // One text line per chip with the padding inside its ring, as iOS draws it: the inherited body line (24sp) drew
+    // each chip ~7dp taller than an iPhone's.
+    val box = PaywallPurchaseElements.featureChipBox(cfg?.item_font_size)
     androidx.compose.foundation.layout.FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(box.gap.dp),
+        verticalArrangement = Arrangement.spacedBy(box.gap.dp),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
     ) {
         chips.forEach { chip ->
@@ -945,6 +962,7 @@ internal fun PaywallFeatureChips(chips: List<String>, cfg: PaywallSectionData?, 
                 text = chip,
                 color = textColor,
                 fontSize = (cfg?.item_font_size ?: 14f).sp,
+                lineHeight = box.line.sp,
                 maxLines = 1,
                 softWrap = false,
                 modifier = Modifier
@@ -952,7 +970,7 @@ internal fun PaywallFeatureChips(chips: List<String>, cfg: PaywallSectionData?, 
                     .clip(RoundedCornerShape(50))
                     .background(ink.copy(alpha = 0.06f))
                     .border(1.dp, ink.copy(alpha = 0.25f), RoundedCornerShape(50))
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                    .padding(horizontal = box.padH.dp, vertical = box.padV.dp),
             )
         }
     }

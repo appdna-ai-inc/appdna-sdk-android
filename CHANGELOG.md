@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A paywall features section drawn as chips (`layout_type: chips`) draws each chip one text line tall (1.2 x `item_font_size`) with 8 above and below, as iOS draws it: it inherited the body line height and drew each row about 7dp taller. No new key.
 - A `cta` section's new `pinned_overlays_body: true` lets a paywall's scrolling body run on under the pinned group, seen through its backdrop (the panel, the fade colour, else the page's solid colour): a translucent `pinned_fade_color` shows the last rows faded under the button. Unset keeps the body above the group, as before.
 - A line chart's series badge pill (`series_badge_text`) draws its text in the readable ink for its fill: dark on a light series `color`, white on a dark one. It was always white, so a light series colour hid the text. No new key.
 - A grid onboarding `input_select` tile taller than its content takes `field_config.grid_cell_vertical_alignment` (`top`, `center`, `bottom`) to place its image and label up and down the tile. Unset is `center`, as iOS has always drawn it; Android and the console used to pin the content to the top, and now centre it too. See [Onboarding](https://docs.appdna.ai/sdks/android/onboarding).
