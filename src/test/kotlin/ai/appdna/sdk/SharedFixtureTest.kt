@@ -4435,6 +4435,18 @@ class SharedFixtureTest(
                         "fills" to (0 until total).map { r4(ai.appdna.sdk.onboarding.SegmentedBarLook.fill(look, it, total, filled)) },
                     )
                 }
+                "segment_weights" -> {
+                    val w = ai.appdna.sdk.onboarding.SegmentedBarLook.weights(fc)
+                    val filled = block.filled_segments ?: 0
+                    val total = w?.size ?: (block.total_segments ?: 0)
+                    val look = ai.appdna.sdk.onboarding.SegmentedBarLook.resolve(fc, block.progress_value, filled, total)
+                    val r4 = { v: Double -> Math.round(v * 10000.0) / 10000.0 }
+                    fun n(d: Double): String = if (d == kotlin.math.floor(d)) d.toLong().toString() else d.toString()
+                    mapOf(
+                        "weights" to (w?.joinToString(",") { n(it) } ?: "none"),
+                        "fills" to (0 until total).map { r4(ai.appdna.sdk.onboarding.SegmentedBarLook.fill(look, it, total, filled, w)) },
+                    )
+                }
                 "social_icon_size" -> mapOf(
                     "sizes" to block.providers.orEmpty().map { p ->
                         ai.appdna.sdk.onboarding.SocialIconSizeLook.resolve(p.icon_size)

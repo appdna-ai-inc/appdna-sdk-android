@@ -6422,7 +6422,9 @@ private fun ProgressBarBlock(block: ContentBlock, loc: ((String, String) -> Stri
     // `active_segments` / `fill_color` / `height` so honour both.
     val variant = block.progress_variant ?: block.variant ?: "continuous"
     // Auto-bind to step index when no explicit values set
-    val segmentCount = block.total_segments ?: block.segment_count ?: totalSteps
+    // Unequal segments (`field_config.segment_weights`): one weight per segment, and the count follows the weights.
+    val segWeights = SegmentedBarLook.weights(block.field_config)
+    val segmentCount = segWeights?.size ?: block.total_segments ?: block.segment_count ?: totalSteps
     // Match iOS auto-bind exactly. iOS only checks
     // `filled_segments`; when null it always falls through to
     // `currentStepIndex+1`. Android previously also short-circuited to
@@ -6507,7 +6509,7 @@ private fun ProgressBarBlock(block: ContentBlock, loc: ((String, String) -> Stri
 
     val barContent: @Composable () -> Unit = {
         when (variant) {
-            "segmented" -> if (segLook.proportional || segLook.capsule) {
+            "segmented" -> if (segLook.proportional || segLook.capsule || segWeights != null) {
                 // a proportional fill (a segment can be part-filled) and/or a capsule track (only the two outer
                 // ends rounded; inner segment ends square). [SegmentedBarLook].
                 Row(
@@ -6518,10 +6520,12 @@ private fun ProgressBarBlock(block: ContentBlock, loc: ((String, String) -> Stri
                     horizontalArrangement = Arrangement.spacedBy(segmentGap),
                 ) {
                     for (i in 0 until segmentCount) {
-                        val amount = SegmentedBarLook.fill(segLook, i, segmentCount, activeSegments).toFloat()
+                        val amount = SegmentedBarLook.fill(segLook, i, segmentCount, activeSegments, segWeights).toFloat()
                         Box(
                             modifier = Modifier
-                                .weight(1f)
+                                // weighted segments share the track (after the gaps) by their weights
+                                .weight(segWeights?.get(i)?.toFloat() ?: 1f)
+                                .testTag("progress_segment")
                                 .height(barHeight)
                                 .clip(RoundedCornerShape(if (segLook.capsule) 0.dp else cornerRadius))
                                 .background(trackColor),
