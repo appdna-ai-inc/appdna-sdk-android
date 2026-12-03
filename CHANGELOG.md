@@ -130,6 +130,7 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade alone was drawn before, with no chevron, and on a colour page only; the chevron now shows on an image page too.
 
 ### Fixed
+- A `Restore Purchases` link in a paywall `legal` section (or any section with a restore action) pinned to the bottom zone (`zone: "bottom"`) restores purchases when tapped. It did nothing before; the same link in the scrolling body, and on iOS, worked.
 - A paywall section's (or element's) `style.container` with both a `background` and a `padding` draws the background AROUND the padding, as iOS and the console do: the coloured card spans the same box it spans without padding, and the content sits the padding inside it. Android drew the padding outside the background, so the card was inset by the padding on every side and the content touched its edge.
 - A filled `unlock` / `lock-open` icon (`lock_open`, `lock.open.fill`) draws a solid lock body, as iOS and the console draw it; Android drew Material's filled open lock, whose body is cut out, so it looked hollow (an icon-disc timeline's "Today" step is the common case). An `icon_style: outline` glyph stays hollow.
 - A Screen that embeds a paywall header (`paywall_header`) now draws the header's image (`image_url`, fitted, at most `image_max_height` tall, aligned by `image_alignment`, read by its `alt`), as iOS does; Android drew only the title and subtitle.

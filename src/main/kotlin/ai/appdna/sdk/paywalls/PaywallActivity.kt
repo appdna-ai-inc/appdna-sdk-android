@@ -1478,7 +1478,7 @@ fun PaywallScreen(
                             HapticEngine.triggerIfEnabled(currentView, config.haptic?.triggers?.on_plan_select, config.haptic)
                         },
                         onCTATap = {},
-                        onRestore = {},
+                        onRestore = onRestore,
                         onDismiss = { triggerDismiss() },
                         loc = ::loc,
                         toggleStates = toggleStates,
