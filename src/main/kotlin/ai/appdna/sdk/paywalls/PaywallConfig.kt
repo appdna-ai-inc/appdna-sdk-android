@@ -228,6 +228,8 @@ data class PaywallSectionLooks(
     val cta_disabled_text_color: String? = null,
     /** #2791 — the space on each side of a plan name in a `hug` segmented capsule control (4-32); unset = 18. */
     val segmented_padding: Float? = null,
+    /** #2834 — one weight for every plan name on the capsule control (regular / medium / semibold / bold); null = today's. */
+    val segmented_font_weight: String? = null,
     /** #2813 — the icon-disc rail continues this far (0-120) below the last disc, fading out; unset = none. */
     val connector_tail: Float? = null,
 ) {
@@ -2137,6 +2139,7 @@ internal object PaywallConfigParser {
                     cta_disabled_bg_color = m.str(SURFACE, path, "cta_disabled_bg_color"),
                     cta_disabled_text_color = m.str(SURFACE, path, "cta_disabled_text_color"),
                     segmented_padding = m.num(SURFACE, path, "segmented_padding")?.toFloat(),
+                    segmented_font_weight = m.str(SURFACE, path, "segmented_font_weight"),
                     connector_tail = m.num(SURFACE, path, "connector_tail")?.toFloat(),
                 ).takeIf { it != PaywallSectionLooks() }
             },

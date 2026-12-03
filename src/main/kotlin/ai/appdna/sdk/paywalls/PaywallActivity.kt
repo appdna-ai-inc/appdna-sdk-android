@@ -3763,6 +3763,7 @@ internal fun PaywallSectionView(
                                 height = PaywallPurchaseElements.segmentedSize(section.data).first,
                                 fontSize = PaywallPurchaseElements.segmentedSize(section.data).second,
                                 segmentPadding = PaywallPurchaseElements.segmentedPadding(PaywallSectionLooks.of(section)),
+                                nameWeight = PaywallPurchaseElements.segmentedFontWeight(PaywallSectionLooks.of(section)),
                             )
                         } else {
                         SingleChoiceSegmentedButtonRow(

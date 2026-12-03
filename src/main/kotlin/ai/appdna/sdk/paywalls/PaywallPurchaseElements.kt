@@ -271,6 +271,19 @@ internal object PaywallPurchaseElements {
      */
     fun segmentedPadding(looks: PaywallSectionLooks?): Float? = looks?.segmented_padding?.takeIf { it.isFinite() }?.coerceIn(4f, 32f)
 
+    /**
+     * #2834 — `segmented_font_weight` (`regular`/`normal` 400, `medium` 500, `semibold` 600, `bold` 700, any case) draws
+     * EVERY plan name on the capsule control at that weight; null when unset or unknown (selected semibold, others medium,
+     * as before). Decoded into [PaywallSectionLooks] (#2770). iOS / console same; pinned by `paywall_purchase_elements`
+     * (`segmented_weight`).
+     */
+    fun segmentedFontWeight(looks: PaywallSectionLooks?): Int? =
+        fontWeightValue(looks?.segmented_font_weight, 0).takeIf { it != 0 }
+
+    /** #2834 — an icon-disc timeline step's body size: `item_subtitle_font_size` clamped 10-24; unset = 14, as before. */
+    fun timelineSubtitleSize(cfg: PaywallSectionData?): Float =
+        cfg?.item_subtitle_font_size?.takeIf { it.isFinite() }?.coerceIn(10f, 24f) ?: 14f
+
     /** `price_layout: trailing_stacked` (plans section): the price at the row's trailing edge, its period beneath. */
     fun isTrailingStackedPrice(layout: String?): Boolean = layout?.trim()?.lowercase()?.replace("-", "_") == "trailing_stacked"
 
@@ -608,7 +621,7 @@ internal fun PaywallIconDiscTimeline(
                         )
                     }
                     item.subtitle?.takeIf { it.isNotEmpty() }?.let {
-                        Text(text = loc("timeline.$index.subtitle", it), color = subtitleColor, fontSize = 14.sp)
+                        Text(text = loc("timeline.$index.subtitle", it), color = subtitleColor, fontSize = PaywallPurchaseElements.timelineSubtitleSize(cfg).sp)
                     }
                 }
             }
@@ -803,6 +816,8 @@ internal fun PaywallSegmentedCapsule(
     fontSize: Float? = null,
     /** #2791 — `segmented_padding`: the space on each side of a name in a `hug` control; null = 18dp. */
     segmentPadding: Float? = null,
+    /** #2834 — `segmented_font_weight` (100-900); null = selected semibold, others medium. */
+    nameWeight: Int? = null,
 ) {
     val trackHex = look.trackHex?.takeUnless { it.equals("transparent", ignoreCase = true) }
     val under = trackHex ?: pageBackgroundHex
@@ -840,7 +855,7 @@ internal fun PaywallSegmentedCapsule(
                     text = name,
                     color = if (selected) selectedInk else ink.copy(alpha = 0.8f),
                     fontSize = (fontSize ?: 15f).sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    fontWeight = nameWeight?.let { FontWeight(it) } ?: if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
