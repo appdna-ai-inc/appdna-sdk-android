@@ -3133,8 +3133,11 @@ private fun ImageBlock(block: ContentBlock) {
     // A small authored width (≤40px) is a leading/card icon. The authored 15px renders too
     // tiny to read; the old unconstrained path rendered it ~half the card wide then CLIPPED it. Render
     // it at a legible SQUARE (floor 32dp, never above the authored size for genuinely-larger images)
-    // with Fit so it's prominent yet never cropped or clipped. Larger fixed widths use the value as-is.
-    val iconSize = explicitW?.let { if (it <= 40f) maxOf(it, block.height?.toFloat() ?: it, 32f) else null }
+    // with Fit so it's prominent yet never cropped or clipped. The 32dp floor is for widths under 32; a width of 32 or
+    // more is drawn as authored, with the authored height as its cap (unset, a width up to 40 is capped at its square).
+    val iconSize = explicitW?.let { if (it < 32f) maxOf(it, block.height?.toFloat() ?: it, 32f) else if (it <= 40f && block.height == null) it else null }
+    // A fixed width with no authored `image_fit` is contained; an authored one is honoured, as on iOS and the console.
+    val fittedScale = if (explicitW != null && block.image_fit.isNullOrBlank()) androidx.compose.ui.layout.ContentScale.Fit else contentScale
     val imgWidthMod = when {
         iconSize != null -> Modifier.width(iconSize.dp)
         explicitW != null -> Modifier.width(explicitW.dp)
@@ -3251,7 +3254,7 @@ private fun ImageBlock(block: ContentBlock) {
             ai.appdna.sdk.core.NetworkImage(
                 url = block.image_url,
                 modifier = Modifier.then(if (aspectRatio != null) Modifier.matchParentSize() else Modifier.fillMaxWidth()).heightIn(max = imgHeightMax),
-                contentScale = if (explicitW != null) androidx.compose.ui.layout.ContentScale.Fit else contentScale,
+                contentScale = fittedScale,
                 alignment = imageAlignment,
                 contentDescription = block.imageAccessibilityLabel,
             )
@@ -3269,7 +3272,7 @@ private fun ImageBlock(block: ContentBlock) {
             // A described image is one node read as its alt; a blank alt is decorative and skipped — in every
             // phase (loading, failed, drawn), the same rule as iOS.
             .authoredImageSemantics(block.imageAccessibilityLabel),
-        contentScale = if (explicitW != null) androidx.compose.ui.layout.ContentScale.Fit else contentScale,
+        contentScale = fittedScale,
         alignment = imageAlignment,
         contentDescription = block.imageAccessibilityLabel,
     )
