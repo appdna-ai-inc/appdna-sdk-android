@@ -138,4 +138,28 @@ class MeasurementRulerLooksTest {
         assertTrue("two unit labels: $w", w.size == 2)
         assertTrue("black kg wider than medium: $w", w[1] > w[0] + 1f)
     }
+
+    // #2867 — the centre needle: 2dp x 70dp when authored (red before: fixed 2 x 46), and the ruler grows to a 100dp
+    // needle. Control: unset keeps today's 2 x 46 in an 84dp ruler.
+    private fun needle() = compose.onNodeWithTag("measurement.ruler_needle", useUnmergedTree = true).getUnclippedBoundsInRoot()
+
+    @Test fun authoredNeedleIsDrawn() {
+        render(mapOf("ruler_labels" to false, "needle_width" to 4, "needle_height" to 70))
+        val n = needle()
+        assertTrue("70dp long: ${n.bottom - n.top}", kotlin.math.abs((n.bottom - n.top).value - 70f) < 1f)
+        assertTrue("4dp wide: ${n.right - n.left}", kotlin.math.abs((n.right - n.left).value - 4f) < 0.6f)
+    }
+
+    @Test fun aLongNeedleGrowsTheRuler() {
+        render(mapOf("ruler_labels" to false, "needle_height" to 100))
+        val n = needle()
+        assertTrue("100dp long, not clipped to 84: ${n.bottom - n.top}", kotlin.math.abs((n.bottom - n.top).value - 100f) < 1f)
+    }
+
+    @Test fun controlDefaultNeedleKeepsTodaysLook() {
+        render(mapOf("ruler_labels" to false))
+        val n = needle()
+        assertTrue("46dp long: ${n.bottom - n.top}", kotlin.math.abs((n.bottom - n.top).value - 46f) < 1f)
+        assertTrue("2dp wide: ${n.right - n.left}", kotlin.math.abs((n.right - n.left).value - 2f) < 0.6f)
+    }
 }

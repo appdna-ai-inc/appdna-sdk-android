@@ -220,7 +220,32 @@ data class MeasurementConfig(
      * [measurementRulerTicks], fixture `dto_parsing/measurement_ruler_ticks`.
      */
     val rulerTicks: MeasurementRulerTicks = measurementRulerTicks(null),
+    /**
+     * #2867 — the centre needle's width / length; null = today's 2 x 46. [measurementRulerNeedle], fixture
+     * `dto_parsing/measurement_ruler_needle`.
+     */
+    val rulerNeedle: MeasurementRulerNeedle = measurementRulerNeedle(null),
 )
+
+/** #2867 — a measurement ruler's centre needle. Console / iOS `measurementRulerNeedle`. */
+data class MeasurementRulerNeedle(
+    /** Width (dp), 0.5-12; null = 2. */
+    val width: Double?,
+    /** Length (dp), 1-200; null = 46. The ruler grows to hold it (never shorter than its 84dp). */
+    val height: Double?,
+)
+
+/**
+ * #2867 — `needle_width` / `needle_height`: a positive number (or a numeric string) wins, clamped to 0.5-12 / 1-200; else
+ * null (today's needle). Console / iOS `measurementRulerNeedle`, fixture `dto_parsing/measurement_ruler_needle`.
+ */
+fun measurementRulerNeedle(cfg: Map<String, Any?>?): MeasurementRulerNeedle {
+    fun pos(k: String): Double? = measurementNum(cfg?.get(k))?.takeIf { it.isFinite() && it > 0 }
+    return MeasurementRulerNeedle(
+        width = pos("needle_width")?.coerceIn(0.5, 12.0),
+        height = pos("needle_height")?.coerceIn(1.0, 200.0),
+    )
+}
 
 /** #2853 — a measurement ruler's tick geometry and its unit label's weight. Console / iOS `measurementRulerTicks`. */
 data class MeasurementRulerTicks(
@@ -383,6 +408,7 @@ fun parseMeasurementConfig(block: ContentBlock): MeasurementConfig? {
         unitTogglePill = measurementUnitTogglePill(cfg),
         rulerFill = measurementRulerFill(cfg),
         rulerTicks = ticks,
+        rulerNeedle = measurementRulerNeedle(cfg),
     )
 }
 
@@ -699,7 +725,7 @@ internal fun MeasurementWheelBlock(
                 "dial" -> MeasurementDrum(vals, currentDisplay, currentUnit, drumColors, perspective = true) { pick(it) }
                 "wheel" -> MeasurementDrum(vals, currentDisplay, currentUnit, drumColors, perspective = false) { pick(it) }
                 else -> MeasurementRuler(vals, currentDisplay, currentUnit, tickColor, accentColor, config.majorTickInterval, config.rulerLabels,
-                    config.rulerFill?.let { StyleEngine.parseColor(it) }, config.rulerTicks) { pick(it) }
+                    config.rulerFill?.let { StyleEngine.parseColor(it) }, config.rulerTicks, config.rulerNeedle) { pick(it) }
             }
         }
     }
@@ -724,6 +750,7 @@ private fun MeasurementRuler(
     showLabels: Boolean,
     fill: Color?,
     look: MeasurementRulerTicks = measurementRulerTicks(null),
+    needle: MeasurementRulerNeedle = measurementRulerNeedle(null),
     onPick: (Double) -> Unit,
 ) {
     val sel = nearestMeasurementIndex(currentDisplay, values)
@@ -737,7 +764,8 @@ private fun MeasurementRuler(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(84.dp)
+            // #2867 — a needle longer than the ruler grows it, so a long needle spans the whole band.
+            .height(maxOf(84.0, needle.height ?: 0.0).dp)
             .clipToBounds()
             .pointerInput(values) {
                 var acc = 0f
@@ -810,12 +838,13 @@ private fun MeasurementRuler(
                 }
             }
         }
-        // Fixed center caret over the middle (current-value) tick.
+        // Fixed center caret over the middle (current-value) tick (#2867: `needle_width` / `needle_height`, else 2 x 46).
         Box(
             modifier = Modifier
-                .width(2.dp)
-                .height(46.dp)
-                .background(accentColor),
+                .width((needle.width ?: 2.0).dp)
+                .height((needle.height ?: 46.0).dp)
+                .background(accentColor)
+                .testTag("measurement.ruler_needle"),
         )
     }
 }

@@ -665,6 +665,8 @@ object BlockKeyTypes {
             "month_label_font_size" to "number",
             "month_label_font_weight" to "number",
             "multi_select" to "bool",
+            "needle_height" to "number",
+            "needle_width" to "number",
             "option_accessory" to "string",
             "option_icon_disc_color" to "string",
             "option_icon_size" to "number",
