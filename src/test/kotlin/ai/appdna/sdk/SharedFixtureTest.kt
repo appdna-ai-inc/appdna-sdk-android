@@ -3166,6 +3166,7 @@ class SharedFixtureTest(
             if (type == "timeline_inline") return@map "${e.timelineTitleInline(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))}"
             if (type == "strike_position") return@map e.strikethroughPosition(d, ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))
             if (type == "timeline_tail") return@map "${n(e.connectorTail(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull())))}|${e.connectorTailHex(d) ?: ""}"
+            if (type == "plan_price_weight") return@map e.planPriceWeight(d?.plans?.firstOrNull())?.toString() ?: ""
             if (type == "plan_label") return@map e.planLabelLook(d?.plans?.firstOrNull())?.let { lk -> "${lk.color ?: ""}|${lk.size?.let { n(it) } ?: ""}|${lk.weight ?: ""}" } ?: "none"
             if (type == "segmented_padding") return@map e.segmentedPadding(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))?.let { n(it) } ?: ""
             if (type == "segmented_weight") return@map e.segmentedFontWeight(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))?.toString() ?: ""

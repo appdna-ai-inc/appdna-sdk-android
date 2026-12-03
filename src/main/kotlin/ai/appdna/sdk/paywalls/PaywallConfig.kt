@@ -936,6 +936,8 @@ data class PaywallPlan(
     val label_color: String? = null,
     val label_font_size: Float? = null,
     val label_font_weight: String? = null,
+    /** this plan's PRICE weight on its card ([PaywallPurchaseElements.planPriceWeight]). */
+    val price_font_weight: String? = null,
     /**
      * This plan's subtitle type. Section-level `elements.description` styles every plan
      * identically, which is the opposite of what an author wants when one tier should read
@@ -2457,6 +2459,7 @@ internal object PaywallConfigParser {
             label_color = map.str(SURFACE, path, "label_color"),
             label_font_size = looseFloat(map["label_font_size"]),
             label_font_weight = map.str(SURFACE, path, "label_font_weight"),
+            price_font_weight = map.str(SURFACE, path, "price_font_weight"),
             subtitle_color = map.str(SURFACE, path, "subtitle_color"),
             subtitle_font_size = looseFloat(map["subtitle_font_size"]),
             subtitle_align = map.str(SURFACE, path, "subtitle_align"),

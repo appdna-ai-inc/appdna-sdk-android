@@ -331,6 +331,18 @@ internal object PaywallPurchaseElements {
     }
 
     /**
+     * a plan's own PRICE weight on its card: `price_font_weight` (`regular`/`normal` 400, `medium` 500, `semibold` 600,
+     * `bold` 700, any case). It wins over the section's `elements.price` weight, as `price_color` wins over its colour.
+     * Null when unset or unknown (today's price). iOS / console same; pinned by `paywall_purchase_elements`
+     * (`plan_price_weight`).
+     */
+    fun planPriceWeight(plan: PaywallPlan?): Int? = fontWeightValue(plan?.price_font_weight, 0).takeIf { it > 0 }
+
+    /** The section's price style with [planPriceWeight] merged over it; the section style itself when unset. */
+    fun planPriceStyle(base: androidx.compose.ui.text.TextStyle, plan: PaywallPlan?): androidx.compose.ui.text.TextStyle =
+        planPriceWeight(plan)?.let { base.merge(androidx.compose.ui.text.TextStyle(fontWeight = androidx.compose.ui.text.font.FontWeight(it))) } ?: base
+
+    /**
      * a `hug` capsule control's per-segment padding: `segmented_padding` (4-32 dp) on each side of a plan name, so
      * the control is as wide as the names plus twice it. Null when unset (18). A `fill` control shares the row and has
      * none. Decoded into [PaywallSectionLooks]. iOS / console same; pinned by `paywall_purchase_elements`

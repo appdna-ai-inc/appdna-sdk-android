@@ -3348,7 +3348,7 @@ internal fun PaywallSectionView(
                                     Row(verticalAlignment = Alignment.Bottom) {
                                         Text(
                                             text = loc("plan.$planIdx.price", plan.displayPrice),
-                                            style = priceStyle,
+                                            style = PaywallPurchaseElements.planPriceStyle(priceStyle, plan),
                                             color = planPriceColor,
                                             modifier = priceElementModifier,
                                         )
@@ -3413,7 +3413,7 @@ internal fun PaywallSectionView(
                                     }
                                     Text(
                                         text = loc("plan.$planIdx.price", plan.displayPrice),
-                                        style = priceStyle,
+                                        style = PaywallPurchaseElements.planPriceStyle(priceStyle, plan),
                                         modifier = priceElementModifier,
                                         color = planPriceColor,
                                     )
@@ -3599,7 +3599,7 @@ internal fun PaywallSectionView(
                                 period = plan.displayPeriod?.takeIf { it.isNotBlank() }?.let { loc("plan.$planIdx.period", it) },
                                 struck = plan.original_price_display?.takeIf { it.isNotBlank() },
                                 struckColor = section.data?.strikethrough_color?.let { parseHexColor(it) } ?: parseHexColor("#9CA3AF"),
-                                priceStyle = priceStyle,
+                                priceStyle = PaywallPurchaseElements.planPriceStyle(priceStyle, plan),
                                 priceColor = plan.price_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) }
                                     ?: PlanTextInk.resolve(isSelected, selectedTextColor, priceStyleColor, resolvedTextColor),
                                 periodColor = if (resolvedTextColor != Color.Unspecified) resolvedTextColor.copy(alpha = 0.7f) else Color.Unspecified,
@@ -4722,7 +4722,7 @@ internal fun PaywallSectionView(
                                                     Row(verticalAlignment = Alignment.Bottom) {
                                                         Text(
                                                             text = loc("plan.$planIdx.price", plan.displayPrice),
-                                                            style = priceStyle,
+                                                            style = PaywallPurchaseElements.planPriceStyle(priceStyle, plan),
                                                             color = vsPriceColor,
                                                             modifier = priceElementModifier,
                                                         )
@@ -4786,7 +4786,7 @@ internal fun PaywallSectionView(
                                                     }
                                                     Text(
                                                         text = loc("plan.$planIdx.price", plan.displayPrice),
-                                                        style = priceStyle,
+                                                        style = PaywallPurchaseElements.planPriceStyle(priceStyle, plan),
                                                         color = vsPriceColor,
                                                         modifier = priceElementModifier,
                                                     )
@@ -4905,7 +4905,7 @@ internal fun PaywallSectionView(
                                                 period = plan.displayPeriod?.takeIf { it.isNotBlank() }?.let { loc("plan.$planIdx.period", it) },
                                                 struck = plan.original_price_display?.takeIf { it.isNotBlank() && vsStruckInline == null },
                                                 struckColor = section.data?.strikethrough_color?.let { parseHexColor(it) } ?: parseHexColor("#9CA3AF"),
-                                                priceStyle = priceStyle,
+                                                priceStyle = PaywallPurchaseElements.planPriceStyle(priceStyle, plan),
                                                 priceColor = vsPriceColor,
                                                 periodColor = if (planTextColor != Color.Unspecified) planTextColor.copy(alpha = 0.7f) else Color.Unspecified,
                                             )
