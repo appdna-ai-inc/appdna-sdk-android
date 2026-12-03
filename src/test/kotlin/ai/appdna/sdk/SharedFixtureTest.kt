@@ -4330,6 +4330,9 @@ class SharedFixtureTest(
                 "cta_unmet_display" -> mapOf("display" to ai.appdna.sdk.onboarding.CtaUnmetDisplay.resolve(fc))
                 "cta_disabled_text" -> mapOf("ink" to (ai.appdna.sdk.onboarding.CtaDisabledInk.resolve(fc) ?: ""))
                 "button_underline" -> mapOf("underline" to ai.appdna.sdk.onboarding.ButtonUnderline.resolve(fc))
+                "button_shadow" -> ai.appdna.sdk.onboarding.ButtonShadowLook.resolve(fc)?.let { r ->
+                    mapOf("present" to true, "color" to r.color, "blur" to r.blur, "x" to r.x, "y" to r.y)
+                } ?: mapOf("present" to false)
                 "password_reveal_toggle" -> mapOf("toggle" to ai.appdna.sdk.onboarding.PasswordRevealToggle.resolve(fc))
                 "grid_cell_vertical_alignment" -> mapOf("alignment" to ai.appdna.sdk.onboarding.GridCellVerticalAlignment.resolve(fc))
                 "calendar_month_look" -> mapOf("summary" to ai.appdna.sdk.onboarding.CalendarMonthLook.resolve(fc).summary)

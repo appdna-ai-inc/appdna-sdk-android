@@ -7,6 +7,8 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.nativeCanvas
 
 /**
  * Small, pure decisions behind four block looks, in ONE place each platform can be held to.
@@ -303,6 +305,51 @@ internal object PasswordRevealToggle {
  * "true") underlines the label on every variant; unset or anything else draws it as before. The icon is never
  * underlined. iOS `ButtonUnderline`, console `resolveButtonUnderline`; shared fixture `dto_parsing/block_look_button_underline`.
  */
+/**
+ * #2808 — a soft drop shadow on a button's own shape (a shadowed pill CTA), active and inactive alike.
+ * `field_config.button_shadow_color` (hex, `#RRGGBBAA` for a translucent shadow) turns it on; `button_shadow_blur` in
+ * points as a CSS box-shadow blur, clamped 0–40 (unset 8), drawn as a blur of radius `blur / 2`; `button_shadow_x` /
+ * `button_shadow_y` clamped -20–20 (unset 0 / 2). No colour: null, no shadow. Not drawn on a `text` button. iOS
+ * `ButtonShadowLook`, console `resolveButtonShadow`; shared fixture `dto_parsing/block_look_button_shadow`.
+ */
+internal data class ButtonShadowLook(val color: String, val blur: Double, val x: Double, val y: Double) {
+    companion object {
+        fun resolve(fc: Map<String, Any?>?): ButtonShadowLook? {
+            val color = BlockLooks.string(fc?.get("button_shadow_color")) ?: return null
+            return ButtonShadowLook(
+                color = color,
+                blur = BlockLooks.clamp(BlockLooks.number(fc?.get("button_shadow_blur")) ?: 8.0, 0.0, 40.0),
+                x = BlockLooks.clamp(BlockLooks.number(fc?.get("button_shadow_x")) ?: 0.0, -20.0, 20.0),
+                y = BlockLooks.clamp(BlockLooks.number(fc?.get("button_shadow_y")) ?: 2.0, -20.0, 20.0),
+            )
+        }
+    }
+}
+
+/**
+ * Draws [ButtonShadowLook] behind the node: the face's [shape] moved by (x, y) and blurred by `blur / 2`, only where
+ * it is NOT under the face (a CSS box-shadow), so a translucent face does not show it through itself. null: untouched.
+ */
+internal fun androidx.compose.ui.Modifier.buttonDropShadow(
+    look: ButtonShadowLook?,
+    shape: androidx.compose.ui.graphics.Shape,
+): androidx.compose.ui.Modifier = if (look == null) this else this.drawBehind {
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val facePath = androidx.compose.ui.graphics.Path().apply { addOutline(outline) }
+    val blurPx = (look.blur / 2.0).toFloat() * density
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = ai.appdna.sdk.core.StyleEngine.parseColor(look.color).let { c ->
+            android.graphics.Color.argb((c.alpha * 255).toInt(), (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt())
+        }
+        if (blurPx > 0f) maskFilter = android.graphics.BlurMaskFilter(blurPx, android.graphics.BlurMaskFilter.Blur.NORMAL)
+    }
+    clipPath(facePath, androidx.compose.ui.graphics.ClipOp.Difference) {
+        translate(left = look.x.toFloat() * density, top = look.y.toFloat() * density) {
+            drawContext.canvas.nativeCanvas.drawPath(facePath.asAndroidPath(), paint)
+        }
+    }
+}
+
 internal object ButtonUnderline {
     fun resolve(fc: Map<String, Any?>?): Boolean {
         val v = fc?.get("button_underline")

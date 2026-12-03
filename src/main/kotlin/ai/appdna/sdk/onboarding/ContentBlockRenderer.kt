@@ -3494,6 +3494,11 @@ private fun ButtonBlock(
     val chunkyMod: Modifier = chunkyEdge?.let {
         Modifier.chunkyBottomEdge(it.width.dp, StyleEngine.parseColor(it.color ?: fillHex), shape)
     } ?: Modifier
+    // #2808 — a soft drop shadow on the face (`button_shadow_*`), drawn inside the chunky edge's room so it follows the
+    // face, not the face plus the edge. Never on a `text` button. iOS parity.
+    val shadowMod: Modifier = Modifier.buttonDropShadow(
+        if (btnVariant == "text") null else ButtonShadowLook.resolve(block.field_config), shape,
+    )
     val gradient = block.block_style?.background_gradient
     val gradientModifier = if (gradient != null) {
         val rads = gradient.angle * Math.PI / 180.0
@@ -3627,7 +3632,7 @@ private fun ButtonBlock(
             // Outline variant — transparent bg, colored border + text
             OutlinedButton(
                 onClick = onClick,
-                modifier = widthMod.then(chunkyMod).then(heightMod).then(pressedModifier),
+                modifier = widthMod.then(chunkyMod).then(shadowMod).then(heightMod).then(pressedModifier),
                 shape = shape,
                 border = authoredBorder,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = bgColor),
@@ -3640,7 +3645,7 @@ private fun ButtonBlock(
         "text" -> {
             TextButton(
                 onClick = onClick,
-                modifier = widthMod.then(chunkyMod).then(heightMod).then(pressedModifier),
+                modifier = widthMod.then(chunkyMod).then(shadowMod).then(heightMod).then(pressedModifier),
                 shape = shape,
                 border = authoredBorder,
                 contentPadding = btnPad(12.dp) ?: ButtonDefaults.TextButtonContentPadding,
@@ -3656,6 +3661,7 @@ private fun ButtonBlock(
                 Box(
                     modifier = widthMod
                         .then(chunkyMod)
+                        .then(shadowMod)
                         .then(heightMod)
                         .then(pressedModifier)
                         .clip(shape)
@@ -3669,7 +3675,7 @@ private fun ButtonBlock(
             } else {
                 Button(
                     onClick = onClick,
-                    modifier = widthMod.then(chunkyMod).then(heightMod).then(pressedModifier),
+                    modifier = widthMod.then(chunkyMod).then(shadowMod).then(heightMod).then(pressedModifier),
                     shape = shape,
                     colors = ButtonDefaults.buttonColors(containerColor = bgColor),
                     border = authoredBorder,
