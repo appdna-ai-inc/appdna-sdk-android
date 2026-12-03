@@ -263,19 +263,19 @@ class PaywallLayoutCausesRenderTest {
         return textBounds("A synthetic headline").top
     }
 
-    @Test fun `a header below another section draws no 40dp band above its title`() {
+    @Test fun `a header below another section keeps its 40dp above the title`() {
         val below = headerGap(headerFirst = false)
         // measured from the close control's reserve (a spacer first does not own the top corner, so the body
         // starts below the close button) rather than from the screen top, which the old bound assumed. Below the reserve
-        // come the 100dp spacer, the 16dp layout spacing and the header's own few dp: about 24dp past the spacer, where the
-        // 40dp band this guards would put it at about 64dp. xhdpi: 2 px per dp.
+        // come the 100dp spacer, the 16dp layout spacing, the header's 40dp and its own few dp: about 64dp past the spacer.
+        // xhdpi: 2 px per dp.
         // The reserve ends 8dp under the close control's bottom (`PaywallHeaderInset.closeControlBottom` + 8).
         val closeBottom = compose.onAllNodesWithContentDescription("Close", substring = true, ignoreCase = true, useUnmergedTree = true)
             .fetchSemanticsNodes().maxOfOrNull { it.boundsInRoot.bottom } ?: error("no close control")
         val reserveBottom = closeBottom + 8f * 2f
         val pastSpacer = below - reserveBottom - 100f * 2f
         assertTrue("title top ${below}px, ${pastSpacer / 2f}dp past the spacer (close bottom ${closeBottom}px, " +
-            "reserve nodes ${bounds(PAYWALL_CLOSE_RESERVE_TAG)})", pastSpacer in 0f..(40f * 2f))
+            "reserve nodes ${bounds(PAYWALL_CLOSE_RESERVE_TAG)})", pastSpacer in (50f * 2f)..(80f * 2f))
     }
 
     // ── balanced header wrap ───────────────────────────────────────────────────────────────────────────────────

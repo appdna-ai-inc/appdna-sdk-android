@@ -1349,7 +1349,7 @@ fun PaywallScreen(
                             config = config,
                             // Only the first body section sits beside the close control (iOS the same).
                             headerCloseInset = if (index == 0) headerCloseInset else 0.dp,
-                            headerTopInset = PaywallHeaderInset.topInset(isFirstSection = index == 0, authored = section.looks?.top_inset).dp,
+                            headerTopInset = PaywallHeaderInset.topInset(section.looks?.top_inset).dp,
                             imageTopOutdent = if (heroBleedsTop && !paywallSplit) PaywallImageTopBleed.resolve(
                                 section.data?.image_look?.bleed_top, isFirstBodySection = index == 0, layoutPadding = pagePaddingOf(config),
                                 statusInset = if (fullscreenPresentation) WindowInsets.statusBars.asPaddingValues().calculateTopPadding().value.toDouble() else 0.0,
@@ -2355,7 +2355,7 @@ internal fun PaywallSectionView(
      * paywall-level config that is not its own section's.
      */
     headerCloseInset: Dp = 0.dp,
-    /** The space above a header's title: 40 as the first body section, 0 below another (`PaywallHeaderInset.topInset`). */
+    /** The space above a header's title: 40, or its `top_inset` (`PaywallHeaderInset.topInset`). */
     headerTopInset: Dp = 40.dp,
     /** how far a `bleed_top` hero reaches up past its slot (the page's top padding + the status bar); 0 = none. */
     imageTopOutdent: Dp = 0.dp,
@@ -2376,8 +2376,8 @@ internal fun PaywallSectionView(
     CompositionLocalProvider(LocalPaywallPageHex provides config.pageBackgroundHex()) {
     when (section.type) {
         "header" -> {
-            // 40dp above the title as the first body section (breathing room under the close control and the top of
-            // the page); 0 below another section, where the section spacing separates them (iOS / console same).
+            // 40dp above the title (breathing room under the close control and the top of the page), or its `top_inset`
+            // (iOS / console same).
             // applyContainerStyle runs after so author overrides still win.
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,

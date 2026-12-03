@@ -244,7 +244,7 @@ data class PaywallSectionLooks(
     val button_shadow_blur: Double? = null,
     val button_shadow_x: Double? = null,
     val button_shadow_y: Double? = null,
-    /** a header's space above its title (0-120); unset = 40 first / 0 below ([PaywallHeaderInset.topInset]). */
+    /** a header's space above its title (0-120); unset = 40 ([PaywallHeaderInset.topInset]). */
     val top_inset: Double? = null,
     /** A guarantee section's layout: `stacked` (unset) or `inline` (`PaywallPurchaseElements.guaranteeLook`). */
     val guarantee_layout: String? = null,

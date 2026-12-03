@@ -142,8 +142,8 @@ class CloseSquareCtaGlowRenderTest {
     }
 
     @Test fun `the resolvers clamp and default`() {
-        assertEquals(40.0, PaywallHeaderInset.topInset(true), 0.0)
-        assertEquals(120.0, PaywallHeaderInset.topInset(false, 300.0), 0.0)
+        assertEquals(40.0, PaywallHeaderInset.topInset(), 0.0)
+        assertEquals(120.0, PaywallHeaderInset.topInset(300.0), 0.0)
         assertEquals(10f, PaywallPurchaseElements.dismissCornerRadius(null))
         assertEquals("rounded_square", PaywallPurchaseElements.dismissGlyphBackground(" Rounded-Square "))
         assertNull(PaywallPurchaseElements.ctaShadow(PaywallSectionLooks(button_shadow_blur = 10.0)))
