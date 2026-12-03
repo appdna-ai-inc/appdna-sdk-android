@@ -285,6 +285,7 @@ object MaterialIconMapping {
             "monetization_on" to Icons.Outlined.MonetizationOn,
             "monitor_heart" to Icons.Outlined.MonitorHeart,
             "music_note" to Icons.Outlined.MusicNote,
+            "north_east" to Icons.Outlined.NorthEast,
             "near_me" to Icons.Outlined.NearMe,
             "open_in_new" to Icons.Outlined.OpenInNew,
             "palette" to Icons.Outlined.Palette,
@@ -412,6 +413,8 @@ object MaterialIconMapping {
         "monitor_heart" to Icons.Filled.MonitorHeart,
         "music_note" to Icons.Filled.MusicNote,
         "near_me" to Icons.Filled.NearMe,
+        // the plain diagonal arrow lucide `arrow-up-right` is (never mirrored).
+        "north_east" to Icons.Filled.NorthEast,
         "open_in_new" to Icons.Filled.OpenInNew,
         "palette" to Icons.Filled.Palette,
         "pie_chart" to Icons.Filled.PieChart,
@@ -551,6 +554,9 @@ object LucideIconMapping {
         "toggle-right" to "tune",
         "circle-check" to "check_circle",
         "circle-arrow-out-up-right" to "open_in_new",
+        // lucide-react names generated and imported icons carry that the picker did not offer.
+        "pencil" to "edit",
+        "arrow-up-right" to "north_east",
         "upload" to "upload",
         "users" to "group",
         "video" to "videocam",

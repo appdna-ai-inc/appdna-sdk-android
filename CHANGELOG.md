@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- Lucide icons `pencil` and `arrow-up-right` draw their glyph; they drew a "?".
 - The named icon `fire` (a paywall badge, feature or timeline icon) draws an outline flame, as the console does, instead of the colour emoji. An icon given as `{ library: "emoji", name: "fire" }`, or a literal 🔥, still draws the emoji.
 - A paywall features section drawn as chips (`layout_type: chips`) draws each chip one text line tall (1.2 x `item_font_size`) with 8 above and below, as iOS draws it: it inherited the body line height and drew each row about 7dp taller. No new key.
 - A `cta` section's new `pinned_overlays_body: true` lets a paywall's scrolling body run on under the pinned group, seen through its backdrop (the panel, the fade colour, else the page's solid colour): a translucent `pinned_fade_color` shows the last rows faded under the button. Unset keeps the body above the group, as before.
