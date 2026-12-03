@@ -5207,6 +5207,12 @@ internal fun PaywallSectionView(
                         )
                         .ctaAnimation(config.animation?.cta_animation)
                         .run { with(StyleEngine) { applyContainerStyle(section.style?.container) } }
+                        // #2775 — unfaded when the unticked consent is the one thing gating it and the author said so.
+                        // #2851 — BEFORE `.background(…)`: `alpha` is a layer over what is drawn after it in the chain,
+                        // so placed after the fill it faded the label and left the face solid (iOS fades the whole
+                        // button, `CTAButton` `.opacity(0.5)`).
+                        .alpha(if (ctaEnabled || ctaGatedLook != null || (consentLine != null && !consentState.value && !isPurchasing && selectedPlanId != null &&
+                            !PaywallPurchaseElements.consentDimsCta(section.looks))) 1f else 0.5f)
                         // CTA corner_radius default 12 matches iOS
                         // PaywallCTA.resolvedCornerRadius at PaywallConfig.swift:515
                         // `styleObj?.corner_radius ?? corner_radius ?? 12.0`. Was 14.
@@ -5219,9 +5225,6 @@ internal fun PaywallSectionView(
                             // The one shape resolved above (`ctaShape`), shared with the chunky edge.
                             shape = ctaShape,
                         )
-                        // #2775 — unfaded when the unticked consent is the one thing gating it and the author said so.
-                        .alpha(if (ctaEnabled || ctaGatedLook != null || (consentLine != null && !consentState.value && !isPurchasing && selectedPlanId != null &&
-                            !PaywallPurchaseElements.consentDimsCta(section.looks))) 1f else 0.5f)
                         // The `button` ELEMENT's own container, which is a different thing
                         // from the section's.
                         //
