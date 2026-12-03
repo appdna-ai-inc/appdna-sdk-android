@@ -28,7 +28,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2783 — an agreement's `checkbox_corner_radius` and `agreement_font_size`, by the REAL renderer. The box is outlined
+ * an agreement's `checkbox_corner_radius` and `agreement_font_size`, by the REAL renderer. The box is outlined
  * magenta (`checkbox_border_color`) on white, so a square corner puts magenta in the box's very corner and a rounded one
  * leaves it white. RED before: every box was clipped to a 6dp corner and every consent drawn at 13sp whatever was
  * authored, so the square-corner case read white and the 20sp copy was as tall as the 13sp copy. THE CONTROL (same

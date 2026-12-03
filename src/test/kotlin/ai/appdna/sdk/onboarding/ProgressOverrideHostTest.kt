@@ -19,7 +19,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2781 — a step's own `progress_override` draws the continuous bar that full, through the REAL parser and the REAL flow
+ * a step's own `progress_override` draws the continuous bar that full, through the REAL parser and the REAL flow
  * host, read back from the frame: the fill is red and the track green, so the share of red in the bar is how full it is
  * drawn. THE CONTROL, in the same test: the same first step of three without the key draws a third of the bar, so a
  * harness that cannot see the fill fails rather than passes. The shared fixture `onboarding_nav_chrome` pins the

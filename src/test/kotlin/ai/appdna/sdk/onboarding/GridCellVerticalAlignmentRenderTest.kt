@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2787 — `field_config.grid_cell_vertical_alignment` places a grid Select tile's content up and down a tile taller than
+ * `field_config.grid_cell_vertical_alignment` places a grid Select tile's content up and down a tile taller than
  * it, through the REAL `ContentBlockRendererView`: the label's centre is read as a fraction of its tile's height. Unset
  * is centre (iOS's look); before this change Android pinned it to the top, so the unset case is the red control, and
  * `top` vs unset in the same test proves the read can tell the two apart. Mirrors iOS

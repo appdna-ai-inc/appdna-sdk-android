@@ -80,7 +80,7 @@ internal fun GroupedPlanList(
     /** `radio_color` / `radio_unselected_color`; null = the accent / the faded ink, as before. */
     radioSelected: Color? = null,
     radioUnselected: Color? = null,
-    /** #2728 — the drawn indicator (`radio_style` / `radio_unselected_style` / `radio_size`); null = the icon circle. */
+    /** the drawn indicator (`radio_style` / `radio_unselected_style` / `radio_size`); null = the icon circle. */
     indicator: PaywallPlanIndicator? = null,
     /** The drawn check's ink: readable on the selected colour. */
     indicatorCheckInk: Color = Color.White,

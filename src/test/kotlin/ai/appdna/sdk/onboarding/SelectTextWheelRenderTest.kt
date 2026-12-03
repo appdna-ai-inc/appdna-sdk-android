@@ -27,7 +27,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2789 — an `input_select` with `display_style: "wheel"` drawn by the REAL `ContentBlockRendererView` and OPERATED:
+ * an `input_select` with `display_style: "wheel"` drawn by the REAL `ContentBlockRendererView` and OPERATED:
  * it opens on its placeholder row with nothing stored, a tap on a row records that option, and a swipe spins it to a
  * later row and records that. THE CONTROL, in the same test: the same block as a dropdown draws no wheel (all the old
  * renderer could draw for "wheel" was the dropdown). Mirrors iOS `SelectTextWheelRenderTests`. Synthetic data only.

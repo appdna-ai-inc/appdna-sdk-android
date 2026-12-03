@@ -25,12 +25,12 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2780 — `field_config.button_underline` underlines a button's label, drawn by the REAL renderer
+ * `field_config.button_underline` underlines a button's label, drawn by the REAL renderer
  * (`ContentBlockRendererView`) and read back from the frame: an underline is one long horizontal run of the label's
  * colour, as wide as the label. THE CONTROL, in the same test: the same button unset has no such run (a label of round
  * glyphs has no long horizontal stroke), so a harness that cannot see an underline fails rather than passes.
  *
- * #2786 parity — a TEXT-variant button draws its `button_icon` here (the console preview now does too).
+ * parity — a TEXT-variant button draws its `button_icon` here (the console preview now does too).
  * Mirrors iOS `ButtonUnderlineRenderTests` and the console's `button-underline.test.tsx`. Synthetic data only.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -121,7 +121,7 @@ class ButtonUnderlineRenderTest {
         assertEquals("CONTROL: no icon authored, none drawn", 0,
             compose.onAllNodesWithTag("appdna_button_icon_b", useUnmergedTree = true).fetchSemanticsNodes().size)
         show(blocks(link("text", mapOf("button_icon" to mapOf("library" to "lucide", "name" to "info", "size" to 16)))))
-        assertEquals("a text button draws its button_icon (#2786 parity)", 1,
+        assertEquals("a text button draws its button_icon, as iOS does", 1,
             compose.onAllNodesWithTag("appdna_button_icon_b", useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 }

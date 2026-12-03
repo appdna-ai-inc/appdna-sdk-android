@@ -205,7 +205,7 @@ class Flows10V9nRenderTest {
         assertEquals(1, hub)
     }
 
-    // ── #2830 orbiting_icons: the line-to-orbit gap (progress_line_gap) ──────
+    // ── orbiting_icons: the line-to-orbit gap (progress_line_gap) ──────
 
     /** The hub's centre (blue) minus the line's top, in dp, with an invisible ring (ring_opacity 0) and a yellow icon. */
     private fun lineToHub(extra: Map<String, Any>): Float {
@@ -374,7 +374,7 @@ class Flows10V9nRenderTest {
         assertTrue("the field itself is still drawn", compose.onAllNodesWithText("A synthetic placeholder", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
 
-    /** #2822 — `reveal_icon_color` / `reveal_icon_size` tint and size the eye; CONTROL: unset draws the 24dp eye, no magenta. */
+    /** `reveal_icon_color` / `reveal_icon_size` tint and size the eye; CONTROL: unset draws the 24dp eye, no magenta. */
     @Test fun aPasswordEyeTakesItsAuthoredColourAndSize() {
         fun pw(fc: Map<String, Any>) = blocks(mapOf("id" to "pw", "type" to "input_password", "field_id" to "pw",
             "field_placeholder" to "A synthetic placeholder", "field_config" to fc))

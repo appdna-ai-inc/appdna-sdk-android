@@ -7,7 +7,7 @@ import java.lang.reflect.Executable
 import java.lang.reflect.Modifier
 
 /**
- * #2770 — [PaywallSectionData] once outgrew the JVM's method-signature limit: 255 parameter slots, where `this` takes
+ * [PaywallSectionData] once outgrew the JVM's method-signature limit: 255 parameter slots, where `this` takes
  * one, a primitive `long` / `double` takes two, and a data class's synthetic default constructor and `copy$default`
  * add one `int` mask per 32 fields plus a trailing marker. The class then failed to LOAD (`ClassFormatError: Too many
  * arguments in method signature`), so every paywall decode threw before anything rendered.

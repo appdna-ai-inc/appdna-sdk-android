@@ -26,7 +26,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2807 — a date wheel's `wheel_band_shape` and `wheel_column_layout`, by the REAL renderer. The columns are read from
+ * a date wheel's `wheel_band_shape` and `wheel_column_layout`, by the REAL renderer. The columns are read from
  * their tagged nodes' bounds; the band (the green highlight at 10% over white) is read back as pixels. RED before: every
  * column took an equal weight of the full width and the band was radius 8, so its corner (4dp in, 2dp down) was tinted.
  * THE CONTROL (same file): unset, the columns still split the wheel and the corner is still tinted, so neither reader
@@ -93,7 +93,7 @@ class WheelLayoutRenderTest {
         assertTrue(cornerIsTinted(s))
     }
 
-    // #2859 — `wheel_band_color`: the band drawn in that colour as authored (a pure magenta), not the green highlight at
+    // `wheel_band_color`: the band drawn in that colour as authored (a pure magenta), not the green highlight at
     // 10%. RED before: the band was always the highlight. Control: unset, the band reads green-tinted (isBand).
     @Test fun anAuthoredBandColourIsDrawnAsAuthored() {
         val s = render(mapOf("wheel_band_color" to "#FF00FF"), "band-color")

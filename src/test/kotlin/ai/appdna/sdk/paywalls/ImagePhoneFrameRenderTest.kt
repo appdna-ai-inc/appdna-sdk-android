@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2731 — RENDERED through the real PaywallScreen: `image_frame: "phone"` draws the image inside a device 80% of the
+ * RENDERED through the real PaywallScreen: `image_frame: "phone"` draws the image inside a device 80% of the
  * column wide (390dp screen, 20dp padding each side: a 350dp column, so a 280dp device), the device taller than the
  * section by its corner radius (cut at the section's foot), a pill at its top, the bezel in `image_frame_color`.
  * THE CONTROL: unset draws no device. Red on the parent: the image arm never read `image_frame`, so no device drew.

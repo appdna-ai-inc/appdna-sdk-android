@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2798 — a date wheel's `wheel_row_height` and `wheel_row_angle`, by the REAL renderer read back as pixels. Below the
+ * a date wheel's `wheel_row_height` and `wheel_row_angle`, by the REAL renderer read back as pixels. Below the
  * band, the year column's rows are blue; each row's digits form one band of ink, whose height is the row's scale and
  * whose centre is where the row is drawn. RED before: rows were a flat 40dp whatever was authored, so the second row
  * below the band was as tall as the first and two pitches (80dp) from the band. THE CONTROL (same file): unset, the two

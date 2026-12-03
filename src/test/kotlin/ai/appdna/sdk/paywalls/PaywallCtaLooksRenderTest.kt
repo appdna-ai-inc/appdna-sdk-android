@@ -27,10 +27,10 @@ import java.io.File
  * OPERATED (the CTA still buys). iOS has the same checks (`PaywallCtaLooksRenderTests`); the decodes are pinned by the
  * shared fixture `paywall_purchase_elements`.
  *
- *   - #2729 `cta_subtitle_position: below`: the second line under the button, outside it.
- *   - #2733 `border_bottom_width` / `border_bottom_color`: the onboarding button's chunky bottom edge, on the CTA.
- *   - #2734 `dismiss.font_weight` on a `text_link` and `extra_buttons[].font_weight`: a bold "NO THANKS".
- *   - #2597 `cta_shape: pointed`: a hexagon button, its ends points 14dp deep.
+ *   - `cta_subtitle_position: below`: the second line under the button, outside it.
+ *   - `border_bottom_width` / `border_bottom_color`: the onboarding button's chunky bottom edge, on the CTA.
+ *   - `dismiss.font_weight` on a `text_link` and `extra_buttons[].font_weight`: a bold "NO THANKS".
+ *   - `cta_shape: pointed`: a hexagon button, its ends points 14dp deep.
  *
  * Every check carries its control. Synthetic products and copy.
  */
@@ -105,7 +105,7 @@ class PaywallCtaLooksRenderTest {
         return if (first < 0) null else first to last
     }
 
-    // ── #2729 ─────────────────────────────────────────────────────────────────────────────────────────────────────
+    // ── the CTA's second line ─────────────────────────────────────────────────────────────────────────────────────
 
     @Test fun `a below second line is drawn under the button, outside it, and the CTA still buys`() {
         render(mapOf("cta_subtitle" to "BILLED YEARLY", "cta_subtitle_color" to "#FF00FF", "cta_subtitle_font_size" to 24, "cta_subtitle_position" to "below"))
@@ -128,7 +128,7 @@ class PaywallCtaLooksRenderTest {
         assertTrue("the line sits within the button (button $button, line $line)", line.first > button.first && line.second < button.second)
     }
 
-    // ── #2733 ─────────────────────────────────────────────────────────────────────────────────────────────────────
+    // ── the CTA's bottom edge ─────────────────────────────────────────────────────────────────────────────────────
 
     @Test fun `a chunky edge is drawn under the face, its width deep, and the CTA still buys`() {
         render(mapOf("border_bottom_width" to 6, "border_bottom_color" to "#FF00FF"), ctaStyle = mapOf("corner_radius" to 14))
@@ -155,7 +155,7 @@ class PaywallCtaLooksRenderTest {
         assertEquals(null, rows(0xFF, 0x80, 0xFF, minRun = 300))
     }
 
-    // ── #2734 ─────────────────────────────────────────────────────────────────────────────────────────────────────
+    // ── a text link's weight ──────────────────────────────────────────────────────────────────────────────────────
 
     private fun magentaInk(): Int {
         val img = compose.onRoot().roboBitmap("cta-looks")
@@ -198,7 +198,7 @@ class PaywallCtaLooksRenderTest {
         assertTrue("bold ink $bold vs medium $medium", bold > medium * 1.08)
     }
 
-    // ── #2597 ─────────────────────────────────────────────────────────────────────────────────────────────────────
+    // ── the CTA's shape ───────────────────────────────────────────────────────────────────────────────────────────
 
     /** Leftmost black x on the button's second row and on its middle row, in px. */
     private fun ends(): Pair<Int, Int> {
@@ -235,7 +235,7 @@ class PaywallCtaLooksRenderTest {
         assertTrue("the edge shows below the face (face $face, edge $edge)", edge.second > face.second)
     }
 
-    // ── #2773 ─────────────────────────────────────────────────────────────────────────────────────────────────────
+    // ── the CTA's height ──────────────────────────────────────────────────────────────────────────────────────────
 
     @Test fun `cta_height sizes the button face, clamped, and the short CTA still buys`() {
         // xhdpi: 1dp = 2px. The black face's rows, read off the pixels.
@@ -258,7 +258,7 @@ class PaywallCtaLooksRenderTest {
         assertTrue("unset = 56dp, ~112px (got ${face.second - face.first + 1})", (face.second - face.first + 1) in 108..116)
     }
 
-    // ── #2774 ─────────────────────────────────────────────────────────────────────────────────────────────────────
+    // ── the close glyph's background ──────────────────────────────────────────────────────────────────────────────
 
     /** Pixels inside the close glyph's backing box near the colour (xhdpi: 2px per dp). */
     private fun glyphBoxCount(r0: Int, g0: Int, b0: Int, tol: Int = 20): Int {
@@ -297,9 +297,9 @@ class PaywallCtaLooksRenderTest {
         assertEquals("the ellipsis glyph, not the X", 1, compose.onAllNodesWithText("\u22EF", useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 
-    // ── #2775 ─────────────────────────────────────────────────────────────────────────────────────────────────────
+    // ── consent_dims_cta ──────────────────────────────────────────────────────────────────────────────────────────
 
-    @Test fun `consent_dims_cta false draws the gated CTA solid, it stays gated, and a round 32dp box ticks it`() {
+    @Test fun `consent_dims_cta false draws the gated CTA solid, it stays gated, and a circular 32dp box ticks it`() {
         render(mapOf("consent_text" to "I agree", "consent_checkbox_shape" to "circle", "consent_checkbox_size" to 32, "consent_dims_cta" to false))
         snap("consent-solid-circle")
         assertTrue("the unticked-gated CTA is solid black", rows(0, 0, 0, minRun = 300) != null)
@@ -320,7 +320,7 @@ class PaywallCtaLooksRenderTest {
         assertEquals(22f, (box.right - box.left).value, 0.5f)
     }
 
-    // ── #2854 ─────────────────────────────────────────────────────────────────────────────────────────────────────
+    // ── the consent box ring ──────────────────────────────────────────────────────────────────────────────────────
 
     /** The longest run of near-magenta pixels along the consent box's middle row, from its left edge (the ring's width in px). */
     private fun magentaRingRun(): Int {
@@ -355,7 +355,7 @@ class PaywallCtaLooksRenderTest {
         assertTrue("a ~2px magenta ring, got $thin", thin in 1..3)
     }
 
-    // ── #2776 ─────────────────────────────────────────────────────────────────────────────────────────────────────
+    // ── the pinned fade ───────────────────────────────────────────────────────────────────────────────────────────
 
     @Test fun `pinned_fade_color paints the group and fades the body above it, and the CTA still buys`() {
         render(mapOf("pinned_fade_color" to "#0000FF", "pinned_fade_height" to 100))
@@ -365,7 +365,7 @@ class PaywallCtaLooksRenderTest {
         val x = img.width / 2
         fun blue(yDp: Float, at: Int = x) = img.getPixel(at, (yDp * 2).toInt()) and 0xFF
         fun red(yDp: Float, at: Int = x) = (img.getPixel(at, (yDp * 2).toInt()) shr 16) and 0xFF
-        // Inside the group, BESIDE the CTA: the authored colour. #2846 — sampled in the 20dp side margin (x 10px), since
+        // Inside the group, BESIDE the CTA: the authored colour. Sampled in the 20dp side margin (x 10px), since
         // the group's top is the CTA's top and the centre column there is the button's own face.
         assertTrue("the group sits on blue (red ${red(zone.top.value + 4, 10)}, blue ${blue(zone.top.value + 4, 10)})",
             red(zone.top.value + 4, 10) < 30 && blue(zone.top.value + 4, 10) > 220)
@@ -381,7 +381,7 @@ class PaywallCtaLooksRenderTest {
         assertEquals(0, tagged(PaywallPurchaseElements.TAG_PINNED_FADE).size)
     }
 
-    // ── #2810 ─────────────────────────────────────────────────────────────────────────────────────────────────────
+    // ── the disabled CTA colours ──────────────────────────────────────────────────────────────────────────────────
 
     @Test fun `authored disabled colours draw the consent-gated CTA grey with a grey label, unfaded, until ticked`() {
         render(mapOf("consent_text" to "I agree", "cta_disabled_bg_color" to "#9E9EA0", "cta_disabled_text_color" to "#FF00FF"))

@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2797 — a stacked select's unselected disc (`radio_unselected_fill_color`) takes the authored `radio_size`, by the REAL
+ * a stacked select's unselected disc (`radio_unselected_fill_color`) takes the authored `radio_size`, by the REAL
  * renderer. RED before: the disc branch ran before the ring look and was a fixed 22dp, so the 32 case measured 22.
  * THE CONTROL: without radio_size it stays 22.
  */

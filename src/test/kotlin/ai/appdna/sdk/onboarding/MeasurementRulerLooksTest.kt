@@ -70,7 +70,7 @@ class MeasurementRulerLooksTest {
         assertTrue(compose.onAllNodesWithTag("measurement.ruler_label", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
 
-    // #2829 — `ruler_fill_color` shades the ruler band from its leading edge to the needle (red before: no such node).
+    // `ruler_fill_color` shades the ruler band from its leading edge to the needle (red before: no such node).
     @Test fun rulerFillColorShadesTheLeadingHalfOfTheRuler() {
         render(mapOf("ruler_fill_color" to "#E4E4E8"))
         val root = compose.onRoot().getUnclippedBoundsInRoot()
@@ -91,7 +91,7 @@ class MeasurementRulerLooksTest {
         compose.onAllNodesWithTag("measurement.ruler_fill", useUnmergedTree = true).assertCountEquals(0)
     }
 
-    // #2853 — authored tick geometry: minor 40dp / major 60dp long, 4dp wide, 10dp apart (red before: fixed 2 x 18 / 32 in
+    // authored tick geometry: minor 40dp / major 60dp long, 4dp wide, 10dp apart (red before: fixed 2 x 18 / 32 in
     // 16dp columns). Control: the default ticks keep today's 2 x 18 / 32 at a 16dp pitch.
     private fun tickBounds(tag: String) = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes()
         .map { it.boundsInRoot }.filter { it.width > 0f && it.height > 0f }.sortedBy { it.left } // ticks clipped off the ruler's edges have empty bounds
@@ -119,7 +119,7 @@ class MeasurementRulerLooksTest {
         assertTrue("16dp apart", kotlin.math.abs((minor[1].left - minor[0].left) / d - 16f) < 1f)
     }
 
-    // #2853 — `unit_font_weight` reaches the unit label: a black-weight "kg" is wider than the default medium one.
+    // `unit_font_weight` reaches the unit label: a black-weight "kg" is wider than the default medium one.
     @Test fun unitFontWeightWidensTheUnitLabel() {
         fun block(extra: Map<String, Any>): Pair<ContentBlock, MeasurementConfig> {
             val cfg = mapOf<String, Any>("measurement_type" to "weight", "measurement_style" to "ruler", "measurement_default" to 77,
@@ -139,7 +139,7 @@ class MeasurementRulerLooksTest {
         assertTrue("black kg wider than medium: $w", w[1] > w[0] + 1f)
     }
 
-    // #2867 — the centre needle: 2dp x 70dp when authored (red before: fixed 2 x 46), and the ruler grows to a 100dp
+    // the centre needle: 2dp x 70dp when authored (red before: fixed 2 x 46), and the ruler grows to a 100dp
     // needle. Control: unset keeps today's 2 x 46 in an 84dp ruler.
     private fun needle() = compose.onNodeWithTag("measurement.ruler_needle", useUnmergedTree = true).getUnclippedBoundsInRoot()
 

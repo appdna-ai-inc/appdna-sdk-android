@@ -16,7 +16,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2732 — RENDERED through the real PaywallScreen: a header's `badge_text` draws a filled pill above the title at the
+ * RENDERED through the real PaywallScreen: a header's `badge_text` draws a filled pill above the title at the
  * authored edge (`top_right`: its right edge at the column's, 370dp on a 390dp screen; `badge_gap` 40 between it and
  * the title), or after the title on its line (`inline`). THE CONTROL: no `badge_text`, no badge. Red on the parent: the
  * header arm read no badge key, so no badge node drew. Synthetic content only.

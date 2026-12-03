@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2788 — a month calendar's type, drawn by the REAL `ContentBlockRendererView`: the authored weekday labels, a › after
+ * a month calendar's type, drawn by the REAL `ContentBlockRendererView`: the authored weekday labels, a › after
  * the month heading and larger day numerals. THE CONTROL, in the same test: the same calendar unset draws S M T, no ›
  * and the 15sp numerals it shipped with — which is all the old renderer could draw, so the authored half is red on it.
  * Mirrors iOS `CalendarMonthLookRenderTests`. Synthetic data only.

@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2834 — RENDERED through the real `PaywallScreen` (xhdpi, 2 px per dp), each check with its CONTROL in the same test:
+ * RENDERED through the real `PaywallScreen` (xhdpi, 2 px per dp), each check with its CONTROL in the same test:
  *   - `segmented_font_weight: bold` draws every plan name bold, so the unselected (medium by default) segment grows;
  *   - `item_subtitle_font_size` sets an icon-disc timeline step's body size, so its line grows from 14 to 18.
  * iOS `SegmentedWeightTimelineBodyRenderTests` is the same; the rules are pinned by `paywall_purchase_elements`
@@ -68,7 +68,7 @@ class SegmentedWeightTimelineBodyRenderTest {
 
     /**
      * The dark ink of the unselected segment's name (its own bounds in a Roborazzi frame; `captureToImage` times out on a
-     * `PaywallScreen` here, #2846). Ink, not width: Robolectric draws Medium with the regular face and Bold as a synthetic
+     * `PaywallScreen` here). Ink, not width: Robolectric draws Medium with the regular face and Bold as a synthetic
      * bold of it, which lays down more ink at the SAME advance, so a width never moves under this harness although it does
      * on a device. The selected name is white on its dark pill and is not counted.
      */

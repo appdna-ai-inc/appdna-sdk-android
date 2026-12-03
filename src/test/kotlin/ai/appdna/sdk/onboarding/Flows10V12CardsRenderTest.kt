@@ -27,7 +27,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * flows10 v12 card looks (#2739–#2742) drawn by the REAL renderer (`ContentBlockRendererView`) and read back from the
+ * flows10 v12 card looks drawn by the REAL renderer (`ContentBlockRendererView`) and read back from the
  * Roborazzi frame. Every test keeps its control in the same test: the same block with nothing authored draws what it
  * always drew, so a harness that cannot see the look fails rather than passes. Synthetic data only. Mirrors iOS
  * `Flows10V12CardsRenderTests` and the console's `*-v12` tests.
@@ -86,7 +86,7 @@ class Flows10V12CardsRenderTest {
 
     private val density get() = compose.density.density
 
-    // ── #2739 carousel peek ────────────────────────────────────────────────
+    // ── carousel peek ────────────────────────────────────────────────
 
     private fun page(id: String, hex: String): Map<String, Any> =
         mapOf("id" to id, "type" to "stack", "height" to 100, "element_width" to "100%", "block_style" to mapOf("background_color" to hex), "children" to emptyList<Any>())
@@ -113,7 +113,7 @@ class Flows10V12CardsRenderTest {
         assertEquals("…and 40dp of it shows", 40 * density, (next.width()).toFloat(), 3 * density)
     }
 
-    // ── #2740 timeline cards ───────────────────────────────────────────────
+    // ── timeline cards ───────────────────────────────────────────────
 
     private fun timeline(fc: Map<String, Any>): Map<String, Any> = mapOf(
         "id" to "tl", "type" to "timeline", "completed_color" to "#00FFFF", "line_color" to "#000000", "field_config" to fc,
@@ -145,7 +145,7 @@ class Flows10V12CardsRenderTest {
         assertTrue("the card is filled", isMagenta(f.getPixel((c0.right.value * density).toInt() - 20, cardMid)))
     }
 
-    // ── #2741 stack_align ──────────────────────────────────────────────────
+    // ── stack_align ──────────────────────────────────────────────────
 
     private fun card(place: String?): Map<String, Any> = mapOf(
         "id" to "card", "type" to "stack", "height" to 150, "alignment" to "top_left",
@@ -171,7 +171,7 @@ class Flows10V12CardsRenderTest {
         assertEquals("center: half way down", (150 * density - h) / 2f, (c.top - top.top).toFloat(), 4 * density)
     }
 
-    // ── #2742 rotation + stack offsets ─────────────────────────────────────
+    // ── rotation + stack offsets ─────────────────────────────────────
 
     private fun tile(fc: Map<String, Any>): Map<String, Any> = mapOf(
         "id" to "tile", "type" to "stack", "height" to 100, "element_width" to "200px",

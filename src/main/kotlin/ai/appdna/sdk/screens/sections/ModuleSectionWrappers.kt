@@ -94,9 +94,9 @@ private fun PaywallHeaderSection(section: ScreenSection) {
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // #2818 — the header's graphic, above the title, as iOS's embedded header (HeaderSection) draws it: fitted,
+        // the header's graphic, above the title, as iOS's embedded header (HeaderSection) draws it: fitted,
         // at most `image_max_height` tall (default 200), aligned by `image_alignment` (leading | center | trailing),
-        // and read by the header's Alt Text (`alt`, #2814): its description, or decorative when blank.
+        // and read by the header's Alt Text (`alt`): its description, or decorative when blank.
         (section.data["image_url"] as? String)?.takeIf { it.isNotBlank() }?.let { url ->
             val maxH = (section.data["image_max_height"] as? Number)?.toFloat() ?: 200f
             val align = when (section.data["image_alignment"] as? String) {

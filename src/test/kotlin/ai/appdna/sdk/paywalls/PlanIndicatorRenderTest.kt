@@ -26,7 +26,7 @@ import android.graphics.BitmapFactory
 import java.io.File
 
 /**
- * #2728 — the plan selection indicator's drawn look (`radio_style`, `radio_unselected_style`, `radio_size`), RENDERED
+ * the plan selection indicator's drawn look (`radio_style`, `radio_unselected_style`, `radio_size`), RENDERED
  * through the real `PaywallScreen` and read off the Roborazzi frame. Every check runs its CONTROL — the same paywall
  * without the new key (today's Material icon circle) — in the same test. iOS `PlanIndicatorRenderTests` is the same; the
  * rule is pinned by the shared fixture `paywall_purchase_elements` (`plans_indicator`). Synthetic copy.

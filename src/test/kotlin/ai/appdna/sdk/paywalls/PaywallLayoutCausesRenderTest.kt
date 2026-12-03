@@ -164,7 +164,7 @@ class PaywallLayoutCausesRenderTest {
         val results = mutableListOf<TextLayoutResult>()
         node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
         val layout = results.single()
-        // #2846 — `hasVisualOverflow` is not the measure here: a `softWrap = false` Text lays its paragraph out at the
+        // `hasVisualOverflow` is not the measure here: a `softWrap = false` Text lays its paragraph out at the
         // row's whole width (620px) and sizes itself to the line (203px), so `didOverflowWidth` reads true while every
         // glyph is drawn. Clipped means the line's right edge runs past the box the Text drew (the old "Restore purchas").
         val lineRight = layout.getLineRight(0)
@@ -189,7 +189,7 @@ class PaywallLayoutCausesRenderTest {
         panelPaywall(null)
         val r = bounds(PaywallPurchaseElements.TAG_TEXT_LINK_DISMISS).single()
         val img = frame("dismiss-on-panel")
-        // #2846 — the ink is the readable dark at 60% over the white panel, about #70747D at its darkest, so the
+        // the ink is the readable dark at 60% over the white panel, about #70747D at its darkest, so the
         // tolerance is 145 (was 120, just under it). The defect this guards, ink read off the dark page, is white at 60%
         // over white: no pixel in the box is anywhere near this dark.
         assertTrue("dark glyph pixels on the white panel", count(img, r, "#000000", tol = 145) > 20)
@@ -265,7 +265,7 @@ class PaywallLayoutCausesRenderTest {
 
     @Test fun `a header below another section draws no 40dp band above its title`() {
         val below = headerGap(headerFirst = false)
-        // #2846 — measured from the close control's reserve (a spacer first does not own the top corner, so the body
+        // measured from the close control's reserve (a spacer first does not own the top corner, so the body
         // starts below the close button) rather than from the screen top, which the old bound assumed. Below the reserve
         // come the 100dp spacer, the 16dp layout spacing and the header's own few dp: about 24dp past the spacer, where the
         // 40dp band this guards would put it at about 64dp. xhdpi: 2 px per dp.

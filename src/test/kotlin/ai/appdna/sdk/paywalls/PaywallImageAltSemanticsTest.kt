@@ -28,7 +28,7 @@ class PaywallImageAltSemanticsTest {
 
     private fun show(alt: String?, type: String = "image") {
         val cfg = mutableMapOf<String, Any>("image_url" to "https://cdn.example.com/p/hero.png")
-        // #2814 — a header carries a title beside its image; the title must not be what TalkBack reads for the image.
+        // a header carries a title beside its image; the title must not be what TalkBack reads for the image.
         if (type == "header") cfg["title"] = headerTitle
         if (alt != null) cfg["alt"] = alt
         val config = PaywallConfigParser.parseSinglePaywall(
@@ -63,7 +63,7 @@ class PaywallImageAltSemanticsTest {
         assertEquals(0, compose.onAllNodesWithContentDescription(label).fetchSemanticsNodes().size)
     }
 
-    // #2814 — a header's image takes the same Alt Text by the same rule.
+    // a header's image takes the same Alt Text by the same rule.
 
     @Test
     fun `a header image's authored alt text is its content description`() {

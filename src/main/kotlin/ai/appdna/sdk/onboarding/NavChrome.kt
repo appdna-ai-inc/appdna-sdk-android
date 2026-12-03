@@ -53,7 +53,7 @@ internal data class NavChrome(
     val logoHeight: Double,
     /** a title centred in the nav row (it takes the logo's place when both are set). */
     val title: Title? = null,
-    /** #2781 — the step's own fill of the continuous bar (0–1, `progress_override`), over (index + 1) / total. */
+    /** the step's own fill of the continuous bar (0–1, `progress_override`), over (index + 1) / total. */
     val progressFraction: Double? = null,
 ) {
     data class Title(val text: String, val color: String?, val fontSize: Double, val fontWeight: String)
@@ -178,7 +178,7 @@ internal data class NavChrome(
             )
         }
 
-        /** #2781 — a step's `progress_override`: a finite number clamped to 0–1; null (absent or not a number) = no override. */
+        /** a step's `progress_override`: a finite number clamped to 0–1; null (absent or not a number) = no override. */
         fun resolveProgressOverride(raw: Double?): Double? = raw?.takeIf { it.isFinite() }?.coerceIn(0.0, 1.0)
 
         /** 400 and below → regular, 500 → medium, 600 → semibold, 700 and above → bold. */
@@ -340,7 +340,7 @@ internal data class StepPresentation(
     val swipeAdvances: Boolean,
     val pageSheet: Sheet?,
     val headerBand: Band?,
-    /** #2796 — `content_on_nav_row`: the step's content starts at the top of the chrome rows, which are drawn over it. */
+    /** `content_on_nav_row`: the step's content starts at the top of the chrome rows, which are drawn over it. */
     val contentOnNavRow: Boolean = false,
     /** a hairline at the foot of the chrome column (a step's own `nav_divider`, else the flow's). */
     val navDivider: NavLine? = null,

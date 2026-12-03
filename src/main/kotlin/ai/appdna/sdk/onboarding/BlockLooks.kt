@@ -301,7 +301,7 @@ internal object PasswordRevealToggle {
 }
 
 /**
- * #2822 — the password field's show / hide eye (Material Visibility / VisibilityOff). `field_config.reveal_icon_color`
+ * the password field's show / hide eye (Material Visibility / VisibilityOff). `field_config.reveal_icon_color`
  * (hex) tints it; `reveal_icon_size` is the icon's box in dp, clamped 12–40. Unset: null, the eye drawn as before (a
  * 24dp icon in the unstyled icon ink). iOS `PasswordRevealIconLook`, console `resolvePasswordRevealIcon`; shared fixture
  * `dto_parsing/block_look_password_reveal_icon`.
@@ -316,12 +316,12 @@ internal data class PasswordRevealIconLook(val color: String?, val size: Double?
 }
 
 /**
- * #2780 — a button's label drawn underlined (a link-style "log in"). `field_config.button_underline` true (or the string
+ * a button's label drawn underlined (a link-style "log in"). `field_config.button_underline` true (or the string
  * "true") underlines the label on every variant; unset or anything else draws it as before. The icon is never
  * underlined. iOS `ButtonUnderline`, console `resolveButtonUnderline`; shared fixture `dto_parsing/block_look_button_underline`.
  */
 /**
- * #2808 — a soft drop shadow on a button's own shape (a shadowed pill CTA), active and inactive alike.
+ * a soft drop shadow on a button's own shape (a shadowed pill CTA), active and inactive alike.
  * `field_config.button_shadow_color` (hex, `#RRGGBBAA` for a translucent shadow) turns it on; `button_shadow_blur` in
  * points as a CSS box-shadow blur, clamped 0–40 (unset 8), drawn as a blur of radius `blur / 2`; `button_shadow_x` /
  * `button_shadow_y` clamped -20–20 (unset 0 / 2). No colour: null, no shadow. Not drawn on a `text` button. iOS
@@ -406,7 +406,7 @@ internal object SocialProviderGlyph {
 }
 
 /**
- * #2870 — a `social_login` provider's own `icon_size`: the glyph's size in dp (a number or numeric string), clamped 10–48.
+ * a `social_login` provider's own `icon_size`: the glyph's size in dp (a number or numeric string), clamped 10–48.
  * Unset or unreadable is null: the glyph keeps the size it drew before the key existed. iOS `SocialIconSizeLook`, console
  * `resolveSocialIconSize`; shared fixture `dto_parsing/block_look_social_icon_size`.
  */
@@ -418,7 +418,7 @@ internal object SocialIconSizeLook {
 }
 
 /**
- * #2825 — a `social_login` provider's own `font_weight`: a CSS-style weight (a number or numeric string, rounded to the
+ * a `social_login` provider's own `font_weight`: a CSS-style weight (a number or numeric string, rounded to the
  * nearest 100, clamped 100–900). Unset or unreadable is 600, the semibold every surface drew before the key existed.
  * iOS `SocialLabelWeightLook`, console `resolveSocialLabelWeight`; shared fixture `dto_parsing/block_look_social_label_weight`.
  */
@@ -493,7 +493,7 @@ internal object RowChildSizing {
 }
 
 /**
- * #2703 — the `row_child_fill` a row draws with. Authored true / false keep their meaning. UNSET, a horizontal row (no
+ * the `row_child_fill` a row draws with. Authored true / false keep their meaning. UNSET, a horizontal row (no
  * `column_ratios`) whose children are only a small mark (an `icon`, or an `image` / `lottie` at most 64 dp wide or,
  * unsized, at most 64 dp tall) and text (`text` / `heading` / `rich_text`), with at least one of each, is content-sized
  * (false): an equal share drew a 24 dp icon in the left half and its label in the right half, ~140 dp apart. Every
@@ -531,7 +531,7 @@ internal object RowChildFill {
 // ─── flows10 v12 — cards ────────────────────────────────────────────
 
 /**
- * #2739 — a `carousel` block's page geometry. `field_config.peek` (0–120, default 0) narrows every page so that much
+ * a `carousel` block's page geometry. `field_config.peek` (0–120, default 0) narrows every page so that much
  * of the next one shows at the trailing edge; `field_config.spacing` (0–48, default 0) is the gap between pages;
  * `field_config.show_indicators: false` draws no dots. Unset keeps one full-width page and the dots. A page is
  * `width - peek - spacing` wide. iOS `CarouselLook`, console `resolveCarouselLook`; shared fixture
@@ -551,7 +551,7 @@ internal object CarouselLook {
 }
 
 /**
- * #2740 — a `timeline` block as a list of cards joined by a connector. `field_config.item_card_color` draws every item
+ * a `timeline` block as a list of cards joined by a connector. `field_config.item_card_color` draws every item
  * on a card of that colour (`item_card_radius`, default 8, 0–40), the current item's card outlined 2dp in
  * `current_card_border_color`, a not-completed item's `icon` in its disc, and the connector between two cards in the
  * completed colour below a completed item. `field_config.line_width` (1–12, default 2) is the connector's thickness on
@@ -577,7 +577,7 @@ internal object TimelineLook {
 }
 
 /**
- * #2741 — where one child of a `stack` sits: `field_config.stack_align` on the CHILD, one of nine places in the
+ * where one child of a `stack` sits: `field_config.stack_align` on the CHILD, one of nine places in the
  * spellings the stack's own `alignment` takes. It wins over the stack's alignment for that child only (a badge
  * top-left, a caption bottom-left and a lock glyph in the centre of one card). Unset or unknown: null, and the child
  * sits where the stack puts it, as before. iOS `StackPlace`, console `resolveStackPlace`; shared fixture
@@ -614,7 +614,7 @@ internal object StackPlace {
 }
 
 /**
- * #2742 — a tilted card and a layer that pops out of its corner. `field_config.rotation` (−45…45 degrees, default 0)
+ * a tilted card and a layer that pops out of its corner. `field_config.rotation` (−45…45 degrees, default 0)
  * turns any block about its centre without moving its neighbours; `field_config.stack_offset_x` / `stack_offset_y`
  * (−200…200, default 0) nudge a STACK CHILD from its place, past the stack's edge if need be (a stack does not clip).
  * Unset keeps today's look. iOS `BlockTransform`, console `resolveBlockTransform`; shared fixture
@@ -630,7 +630,7 @@ internal object BlockTransform {
     )
 }
 /**
- * #2737 — a date wheel's columns. `field_config.wheel_column_order` `dmy` / `mdy` / `ymd` fixes the order of the day,
+ * a date wheel's columns. `field_config.wheel_column_order` `dmy` / `mdy` / `ymd` fixes the order of the day,
  * month and year columns; unset (or anything else) keeps the locale's order (`DateWheelModel.dateColumns`).
  * `field_config.wheel_month_format: "full"` names the months in full; unset keeps the short names. iOS
  * `DateWheelColumnsLook`, console `resolveDateWheelColumns`; shared fixture `dto_parsing/block_look_date_wheel_columns`.
@@ -651,7 +651,7 @@ internal object DateWheelColumnsLook {
 }
 
 /**
- * #2738 — a select option's round radio drawn as an authored ring. `field_config.radio_size` (diameter, default 22,
+ * a select option's round radio drawn as an authored ring. `field_config.radio_size` (diameter, default 22,
  * clamped 12–40) and `field_config.radio_stroke_width` (default 2, clamped 0.5–6); once either is set the unselected
  * ring takes `radio_border_color` (default `#9CA3AF`) and a selected one is drawn in the option's fill colour. Neither
  * set: null, the radio as before. iOS `RadioRingLook`, console `resolveRadioRing`; shared fixture
@@ -673,7 +673,7 @@ internal object RadioRingLook {
 }
 
 /**
- * #2744 — the inset between a styled row container's edge and its children. `field_config.row_padding` (0–48) sets it,
+ * the inset between a styled row container's edge and its children. `field_config.row_padding` (0–48) sets it,
  * and an authored one also clips the children to the row's corner shape (the border is drawn over them), so a child
  * with its own fill runs flush to the card's edge. Unset: 12 inside a bordered row, else 0, unclipped (as before).
  * iOS `RowPaddingLook`, console `resolveRowPadding`; shared fixture `dto_parsing/block_look_row_padding`.
@@ -688,7 +688,7 @@ internal object RowPaddingLook {
 }
 
 /**
- * #2720 — whether a markdown link is underlined: in an onboarding text block (`rich_text`, a `heading` with a link, an
+ * whether a markdown link is underlined: in an onboarding text block (`rich_text`, a `heading` with a link, an
  * `agreement`'s copy, read from `field_config.link_underline`) and a paywall `legal` section (`config.link_underline`).
  * `false` (or the string "false") draws the link in its colour with no underline; unset or anything else keeps today's
  * underlined link. `++text++` still underlines. iOS `LinkUnderline`, console `resolveLinkUnderline`; shared fixture
@@ -700,7 +700,7 @@ internal object LinkUnderline {
 }
 
 /**
- * #2772 — the space between a stacked select option's radio / checkbox and the next thing in its row, on the side the
+ * the space between a stacked select option's radio / checkbox and the next thing in its row, on the side the
  * indicator sits. `field_config.option_indicator_gap` in points, clamped 0–40. Unset: null, the row's own spacing as
  * before. iOS `OptionIndicatorGapLook`, console `resolveOptionIndicatorGap`; shared fixture
  * `dto_parsing/block_look_option_indicator_gap`.
@@ -711,7 +711,7 @@ internal object OptionIndicatorGapLook {
 }
 
 /**
- * #2783 — an `agreement` block's checkbox corner and consent text size. `field_config.checkbox_corner_radius` in points,
+ * an `agreement` block's checkbox corner and consent text size. `field_config.checkbox_corner_radius` in points,
  * clamped 0–11 (unset 6); `field_config.agreement_font_size` in points, clamped 10–24 (unset null: 13 as before). The
  * single consent and every row of `consents`. iOS `AgreementLook`, console `resolveAgreementLook`; shared fixture
  * `dto_parsing/block_look_agreement`.
@@ -726,7 +726,7 @@ internal data class AgreementLook(val checkboxRadius: Double, val fontSize: Doub
 }
 
 /**
- * #2784 — the weight of the row in a `date_wheel_picker`'s band: `field_config.wheel_selected_font_weight`, a CSS-style
+ * the weight of the row in a `date_wheel_picker`'s band: `field_config.wheel_selected_font_weight`, a CSS-style
  * weight rounded to the nearest 100 and clamped 100–900. Unset: null, the row stays bold as before. iOS
  * `DateWheelWeightLook`, console `resolveDateWheelSelectedWeight`; shared fixture `dto_parsing/block_look_date_wheel_weight`.
  */
@@ -736,7 +736,7 @@ internal object DateWheelWeightLook {
 }
 
 /**
- * #2785 — where a `rating` block's stars and label sit inside the block: its `horizontal_align` (`left` / `leading` /
+ * where a `rating` block's stars and label sit inside the block: its `horizontal_align` (`left` / `leading` /
  * `start` → leading, `right` / `trailing` / `end` → trailing), else centred as before. iOS `RatingAlignLook`, console
  * `resolveRatingAlignment`; shared fixture `dto_parsing/block_look_rating_align`.
  */
@@ -755,7 +755,7 @@ internal object RatingAlignLook {
 }
 
 /**
- * #2797 — the diameter of a round indicator's unselected disc (`radio_unselected_fill_color`): the authored ring's size
+ * the diameter of a round indicator's unselected disc (`radio_unselected_fill_color`): the authored ring's size
  * (`RadioRingLook`) so disc and selected ring match, else 22 as before; null when no unselected fill is authored. iOS
  * `RadioDiscLook`, console `resolveRadioDiscSize`; shared fixture `dto_parsing/block_look_radio_disc`.
  */
@@ -767,7 +767,7 @@ internal object RadioDiscLook {
 }
 
 /**
- * #2798 — a `date_wheel_picker`'s rows on a drum: `field_config.wheel_row_height` (points, 24–60; null keeps 40) and
+ * a `date_wheel_picker`'s rows on a drum: `field_config.wheel_row_height` (points, 24–60; null keeps 40) and
  * `field_config.wheel_row_angle` (degrees per row, 0–30; 0 keeps the flat wheel). A row `d` rows from the band is drawn
  * R·sin(d·angle) from it (R = row height / angle in radians), scaled by cos(d·angle); at 90° or more it is not drawn.
  * iOS `WheelCurveLook`, console `resolveWheelCurve` / `wheelRowTransform`; shared fixture `dto_parsing/block_look_wheel_curve`.
@@ -789,7 +789,7 @@ internal object WheelCurveLook {
 }
 
 /**
- * #2798 — draws a lazy wheel's row `index` where [WheelCurveLook] puts it for its live distance from the band: shifted
+ * draws a lazy wheel's row `index` where [WheelCurveLook] puts it for its live distance from the band: shifted
  * towards the band and scaled, or not at all past 90°. Reads the list's layout in the draw phase only, so scrolling
  * redraws the rows without recomposing them. A flat wheel (angle 0) adds nothing.
  */
@@ -807,7 +807,7 @@ internal fun androidx.compose.ui.Modifier.wheelCurve(
         val d = ((item.offset + item.size / 2f) - centre) / item.size
         val t = WheelCurveLook.transform(d.toDouble(), item.size.toDouble(), angle)
         translationY = t.offset.toFloat()
-        // #2826 — `wheel_row_scale: "vertical"` keeps the row's width (`WheelRowLook.scaleX`).
+        // `wheel_row_scale: "vertical"` keeps the row's width (`WheelRowLook.scaleX`).
         scaleX = WheelRowLook.scaleX(verticalOnly, t.scale).toFloat()
         scaleY = t.scale.toFloat()
         alpha = if (t.visible) 1f else 0f
@@ -815,7 +815,7 @@ internal fun androidx.compose.ui.Modifier.wheelCurve(
 )
 
 /**
- * #2787 — where a grid `input_select` tile's content sits up and down a tile taller than it
+ * where a grid `input_select` tile's content sits up and down a tile taller than it
  * (`field_config.grid_cell_vertical_alignment`: `top` | `center` | `bottom`). Unset or anything else is `center`, as iOS
  * always drew it (Android pinned it to the top). iOS `GridCellVerticalAlignment`, console
  * `resolveGridCellVerticalAlignment`; shared fixture `dto_parsing/block_look_grid_cell_vertical_alignment`.
@@ -828,14 +828,14 @@ internal object GridCellVerticalAlignment {
 }
 
 /**
- * #2807 — a `date_wheel_picker`'s selection band and columns. `field_config.wheel_band_shape: "capsule"` rounds the band
+ * a `date_wheel_picker`'s selection band and columns. `field_config.wheel_band_shape: "capsule"` rounds the band
  * to half the row pitch; anything else keeps radius 8. `field_config.wheel_column_layout: "packed"` sizes each column to
  * its widest value ([sizer]) at the wheel's font size and band weight, `field_config.wheel_column_gap` (0–80, default 24)
  * apart, the group centred; anything else keeps today's even columns. iOS `WheelLayoutLook`, console `resolveWheelLayout`;
  * shared fixture `dto_parsing/block_look_wheel_layout`.
  */
 /**
- * #2859 — `field_config.wheel_band_color`: the date wheel's selection band in that colour, drawn as authored (its own alpha);
+ * `field_config.wheel_band_color`: the date wheel's selection band in that colour, drawn as authored (its own alpha);
  * absent, blank or not a string = null, the highlight at [WheelBand.OPACITY] (today's look). iOS `WheelBandColorLook`,
  * console `resolveWheelBandColor`; shared fixture `dto_parsing/block_look_wheel_band_color`.
  */
@@ -867,7 +867,7 @@ internal object WheelLayoutLook {
 }
 
 /**
- * #2826 — a `date_wheel_picker`'s band row and the drum's squash. `field_config.wheel_selected_font_size` (points, a number
+ * a `date_wheel_picker`'s band row and the drum's squash. `field_config.wheel_selected_font_size` (points, a number
  * or numeric string, clamped 10–48) is the font size of the row in the band; null keeps it at `font_size`.
  * `field_config.wheel_row_scale: "vertical"` (trimmed, any case) squashes rows on a curved drum only vertically, so the
  * edge rows keep their width; anything else keeps the uniform shrink. iOS `WheelRowLook`, console `resolveWheelRows` /
@@ -886,7 +886,7 @@ internal object WheelRowLook {
 }
 
 /**
- * #2830 — an `orbiting_icons` loader's spacing and ring. `field_config.progress_line_gap` (points, a number or numeric
+ * an `orbiting_icons` loader's spacing and ring. `field_config.progress_line_gap` (points, a number or numeric
  * string, clamped 20–120, default 20) is the space between the progress line and the orbit; the caption stays
  * [STACK_SPACING] below the orbit, so the two can differ. `field_config.ring_opacity` (0–1, default 0.5) is the orbit
  * ring's opacity. iOS `OrbitSpacing`, console `resolveOrbitSpacing`; shared fixture `dto_parsing/block_look_orbit_spacing`.
@@ -902,7 +902,7 @@ internal object OrbitSpacing {
 }
 
 /**
- * #2828 — a segmented `progress_bar`'s fill and track. `field_config.segment_fill: "proportional"` fills the segments
+ * a segmented `progress_bar`'s fill and track. `field_config.segment_fill: "proportional"` fills the segments
  * continuously to [Look.fraction] — `progress_value` (0–1, or 0–100 when above 1; clamped) when set, else `filled / total`
  * — so the fill can end part-way through a segment; anything else fills whole segments, as before.
  * `field_config.segment_track_shape: "capsule"` rounds only the track's two outer ends (half the bar height) and leaves

@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2720 — `field_config.link_underline: false` draws a rich_text / agreement link with NO underline, through the REAL
+ * `field_config.link_underline: false` draws a rich_text / agreement link with NO underline, through the REAL
  * renderer (`ContentBlockRendererView`), read back from the Roborazzi frame. A link drawn in pure red: its underline is
  * one horizontal red run spanning the whole label, which no row of glyph pixels comes near, so the longest red run in
  * any row tells the two apart. THE CONTROL, in the same test: the same block with the key unset draws the underline,

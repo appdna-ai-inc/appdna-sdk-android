@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2702 — RENDERED through the real PaywallScreen: a features section's `feature_columns` lays its rich items out in
+ * RENDERED through the real PaywallScreen: a features section's `feature_columns` lays its rich items out in
  * a grid (four items in two columns = two grid rows, the second item beside the first), and `feature_gap` is the gap
  * between rows (20 vs 4 moves the second row down 16dp). THE CONTROLS: without `feature_columns` there is no grid
  * row and the second item sits under the first; the default gap is the 12dp the rows always had. Red on the parent:

@@ -25,7 +25,7 @@ fun IconView(
     ref: IconReference,
     modifier: Modifier = Modifier,
     defaultSize: Float = 24f,
-    /** #2848 — draw the mapped icon's OUTLINED variant (`Icons.Outlined`); false = the filled icon, as mapped. */
+    /** draw the mapped icon's OUTLINED variant (`Icons.Outlined`); false = the filled icon, as mapped. */
     outline: Boolean = false,
 ) {
     val iconSize = (ref.size ?: defaultSize).dp
@@ -135,7 +135,7 @@ internal fun iconVector(ref: IconReference, outline: Boolean = false): ImageVect
         "sf-symbols" -> SFSymbolMapping.toMaterial[ref.name] ?: ref.name
         else -> null
     } ?: return null
-    // #2848 — the outlined variant where the table has one; else the filled icon, so `outline` never drops a glyph.
+    // the outlined variant where the table has one; else the filled icon, so `outline` never drops a glyph.
     return (if (outline) MaterialIconMapping.resolveOutlined(material) else null) ?: MaterialIconMapping.resolve(material)
 }
 
@@ -194,7 +194,7 @@ internal fun isEmojiGlyph(value: String): Boolean {
 object MaterialIconMapping {
     fun resolve(name: String): ImageVector? = materialIcons[name]
 
-    /** #2848 — the `Icons.Outlined` twin of every icon [resolve] maps (an `icon_style: outline` timeline draws it). */
+    /** the `Icons.Outlined` twin of every icon [resolve] maps (an `icon_style: outline` timeline draws it). */
     fun resolveOutlined(name: String): ImageVector? = outlinedIcons[name]
 
     private val outlinedIcons: Map<String, ImageVector> by lazy {

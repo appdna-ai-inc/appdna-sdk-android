@@ -55,7 +55,7 @@ internal object PaywallPurchaseElements {
     const val PINNED_PANEL_TOP_INSET = 20f
 
     /**
-     * #2866 — the space between an authored panel's top edge and the first pinned row: `pinned_panel_top_inset`
+     * the space between an authored panel's top edge and the first pinned row: `pinned_panel_top_inset`
      * clamped 0-40, unset 20. No panel = 0. Console `pinnedPanelTopInset`, iOS `PaywallPurchaseElements.pinnedPanelTopInset`.
      */
     fun pinnedPanelTopInset(cfg: PaywallSectionData?): Float {
@@ -72,7 +72,7 @@ internal object PaywallPurchaseElements {
         return hex to maxOf(0f, cfg.purchase_chrome.pinned_panel_radius ?: 24f)
     }
     /**
-     * #2776 — a fade into the pinned group: `pinned_fade_color` (trimmed, non-blank) paints the group on that colour, and
+     * a fade into the pinned group: `pinned_fade_color` (trimmed, non-blank) paints the group on that colour, and
      * a fade from transparent to it over `pinned_fade_height` (16-200 dp, default 64) is drawn ABOVE the group, over the
      * body's last rows. An authored panel wins (null). iOS `PaywallPurchaseElements.pinnedFade`, console `pinnedFade`.
      */
@@ -88,19 +88,19 @@ internal object PaywallPurchaseElements {
 
     /** Test tags the render tests read. */
     const val TAG_CONSENT_BOX = "appdna_paywall_consent_box"
-    /** #2811 — a `vertical_stack` plan card's name. */
+    /** a `vertical_stack` plan card's name. */
     const val TAG_PLAN_NAME = "appdna_paywall_plan_name"
-    /** #2776 — the pinned group when it carries an authored fade. */
+    /** the pinned group when it carries an authored fade. */
     const val TAG_PINNED_FADE = "appdna_paywall_pinned_fade"
     /** The `guarantee_layout: inline` row. */
     const val TAG_GUARANTEE_INLINE = "appdna_paywall_guarantee_inline"
-    /** #2774 — the close / back glyph's backing box. */
+    /** the close / back glyph's backing box. */
     const val TAG_DISMISS_GLYPH = "appdna_paywall_dismiss_glyph"
     const val TAG_CONSENT_TEXT = "appdna_paywall_consent_text"
     const val TAG_CTA_SUBTITLE = "appdna_paywall_cta_subtitle"
     const val TAG_CTA_SUBTITLE_BELOW = "appdna_paywall_cta_subtitle_below"
     const val TAG_TIMELINE_DISC = "appdna_paywall_timeline_disc"
-    /** #2813 — the rail's fading tail below the last disc. */
+    /** the rail's fading tail below the last disc. */
     const val TAG_TIMELINE_TAIL = "appdna_paywall_timeline_tail"
     const val TAG_TIMELINE_INLINE = "appdna_paywall_timeline_inline"
     const val TAG_STRUCK_INLINE = "appdna_paywall_plan_struck_inline"
@@ -128,7 +128,7 @@ internal object PaywallPurchaseElements {
     fun ctaSubtitleFontSize(cfg: PaywallSectionData?): Float = (cfg?.cta_look?.cta_subtitle_font_size ?: DEFAULT_SUBTITLE_FONT_SIZE).coerceIn(8f, 24f)
 
     /**
-     * #2729 — where the CTA's second line draws: `inside` the button under its label (unset, today's look) or `below`
+     * where the CTA's second line draws: `inside` the button under its label (unset, today's look) or `below`
      * the button, outside it, centred. Trimmed, any case; anything else is `inside`. Below the button its default ink is
      * the surface's readable ink at 60% (the page for the `cta` section, as its Restore link; the footer's fill for
      * `sticky_footer`). iOS `PaywallPurchaseElements.ctaSubtitlePosition`, console `ctaSubtitlePosition`.
@@ -140,7 +140,7 @@ internal object PaywallPurchaseElements {
     const val CTA_SUBTITLE_BELOW_GAP = 8f
 
     /**
-     * #2734 — a paywall text weight as a number: `normal` / `regular` 400, `medium` 500, `semibold` 600, `bold` 700 (any
+     * a paywall text weight as a number: `normal` / `regular` 400, `medium` 500, `semibold` 600, `bold` 700 (any
      * case); anything else, or unset, is [fallback]. iOS `paywallFontWeightValue`, console `paywallFontWeightValue`. The
      * fallbacks keep today's look: the `text_link` dismiss 400, a `text` extra button 500, a `filled` one 600.
      */
@@ -154,31 +154,31 @@ internal object PaywallPurchaseElements {
     const val TEXT_LINK_DISMISS_WEIGHT = 400
 
     /**
-     * #2597 — the `cta` section button's outline: `pointed` (trimmed, any case) is a hexagon whose ends are points at half
+     * the `cta` section button's outline: `pointed` (trimmed, any case) is a hexagon whose ends are points at half
      * its height, [ctaPointDepth] in from each side; anything else, or unset, is `rounded` (its corner radius, today's).
      * iOS `PaywallPurchaseElements.ctaShape`, console `ctaShape`.
      */
     fun ctaShape(cfg: PaywallSectionData?): String =
         if (cfg?.cta_look?.cta_shape?.trim()?.lowercase() == "pointed") "pointed" else "rounded"
 
-    /** #2775 — `circle` (trimmed, any case), else `square` (today's 5dp rounded box). iOS / console same name. */
+    /** `circle` (trimmed, any case), else `square` (today's 5dp rounded box). iOS / console same name. */
     fun consentCheckboxShape(looks: PaywallSectionLooks?): String =
         if (looks?.consent_checkbox_shape?.trim()?.lowercase() == "circle") "circle" else "square"
 
-    /** #2775 — the box's size in dp, clamped 16-40, default 22. */
+    /** the box's size in dp, clamped 16-40, default 22. */
     fun consentCheckboxSize(looks: PaywallSectionLooks?): Float = (looks?.consent_checkbox_size ?: 22f).coerceIn(16f, 40f)
 
-    /** #2775 — false only when authored false: the gated CTA is then drawn at full strength (still gated). */
+    /** false only when authored false: the gated CTA is then drawn at full strength (still gated). */
     fun consentDimsCta(looks: PaywallSectionLooks?): Boolean = looks?.consent_dims_cta != false
 
-    /** #2854 — the UNTICKED ring's colour: `consent_checkbox_border_color` trimmed when non-blank, else null (the text ink at 50%). */
+    /** the UNTICKED ring's colour: `consent_checkbox_border_color` trimmed when non-blank, else null (the text ink at 50%). */
     fun consentRingColor(looks: PaywallSectionLooks?): String? = looks?.consent_checkbox_border_color?.trim()?.takeIf { it.isNotEmpty() }
 
-    /** #2854 — the ring's width in dp on both states, clamped 1-4, default 1.5. */
+    /** the ring's width in dp on both states, clamped 1-4, default 1.5. */
     fun consentRingWidth(looks: PaywallSectionLooks?): Float = (looks?.consent_checkbox_border_width ?: 1.5f).coerceIn(1f, 4f)
 
     /**
-     * #2810 — the colours the gated CTA draws in while the unticked consent gates it: `cta_disabled_bg_color` (face) and
+     * the colours the gated CTA draws in while the unticked consent gates it: `cta_disabled_bg_color` (face) and
      * `cta_disabled_text_color` (label), each non-blank (trimmed), either alone; with either set the button is drawn in
      * them unfaded. null when neither is set (today's fade). iOS / console `ctaDisabledLook`.
      */
@@ -190,25 +190,25 @@ internal object PaywallPurchaseElements {
     }
 
     /**
-     * #2774 — the close / back control's backing shape: `ring` or `none` (trimmed, any case), else `disc` (today's).
+     * the close / back control's backing shape: `ring` or `none` (trimmed, any case), else `disc` (today's).
      * iOS `PaywallPurchaseElements.dismissGlyphBackground`, console `dismissGlyphBackground`.
      */
     fun dismissGlyphBackground(raw: String?): String =
         raw?.trim()?.lowercase()?.replace("-", "_").let { if (it == "ring" || it == "none" || it == "rounded_square") it else "disc" }
 
     /**
-     * #2833 — a `rounded_square` backing's corner radius: `glyph_corner_radius` clamped 0-24; unset 10.
+     * a `rounded_square` backing's corner radius: `glyph_corner_radius` clamped 0-24; unset 10.
      * iOS `PaywallPurchaseElements.dismissCornerRadius`, console `dismissCornerRadius`.
      */
     fun dismissCornerRadius(raw: Float?): Float = raw?.takeIf { it.isFinite() }?.coerceIn(0f, 24f) ?: 10f
 
-    /** #2833 — the disc / rounded square's fill: `glyph_bg_color` trimmed when non-blank, else null (black at 0.3). */
+    /** the disc / rounded square's fill: `glyph_bg_color` trimmed when non-blank, else null (black at 0.3). */
     fun dismissFill(raw: String?): String? = raw?.trim()?.takeIf { it.isNotEmpty() }
 
     /**
-     * #2833 — a soft shadow / glow under the `cta` section's button: the onboarding button's keys and rule (#2808,
+     * a soft shadow / glow under the `cta` section's button: the onboarding button's keys and rule (
      * [ai.appdna.sdk.onboarding.ButtonShadowLook.resolve]): `button_shadow_color` turns it on; blur 0-40 (unset 8);
-     * x / y -20-20 (unset 0 / 2). Decoded into [PaywallSectionLooks] (#2770). iOS `ctaShadow`, console `ctaShadow`.
+     * x / y -20-20 (unset 0 / 2). Decoded into [PaywallSectionLooks]. iOS `ctaShadow`, console `ctaShadow`.
      */
     internal fun ctaShadow(looks: PaywallSectionLooks?): ai.appdna.sdk.onboarding.ButtonShadowLook? =
         ai.appdna.sdk.onboarding.ButtonShadowLook.resolve(buildMap {
@@ -218,14 +218,14 @@ internal object PaywallPurchaseElements {
             looks?.button_shadow_y?.let { put("button_shadow_y", it) }
         })
 
-    /** #2774 — the close glyph: `ellipsis` (trimmed, any case), else `x`. */
+    /** the close glyph: `ellipsis` (trimmed, any case), else `x`. */
     fun dismissGlyph(raw: String?): String = if (raw?.trim()?.lowercase() == "ellipsis") "ellipsis" else "x"
 
     /** The ring's stroke width, in dp. */
     const val DISMISS_RING_WIDTH = 1.5f
 
     /**
-     * #2773 — the `cta` section button's face height, `cta_height` clamped to 36-80 dp (a chunky edge adds below it; a
+     * the `cta` section button's face height, `cta_height` clamped to 36-80 dp (a chunky edge adds below it; a
      * second line inside makes it a minimum). Null when unset: the renderer keeps `cta.height`, else 56 dp, as before.
      * iOS `PaywallPurchaseElements.ctaHeight`, console `ctaHeight`.
      */
@@ -240,7 +240,7 @@ internal object PaywallPurchaseElements {
         minOf(max, height / 2f, width / 4f).coerceAtLeast(0f)
 
     /**
-     * #2733 — the `cta` section button's chunky "3D" bottom edge, by the onboarding button's own rule
+     * the `cta` section button's chunky "3D" bottom edge, by the onboarding button's own rule
      * (`ChunkyEdge.button`): `border_bottom_width` (> 0, clamped to 16) in `border_bottom_color`, else the fill darkened
      * 20%; disabled = flat, in the fill colour. Null = the flat button. iOS / console the same.
      */
@@ -281,18 +281,18 @@ internal object PaywallPurchaseElements {
     fun segmentedWidth(cfg: PaywallSectionData?): String = if (cfg?.segmented?.segmented_width?.trim()?.lowercase() == "hug") "hug" else "fill"
 
     /**
-     * #2736 — the segmented capsule control's size: `segmented_height` 24-64 (the whole control; each segment fills it
+     * the segmented capsule control's size: `segmented_height` 24-64 (the whole control; each segment fills it
      * inside the 3dp track inset) and `segmented_font_size` 10-24 (the plan names). Null each when unset. The Material
      * row is not resized. iOS / console same; pinned by `paywall_purchase_elements` (`segmented_size`).
      */
     fun segmentedSize(cfg: PaywallSectionData?): Pair<Float?, Float?> =
         cfg?.segmented?.segmented_height?.takeIf { it.isFinite() }?.coerceIn(24f, 64f) to cfg?.segmented?.segmented_font_size?.takeIf { it.isFinite() }?.coerceIn(10f, 24f)
 
-    /** #2811 — a plan's own name type: colour (or null), size (or null), CSS weight (or null). */
+    /** a plan's own name type: colour (or null), size (or null), CSS weight (or null). */
     data class PlanLabelLook(val color: String?, val size: Float?, val weight: Int?)
 
     /**
-     * #2811 — a plan's own name type on its card: `label_color` (trimmed, non-blank), `label_font_size` (8-48) and
+     * a plan's own name type on its card: `label_color` (trimmed, non-blank), `label_font_size` (8-48) and
      * `label_font_weight` (`regular`/`normal` 400, `medium` 500, `semibold` 600, `bold` 700, any case; anything else is
      * ignored). Each wins over the section's `elements.label` style and the selected / unselected text colour. Null when
      * none resolves (today's name). iOS / console same; pinned by `paywall_purchase_elements` (`plan_label`).
@@ -305,17 +305,17 @@ internal object PaywallPurchaseElements {
     }
 
     /**
-     * #2791 — a `hug` capsule control's per-segment padding: `segmented_padding` (4-32 dp) on each side of a plan name, so
+     * a `hug` capsule control's per-segment padding: `segmented_padding` (4-32 dp) on each side of a plan name, so
      * the control is as wide as the names plus twice it. Null when unset (18). A `fill` control shares the row and has
-     * none. Decoded into [PaywallSectionLooks] (#2770). iOS / console same; pinned by `paywall_purchase_elements`
+     * none. Decoded into [PaywallSectionLooks]. iOS / console same; pinned by `paywall_purchase_elements`
      * (`segmented_padding`).
      */
     fun segmentedPadding(looks: PaywallSectionLooks?): Float? = looks?.segmented_padding?.takeIf { it.isFinite() }?.coerceIn(4f, 32f)
 
     /**
-     * #2834 — `segmented_font_weight` (`regular`/`normal` 400, `medium` 500, `semibold` 600, `bold` 700, any case) draws
+     * `segmented_font_weight` (`regular`/`normal` 400, `medium` 500, `semibold` 600, `bold` 700, any case) draws
      * EVERY plan name on the capsule control at that weight; null when unset or unknown (selected semibold, others medium,
-     * as before). Decoded into [PaywallSectionLooks] (#2770). iOS / console same; pinned by `paywall_purchase_elements`
+     * as before). Decoded into [PaywallSectionLooks]. iOS / console same; pinned by `paywall_purchase_elements`
      * (`segmented_weight`).
      */
     fun segmentedFontWeight(looks: PaywallSectionLooks?): Int? =
@@ -340,7 +340,7 @@ internal object PaywallPurchaseElements {
             cfg?.text_color?.trim()?.takeIf { it.isNotEmpty() })
     }
 
-    /** #2834 — an icon-disc timeline step's body size: `item_subtitle_font_size` clamped 10-24; unset = 14, as before. */
+    /** an icon-disc timeline step's body size: `item_subtitle_font_size` clamped 10-24; unset = 14, as before. */
     fun timelineSubtitleSize(cfg: PaywallSectionData?): Float =
         cfg?.item_subtitle_font_size?.takeIf { it.isFinite() }?.coerceIn(10f, 24f) ?: 14f
 
@@ -432,7 +432,7 @@ internal object PaywallPurchaseElements {
     fun featuresTitle(cfg: PaywallSectionData?): String? = nonBlank(cfg?.title)
 
     /**
-     * #2702 — a features list's layout: `feature_columns` (the rich items in a grid; below 2 is one column) and
+     * a features list's layout: `feature_columns` (the rich items in a grid; below 2 is one column) and
      * `feature_gap` (between rows and columns, default 12), as iOS `PaywallFeatureLayout.resolve` reads them.
      */
     fun featureLayout(cfg: PaywallSectionData?): Pair<Int, Float> =
@@ -442,7 +442,7 @@ internal object PaywallPurchaseElements {
     fun isChipsLayout(cfg: PaywallSectionData?): Boolean = featuresListLayout(cfg) == "chips"
 
     /**
-     * #2730 — a features section's `layout_type`, trimmed and case-folded: `chips`, `centered` (also `center` /
+     * a features section's `layout_type`, trimmed and case-folded: `chips`, `centered` (also `center` /
      * `centred`: every row centred in the section, its text centre-aligned), else `list`. iOS
      * `PaywallPurchaseElements.featuresListLayout`; shared fixture `dto_parsing/paywall_features_list_layout`.
      */
@@ -453,13 +453,13 @@ internal object PaywallPurchaseElements {
     }
 
     /**
-     * #2848 — the icon-disc glyphs' style: `icon_style: outline` (trimmed, any case) draws each item's outline icon
+     * the icon-disc glyphs' style: `icon_style: outline` (trimmed, any case) draws each item's outline icon
      * (`Icons.Outlined`); anything else or unset is `filled` (today's `Icons.Filled`). iOS / console same; pinned by
      * `paywall_purchase_elements` (`timeline_icon_style`).
      */
     fun timelineIconStyle(cfg: PaywallSectionData?): String = iconStyle(cfg?.timeline_look?.icon_style)
 
-    /** #2848 — the cta footer note chip icon, the same choice (`footer_note_icon_style`); pinned by `footer_note_icon_style`. */
+    /** the cta footer note chip icon, the same choice (`footer_note_icon_style`); pinned by `footer_note_icon_style`. */
     fun footerNoteIconStyle(cfg: PaywallSectionData?): String = iconStyle(cfg?.purchase_chrome?.footer_note_icon_style)
 
     /** `outline` (trimmed, any case), else `filled`: the one rule both icon-style keys use. */
@@ -483,11 +483,11 @@ internal object PaywallPurchaseElements {
         return stops.takeIf { it.size >= 2 }
     }
 
-    /** #2813 — the rail's tail below the last disc: `connector_tail` clamped 0-120 (unset 0 = none); [PaywallSectionLooks] (#2770). */
+    /** the rail's tail below the last disc: `connector_tail` clamped 0-120 (unset 0 = none); [PaywallSectionLooks]. */
     fun connectorTail(looks: PaywallSectionLooks?): Float = looks?.connector_tail?.takeIf { it.isFinite() }?.coerceIn(0f, 120f) ?: 0f
 
     /**
-     * #2813 — the tail's colour (it fades from this to transparent): the gradient's last stop, else the solid connector,
+     * the tail's colour (it fades from this to transparent): the gradient's last stop, else the solid connector,
      * else null (the faint ink, as the rail). iOS / console same; pinned by `paywall_purchase_elements` (`timeline_tail`).
      */
     fun connectorTailHex(cfg: PaywallSectionData?): String? = connectorStops(cfg)?.lastOrNull()?.first ?: connectorHex(cfg)
@@ -535,7 +535,7 @@ internal fun PaywallConsentRow(
     pageHex: String?,
     looks: PaywallSectionLooks? = null,
 ) {
-    // #2775 — the authored box: a circle or the 5dp rounded square, at its size (default 22).
+    // the authored box: a circle or the 5dp rounded square, at its size (default 22).
     val boxSize = PaywallPurchaseElements.consentCheckboxSize(looks)
     val boxShape = if (PaywallPurchaseElements.consentCheckboxShape(looks) == "circle") CircleShape else RoundedCornerShape(5.dp)
     val ink = cfg?.purchase_chrome?.consent_text_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) }
@@ -559,7 +559,7 @@ internal fun PaywallConsentRow(
                 .size(boxSize.dp)
                 .clip(boxShape)
                 .background(if (checked) box else Color.Transparent)
-                // #2854 — the authored ring: the unticked colour (else the ink at 50%) and the width on both states.
+                // the authored ring: the unticked colour (else the ink at 50%) and the width on both states.
                 .border(PaywallPurchaseElements.consentRingWidth(looks).dp,
                     if (checked) box else PaywallPurchaseElements.consentRingColor(looks)?.let { StyleEngine.parseColor(it) } ?: ink.copy(alpha = 0.5f),
                     boxShape)
@@ -603,7 +603,7 @@ internal fun PaywallCtaSubtitle(text: String, color: Color, fontSize: Float, bel
         fontSize = fontSize.sp,
         textAlign = TextAlign.Center,
         modifier = if (below) {
-            // #2729 — a line of its own under the button: the row's width, centred, its own tag.
+            // a line of its own under the button: the row's width, centred, its own tag.
             Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag(PaywallPurchaseElements.TAG_CTA_SUBTITLE_BELOW)
         } else {
             Modifier.testTag(PaywallPurchaseElements.TAG_CTA_SUBTITLE)
@@ -622,7 +622,7 @@ internal fun PaywallIconDiscTimeline(
     pageHex: String?,
     loc: (String, String) -> String,
     modifier: Modifier = Modifier,
-    /** #2813 — `connector_tail` lives here (#2770). */
+    /** `connector_tail` lives here. */
     looks: PaywallSectionLooks? = null,
 ) {
     val tail = PaywallPurchaseElements.connectorTail(looks)
@@ -684,7 +684,7 @@ internal fun PaywallIconDiscTimeline(
                                 },
                         )
                     }
-                    // #2813 — the rail continues below the last disc, fading out (iOS / console same).
+                    // the rail continues below the last disc, fading out (iOS / console same).
                     if (showLine && isLast && tail > 0f) {
                         val from = tailColor ?: solid
                         Box(
@@ -924,12 +924,12 @@ internal fun PaywallSegmentedCapsule(
     pageBackgroundHex: String?,
     hug: Boolean,
     modifier: Modifier = Modifier,
-    /** #2736 — `segmented_height` / `segmented_font_size`; null = 9dp above and below a 15sp name. */
+    /** `segmented_height` / `segmented_font_size`; null = 9dp above and below a 15sp name. */
     height: Float? = null,
     fontSize: Float? = null,
-    /** #2791 — `segmented_padding`: the space on each side of a name in a `hug` control; null = 18dp. */
+    /** `segmented_padding`: the space on each side of a name in a `hug` control; null = 18dp. */
     segmentPadding: Float? = null,
-    /** #2834 — `segmented_font_weight` (100-900); null = selected semibold, others medium. */
+    /** `segmented_font_weight` (100-900); null = selected semibold, others medium. */
     nameWeight: Int? = null,
 ) {
     val trackHex = look.trackHex?.takeUnless { it.equals("transparent", ignoreCase = true) }
@@ -1024,7 +1024,7 @@ internal fun PaywallNameRowPlanCard(
 }
 
 /**
- * #2597 — the pointed CTA outline: a hexagon whose left and right ends are points at half the height,
+ * the pointed CTA outline: a hexagon whose left and right ends are points at half the height,
  * [PaywallPurchaseElements.ctaPointDepth] in from each side. The fill, a gradient and a chunky edge all draw it.
  * iOS `PaywallCTAShape`.
  */
@@ -1050,7 +1050,7 @@ internal object PointedCtaShape : androidx.compose.ui.graphics.Shape {
 
 
 /**
- * #2728 — the plan selection indicator's drawn look on `vertical_stack` and `grouped_list`: `radio_style` `check` (a
+ * the plan selection indicator's drawn look on `vertical_stack` and `grouped_list`: `radio_style` `check` (a
  * filled disc with a check, today's look) or `dot` (a ring with a centre dot); `radio_unselected_style` `ring` (today)
  * or `filled` (a filled disc in the unselected colour, which a selected `dot` sits on); `radio_size` 12-48 (default 22).
  * Null when none of the three is authored, and each layout draws its Material icon circle as before. iOS

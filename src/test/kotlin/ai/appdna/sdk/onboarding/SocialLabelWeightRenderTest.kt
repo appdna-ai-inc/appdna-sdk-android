@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2825 — a `social_login` provider's own `font_weight`, drawn by the REAL renderer and read back as ink: the same
+ * a `social_login` provider's own `font_weight`, drawn by the REAL renderer and read back as ink: the same
  * magenta "Continue with Email" label at a lighter weight lays down fewer magenta pixels, at a heavier one more. The
  * CONTROL in the same test: unset draws exactly what an explicit 600 draws (the SemiBold it always was), so a harness that
  * could not see the label, or a parse that dropped the key, fails rather than passes. Synthetic data only. Mirrors iOS

@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2828 — a segmented `progress_bar`'s proportional fill and capsule track, drawn by the REAL renderer and read back
+ * a segmented `progress_bar`'s proportional fill and capsule track, drawn by the REAL renderer and read back
  * from the frame: a magenta fill on a pale track. Each test keeps its CONTROL in the same test — the same bar with the
  * key unset draws whole segments with square (radius 0) ends — so a harness that could not see the bar, or a parse that
  * dropped the key, fails rather than passes. Synthetic data only. Mirrors iOS `SegmentedBarRenderTests`.

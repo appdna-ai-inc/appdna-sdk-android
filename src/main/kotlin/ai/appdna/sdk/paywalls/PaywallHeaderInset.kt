@@ -33,7 +33,7 @@ object PaywallHeaderInset {
      * The space above a header's title, in dp: 40 when the header is the FIRST body section (it clears the close control
      * and the top of the page), 0 below another section (a hero, a chart, a spacer), where the section spacing alone
      * separates them. It was 40 everywhere, so a headline under its hero sat ~56dp below it. iOS / console same.
-     * #2833 — a header's authored `top_inset` (clamped 0-120) replaces that figure wherever it sits: a small inset puts a
+     * a header's authored `top_inset` (clamped 0-120) replaces that figure wherever it sits: a small inset puts a
      * nav title on the close control's row.
      */
     fun topInset(isFirstSection: Boolean, authored: Double? = null): Double =

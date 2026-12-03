@@ -8,7 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * #2848 — `icon_style: outline` must draw a DIFFERENT glyph from the filled one wherever the filled one has a fill.
+ * `icon_style: outline` must draw a DIFFERENT glyph from the filled one wherever the filled one has a fill.
  * Material's Outlined theme keeps some icons identical to Filled; this pins exactly which, so a newly mapped icon whose
  * outlined twin is still solid (as `favorite` was, until it moved to `FavoriteBorder`) fails here instead of silently
  * ignoring the key. The names below are stroke glyphs (arrows, plus, search, menu) or have no hollow Material twin.

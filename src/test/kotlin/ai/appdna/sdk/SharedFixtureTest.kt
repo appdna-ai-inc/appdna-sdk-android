@@ -3139,7 +3139,7 @@ class SharedFixtureTest(
             @Suppress("UNCHECKED_CAST")
             val cfg = c.getJSONObject("config").asMap().filterValues { it != null } as Map<String, Any>
             val doc = mutableMapOf<String, Any>("id" to "p", "name" to "p", "layout" to mapOf("type" to "stack", "sections" to listOf(mapOf("id" to "s", "type" to type, "config" to cfg))))
-            // #2774 — a case's `dismiss` object rides on the document, decoded as the paywall's own.
+            // a case's `dismiss` object rides on the document, decoded as the paywall's own.
             c.optJSONObject("dismiss")?.let { doc["dismiss"] = it.asMap().filterValues { v -> v != null }.mapValues { kv -> kv.value!! } }
             val parsed = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("p", doc)
             val d = parsed?.sections?.firstOrNull()?.data
@@ -3965,7 +3965,7 @@ class SharedFixtureTest(
     }
 
     /**
-     * #2720 — each case drawn through the REAL markdown function its renderer calls (onboarding
+     * each case drawn through the REAL markdown function its renderer calls (onboarding
      * `parseMarkdownToAnnotatedString`, paywall legal `buildAnnotatedStringWithLinks`), with the flag the REAL resolver
      * returns from the REAL parse (`LinkUnderline` over the parsed block / section), then the drawn links, the links
      * drawn underlined, and whether any non-link text is underlined counted.
@@ -4292,7 +4292,7 @@ class SharedFixtureTest(
                                 "text" to c.optString("text", ""),
                                 "field_options" to (c.optJSONArray("field_options")?.let { a -> (0 until a.length()).map { jsonToMap(a.getJSONObject(it)) } } ?: emptyList<Any>()),
                                 "providers" to (c.optJSONArray("providers")?.let { a -> (0 until a.length()).map { jsonToMap(a.getJSONObject(it)) } } ?: emptyList<Any>()),
-                            // #2703 — a case's `row` carries the row's own keys (children, row_child_fill, …), merged in.
+                            // a case's `row` carries the row's own keys (children, row_child_fill, …), merged in.
                             ) + (c.optJSONObject("row")?.let { @Suppress("UNCHECKED_CAST") (jsonValueToKotlin(it) as Map<String, Any>) } ?: emptyMap()),
                         ),
                     ),
@@ -4505,7 +4505,7 @@ class SharedFixtureTest(
         }
     }
 
-    /** #2867 — the ruler's centre needle through the REAL block parse and parseMeasurementConfig. */
+    /** the ruler's centre needle through the REAL block parse and parseMeasurementConfig. */
     private fun runMeasurementRulerNeedle(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_measurement_ruler_needle without cases")
         fun n(d: Double): String = if (d == kotlin.math.floor(d)) d.toLong().toString() else d.toString()
@@ -4522,7 +4522,7 @@ class SharedFixtureTest(
         }
     }
 
-    /** #2853 — the ruler's tick geometry and unit weight through the REAL block parse and parseMeasurementConfig. */
+    /** the ruler's tick geometry and unit weight through the REAL block parse and parseMeasurementConfig. */
     private fun runMeasurementRulerTicks(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_measurement_ruler_ticks without cases")
         fun n(d: Double): String = if (d == kotlin.math.floor(d)) d.toLong().toString() else d.toString()
@@ -4661,7 +4661,7 @@ class SharedFixtureTest(
         }
     }
 
-    /** #2872 — the headline slider's stop glyph box and track inset through the REAL block parse. */
+    /** the headline slider's stop glyph box and track inset through the REAL block parse. */
     private fun runSliderHeadlineGeometry(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_slider_headline_geometry without cases")
         fun n(f: Float): String = if (f == Math.floor(f.toDouble()).toFloat()) f.toInt().toString() else f.toString()
@@ -4816,7 +4816,7 @@ class SharedFixtureTest(
         }
     }
 
-    /** #2702 — a features section's columns and gap, through the REAL paywall parse and the renderer's resolver. */
+    /** a features section's columns and gap, through the REAL paywall parse and the renderer's resolver. */
     private fun runFeaturesLayout(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_features_layout without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
@@ -4832,7 +4832,7 @@ class SharedFixtureTest(
         }
     }
 
-    /** #2730 — a features section's row layout, through the REAL paywall parse and the renderer's resolver. */
+    /** a features section's row layout, through the REAL paywall parse and the renderer's resolver. */
     private fun runFeaturesListLayout(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_features_list_layout without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
@@ -4847,7 +4847,7 @@ class SharedFixtureTest(
         }
     }
 
-    /** #2735 — how far a hero reaches up under the status bar, through the REAL paywall parse and the resolver. */
+    /** how far a hero reaches up under the status bar, through the REAL paywall parse and the resolver. */
     private fun runImageTopBleed(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_image_top_bleed without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
@@ -4863,7 +4863,7 @@ class SharedFixtureTest(
         }
     }
 
-    /** #2732 — a header's tier badge, through the REAL paywall parse and the renderer's resolver. */
+    /** a header's tier badge, through the REAL paywall parse and the renderer's resolver. */
     private fun runHeaderBadge(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_header_badge without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
@@ -4879,7 +4879,7 @@ class SharedFixtureTest(
         }
     }
 
-    /** #2731 — an image section's phone frame, through the REAL paywall parse and the renderer's resolver. */
+    /** an image section's phone frame, through the REAL paywall parse and the renderer's resolver. */
     private fun runImagePhoneFrame(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_image_phone_frame without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
@@ -5800,7 +5800,7 @@ class SharedFixtureTest(
             @Suppress("UNCHECKED_CAST")
             val config = (c.optJSONObject("config") ?: unsupported("resolve_paywall_image_alt case without config"))
                 .asMap().filterValues { it != null } as Map<String, Any>
-            // #2814 — `section_type: "header"` puts the config on a HEADER section (its image_url is the header image).
+            // `section_type: "header"` puts the config on a HEADER section (its image_url is the header image).
             val type = c.optString("section_type", "image").ifEmpty { "image" }
             val paywall = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall(
                 "pw_alt_$name",

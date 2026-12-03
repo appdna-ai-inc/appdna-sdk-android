@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2833 — RENDERED through the real `PaywallScreen` (xhdpi, 2 px per dp), read back as pixels and bounds, and OPERATED
+ * RENDERED through the real `PaywallScreen` (xhdpi, 2 px per dp), read back as pixels and bounds, and OPERATED
  * (the close still dismisses, the CTA still buys). Each check carries its CONTROL. iOS `CloseSquareCtaGlowRenderTests` is
  * the same; the decodes are pinned by `paywall_purchase_elements` (`dismiss_look`, `dismiss_square`, `cta_shadow`,
  * `header_top`). Synthetic copy.

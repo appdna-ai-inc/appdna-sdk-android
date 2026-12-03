@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2703 — RENDERED, through the real `ContentBlockRendererView`: a row of a 24 dp icon and a red label with
+ * RENDERED, through the real `ContentBlockRendererView`: a row of a 24 dp icon and a red label with
  * `row_child_fill` UNSET draws the label right after the icon. On the old default (every child weight(1f)) the label
  * started in the right half of the row, ~140 dp from the icon. THE CONTROL: the same row authored
  * `row_child_fill: true` still draws the label in the right half, so the measurement can see the old layout.

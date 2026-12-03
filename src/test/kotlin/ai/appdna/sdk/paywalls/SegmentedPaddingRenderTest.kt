@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2791 — a `hug` segmented capsule control's per-segment padding (`segmented_padding`), RENDERED through the real
+ * a `hug` segmented capsule control's per-segment padding (`segmented_padding`), RENDERED through the real
  * `PaywallScreen`: each segment's laid-out width (xhdpi, 2 px per dp). Each check runs its CONTROL — the same paywall
  * without the key — in the same test. iOS `SegmentedPaddingRenderTests` is the same; the rule is pinned by the shared
  * fixture `paywall_purchase_elements` (`segmented_padding`). Synthetic copy.

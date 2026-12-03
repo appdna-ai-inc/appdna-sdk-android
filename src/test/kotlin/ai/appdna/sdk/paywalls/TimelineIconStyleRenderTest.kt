@@ -29,7 +29,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2848 — RENDERED through the real `PaywallScreen` (xhdpi) and read back as pixels: an icon-disc timeline's
+ * RENDERED through the real `PaywallScreen` (xhdpi) and read back as pixels: an icon-disc timeline's
  * `icon_style: outline` draws each disc glyph as its `Icons.Outlined` icon, which lays down less ink inside the disc than
  * the `Icons.Filled` icon drawn when the key is unset (the CONTROL, in the same test). iOS `TimelineIconStyleRenderTests`
  * is the same; the rule is pinned by `paywall_purchase_elements` (`timeline_icon_style`). Synthetic copy.

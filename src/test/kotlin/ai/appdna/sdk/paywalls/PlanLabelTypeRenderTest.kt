@@ -16,7 +16,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2811 — a plan's own name type (`label_color`, `label_font_size`, `label_font_weight`) on its `vertical_stack` card,
+ * a plan's own name type (`label_color`, `label_font_size`, `label_font_weight`) on its `vertical_stack` card,
  * RENDERED through the real `PaywallScreen`: each name's laid-out height (xhdpi, 2 px per dp). Each check runs its
  * CONTROL — the same paywall without the keys — in the same test. iOS `PlanLabelTypeRenderTests` is the same; the rule
  * is pinned by the shared fixture `paywall_purchase_elements` (`plan_label`). Synthetic copy.

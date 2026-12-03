@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2738 — `field_config.radio_size` / `radio_stroke_width` draw a select option's round radio as an authored ring, by
+ * `field_config.radio_size` / `radio_stroke_width` draw a select option's round radio as an authored ring, by
  * the REAL renderer. RED before: every stacked option drew Material's RadioButton (tag `select_indicator_ring`) whatever
  * was authored, so no `select_indicator_authored_ring` existed. THE CONTROL: unset, and `radio_border_color` alone,
  * still draw the Material radio.

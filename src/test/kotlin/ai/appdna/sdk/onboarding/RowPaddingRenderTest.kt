@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2744 — `field_config.row_padding` sets a styled row's inner inset, by the REAL renderer: 0 lays a bordered card's
+ * `field_config.row_padding` sets a styled row's inner inset, by the REAL renderer: 0 lays a bordered card's
  * children flush with its edge. RED before: a bordered row always inset its children 12dp, so the band's text sat at the
  * same x either way. THE CONTROL: the same card unset is measured in the same test, 12dp further in.
  */

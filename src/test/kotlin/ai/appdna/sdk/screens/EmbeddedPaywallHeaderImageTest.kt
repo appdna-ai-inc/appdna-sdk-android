@@ -15,7 +15,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * #2818 — a Screen that embeds a `paywall_header` draws the header's image, as iOS's embedded header does
+ * a Screen that embeds a `paywall_header` draws the header's image, as iOS's embedded header does
  * (`PaywallSectionWrapperImpl` -> `HeaderSection`). Drawn through the REAL `SectionRegistry.Render` from a screen
  * decoded by the REAL `ScreenConfig.fromMap`, and found by the header image's Alt Text — the node TalkBack reads.
  * CONTROL: the harness sees the header (its title is a text node), and a header without an image has no image node.

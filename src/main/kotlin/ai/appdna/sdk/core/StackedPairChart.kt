@@ -338,7 +338,7 @@ fun StackedPairView(model: StackedPairModel, modifier: Modifier = Modifier, prog
             }
             if (p.averageFraction >= 0) {
                 val y = (r.plotTop + (1 - p.averageFraction.toFloat()) * r.plotH) * s
-                // `average_line_style`: a 1.5 dash 4 on 3, or round 1.5 dots 4 apart (a zero-length dash with a round cap).
+                // `average_line_style`: a 1.5 dash 4 on 3, or circular 1.5 dots 4 apart (a zero-length dash with a round cap).
                 val dotted = model.averageStyle == "dotted"
                 drawLine(StyleEngine.parseColor(model.averageColor), Offset(innerX * s, y), Offset((innerX + innerW) * s, y), strokeWidth = 1.5f * s,
                     cap = if (dotted) StrokeCap.Round else StrokeCap.Butt,

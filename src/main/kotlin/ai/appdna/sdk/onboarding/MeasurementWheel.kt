@@ -211,23 +211,23 @@ data class MeasurementConfig(
     /** flows10 — `field_config.unit_toggle_style: "pill"`: a small hugging pill; anything else = today's segmented bar. */
     val unitTogglePill: Boolean = false,
     /**
-     * #2829 — `field_config.ruler_fill_color`: the ruler band shaded from its leading edge to the needle; null = no shade
+     * `field_config.ruler_fill_color`: the ruler band shaded from its leading edge to the needle; null = no shade
      * (today's look). [measurementRulerFill], fixture `dto_parsing/measurement_ruler_labels`.
      */
     val rulerFill: String? = null,
     /**
-     * #2853 — tick width / lengths / pitch, the major interval and the unit label's weight; unset = today's look.
+     * tick width / lengths / pitch, the major interval and the unit label's weight; unset = today's look.
      * [measurementRulerTicks], fixture `dto_parsing/measurement_ruler_ticks`.
      */
     val rulerTicks: MeasurementRulerTicks = measurementRulerTicks(null),
     /**
-     * #2867 — the centre needle's width / length; null = today's 2 x 46. [measurementRulerNeedle], fixture
+     * the centre needle's width / length; null = today's 2 x 46. [measurementRulerNeedle], fixture
      * `dto_parsing/measurement_ruler_needle`.
      */
     val rulerNeedle: MeasurementRulerNeedle = measurementRulerNeedle(null),
 )
 
-/** #2867 — a measurement ruler's centre needle. Console / iOS `measurementRulerNeedle`. */
+/** a measurement ruler's centre needle. Console / iOS `measurementRulerNeedle`. */
 data class MeasurementRulerNeedle(
     /** Width (dp), 0.5-12; null = 2. */
     val width: Double?,
@@ -236,7 +236,7 @@ data class MeasurementRulerNeedle(
 )
 
 /**
- * #2867 — `needle_width` / `needle_height`: a positive number (or a numeric string) wins, clamped to 0.5-12 / 1-200; else
+ * `needle_width` / `needle_height`: a positive number (or a numeric string) wins, clamped to 0.5-12 / 1-200; else
  * null (today's needle). Console / iOS `measurementRulerNeedle`, fixture `dto_parsing/measurement_ruler_needle`.
  */
 fun measurementRulerNeedle(cfg: Map<String, Any?>?): MeasurementRulerNeedle {
@@ -247,7 +247,7 @@ fun measurementRulerNeedle(cfg: Map<String, Any?>?): MeasurementRulerNeedle {
     )
 }
 
-/** #2853 — a measurement ruler's tick geometry and its unit label's weight. Console / iOS `measurementRulerTicks`. */
+/** a measurement ruler's tick geometry and its unit label's weight. Console / iOS `measurementRulerTicks`. */
 data class MeasurementRulerTicks(
     val width: Double,
     val height: Double,
@@ -259,7 +259,7 @@ data class MeasurementRulerTicks(
 )
 
 /**
- * #2853 — `tick_width`, `tick_height`, `major_tick_height`, `tick_spacing`, `major_tick_interval`: a positive number (or a
+ * `tick_width`, `tick_height`, `major_tick_height`, `tick_spacing`, `major_tick_interval`: a positive number (or a
  * numeric string) wins, else 2 / 18 / 32 / null / 5; the interval is floored and must be >= 1. `unit_font_weight`: 100-900,
  * rounded to a hundred, else 500. Console / iOS `measurementRulerTicks`, fixture `dto_parsing/measurement_ruler_ticks`.
  */
@@ -284,7 +284,7 @@ fun measurementRulerLabels(cfg: Map<String, Any?>?): Boolean = cfg?.get("ruler_l
 fun measurementUnitTogglePill(cfg: Map<String, Any?>?): Boolean = cfg?.get("unit_toggle_style") == "pill"
 
 /**
- * #2829 — `field_config.ruler_fill_color`: a non-blank string (trimmed) is the shade's colour; absent, blank or not a
+ * `field_config.ruler_fill_color`: a non-blank string (trimmed) is the shade's colour; absent, blank or not a
  * string = no shade. Console / iOS `measurementRulerFill`.
  */
 fun measurementRulerFill(cfg: Map<String, Any?>?): String? =
@@ -755,7 +755,7 @@ private fun MeasurementRuler(
 ) {
     val sel = nearestMeasurementIndex(currentDisplay, values)
     val selState = rememberUpdatedState(sel)
-    // #2853 — `tick_spacing` is each column's width (the pitch); unset keeps today's 16dp. A narrower pitch draws more
+    // `tick_spacing` is each column's width (the pitch); unset keeps today's 16dp. A narrower pitch draws more
     // ticks either side so the window still spans ~a phone's width.
     val tickWidth = look.spacing?.dp ?: 16.dp
     val radius = look.spacing?.let { maxOf(MEASUREMENT_RULER_RADIUS, kotlin.math.ceil(220.0 / it).toInt()) } ?: MEASUREMENT_RULER_RADIUS
@@ -764,7 +764,7 @@ private fun MeasurementRuler(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            // #2867 — a needle longer than the ruler grows it, so a long needle spans the whole band.
+            // a needle longer than the ruler grows it, so a long needle spans the whole band.
             .height(maxOf(84.0, needle.height ?: 0.0).dp)
             .clipToBounds()
             .pointerInput(values) {
@@ -784,7 +784,7 @@ private fun MeasurementRuler(
             },
         contentAlignment = Alignment.Center,
     ) {
-        // #2829 — the passed side of the tape: the band from the leading edge to the needle, behind the ticks.
+        // the passed side of the tape: the band from the leading edge to the needle, behind the ticks.
         if (fill != null) {
             Box(
                 modifier = Modifier
@@ -838,7 +838,7 @@ private fun MeasurementRuler(
                 }
             }
         }
-        // Fixed center caret over the middle (current-value) tick (#2867: `needle_width` / `needle_height`, else 2 x 46).
+        // Fixed center caret over the middle (current-value) tick (`needle_width` / `needle_height`, else 2 x 46).
         Box(
             modifier = Modifier
                 .width((needle.width ?: 2.0).dp)

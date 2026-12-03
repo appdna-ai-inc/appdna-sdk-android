@@ -13,7 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * #2737 — `field_config.wheel_column_order` fixes the order of a date wheel's columns and `wheel_month_format: "full"`
+ * `field_config.wheel_column_order` fixes the order of a date wheel's columns and `wheel_month_format: "full"`
  * names the months in full. RED before: the columns always took the locale's order (en-US: month, day, year) and the
  * month drum always drew the short names. THE CONTROL: unset still draws month first, with "Jan" and no "January".
  */

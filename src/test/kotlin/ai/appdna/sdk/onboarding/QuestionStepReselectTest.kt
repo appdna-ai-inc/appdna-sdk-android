@@ -118,7 +118,7 @@ class QuestionStepReselectTest {
     private fun tapOption(label: String) = tap(label)
 
     /**
-     * #2861 — Back by its accessibility label, as TalkBack finds it. Tapping the text "←" stopped working when the
+     * Back by its accessibility label, as TalkBack finds it. Tapping the text "←" stopped working when the
      * default arrow became a drawn vector (flows10 v10 `NavBackGlyph`), which left no "←" text node to find; the control
      * and what it does did not change.
      */

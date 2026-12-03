@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2796 — a step's `content_on_nav_row` starts its content at the top of the chrome rows, by the REAL onboarding host:
+ * a step's `content_on_nav_row` starts its content at the top of the chrome rows, by the REAL onboarding host:
  * with a nav row (the ✕), the step's heading sits on that row instead of below it. RED before: the host stacked the chrome
  * rows above the content whatever was authored, so the heading's top was the same with or without the key. THE CONTROL:
  * unset, the heading starts below the nav row (at least its 48dp), so the comparison is not between two equal layouts.

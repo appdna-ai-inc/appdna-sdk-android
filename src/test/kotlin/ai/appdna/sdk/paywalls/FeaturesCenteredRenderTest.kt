@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2730 — RENDERED through the real PaywallScreen: `layout_type: centered` centres every features row in the section,
+ * RENDERED through the real PaywallScreen: `layout_type: centered` centres every features row in the section,
  * so a short row starts further right than a long one and each row's middle is the screen's middle (390dp wide, so 195).
  * THE CONTROL: unset, the rows share one leading edge. Red on the parent: `centered` was read as the list, so the two
  * rows' leading edges were equal and the centred column was never drawn. Synthetic content only.

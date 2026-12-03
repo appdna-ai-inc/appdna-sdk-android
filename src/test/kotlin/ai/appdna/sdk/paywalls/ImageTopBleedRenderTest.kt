@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2735 — RENDERED through the real PaywallScreen: an image section with `bleed_top: true` as the FIRST body section
+ * RENDERED through the real PaywallScreen: an image section with `bleed_top: true` as the FIRST body section
  * starts at the top edge (the status bar's inset and the page's 20dp top padding taken back) and grows by that much, so
  * its foot stays where it was. THE CONTROL: unset, the image starts 20dp down (below the status bar, which Robolectric
  * reports as 0dp) and is its authored 300dp tall; its foot is the same 320dp. Red on the parent: `bleed_top` was not

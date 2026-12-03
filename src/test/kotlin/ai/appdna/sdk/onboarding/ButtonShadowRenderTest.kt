@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2808 — `field_config.button_shadow_*` draws a drop shadow on a button's own shape, rendered by the REAL renderer
+ * `field_config.button_shadow_*` draws a drop shadow on a button's own shape, rendered by the REAL renderer
  * (`ContentBlockRendererView`) and read back from the frame: a red shadow on a white page under a blue button shows as
  * red pixels BELOW the button and nowhere inside it. THE CONTROL, in the same test: the same button unset draws no red
  * at all, so a harness that cannot see a shadow fails rather than passes. Also: the inactive look (dependencies unmet)

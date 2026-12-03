@@ -852,7 +852,7 @@ internal fun OnboardingFlowHost(
     // amendment `.stay(message:)`). Mirrors the existing error banner pair.
     var successMessage by remember { mutableStateOf<String?>(null) }
     var showSuccess by remember { mutableStateOf(false) }
-    // #2796 — the chrome rows' height in px: a `content_on_nav_row` step's content is pulled up beneath them by it.
+    // the chrome rows' height in px: a `content_on_nav_row` step's content is pulled up beneath them by it.
     var navChromeHeightPx by remember { mutableStateOf(0) }
     // Read from VM so onBeforeStepRender
     // overrides survive Activity recreation. Was composable-scoped
@@ -1791,7 +1791,7 @@ internal fun OnboardingFlowHost(
                 // OnboardingRenderer.swift:199, 211, 235. Was snapping per
                 // step → visible flicker on each `next`.
                 val animatedProgress by animateFloatAsState(
-                    // #2781 — a step's own `progress_override` (0–1) over the step count (`NavChrome.progressFraction`).
+                    // a step's own `progress_override` (0–1) over the step count (`NavChrome.progressFraction`).
                     targetValue = navChrome.progressFraction?.toFloat() ?: progress,
                     animationSpec = tween(durationMillis = 300),
                     label = "progressAnim",
@@ -1922,7 +1922,7 @@ internal fun OnboardingFlowHost(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // #2796 — measured, and drawn over the content on a `content_on_nav_row` step.
+                    // measured, and drawn over the content on a `content_on_nav_row` step.
                     .onSizeChanged { navChromeHeightPx = it.height }
                     .zIndex(if (chromePresentation.contentOnNavRow) 1f else 0f)
                     // a hairline across the full width at the column's foot (under the band's padding), drawn
@@ -2166,7 +2166,7 @@ internal fun OnboardingFlowHost(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        // #2796 — `content_on_nav_row`: the content starts at the top of the chrome rows, under them.
+                        // `content_on_nav_row`: the content starts at the top of the chrome rows, under them.
                         .then(if (chromePresentation.contentOnNavRow) Modifier.pullUnder(navChromeHeightPx) else Modifier)
                         .pointerInput(currentIndex) {
                             awaitEachGesture {
@@ -5724,7 +5724,7 @@ internal object OnboardingSystemBack {
 }
 
 /**
- * #2796 — `content_on_nav_row`: lays the content out `px` taller and `px` higher, so it starts at the top of the chrome
+ * `content_on_nav_row`: lays the content out `px` taller and `px` higher, so it starts at the top of the chrome
  * rows above it (which are drawn over it) and still reaches the same bottom edge. iOS pulls the content up with a
  * negative top padding of the same height; the console draws the chrome in no height over the content.
  */

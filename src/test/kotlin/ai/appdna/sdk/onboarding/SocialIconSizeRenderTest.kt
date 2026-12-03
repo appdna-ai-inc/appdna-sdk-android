@@ -19,7 +19,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2870 — a `social_login` provider's own `icon_size`, drawn by the REAL renderer through the REAL parse: the Google mark
+ * a `social_login` provider's own `icon_size`, drawn by the REAL renderer through the REAL parse: the Google mark
  * and the email envelope come out at the authored size (red before: fixed 18 / 20 dp). CONTROL: unset keeps 18 / 20.
  * Synthetic data only. Mirrors the console `social-icon-size.test.tsx`.
  */

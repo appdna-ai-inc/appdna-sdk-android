@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2784 — a date wheel's band row takes `field_config.wheel_selected_font_weight`, and every row the authored
+ * a date wheel's band row takes `field_config.wheel_selected_font_weight`, and every row the authored
  * `font_size`, by the REAL renderer read back as pixels. The band row is drawn in green (`highlight_color`) and the
  * others in blue (`wheel_text_color`), so the band row's ink and the row above it can be told apart.
  *

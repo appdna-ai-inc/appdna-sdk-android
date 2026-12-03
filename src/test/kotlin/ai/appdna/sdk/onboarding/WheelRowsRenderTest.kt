@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2826 — a date wheel's `wheel_selected_font_size` and `wheel_row_scale`, by the REAL renderer read back as pixels. In
+ * a date wheel's `wheel_selected_font_size` and `wheel_row_scale`, by the REAL renderer read back as pixels. In
  * the year column the band row is green and the rows below it blue: the band row's ink height is its size, and a blue
  * row's ink width is its horizontal scale. RED before: the band row was drawn at `font_size` whatever was authored, and a
  * curved row shrank on both axes, so the row two below the band was narrower than the one next to it. THE CONTROLS (same

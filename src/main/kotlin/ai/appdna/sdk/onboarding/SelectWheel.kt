@@ -37,7 +37,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * #2789 — THE TEXT-OPTION WHEEL: an `input_select` with `field_config.display_style: "wheel"` asks its single-choice
+ * THE TEXT-OPTION WHEEL: an `input_select` with `field_config.display_style: "wheel"` asks its single-choice
  * question on a spinning wheel of its option labels.
  *
  * Rows: `field_placeholder`, when not blank, is the first row and means "nothing chosen" (picking it clears the answer);

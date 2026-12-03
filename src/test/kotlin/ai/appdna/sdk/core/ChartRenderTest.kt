@@ -205,7 +205,7 @@ class ChartRenderTest {
         assertTrue("control: without a track, above the short bar is white", isWhite(rgb(untracked, 50, 30)))
     }
 
-    // #2836 — a comparison fill, and the series badge. Main line blue, comparison red, on one scale.
+    // a comparison fill, and the series badge. Main line blue, comparison red, on one scale.
     private fun twoLines(mainValue: Int, compareValue: Int, extra: Map<String, Any> = emptyMap()) = mapOf(
         "chart_type" to "line", "color" to "#0000FF", "compare_color" to "#FF0000", "show_fill" to false, "show_labels" to false, "animate" to false,
         "points" to listOf(mapOf("label" to "a", "value" to mainValue), mapOf("label" to "b", "value" to mainValue)),
@@ -236,7 +236,7 @@ class ChartRenderTest {
         assertTrue("control: nothing at the right", (150..190).none { isBlue(rgb(f, it, 82)) })
     }
 
-    // #2868 — `compare_fill: above_baseline`. The comparison line starts mid-plot (5 of 0-10), dips to 0, ends at 10;
+    // `compare_fill: above_baseline`. The comparison line starts mid-plot (5 of 0-10), dips to 0, ends at 10;
     // the main line is flat at 0. Plot y 10…94, x 8 / 100 / 192, straight segments: the baseline is y 52, and at x 170
     // the rising line is at y ≈ 30.
     private fun dipAndRise(fill: String) = mapOf(

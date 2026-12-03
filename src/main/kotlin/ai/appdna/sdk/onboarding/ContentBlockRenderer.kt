@@ -901,9 +901,9 @@ data class SocialProvider(
      * everywhere except its type.
      */
     val font_size: Float? = null,
-    /** #2825 — the label's weight, 100–900 ([SocialLabelWeightLook]); null draws SemiBold as before. */
+    /** the label's weight, 100–900 ([SocialLabelWeightLook]); null draws SemiBold as before. */
     val font_weight: Double? = null,
-    /** #2870 — the glyph's size, 10–48 dp ([SocialIconSizeLook]); null keeps today's sizes. */
+    /** the glyph's size, 10–48 dp ([SocialIconSizeLook]); null keeps today's sizes. */
     val icon_size: Double? = null,
     /** The provider's glyph on or off ([SocialProviderGlyph]): false draws none, true gives email an envelope. */
     val show_icon: Boolean? = null,
@@ -2280,7 +2280,7 @@ internal fun RenderBlock(
     // Placement rules 2: the offset is applied OUTSIDE the block's style, so a nudged block moves with its background, as
     // iOS and the preview draw it. Rules 1 keeps the order that shipped (the background stays, the content moves).
     val offsetOutside = PlacementRules.centres(LocalPlacementRules.current)
-    // #2742 — `field_config.rotation` turns the block about its centre ([BlockTransform]); its layout space is unchanged.
+    // `field_config.rotation` turns the block about its centre ([BlockTransform]); its layout space is unchanged.
     val turn = BlockTransform.resolve(block.field_config).rotation
     val contentModifier = with(StyleEngine) {
         (if (turn != 0.0) Modifier.graphicsLayer(rotationZ = turn.toFloat()) else Modifier)
@@ -2699,7 +2699,7 @@ private fun CarouselBlock(
         ?: StyleEngine.parseColor(ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1")
     val inactiveColor = (block.field_config?.get("indicator_color") as? String)?.let { StyleEngine.parseColor(it) }
         ?: Color(0xFF4B5563)
-    // #2739 — `peek` narrows every page so the next one shows at the trailing edge, `spacing` apart ([CarouselLook]):
+    // `peek` narrows every page so the next one shows at the trailing edge, `spacing` apart ([CarouselLook]):
     // the end padding is peek + spacing, so a page is `width - peek - spacing` wide, as on iOS. Unset = one full page.
     val look = CarouselLook.resolve(block.field_config)
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -3498,7 +3498,7 @@ private fun ButtonBlock(
     val chunkyMod: Modifier = chunkyEdge?.let {
         Modifier.chunkyBottomEdge(it.width.dp, StyleEngine.parseColor(it.color ?: fillHex), shape)
     } ?: Modifier
-    // #2808 — a soft drop shadow on the face (`button_shadow_*`), drawn inside the chunky edge's room so it follows the
+    // a soft drop shadow on the face (`button_shadow_*`), drawn inside the chunky edge's room so it follows the
     // face, not the face plus the edge. Never on a `text` button. iOS parity.
     val shadowMod: Modifier = Modifier.buttonDropShadow(
         if (btnVariant == "text") null else ButtonShadowLook.resolve(block.field_config), shape,
@@ -3608,7 +3608,7 @@ private fun ButtonBlock(
                 // string. R17 covered Heading/Text/Timeline; ButtonBlock
                 // was missed.
                 text = block.style.applyTransform(displayText),
-                // #2780 — `button_underline` underlines the LABEL (never the icon), on every variant ([ButtonUnderline]).
+                // `button_underline` underlines the LABEL (never the icon), on every variant ([ButtonUnderline]).
                 style = effectiveStyle.copy(
                     color = resolvedTextColor,
                     textDecoration = if (ButtonUnderline.resolve(block.field_config)) {
@@ -4597,7 +4597,7 @@ private fun MemoryMatchBlock(
 
 private fun calIso(y: Int, m: Int, d: Int): String = "%04d-%02d-%02d".format(y, m, d)
 
-/** #2788 — the month heading, and the › after it when `month_label_chevron` is on ([CalendarMonthLook]). */
+/** the month heading, and the › after it when `month_label_chevron` is on ([CalendarMonthLook]). */
 @Composable
 private fun CalendarMonthHeading(label: String, look: CalendarMonthLook, weight: FontWeight, ink: Color, accent: Color, modifier: Modifier) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -4630,7 +4630,7 @@ private fun CalendarMonthBlock(
     val selectedDays = (cfg?.get("selected_days") as? List<*>)?.mapNotNull { (it as? Number)?.toInt() } ?: emptyList()
     val rangeSelectable = (cfg?.get("range_selectable") as? Boolean) ?: false
     val accent = StyleEngine.parseColor(block.active_color ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"))
-    // #2788 — weekday letters / size, day numeral size, month heading size / weight and its › ([CalendarMonthLook]).
+    // weekday letters / size, day numeral size, month heading size / weight and its › ([CalendarMonthLook]).
     val look = remember(cfg) { CalendarMonthLook.resolve(cfg) }
     val weekdays = look.weekdays
     val headingWeight = FontWeight(look.monthLabelFontWeight)
@@ -5390,7 +5390,7 @@ private fun SocialLoginBlock(
             //    no monochrome icon_style override (was 18sp regular monochrome,
             //    losing brand identity in light buttons)
             //  * apple emoji / email envelope / github circle keep 18sp regular
-            // #2870 — the provider's own `icon_size` (dp / sp); null keeps each glyph's size.
+            // the provider's own `icon_size` (dp / sp); null keeps each glyph's size.
             val glyphSize: Double? = SocialIconSizeLook.resolve(provider.icon_size)
             val providerIconFontSize = glyphSize?.sp ?: when (provider.type) {
                 "facebook" -> 20.sp
@@ -5557,7 +5557,7 @@ private fun SocialLoginBlock(
                         Text(
                             displayLabel,
                             fontSize = (provider.font_size ?: 17f).sp,
-                            // #2825 — the provider's own `font_weight`, else the SemiBold it always was.
+                            // the provider's own `font_weight`, else the SemiBold it always was.
                             fontWeight = FontWeight(SocialLabelWeightLook.resolve(provider.font_weight)),
                             color = textColor,
                         )
@@ -6109,7 +6109,7 @@ private fun RatingBlock(
     // Placement rules 2: the block hugs its stars, as iOS's VStack does, and the step column centres it; so a block
     // background is as wide as the stars on both. Rules 1 keeps the full-width column that shipped.
     val ratingHugs = PlacementRules.centres(LocalPlacementRules.current)
-    // #2785 — the stars and label sit on the side `horizontal_align` names (`RatingAlignLook`), so they move even where
+    // the stars and label sit on the side `horizontal_align` names (`RatingAlignLook`), so they move even where
     // this column is full width (rules 1), as iOS's hugging VStack does. Unset keeps them centred.
     Column(
         modifier = (if (ratingHugs) Modifier else Modifier.fillMaxWidth()).testTag("rating_block"),
@@ -6305,7 +6305,7 @@ private fun RichTextBlock(block: ContentBlock, loc: ((String, String) -> String)
         legalDefault
     }
 
-    // #2720 — field_config.link_underline: false draws the links with no underline (`++text++` still underlines).
+    // field_config.link_underline: false draws the links with no underline (`++text++` still underlines).
     val annotatedString = parseMarkdownToAnnotatedString(content, baseTextStyle, linkColor, linkUnderline = LinkUnderline.resolve(block.field_config))
 
     // TalkBack link semantics. iOS Text with
@@ -6340,7 +6340,7 @@ private fun RichTextBlock(block: ContentBlock, loc: ((String, String) -> String)
  * monospaced face, backslash escapes, an image's alt text, and every link form iOS's markdown parser
  * follows ([MarkdownLinks.find]) → SpanStyle(color = linkColor, underline) + URL annotation.
  * `++underline++` is drawn when [underlineMarkers] is set (rich text; an agreement's copy does not).
- * #2720 — [linkUnderline] false draws the links with no underline ([LinkUnderline]); `++text++` still underlines.
+ * [linkUnderline] false draws the links with no underline ([LinkUnderline]); `++text++` still underlines.
  *
  * `internal` so the shared-fixture runner reads what THIS draws.
  */
@@ -6420,7 +6420,7 @@ private fun ProgressBarBlock(block: ContentBlock, loc: ((String, String) -> Stri
     val barHeight = minOf(block.bar_height ?: block.height ?: 8.0, 24.0).dp // Unset default 8 to match editor+preview (was 6)
     val cornerRadius = (block.corner_radius ?: 3.0).dp
     val segmentGap = (block.segment_gap ?: 4.0).dp
-    // #2828 — the segmented variant's fill and track (`field_config.segment_fill` / `segment_track_shape`).
+    // the segmented variant's fill and track (`field_config.segment_fill` / `segment_track_shape`).
     val segLook = SegmentedBarLook.resolve(block.field_config, block.progress_value, activeSegments, segmentCount)
     val showLabel = block.show_label ?: true // Unset default true to match editor+preview (was false)
     // Explicit continuous fill from `progress_value` (0–1
@@ -6488,7 +6488,7 @@ private fun ProgressBarBlock(block: ContentBlock, loc: ((String, String) -> Stri
     val barContent: @Composable () -> Unit = {
         when (variant) {
             "segmented" -> if (segLook.proportional || segLook.capsule) {
-                // #2828 — a proportional fill (a segment can be part-filled) and/or a capsule track (only the two outer
+                // a proportional fill (a segment can be part-filled) and/or a capsule track (only the two outer
                 // ends rounded; inner segment ends square). [SegmentedBarLook].
                 Row(
                     modifier = Modifier
@@ -6590,7 +6590,7 @@ private fun ProgressBarBlock(block: ContentBlock, loc: ((String, String) -> Stri
 @Composable
 private fun TimelineBlock(block: ContentBlock, loc: ((String, String) -> String)? = null) {
     val items = block.timeline_items ?: return
-    // #2740 — `item_card_color` draws every item on its own card ([TimelineLook]); `line_width` is the connector's width.
+    // `item_card_color` draws every item on its own card ([TimelineLook]); `line_width` is the connector's width.
     val look = TimelineLook.resolve(block.field_config)
     if (look.cards) {
         TimelineCardsBlock(block, items, look, loc)
@@ -6727,7 +6727,7 @@ private fun TimelineBlock(block: ContentBlock, loc: ((String, String) -> String)
 }
 
 /**
- * #2740 — the card layout of a `timeline` ([TimelineLook]): every item on its own card, the connector running between
+ * the card layout of a `timeline` ([TimelineLook]): every item on its own card, the connector running between
  * the cards under the discs (in the completed colour below a completed item), a not-completed item's `icon` in its disc.
  * The same dimensions as iOS `timelineCardsBlock` and the console preview: 14 padding, 28 disc, 12 gap, 12 / 20 between.
  */
@@ -7345,7 +7345,7 @@ private fun OrbitingIconsLoader(
     val centralBgHex = cfg?.get("central_bg_color") as? String ?: "#FEE2E2"
     val ringColorHex = cfg?.get("ring_color") as? String ?: "#D1D5DB"
     val ringWidth = (cfgDouble("ring_width") ?: 1.0).dp
-    // #2830 — `progress_line_gap` (line to orbit) and `ring_opacity` (`OrbitSpacing`); the caption stays 20 below.
+    // `progress_line_gap` (line to orbit) and `ring_opacity` (`OrbitSpacing`); the caption stays 20 below.
     val orbitSpacing = OrbitSpacing.resolve(cfg)
     val ringOpacity = orbitSpacing.ringOpacity.toFloat()
     val labelSize = (cfgDouble("label_font_size") ?: 17.0).sp
@@ -8017,7 +8017,7 @@ internal fun DateWheelPickerBlock(
     // Every row is exactly DATE_WHEEL_ROW_DP tall (flows10): rows sized by their text (8dp padding around an 18sp bold
     // centre row and 14sp neighbours) were 35-41dp, so a column's seeded row sat off the 40dp band by a few dp and
     // columns drifted apart from each other as the centre row changed size.
-    // #2798 — `wheel_row_height` (the row pitch; unset 40) and `wheel_row_angle` (the drum's curve; 0 flat), `WheelCurveLook`.
+    // `wheel_row_height` (the row pitch; unset 40) and `wheel_row_angle` (the drum's curve; 0 flat), `WheelCurveLook`.
     val rowDp = WheelCurveLook.rowHeight(block.field_config)?.toFloat() ?: DATE_WHEEL_ROW_DP
     val rowAngle = WheelCurveLook.angle(block.field_config)
     val colPad = (((wheelHeightDp.value - rowDp) / 2f).coerceAtLeast(0f)).dp
@@ -8061,22 +8061,22 @@ internal fun DateWheelPickerBlock(
 
     // Simple day/month/year selectors
     val locale = java.util.Locale.getDefault()
-    // #2737 — `wheel_column_order` fixes the date columns' order (unset: the locale's) and `wheel_month_format: "full"`
+    // `wheel_column_order` fixes the date columns' order (unset: the locale's) and `wheel_month_format: "full"`
     // names the months in full (unset: short), as iOS `ThemedDateWheel` (`DateWheelColumnsLook`).
     val wheelLook = remember(block.field_config) { DateWheelColumnsLook.resolve(block.field_config) }
-    // #2784 — `wheel_selected_font_weight`: the band's row weight (`DateWheelWeightLook`); unset keeps it bold.
+    // `wheel_selected_font_weight`: the band's row weight (`DateWheelWeightLook`); unset keeps it bold.
     val centreWeight = remember(block.field_config) { DateWheelWeightLook.resolve(block.field_config)?.let { FontWeight(it) } ?: FontWeight.Bold }
-    // #2784 — an authored `font_size` draws every row at that size, as iOS `ThemedDateWheel` and the console do (the
+    // an authored `font_size` draws every row at that size, as iOS `ThemedDateWheel` and the console do (the
     // console's Font Size slider writes it). Unset keeps the 18 / 14 rows this wheel has always drawn.
-    // #2826 — `wheel_selected_font_size` (the band row's size) and `wheel_row_scale: "vertical"` (the drum squashes rows only
+    // `wheel_selected_font_size` (the band row's size) and `wheel_row_scale: "vertical"` (the drum squashes rows only
     // vertically), `WheelRowLook`; unset keeps the band row at `font_size` (else 18) and the uniform shrink.
     val wheelRows = remember(block.field_config) { WheelRowLook.resolve(block.field_config) }
     val centreSize = wheelRows.selectedFontSize?.sp ?: block.font_size?.sp ?: 18.sp
     val rowSize = block.font_size?.sp ?: 14.sp
-    // #2807 — `wheel_band_shape` (a capsule band) and `wheel_column_layout: "packed"` (each column its widest value wide,
+    // `wheel_band_shape` (a capsule band) and `wheel_column_layout: "packed"` (each column its widest value wide,
     // `wheel_column_gap` apart, the group centred), `WheelLayoutLook`; unset keeps the radius-8 band and even columns.
     val wheelLayout = remember(block.field_config) { WheelLayoutLook.resolve(block.field_config) }
-    // #2859 — `wheel_band_color` (`WheelBandColorLook`): the band in that colour as authored; unset keeps the highlight at 10%.
+    // `wheel_band_color` (`WheelBandColorLook`): the band in that colour as authored; unset keeps the highlight at 10%.
     val wheelBandHex = remember(block.field_config) { WheelBandColorLook.resolve(block.field_config) }
     val wheelMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
     val wheelDensity = LocalDensity.current
@@ -8575,7 +8575,7 @@ internal fun DateWheelPickerBlock(
                 .fillMaxWidth()
                 .height(rowDp.dp)
                 .align(Alignment.Center)
-                // #2807 — a capsule band rounds to half the pitch; unset keeps radius 8.
+                // a capsule band rounds to half the pitch; unset keeps radius 8.
                 .background(wheelBandHex?.let { StyleEngine.parseColor(it) } ?: highlightColor.copy(alpha = WheelBand.OPACITY.toFloat()), RoundedCornerShape(WheelLayoutLook.bandRadius(wheelLayout, rowDp.toDouble()).dp))
                 // Authored selection-line top/bottom rules (parity with preview's
                 // borderTop/borderBottom + iOS). Only when a line color is set.
@@ -8611,7 +8611,7 @@ internal fun DateWheelPickerBlock(
                 drawContent()
                 drawRect(brush = rowFade, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             },
-        // #2807 — packed columns sit `wheel_column_gap` apart, the group centred.
+        // packed columns sit `wheel_column_gap` apart, the group centred.
         horizontalArrangement = if (wheelLayout.packed) Arrangement.spacedBy(wheelLayout.gap.dp, Alignment.CenterHorizontally)
             else Arrangement.spacedBy(colSpacing),
     ) {
@@ -8680,12 +8680,12 @@ private fun StackBlock(
         // as the console preview draws it. Rules 1 keeps the width ignored, as it always was.
         val sizesChildren = PlacementRules.centres(LocalPlacementRules.current)
         childBlocks.forEach { child ->
-            // #2741 — a child's own `stack_align` wins over the stack's alignment for that child ([StackPlace]).
+            // a child's own `stack_align` wins over the stack's alignment for that child ([StackPlace]).
             val place = StackPlace.resolve(child.field_config)
             Box(
                 modifier = Modifier.zIndex((child.z_index ?: 0.0).toFloat())
                     .then(if (place != null) Modifier.align(StackPlace.alignment(place)) else Modifier)
-                    // #2742 — a nudge from that place (`stack_offset_x` / `_y`), past the stack's edge if need be.
+                    // a nudge from that place (`stack_offset_x` / `_y`), past the stack's edge if need be.
                     .then(BlockTransform.resolve(child.field_config).let { t ->
                         if (t.offsetX != 0.0 || t.offsetY != 0.0) Modifier.offset(t.offsetX.dp, t.offsetY.dp) else Modifier
                     })
@@ -8963,7 +8963,7 @@ private fun RowBlock(
     val rowGap = (block.spacing ?: block.gap ?: 8.0).dp
     val direction = block.row_direction ?: "horizontal"
     val distribution = block.row_distribution ?: "start"
-    // #2703 — unset, an icon / small mark + text row is content-sized (`RowChildFill`).
+    // unset, an icon / small mark + text row is content-sized (`RowChildFill`).
     val childFill = RowChildFill.resolve(block)
 
     // Column ratios (e.g. "1:2") for proportional widths.
@@ -9219,7 +9219,7 @@ private fun RowBlock(
     // iOS `.if(rowBgCol != nil || rowBorderW > 0 || rowUseBlur) { … }`.
     if (hasContainerStyling) {
         val shape = RoundedCornerShape(rowCornerR)
-        // #2744 — `row_padding` sets the inset (unset: 12 inside a border, else 0) and, authored, clips the children to
+        // `row_padding` sets the inset (unset: 12 inside a border, else 0) and, authored, clips the children to
         // the corner shape (the border draws over them), as iOS `RowContainerChrome`.
         val rowInset = RowPaddingLook.resolve(cfg)
         var containerMod: Modifier = if (rowInset.clip) Modifier.clip(shape) else Modifier
@@ -11389,7 +11389,7 @@ private fun FormInputPasswordBlock(
                 // proper Material icons so the eye toggle scales correctly
                 // with system font size and renders consistently across
                 // OEM emoji fonts.
-                // #2822 — `reveal_icon_color` / `reveal_icon_size` ([PasswordRevealIconLook]); unset as before.
+                // `reveal_icon_color` / `reveal_icon_size` ([PasswordRevealIconLook]); unset as before.
                 val eye = PasswordRevealIconLook.resolve(block.field_config)
                 androidx.compose.material3.IconButton(onClick = { passwordVisible = !passwordVisible }) {
                     androidx.compose.material3.Icon(
@@ -11900,11 +11900,11 @@ internal fun SelectOptionIndicator(
     val unselectedFill = look.unselectedFill?.takeIf { !isSelected }?.let { StyleEngine.parseColor(it) }
     if (!look.box) {
         if (unselectedFill != null) {
-            // #2797 — the authored ring's size (`radio_size`), so the disc matches the selected ring; else 22.
+            // the authored ring's size (`radio_size`), so the disc matches the selected ring; else 22.
             Box(modifier = Modifier.size((ring?.size ?: 22.0).dp).testTag("select_indicator_disc").background(unselectedFill, CircleShape))
             return
         }
-        // #2738 — `radio_size` / `radio_stroke_width`: the authored ring (iOS `RadioRingView` + console parity). An emoji
+        // `radio_size` / `radio_stroke_width`: the authored ring (iOS `RadioRingView` + console parity). An emoji
         // `radio_fill` keeps its glyph.
         val emoji = radioFill.length <= 2 && radioFill.isNotEmpty() && radioFill.all { it.code > 127 }
         if (ring != null && !emoji) {
@@ -12403,7 +12403,7 @@ private fun FormInputSelectBlock(
             defaultValue = block.field_config?.get("default_value"),
             multi = isMulti,
             maxSelections = (block.field_config?.get("max_selections") as? Number)?.toInt(),
-            // #2789 — a wheel with no placeholder row always has an option in its band, so that option is the answer
+            // a wheel with no placeholder row always has an option in its band, so that option is the answer
             // from the first frame, required or not ([SelectWheelLook.writesFirstRow]).
             required = block.field_required == true && !SelectWheelLook.writesFirstRow(block),
             firstOptionRule = (displayStyle == "bubble_scroll" && !isMulti) || SelectWheelLook.writesFirstRow(block),
@@ -12535,7 +12535,7 @@ private fun FormInputSelectBlock(
             // The category row: the same pills in ONE horizontally scrolling line.
             "bubble_scroll" -> style.SelectBubbleOptions(options, isSelectedFn, pickFn, scrolls = true)
             "list" -> style.SelectListOptions(options, isSelectedFn, pickFn)
-            // #2789 — one choice on a spinning wheel of the option labels ([SelectWheelLook]). A pick is a single answer
+            // one choice on a spinning wheel of the option labels ([SelectWheelLook]). A pick is a single answer
             // whatever `multi_select` says: the placeholder row clears it, an option row records that option.
             "wheel" -> {
                 val look = SelectWheelLook.resolve(block, options)
@@ -12842,7 +12842,7 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
         ) {
             if (showRadio && radioOnLeft) {
                 SelectOptionIndicator(isSelected = isSelected, isMulti = isMulti, fillCol = checkmarkCol, radioFill = radioFill, look = indicatorLook, ring = RadioRingLook.resolve(cfg))
-                // #2772 — `option_indicator_gap`: the space after the indicator; unset keeps 8.
+                // `option_indicator_gap`: the space after the indicator; unset keeps 8.
                 Spacer(Modifier.width((OptionIndicatorGapLook.resolve(cfg) ?: 8.0).dp).testTag("select_indicator_gap"))
             }
             // Per-option image (with optional selected/unselected variants).
@@ -13152,7 +13152,7 @@ private fun SelectOptionStyle.SelectGridOptionCell(
             if (isSelected) optSelBorder else optUnselBorder,
         ),
     ) {
-        // #2787 — the tile fills its row's height, and its content sits up and down it as authored
+        // the tile fills its row's height, and its content sits up and down it as authored
         // (`GridCellVerticalAlignment`, centre unset, as iOS has always drawn it). It was pinned to the top.
         val cellVArrangement = when (GridCellVerticalAlignment.resolve(cfg)) {
             "top" -> Arrangement.Top
@@ -13864,7 +13864,7 @@ private fun FormInputSliderBlock(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (ref.library == "image") {
-                                    // #2835 — an image stop, at the stop size, as authored (never tinted).
+                                    // an image stop, at the stop size, as authored (never tinted).
                                     ai.appdna.sdk.core.NetworkImage(
                                         url = ref.name,
                                         modifier = Modifier.size(SliderHeadline.stopSize(fc).dp).testTag("slider.stop_image"),
@@ -13935,7 +13935,7 @@ private fun FormInputSliderBlock(
                 activeTickColor = Color.Transparent,
                 inactiveTickColor = Color.Transparent,
             ),
-            // #2872 — a headline slider's track (and thumb) inset from each side; the stop row keeps the full width.
+            // a headline slider's track (and thumb) inset from each side; the stop row keeps the full width.
             modifier = Modifier.fillMaxWidth()
                 .padding(horizontal = (if (SliderHeadline.isHeadline(block.field_config)) SliderHeadline.trackInset(block.field_config) else 0f).dp)
                 .testTag("slider.track"),
@@ -14101,7 +14101,7 @@ private fun ConsentRow(
     val context = LocalContext.current
     var checked by remember(key) { mutableStateOf((inputValues[key] as? Boolean) ?: consent.defaultChecked) }
     androidx.compose.runtime.LaunchedEffect(key) { if (inputValues[key] !is Boolean) inputValues[key] = checked }
-    // #2783 — the authored checkbox corner and copy size (`AgreementLook`); unset keeps 6 and 13.
+    // the authored checkbox corner and copy size (`AgreementLook`); unset keeps 6 and 13.
     val look = AgreementLook.resolve(block.field_config)
     val boxShape = RoundedCornerShape(look.checkboxRadius.dp)
     val baseTextStyle = TextStyle(fontSize = (look.fontSize ?: 13.0).sp, color = textColor)
@@ -14161,7 +14161,7 @@ private fun SingleConsentAgreement(
         mutableStateOf((inputValues[fieldId] as? Boolean) ?: ((block.field_config?.get("default_checked") as? Boolean) ?: false))
     }
 
-    // #2783 — the authored checkbox corner and copy size (`AgreementLook`); unset keeps 6 and 13.
+    // the authored checkbox corner and copy size (`AgreementLook`); unset keeps 6 and 13.
     val look = AgreementLook.resolve(block.field_config)
     val boxShape = RoundedCornerShape(look.checkboxRadius.dp)
     val baseTextStyle = TextStyle(fontSize = (look.fontSize ?: 13.0).sp, color = textColor)

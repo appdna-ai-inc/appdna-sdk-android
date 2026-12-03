@@ -75,16 +75,16 @@ data class ChartModel(
     val barWidth: Double = DEFAULT_BAR_WIDTH,
     val labelPosition: String = "bottom", // "bottom" | "top" (bars)
     /**
-     * #2836 — "" (none), "below" or "above": a flat fill of [compareColor] between the second line and the plot's
-     * bottom / top, at [compareFillOpacity] (0–1, default 0.15). #2868 — "above_baseline": only where the second line
+     * "" (none), "below" or "above": a flat fill of [compareColor] between the second line and the plot's
+     * bottom / top, at [compareFillOpacity] (0–1, default 0.15). "above_baseline": only where the second line
      * rises above its own first value, the band between the line and that value's level.
      */
     val compareFill: String = "",
     val compareFillOpacity: Double = 0.15,
-    /** #2836 — points added to the second line's caption position (-120–120, default 0). */
+    /** points added to the second line's caption position (-120–120, default 0). */
     val compareLabelOffsetX: Double = 0.0,
     val compareLabelOffsetY: Double = 0.0,
-    /** #2836 — with either set, the series label is drawn as a badge at the plot's bottom-left (image, label, pill). */
+    /** with either set, the series label is drawn as a badge at the plot's bottom-left (image, label, pill). */
     val seriesBadgeText: String = "",
     val seriesBadgeImageUrl: String = "",
 ) {
@@ -111,11 +111,11 @@ data class ChartModel(
 
         fun barWidth(raw: Any?): Double = number(raw)?.coerceIn(0.2, 0.9) ?: DEFAULT_BAR_WIDTH
 
-        /** #2836 — `compare_fill`: "below" | "above" (trimmed, any case), anything else "" (none). #2868 — also "above_baseline". */
+        /** `compare_fill`: "below" | "above" (trimmed, any case), anything else "" (none). Also "above_baseline". */
         fun compareFill(raw: Any?): String =
             (raw as? String)?.trim()?.lowercase()?.takeIf { it == "below" || it == "above" || it == "above_baseline" } ?: ""
 
-        /** #2836 — the series badge's row height. */
+        /** the series badge's row height. */
         const val BADGE_HEIGHT = 18f
 
         /** The per-point extras (color, value_label, value_label_color) of the READABLE points, in order. */
@@ -304,7 +304,7 @@ fun ChartView(model: ChartModel, modifier: Modifier = Modifier, progress: Float?
     val measurer = rememberTextMeasurer()
     val color = StyleEngine.parseColor(model.color)
     val labelColor = StyleEngine.parseColor(model.labelColor)
-    // #2836 — a series badge (an image, the label and a pill) is laid out over the canvas at the plot's bottom-left.
+    // a series badge (an image, the label and a pill) is laid out over the canvas at the plot's bottom-left.
     androidx.compose.foundation.layout.Box(modifier.fillMaxWidth().height(model.height.dp)) {
     Canvas(
         Modifier
@@ -346,7 +346,7 @@ fun ChartView(model: ChartModel, modifier: Modifier = Modifier, progress: Float?
                 pm.getSegment(0f, pm.length * shown, seg, true)
             }
             if (cmp.isNotEmpty() && model.compareFill == "above_baseline") {
-                // #2868 — the band between the comparison line and its first value's level, only where the line rises
+                // the band between the comparison line and its first value's level, only where the line rises
                 // above it: the area closed to that level, clipped to the canvas above it.
                 val base = cmp.first().y * s
                 val area = chartLinePath(cmp, model.smooth, s).apply {
@@ -358,7 +358,7 @@ fun ChartView(model: ChartModel, modifier: Modifier = Modifier, progress: Float?
                     drawPath(area, StyleEngine.parseColor(model.compareColor).copy(alpha = model.compareFillOpacity.toFloat()), alpha = shown)
                 }
             } else if (cmp.isNotEmpty() && model.compareFill.isNotEmpty()) {
-                // #2836 — the comparison fill, between its line and the plot's bottom or top.
+                // the comparison fill, between its line and the plot's bottom or top.
                 val edge = (if (model.compareFill == "above") model.top else model.top + plotH) * s
                 val area = chartLinePath(cmp, model.smooth, s).apply {
                     lineTo(cmp.last().x * s, edge)
@@ -483,7 +483,7 @@ fun ChartView(model: ChartModel, modifier: Modifier = Modifier, progress: Float?
     } // Box
 }
 
-/** #2836 — the series as a badge: its image (14dp), its label (12sp semibold) and a pill in the series colour. */
+/** the series as a badge: its image (14dp), its label (12sp semibold) and a pill in the series colour. */
 @Composable
 private fun ChartSeriesBadge(model: ChartModel, color: Color, modifier: Modifier) {
     androidx.compose.foundation.layout.Row(

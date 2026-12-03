@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2772 — `field_config.option_indicator_gap` sets the space between a stacked select option's indicator and its label,
+ * `field_config.option_indicator_gap` sets the space between a stacked select option's indicator and its label,
  * by the REAL renderer. RED before: the row put a fixed 8dp Spacer after the indicator (no `select_indicator_gap`
  * node), so the label sat 8dp after the ring whatever was authored. THE CONTROL: unset keeps 8dp.
  */

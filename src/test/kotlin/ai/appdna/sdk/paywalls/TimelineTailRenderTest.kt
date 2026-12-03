@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2813 — the icon-disc timeline's rail continues below the last disc (`connector_tail`), RENDERED through the real
+ * the icon-disc timeline's rail continues below the last disc (`connector_tail`), RENDERED through the real
  * `PaywallScreen`: the tail's laid-out size (xhdpi, 2 px per dp). Each check runs its CONTROL — the same paywall without
  * the key — in the same test. iOS `TimelineTailRenderTests` is the same; the rule is pinned by the shared fixture
  * `paywall_purchase_elements` (`timeline_tail`). Synthetic copy.

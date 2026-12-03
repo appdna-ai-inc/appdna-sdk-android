@@ -388,7 +388,7 @@ class PaywallPurchaseElementsRenderTest {
     }
 
     /**
-     * #2846 — the note's line as drawn: the whole text on line 0 (`getLineEnd(0, visibleEnd = true)`), ending inside the
+     * the note's line as drawn: the whole text on line 0 (`getLineEnd(0, visibleEnd = true)`), ending inside the
      * box the Text drew. `hasVisualOverflow` / `didOverflowWidth` cannot say this: an Ellipsis Text lays its paragraph
      * out at the whole width it was OFFERED and then hugs a shorter line, so both read "overflow" for a note that fits.
      */
@@ -413,7 +413,7 @@ class PaywallPurchaseElementsRenderTest {
     }
 
     @Test fun `a footer note too long for the row shrinks to at most 0_8 then ellipsizes, never clips`() {
-        // #2846 — a note that cannot fit beside Restore on a 390dp screen (it used to be the short note above, so this
+        // a note that cannot fit beside Restore on a 390dp screen (it used to be the short note above, so this
         // test could not fail for the reason it names).
         val long = "Use eligible pre-tax health savings funds or a benefits card at checkout"
         render2(weekPlans(), mapOf("show_restore" to true, "restore_text" to "Restore purchase", "restore_position" to "footer_row",
@@ -470,7 +470,7 @@ class PaywallPurchaseElementsRenderTest {
     }
 
     /**
-     * #2866 — `pinned_panel_top_inset`: the space between the panel's top edge and the first pinned row. The same
+     * `pinned_panel_top_inset`: the space between the panel's top edge and the first pinned row. The same
      * paywall drawn with the key unset (20, the CONTROL) and at 0: the CTA sits 20dp nearer the panel's top, and the
      * panel itself is 20dp shorter (its top 20dp lower) because the group above the CTA is the same.
      */

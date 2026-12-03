@@ -199,48 +199,48 @@ data class PaywallSection(
      */
     val config: Map<String, Any?>? = null,
     /**
-     * #2720 — a `legal` section's `link_underline` (`false` or "false" draws its links with no underline; unset keeps
+     * a `legal` section's `link_underline` (`false` or "false" draws its links with no underline; unset keeps
      * them underlined), read raw by [ai.appdna.sdk.onboarding.LinkUnderline]. It lives here and not on
      * [PaywallSectionData] because that class is already past the JVM's 255-slot limit on its defaults constructor.
      */
     val link_underline: Any? = null,
     /**
-     * flows10 round 2 — section keys decoded OUTSIDE [PaywallSectionData], which is at the JVM's 255-parameter limit
-     * (#2770). The JSON keys stay flat in the section's config; only the Kotlin home differs.
+     * Section keys decoded OUTSIDE [PaywallSectionData], which is at the JVM's 255-parameter limit.
+     * The JSON keys stay flat in the section's config; only the Kotlin home differs.
      */
     val looks: PaywallSectionLooks? = null,
 )
 
 /**
- * Paywall section keys added after [PaywallSectionData] reached the JVM's constructor-parameter limit (#2770), decoded
+ * Paywall section keys added after [PaywallSectionData] reached the JVM's constructor-parameter limit, decoded
  * from the same flat section config. iOS keeps them on `PaywallSectionData`.
  */
 data class PaywallSectionLooks(
-    /** #2775 — the consent box's shape (`square` / `circle`), size (16-40) and whether the gated CTA is faded. */
+    /** the consent box's shape (`square` / `circle`), size (16-40) and whether the gated CTA is faded. */
     val consent_checkbox_shape: String? = null,
     val consent_checkbox_size: Float? = null,
     val consent_dims_cta: Boolean? = null,
-    /** #2854 — the unticked ring's colour (blank = the text ink at 50%) and the ring's width on both states (1-4, default 1.5). */
+    /** the unticked ring's colour (blank = the text ink at 50%) and the ring's width on both states (1-4, default 1.5). */
     val consent_checkbox_border_color: String? = null,
     val consent_checkbox_border_width: Float? = null,
-    /** #2776 — a fade into the pinned group: its colour and height (16-200, default 64). */
+    /** a fade into the pinned group: its colour and height (16-200, default 64). */
     val pinned_fade_color: String? = null,
     val pinned_fade_height: Float? = null,
-    /** #2810 — the gated CTA's face and label colours while the unticked consent gates it (either alone). */
+    /** the gated CTA's face and label colours while the unticked consent gates it (either alone). */
     val cta_disabled_bg_color: String? = null,
     val cta_disabled_text_color: String? = null,
-    /** #2791 — the space on each side of a plan name in a `hug` segmented capsule control (4-32); unset = 18. */
+    /** the space on each side of a plan name in a `hug` segmented capsule control (4-32); unset = 18. */
     val segmented_padding: Float? = null,
-    /** #2834 — one weight for every plan name on the capsule control (regular / medium / semibold / bold); null = today's. */
+    /** one weight for every plan name on the capsule control (regular / medium / semibold / bold); null = today's. */
     val segmented_font_weight: String? = null,
-    /** #2813 — the icon-disc rail continues this far (0-120) below the last disc, fading out; unset = none. */
+    /** the icon-disc rail continues this far (0-120) below the last disc, fading out; unset = none. */
     val connector_tail: Float? = null,
-    /** #2833 — a soft shadow / glow under the CTA, the onboarding button's keys ([PaywallPurchaseElements.ctaShadow]). */
+    /** a soft shadow / glow under the CTA, the onboarding button's keys ([PaywallPurchaseElements.ctaShadow]). */
     val button_shadow_color: String? = null,
     val button_shadow_blur: Double? = null,
     val button_shadow_x: Double? = null,
     val button_shadow_y: Double? = null,
-    /** #2833 — a header's space above its title (0-120); unset = 40 first / 0 below ([PaywallHeaderInset.topInset]). */
+    /** a header's space above its title (0-120); unset = 40 first / 0 below ([PaywallHeaderInset.topInset]). */
     val top_inset: Double? = null,
     /** A guarantee section's layout: `stacked` (unset) or `inline` (`PaywallPurchaseElements.guaranteeLook`). */
     val guarantee_layout: String? = null,
@@ -318,7 +318,7 @@ data class PaywallSectionData(
     // Image section
     val height: Float? = null,
     val corner_radius: Float? = null,
-    /** Bleed, fade and phone frame (#2731 #2735), grouped for #2770: [PaywallImageLook]. */
+    /** Bleed, fade and phone frame, grouped for [PaywallImageLook]. */
     val image_look: PaywallImageLook = PaywallImageLook(),
 
     // Discrete media heights mirroring iOS
@@ -448,7 +448,7 @@ data class PaywallSectionData(
     val icon_size: Float? = null,
     val icon_color: String? = null,
     val spacing: Float? = null,
-    /** #2702 — a features list's columns (1–3) and the gap between its rows, as iOS `FeatureList` reads them. */
+    /** a features list's columns (1–3) and the gap between its rows, as iOS `FeatureList` reads them. */
     val feature_columns: Int? = null,
     val feature_gap: Float? = null,
 
@@ -529,7 +529,7 @@ data class PaywallSectionData(
     val badge_gradient: PaywallGradient? = null,
     val badge_text_color: String? = null,
     val badge_font_size: Float? = null,
-    /** #2732 — a header's tier badge, grouped for #2770: [PaywallHeaderBadgeLook]. */
+    /** a header's tier badge, grouped for [PaywallHeaderBadgeLook]. */
     val header_badge: PaywallHeaderBadgeLook = PaywallHeaderBadgeLook(),
 
     // Plan-card show-flags + selection styling.
@@ -553,7 +553,7 @@ data class PaywallSectionData(
     val unselected_border_color: String? = null,
     /** Background tint when card is NOT selected (iOS unselected_bg_color). */
     val unselected_bg_color: String? = null,
-    /** The plan selection indicator's `radio_*` keys (#2728), grouped for #2770: [PaywallPlanIndicatorLook]. */
+    /** The plan selection indicator's `radio_*` keys, grouped for [PaywallPlanIndicatorLook]. */
     val plan_indicator: PaywallPlanIndicatorLook = PaywallPlanIndicatorLook(),
     /** `carousel_cards`: `name_row` leads each card with the plan's image (else icon) beside a large name. */
     val carousel_card_layout: String? = null,
@@ -607,15 +607,15 @@ data class PaywallSectionData(
     /** Additional buttons, rendered under the CTA in authored order. */
     val extra_buttons: List<PaywallExtraButton>? = null,
 
-    /** The CTA button's look (gradient, size, weight, subtitle, chunky edge, shape), grouped for #2770: [PaywallCtaLook]. */
+    /** The CTA button's look (gradient, size, weight, subtitle, chunky edge, shape), grouped for [PaywallCtaLook]. */
     val cta_look: PaywallCtaLook = PaywallCtaLook(),
-    /** Consent checkbox, footer note row and pinned panel around the CTA, grouped for #2770: [PaywallPurchaseChrome]. */
+    /** Consent checkbox, footer note row and pinned panel around the CTA, grouped for [PaywallPurchaseChrome]. */
     val purchase_chrome: PaywallPurchaseChrome = PaywallPurchaseChrome(),
     /** A features section bound to the SELECTED plan's `features`: `included` / `excluded`. Absent = as authored. */
     val plan_filter: String? = null,
     /** A features section's rows as pills (`chips`) instead of the check list; with their text colour and size. */
     val layout_type: String? = null,
-    /** `segmented_toggle`'s own keys (#2736), grouped for #2770: [PaywallSegmentedToggleLook]. */
+    /** `segmented_toggle`'s own keys, grouped for [PaywallSegmentedToggleLook]. */
     val segmented: PaywallSegmentedToggleLook = PaywallSegmentedToggleLook(),
     /** The `card` section's console keys: fill, text colour, radius and body (`text` stays the older spelling). */
     val card_bg_color: String? = null,
@@ -624,12 +624,12 @@ data class PaywallSectionData(
     val body: String? = null,
     val item_text_color: String? = null,
     val item_font_size: Float? = null,
-    /** Timeline `icon_disc` look (marker, connector, title keys), grouped for #2770: [PaywallTimelineLook]. */
+    /** Timeline `icon_disc` look (marker, connector, title keys), grouped for [PaywallTimelineLook]. */
     val timeline_look: PaywallTimelineLook = PaywallTimelineLook(),
 )
 
 /*
- * #2770 — the groups below exist because [PaywallSectionData] outgrew the JVM's 255-slot method signature limit
+ * the groups below exist because [PaywallSectionData] outgrew the JVM's 255-slot method signature limit
  * (its synthetic default constructor carries one parameter per field plus a mask int per 32 fields, and threw
  * ClassFormatError at class load). Each group is decoded from the SAME FLAT keys under `layout.sections[].config`
  * that it always was: the JSON shape, the console, iOS and the fixtures are unchanged; only the Kotlin model nests.
@@ -649,12 +649,12 @@ data class PaywallCtaLook(
     val cta_subtitle: String? = null,
     val cta_subtitle_color: String? = null,
     val cta_subtitle_font_size: Float? = null,
-    /** #2729 — `inside` (unset) or `below` the button (`PaywallPurchaseElements.ctaSubtitlePosition`). */
+    /** `inside` (unset) or `below` the button (`PaywallPurchaseElements.ctaSubtitlePosition`). */
     val cta_subtitle_position: String? = null,
-    /** #2733 — the CTA's chunky bottom edge, the onboarding button's keys (`PaywallPurchaseElements.ctaChunkyEdge`). */
+    /** the CTA's chunky bottom edge, the onboarding button's keys (`PaywallPurchaseElements.ctaChunkyEdge`). */
     val border_bottom_width: Double? = null,
     val border_bottom_color: String? = null,
-    /** #2597 — `rounded` (unset) or `pointed` (`PaywallPurchaseElements.ctaShape`). */
+    /** `rounded` (unset) or `pointed` (`PaywallPurchaseElements.ctaShape`). */
     val cta_shape: String? = null,
 )
 
@@ -673,14 +673,14 @@ data class PaywallPurchaseChrome(
     /** The row under the CTA: a note chip on the left; Restore on the right with `restore_position: footer_row`. */
     val footer_note_text: String? = null,
     val footer_note_icon: String? = null,
-    /** #2848 — `outline` draws the chip icon as its `Icons.Outlined` twin; unset = filled. */
+    /** `outline` draws the chip icon as its `Icons.Outlined` twin; unset = filled. */
     val footer_note_icon_style: String? = null,
     val footer_note_bg_color: String? = null,
     val footer_note_text_color: String? = null,
     /** An opaque panel behind the whole pinned group, with rounded top corners. */
     val pinned_panel_color: String? = null,
     val pinned_panel_radius: Float? = null,
-    /** #2866 — the space between the panel's top edge and the first pinned row (0-40, unset 20). */
+    /** the space between the panel's top edge and the first pinned row (0-40, unset 20). */
     val pinned_panel_top_inset: Float? = null,
 )
 
@@ -692,7 +692,7 @@ data class PaywallPlanIndicatorLook(
     /** The selected circle's fill (`radio_color`) and the unselected ring (`radio_unselected_color`). Unset = today's colours. */
     val radio_color: String? = null,
     val radio_unselected_color: String? = null,
-    /** #2728 — `radio_style` check | dot, `radio_unselected_style` ring | filled, `radio_size` 12-48. Unset = today's circle. */
+    /** `radio_style` check | dot, `radio_unselected_style` ring | filled, `radio_size` 12-48. Unset = today's circle. */
     val radio_style: String? = null,
     val radio_unselected_style: String? = null,
     val radio_size: Float? = null,
@@ -705,12 +705,12 @@ data class PaywallSegmentedToggleLook(
     val show_selected_price: Boolean? = null,
     /** `hug` sizes the control to its plan names and centres it; `fill` (the default) spans the row. */
     val segmented_width: String? = null,
-    /** #2736 — the capsule control's height (24-64) and plan-name size (10-24); unset = today's size. */
+    /** the capsule control's height (24-64) and plan-name size (10-24); unset = today's size. */
     val segmented_height: Float? = null,
     val segmented_font_size: Float? = null,
 )
 
-/** #2732 — a header's tier badge words ([PaywallHeaderBadge]), italic, and its gap to the title. */
+/** a header's tier badge words ([PaywallHeaderBadge]), italic, and its gap to the title. */
 @Immutable
 data class PaywallHeaderBadgeLook(
     val badge_text: String? = null,
@@ -725,13 +725,13 @@ data class PaywallImageLook(
     val bleed: Boolean? = null,
     /** with [bleed], the photo fades into the page at its foot so a following header can overlap it. */
     val fade_bottom: Boolean? = null,
-    /** #2735 — as the first body section, the image runs up under the status bar ([PaywallImageTopBleed]). */
+    /** as the first body section, the image runs up under the status bar ([PaywallImageTopBleed]). */
     val bleed_top: Boolean? = null,
-    /** #2731 — `image_frame: "phone"`: the image as a phone's screen in a device frame ([PaywallPhoneFrame]). */
+    /** `image_frame: "phone"`: the image as a phone's screen in a device frame ([PaywallPhoneFrame]). */
     val image_frame: String? = null,
-    /** #2731 — the framed device's width, % of the column (40–100, default 80). */
+    /** the framed device's width, % of the column (40–100, default 80). */
     val image_frame_width: Double? = null,
-    /** #2731 — the bezel's colour (default #111111). */
+    /** the bezel's colour (default #111111). */
     val image_frame_color: String? = null,
 )
 
@@ -749,7 +749,7 @@ data class PaywallTimelineLook(
     val title_font_size: Float? = null,
     val title_font_weight: String? = null,
     val subtitle_text_color: String? = null,
-    /** #2848 — `outline` draws each disc glyph as its outline icon (`Icons.Outlined`); unset = today's filled. */
+    /** `outline` draws each disc glyph as its outline icon (`Icons.Outlined`); unset = today's filled. */
     val icon_style: String? = null,
 )
 
@@ -918,7 +918,7 @@ data class PaywallPlan(
      * out from the others; anything that could override it would defeat it. iOS parity.
      */
     val price_color: String? = null,
-    /** #2811 — this plan's NAME type on its card ([PaywallPurchaseElements.planLabelLook]): colour, size 8-48, weight. */
+    /** this plan's NAME type on its card ([PaywallPurchaseElements.planLabelLook]): colour, size 8-48, weight. */
     val label_color: String? = null,
     val label_font_size: Float? = null,
     val label_font_weight: String? = null,
@@ -1088,7 +1088,7 @@ data class PaywallExtraButton(
     val style: String? = null,
     /** Its own radius; unset inherits the CTA's so existing paywalls are untouched. */
     val corner_radius: Float? = null,
-    /** #2734 — its label weight; unset = medium (`text`) / semibold (`filled`), as before. */
+    /** its label weight; unset = medium (`text`) / semibold (`filled`), as before. */
     val font_weight: String? = null,
 )
 
@@ -1098,7 +1098,7 @@ data class PaywallDismiss(
     val allowed: Boolean = true,
     val delay_seconds: Int? = null,
     val text: String? = null,
-    /** #2734 — a `text_link`'s weight; unset = normal, as before. */
+    /** a `text_link`'s weight; unset = normal, as before. */
     val font_weight: String? = null,
     /**
      * Placement, colour and size for the X / back chevron. Unset keeps the
@@ -1110,13 +1110,13 @@ data class PaywallDismiss(
     /** The Back button is its OWN control, configured independently of Close. */
     val back: PaywallBackButton? = null,
     /**
-     * #2774 — the shape behind the X / chevron (`disc` unset, `ring`, `none`) and the close glyph (`x` unset,
+     * the shape behind the X / chevron (`disc` unset, `ring`, `none`) and the close glyph (`x` unset,
      * `ellipsis`); resolved by [PaywallPurchaseElements.dismissGlyphBackground] / [PaywallPurchaseElements.dismissGlyph].
      */
     val glyph_background: String? = null,
     val glyph: String? = null,
     /**
-     * #2833 — a `rounded_square` backing's corner radius (0-24, unset 10) and the disc / square fill (unset = black at
+     * a `rounded_square` backing's corner radius (0-24, unset 10) and the disc / square fill (unset = black at
      * 0.3, as before); [PaywallPurchaseElements.dismissCornerRadius] / [PaywallPurchaseElements.dismissFill].
      */
     val glyph_corner_radius: Float? = null,
@@ -2116,7 +2116,7 @@ internal object PaywallConfigParser {
                 body = d.str(SURFACE, path, "body"),
                 item_text_color = d.str(SURFACE, path, "item_text_color"),
                 item_font_size = d.num(SURFACE, path, "item_font_size")?.toFloat(),
-                // #2770 — the same flat config keys, filled into the groups.
+                // the same flat config keys, filled into the groups.
                 cta_look = PaywallCtaLook(
                     cta_gradient = (d.objMap(SURFACE, path, "cta_gradient"))?.let { g ->
                         @Suppress("UNCHECKED_CAST")
@@ -2528,7 +2528,7 @@ object PaywallImageBleed {
 
 
 /**
- * #2735 — how far an image section reaches up past its slot: the page's top padding plus the status bar's height
+ * how far an image section reaches up past its slot: the page's top padding plus the status bar's height
  * (`layoutPadding + statusInset`) when `bleed_top` is true and the image is the first body section, so a hero runs to
  * the top edge with no band above it; else 0 (the image as it shipped). Negative insets count as 0. iOS
  * `PaywallImageTopBleed`, console `imageTopBleed`; fixture `dto_parsing/paywall_image_top_bleed`.
@@ -2545,7 +2545,7 @@ object PaywallImageTopBleed {
 }
 
 /**
- * #2731 — the device an `image_frame: "phone"` image section is drawn in, for a column [columnWidth] wide: null for no
+ * the device an `image_frame: "phone"` image section is drawn in, for a column [columnWidth] wide: null for no
  * frame (absent, or any other value: the image as it shipped). `image_frame_width` is the device's width as % of the
  * column (40–100, default 80); the bezel, corner radii and top pill are whole dp from that width; `image_frame_color` is
  * the bezel (default #111111). iOS `PaywallPhoneFrame`, console `resolvePhoneFrame`; fixture
@@ -2579,7 +2579,7 @@ object PaywallPhoneFrame {
 }
 
 /**
- * #2732 — a header's tier badge: null without `badge_text` (blank or absent: the header as it shipped). Drawn heavy in
+ * a header's tier badge: null without `badge_text` (blank or absent: the header as it shipped). Drawn heavy in
  * `badge_text_color` (default white) at `badge_font_size` (8–32, default 14), italic with `badge_italic`, on a pill
  * filled like a plan badge ([PaywallBadgeFill]: `badge_gradient`, else `badge_bg_color`, else #6366F1). `badge_position`
  * (trimmed, any case, `-` = `_`) is `top_left` / `top_center` (default) / `top_right` above the title or `inline` after

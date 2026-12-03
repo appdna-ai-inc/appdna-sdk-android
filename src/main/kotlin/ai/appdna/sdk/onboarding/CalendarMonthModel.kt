@@ -128,7 +128,7 @@ internal data class CalendarMonthModel(
 }
 
 /**
- * #2788 — a month calendar's type: the weekday header's letters (`weekday_format`: `letter` S M T, the default; `short`
+ * a month calendar's type: the weekday header's letters (`weekday_format`: `letter` S M T, the default; `short`
  * Sun Mon; `short_upper` SUN MON) and size (`weekday_font_size`, 8–24, unset 12), the day numerals' size
  * (`day_font_size`, 10–32, unset 15), the month heading's size (`month_label_font_size`, 12–36, unset 20) and weight
  * (`month_label_font_weight`, 100–900, unset 700), and a › after the heading (`month_label_chevron`). Unset = the

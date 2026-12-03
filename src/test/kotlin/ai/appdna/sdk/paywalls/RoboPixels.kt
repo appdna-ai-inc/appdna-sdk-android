@@ -9,7 +9,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
 
 /**
- * #2846 — a node's pixels, captured through Roborazzi and read back from the PNG it writes.
+ * a node's pixels, captured through Roborazzi and read back from the PNG it writes.
  *
  * `captureToImage()` waits for a window redraw (`forceRedraw`) that never arrives in this Robolectric NATIVE-graphics
  * setup once a `PaywallScreen` is on screen, so it fails with `ComposeTimeoutException` after 2000 ms. Roborazzi draws

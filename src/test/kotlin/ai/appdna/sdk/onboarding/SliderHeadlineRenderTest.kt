@@ -123,7 +123,7 @@ class SliderHeadlineRenderTest {
         assertEquals("no tick dots on the inactive track", 0, off)
     }
 
-    // #2835 — an image stop is drawn as an image at the stop size (32dp), in place of an icon; a blank one is dropped.
+    // an image stop is drawn as an image at the stop size (32dp), in place of an icon; a blank one is dropped.
     @Test fun imageStopsAreDrawnAtTheStopSize() {
         render(headline + mapOf("stop_icons" to listOf(mapOf("image_url" to "https://cdn.example.com/slow.png"), mapOf("image_url" to " "), "🐇",
             mapOf("image_url" to "https://cdn.example.com/fast.png"))))
@@ -154,7 +154,7 @@ class SliderHeadlineRenderTest {
         return n
     }
 
-    // #2835 — stop_icon_inactive_opacity 1 draws the other stops solid; unset (0.35) cannot reach a dark pixel.
+    // stop_icon_inactive_opacity 1 draws the other stops solid; unset (0.35) cannot reach a dark pixel.
     // (One render per test: setContent runs once per test.)
     private val starStops = mapOf("stop_icons" to listOf(mapOf("library" to "material", "name" to "star"), mapOf("library" to "material", "name" to "star"), mapOf("library" to "material", "name" to "star")))
 
@@ -170,7 +170,7 @@ class SliderHeadlineRenderTest {
         assertEquals(1f, SliderHeadline.inactiveOpacity(mapOf("stop_icon_inactive_opacity" to 3)), 0f)
     }
 
-    // #2872 — `stop_icon_size` sizes each stop's box (+8) and `slider_track_inset` insets the track from each side while
+    // `stop_icon_size` sizes each stop's box (+8) and `slider_track_inset` insets the track from each side while
     // the stop row keeps the full width (red before: fixed 40dp boxes, a full-width track). Control: unset keeps both.
     @Test fun stopIconSizeAndTrackInsetAreDrawn() {
         render(headline + mapOf("stop_icon_size" to 56, "slider_track_inset" to 25))

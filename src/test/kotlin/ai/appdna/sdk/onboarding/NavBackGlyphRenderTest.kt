@@ -45,7 +45,7 @@ class NavBackGlyphRenderTest {
 
     /**
      * The width (dp) of the red pixels drawn. xhdpi: 2 px per dp. Read from a Roborazzi frame: `captureToImage` waits on a
-     * window redraw that never comes under Robolectric NATIVE graphics (`ComposeTimeoutException`, as in #2846).
+     * window redraw that never comes under Robolectric NATIVE graphics (`ComposeTimeoutException`).
      */
     private fun redWidthDp(): Float {
         val path = "build/tmp/nav-back-glyph/${shot++}.png"

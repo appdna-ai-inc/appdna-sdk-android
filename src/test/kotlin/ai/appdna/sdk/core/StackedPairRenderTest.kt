@@ -128,7 +128,7 @@ class StackedPairRenderTest {
 
     private fun isYellow(c: Triple<Int, Int, Int>) = c.first > 200 && c.second > 200 && c.third < 80
 
-    /** #2793 — `panels_joined`: one card across the gap between the panels, and a divider down its middle (x 100). */
+    /** `panels_joined`: one card across the gap between the panels, and a divider down its middle (x 100). */
     @Test
     fun joinedPanelsDrawOneCardAcrossTheGapAndADivider() {
         val f = render(pair + mapOf("panel_color" to "#FFFF00", "panels_joined" to true, "divider_color" to "#0000FF"), "joined")
@@ -155,7 +155,7 @@ class StackedPairRenderTest {
         assertEquals("control: unset is medium on both lines", listOf(500, 500), StackedPairModel.from(pair)!!.titleWeights)
     }
 
-    /** #2865 — panel 1's average at 8 of 10 sits at y 26; the longest run of dark columns along it, x 110..196. */
+    /** panel 1's average at 8 of 10 sits at y 26; the longest run of dark columns along it, x 110..196. */
     private fun averageRun(f: Bitmap): Pair<Int, Int> {
         val dark = (110..196).map { x -> (25..27).minOf { y -> rgb(f, x, y).first } < 160 }
         var best = 0; var run = 0
@@ -182,7 +182,7 @@ class StackedPairRenderTest {
     }
 
     /**
-     * #2865 — `value_font_weight`: a heavier figure lays down more ink than a light one, same text and colour. One
+     * `value_font_weight`: a heavier figure lays down more ink than a light one, same text and colour. One
      * composition (a test may set content once), the block swapped from weight 200 to 900.
      */
     @Test

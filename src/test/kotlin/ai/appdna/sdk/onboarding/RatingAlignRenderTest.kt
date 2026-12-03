@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2785 — a rating's stars sit where its `horizontal_align` says, by the REAL renderer, under both placement rules.
+ * a rating's stars sit where its `horizontal_align` says, by the REAL renderer, under both placement rules.
  * The content area starts 24dp in and is 342dp wide (390 - 2 × 24); five 20dp stars 4dp apart are 116dp wide.
  * The block carries a label wider than its stars. RED before: the rating column centred its stars whatever was
  * authored — across the full width under rules 1, under the wider label under rules 2 — so the left case put the first

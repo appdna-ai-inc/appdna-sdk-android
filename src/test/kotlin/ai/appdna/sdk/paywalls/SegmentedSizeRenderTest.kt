@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2736 — the segmented capsule control's size (`segmented_height`, `segmented_font_size`), RENDERED through the real
+ * the segmented capsule control's size (`segmented_height`, `segmented_font_size`), RENDERED through the real
  * `PaywallScreen`: each segment's laid-out height (xhdpi, 2 px per dp). Each check runs its CONTROL — the same paywall
  * without the key — in the same test. iOS `SegmentedSizeRenderTests` is the same; the rule is pinned by the shared
  * fixture `paywall_purchase_elements` (`segmented_size`). Synthetic copy.
