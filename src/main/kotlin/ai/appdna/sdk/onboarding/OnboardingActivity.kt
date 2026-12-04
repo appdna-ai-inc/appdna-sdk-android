@@ -680,7 +680,7 @@ internal fun NavGlyph(glyph: String, color: Color, size: androidx.compose.ui.uni
 /**
  * flows10 v10 — how the back control draws its glyph. A leftwards arrow (`←`, `⟵`, which is also this platform's
  * default) is drawn as a vector arrow `icon_size` wide ([NavBackArrow]), not as text: each font drew its own arrow,
- * about half the size wide, so a 26 sp authored arrow came out a thin 14 sp one. Any other glyph stays text; blank =
+ * as wide as the font draws it, so its size and shape matched neither iOS nor the console. Any other glyph stays text; blank =
  * `default`. iOS `NavBackGlyph`, console `resolveNavBackGlyph`; shared fixture `dto_parsing/nav_back_glyph`.
  */
 internal object NavBackGlyph {

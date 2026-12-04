@@ -37,7 +37,8 @@ class FeatureChipBoxRenderTest {
         val cfg = PaywallConfigParser.parseSinglePaywall("pw_chips", doc) ?: error("paywall did not parse")
         if (shown == null) {
             shown = mutableStateOf(cfg)
-            compose.setContent { key(shown!!.value) { PaywallScreen(config = shown!!.value, onPlanSelected = { _, _ -> }, onRestore = {}, onDismiss = {}) } }
+            // in the app's MaterialTheme, as PaywallActivity draws it: its body line (24sp) is what a chip inherited.
+            compose.setContent { androidx.compose.material3.MaterialTheme(colorScheme = androidx.compose.material3.lightColorScheme()) { key(shown!!.value) { PaywallScreen(config = shown!!.value, onPlanSelected = { _, _ -> }, onRestore = {}, onDismiss = {}) } } }
         } else shown!!.value = cfg
         compose.mainClock.advanceTimeBy(1_500)
         compose.waitForIdle()

@@ -12,7 +12,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A `cta` section's new `pinned_overlays_body: true` lets a paywall's scrolling body run on under the pinned group, seen through its backdrop (the panel, the fade colour, else the page's solid colour): a translucent `pinned_fade_color` shows the last rows faded under the button. Unset keeps the body above the group, as before.
 - A line chart's series badge pill (`series_badge_text`) draws its text in the readable ink for its fill: dark on a light series `color`, white on a dark one. It was always white, so a light series colour hid the text. No new key.
 - A grid onboarding `input_select` tile taller than its content takes `field_config.grid_cell_vertical_alignment` (`top`, `center`, `bottom`) to place its image and label up and down the tile. Unset is `center`, as iOS has always drawn it; Android and the console used to pin the content to the top, and now centre it too. See [Onboarding](https://docs.appdna.ai/sdks/android/onboarding).
-- An onboarding back glyph authored as a leftwards arrow (`settings.back_button_style.icon`: `←` or `⟵`) is drawn as a line arrow `icon_size` wide, the same shape on iOS, Android and the console, instead of the font's arrow character at about half that width.
+- An onboarding back glyph authored as a leftwards arrow (`settings.back_button_style.icon`: `←` or `⟵`) is drawn as a line arrow `icon_size` wide, the same shape on iOS, Android and the console, instead of the font's arrow character, whose width is the font's own.
 
 ### Added
 - A plan takes its own price weight on its card: `price_font_weight` (`regular`, `medium`, `semibold`, `bold`), winning over the section's `elements.price` weight. Unset keeps today's price.
