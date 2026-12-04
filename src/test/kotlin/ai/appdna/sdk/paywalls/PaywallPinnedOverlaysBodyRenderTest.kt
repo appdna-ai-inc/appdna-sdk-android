@@ -24,7 +24,7 @@ import java.io.File
 /**
  * The paywall body against the pinned group, RENDERED through the real `PaywallScreen` and read back as pixels.
  * A white page; a body of red header blocks (spacing 0) far taller than the screen; a pinned CTA on a translucent blue
- * `pinned_fade_color`. Sampled across the group's 8dp footer band, under the button:
+ * `pinned_fade_color`. Sampled across the group's 40dp footer band (`layout.footer_padding`), under the button:
  *   - unset: the body stops at the group's top edge, so the band is blue over the white PAGE (no red);
  *   - `pinned_overlays_body: true`: the body runs on under the group, so the band is blue over the red BODY.
  * Both CTAs still buy. iOS draws the same (`PaywallRenderer` masks the body at the group's top unless the key is set);
@@ -48,7 +48,7 @@ class PaywallPinnedOverlaysBodyRenderTest {
         val doc = mapOf<String, Any>(
             "id" to "pw_under", "name" to "Under the pinned group",
             "background" to mapOf("type" to "color", "value" to "#FFFFFF"),
-            "layout" to mapOf("type" to "stack", "spacing" to 0),
+            "layout" to mapOf("type" to "stack", "spacing" to 0, "footer_padding" to 40),
             "sections" to blocks + listOf(
                 mapOf("id" to "p", "type" to "plans", "data" to mapOf("plans" to listOf(
                     mapOf("id" to "y", "product_id" to "app.synthetic.annual", "label" to "Annual", "price_display" to "\$59.99",
@@ -73,10 +73,10 @@ class PaywallPinnedOverlaysBodyRenderTest {
     /** (red-on-blue px, blue-on-white px) along one row of the group's footer band, under the CTA (xhdpi: 2px per dp). */
     private fun footerBand(): Pair<Int, Int> {
         val zone = compose.onNodeWithTag(PaywallPurchaseElements.TAG_PINNED_FADE, useUnmergedTree = true).getBoundsInRoot()
-        val cta = compose.onNodeWithText("Continue", useUnmergedTree = true).getBoundsInRoot()
         val img = compose.onRoot().roboBitmap("pinned-under")
-        // the band between the button's bottom and the group's bottom (the 8dp footer padding)
-        val y = (((cta.bottom.value + zone.bottom.value) / 2f) * 2).toInt().coerceIn(0, img.height - 1)
+        // 10dp above the group's bottom, in its 40dp footer gap. Not measured from the "Continue" node: that is the LABEL,
+        // and a row derived from it fell inside the button.
+        val y = ((zone.bottom.value - 10f) * 2).toInt().coerceIn(0, img.height - 1)
         var redBlue = 0; var whiteBlue = 0
         for (x in 60 until img.width - 60) {
             val px = img.getPixel(x, y)

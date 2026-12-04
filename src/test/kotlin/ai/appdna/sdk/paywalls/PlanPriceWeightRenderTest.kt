@@ -4,10 +4,12 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,8 +19,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * a plan's own price weight (`price_font_weight`) on its `vertical_stack` card, RENDERED through the real
- * `PaywallScreen`: the drawn width of each price (xhdpi, 2 px per dp) — a bold run is wider than a regular one of the
- * same text and size. Each check runs its CONTROL — the same paywall without the key — in the same test, on the inline
+ * `PaywallScreen`: the weight each price is LAID OUT with, read from its text layout (the host font's widths barely
+ * move with weight, so a width could not tell regular from semibold). Each check runs its CONTROL — the same paywall without the key — in the same test, on the inline
  * price and on `price_layout: trailing_stacked`. The rule is pinned by the shared fixture `paywall_purchase_elements`
  * (`plan_price_weight`). Synthetic copy.
  */
@@ -49,21 +51,23 @@ class PlanPriceWeightRenderTest {
         compose.waitForIdle()
     }
 
-    /** Plan A's and plan B's price widths (the two texts differ by a trailing space only, so each is found alone). */
-    private fun widths(): Pair<Float, Float> {
-        fun w(t: String) = compose.onAllNodesWithText(t, useUnmergedTree = true).fetchSemanticsNodes().also {
-            assertEquals("one node drawing '$t'", 1, it.size)
-        }.first().boundsInRoot.width
+    /** The weight plan A's and plan B's prices are laid out with (the two texts differ by a trailing space only). */
+    private fun weights(): Pair<FontWeight?, FontWeight?> {
+        fun w(t: String): FontWeight? {
+            val nodes = compose.onAllNodesWithText(t, useUnmergedTree = true).fetchSemanticsNodes()
+            assertEquals("one node drawing '$t'", 1, nodes.size)
+            val out = mutableListOf<TextLayoutResult>()
+            nodes.first().config[SemanticsActions.GetTextLayoutResult].action?.invoke(out)
+            return out.first().layoutInput.style.fontWeight
+        }
         return w("\$12.75/mo") to w("\$12.75/mo ")
     }
 
     private fun check(layout: String?) {
         render(layout, emptyMap(), emptyMap())
-        val (ca, cb) = widths()
+        assertEquals("[$layout] CONTROL: the section's 600", FontWeight(600) to FontWeight(600), weights())
         render(layout, mapOf("price_font_weight" to "regular"), mapOf("price_font_weight" to "bold"))
-        val (ra, rb) = widths()
-        assertTrue("[$layout] a regular price is narrower than the section's semibold one: $ra vs CONTROL $ca", ra < ca - 1f)
-        assertTrue("[$layout] a bold price is wider than the section's semibold one: $rb vs CONTROL $cb", rb > cb + 0.5f)
+        assertEquals("[$layout] each plan at its own weight", FontWeight(400) to FontWeight(700), weights())
     }
 
     @Test fun `price_font_weight draws each plan's price at its own weight, inline`() = check(null)
