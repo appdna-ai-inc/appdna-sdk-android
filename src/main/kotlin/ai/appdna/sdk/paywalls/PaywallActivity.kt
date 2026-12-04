@@ -1277,7 +1277,11 @@ fun PaywallScreen(
             // on top, on its backdrop (`pinnedOverlayBackdrop`).
             val overlaysBody = PaywallPurchaseElements.pinnedOverlaysBody(ctaSection?.looks)
             val overlayBackdrop = PaywallPurchaseElements.pinnedOverlayBackdrop(ctaSection?.data, ctaSection?.looks, config.pageBackgroundHex())
-            val underPinnedPx = if (overlaysBody) pinnedHeightPx else 0
+            // `pinnedHeightPx` is measured inside the group's own padding: the footer gap and an authored panel's top inset
+            // are part of the group too.
+            val underPinnedPx = if (overlaysBody && pinnedHeightPx > 0) pinnedHeightPx + with(androidx.compose.ui.platform.LocalDensity.current) {
+                ((config.layout.footer_padding ?: 8f) + (if (pinnedPanel != null) PaywallPurchaseElements.pinnedPanelTopInset(ctaSection?.data) else 0f)).dp.roundToPx()
+            } else 0
             val underPinnedDp = with(androidx.compose.ui.platform.LocalDensity.current) { underPinnedPx.toDp() }
             // How much body (dp) is still below the visible area, for the overflow scroll cue (`PaywallScrollCue`).
             val cueDensity = androidx.compose.ui.platform.LocalDensity.current
