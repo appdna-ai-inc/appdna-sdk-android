@@ -87,12 +87,12 @@ class PlanSavingsDefaultContrastRenderTest {
         System.setProperty("roborazzi.test.record", "true")
     }
 
-    /** Pixels within a few levels of [hex] in a rendered frame. */
-    private fun ink(png: ByteArray, hex: Int): Int {
+    /** Pixels within [tol] levels of [hex] in a rendered frame. */
+    private fun ink(png: ByteArray, hex: Int, tol: Int = 10): Int {
         val b = android.graphics.BitmapFactory.decodeByteArray(png, 0, png.size) ?: error("the frame did not decode")
         val px = IntArray(b.width * b.height)
         b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
-        fun near(c: Int, shift: Int) = kotlin.math.abs(((c shr shift) and 0xFF) - ((hex shr shift) and 0xFF)) <= 10
+        fun near(c: Int, shift: Int) = kotlin.math.abs(((c shr shift) and 0xFF) - ((hex shr shift) and 0xFF)) <= tol
         return px.count { near(it, 16) && near(it, 8) && near(it, 0) }
     }
 
@@ -113,7 +113,8 @@ class PlanSavingsDefaultContrastRenderTest {
     private fun assertDarkControl(style: String, selectedIndex: Int) {
         val dark = render(config(style, null, "#111827"), selectedIndex, "${style}_dark")
         assertTrue("[$style] dark control: ${ink(dark, shippedGreen)}px", ink(dark, shippedGreen) > 20)
-        assertTrue("[$style] dark control", ink(dark, readableGreen) < 5)
+        // Exact: an antialiased #22C55E edge over a dark page passes within 10 levels of #166534 (29px on radio_list, 0 exact).
+        assertTrue("[$style] dark control: ${ink(dark, readableGreen, 0)}px exact", ink(dark, readableGreen, 0) < 5)
     }
 
     /** A separate defect: an authored colour is drawn (vertical_stack and accordion ignored it). */
