@@ -1948,7 +1948,6 @@ internal object OnboardingConfigParser {
             variant = bm.str(SURFACE, path, "variant"),
             action = bm.str(SURFACE, path, "action"),
             action_value = bm.str(SURFACE, path, "action_value"),
-            auth_success_link = bm.str(SURFACE, path, "auth_success_link"),
             bg_color = bm.str(SURFACE, path, "bg_color"),
             text_color = bm.str(SURFACE, path, "text_color"),
             button_corner_radius = (bm.num(SURFACE, path, "button_corner_radius"))?.toDouble(),
@@ -2223,6 +2222,7 @@ internal object OnboardingConfigParser {
                 // 255-arg reason. Read by `ContentBlock.shareText` / `shareUrl`.
                 val shareText = bm.str(SURFACE, path, "share_text")
                 val shareUrl = bm.str(SURFACE, path, "share_url")
+                val authSuccessLink = bm.str(SURFACE, path, "auth_success_link")
                 // `action: "open_sheet"`'s target, the id of a sheet on the same step. Folded here
                 // for the same 255-arg reason. Read by `ContentBlock.sheetId`.
                 val sheetId = bm.str(SURFACE, path, "sheet_id")
@@ -2234,7 +2234,7 @@ internal object OnboardingConfigParser {
                     dotShape == null && galleryAutoscroll == null && galleryAutoscrollSpeed == null &&
                     galleryFill == null && particleMulticolor == null && timeFormat == null &&
                     timeTextSize == null && howtoIos == null && howtoAndroid == null &&
-                    shareText == null && shareUrl == null && sheetId == null) {
+                    shareText == null && shareUrl == null && sheetId == null && authSuccessLink == null) {
                     base
                 } else {
                     val merged = base ?: mutableMapOf()
@@ -2262,6 +2262,7 @@ internal object OnboardingConfigParser {
                     if (howtoIos != null) merged[HOWTO_BLOCKS_IOS] = howtoIos
                     if (howtoAndroid != null) merged[HOWTO_BLOCKS_ANDROID] = howtoAndroid
                     if (shareText != null) merged.putIfAbsent("share_text", shareText)
+                    if (authSuccessLink != null) merged["auth_success_link"] = authSuccessLink
                     if (shareUrl != null) merged.putIfAbsent("share_url", shareUrl)
                     if (sheetId != null) merged.putIfAbsent(StepSheets.SHEET_ID_KEY, sheetId)
                     merged
