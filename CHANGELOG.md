@@ -27,6 +27,10 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade alone was drawn before, with no chevron, and on a colour page only; the chevron now shows on an image page too.
 
 ### Fixed
+- A survey's response is sent, `survey_completed` is tracked and `onSurveyCompleted` is called at Submit, while the
+  thank-you is on screen, once. With a thank-you animation the released SDKs did this 2.5 s later, and leaving in between
+  could lose the response (Back, a tap outside, a theme change, or killing the app). Closing the thank-you early is never reported as a dismissal. A review
+  prompt or a feedback form waits until the thank-you has closed, and so do in-app message triggers.
 - A paywall `testimonial` with `layout: "minimal"` draws its attribution (`— name`) on its own line under the quote, in
   the `author_name` element style, as iOS does. It was appended to the quote's last line in the quote's style.
 - A `segmented_toggle` plans section no longer draws a check mark before the selected plan's name (iOS and the
