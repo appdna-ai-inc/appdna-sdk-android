@@ -30,6 +30,9 @@ internal class SurveyManager(
     private val experimentManager: ai.appdna.sdk.config.ExperimentManager? = null,
     /** The traits audience rules are evaluated against: the identified user's, as paywall and flow selection read them. */
     private val userTraits: () -> Map<String, Any> = { AppDNA.getUserTraits() },
+    /** Holds (true) and releases (false) trigger evaluation while a thank-you is up: `TriggerDispatcher.holdForThankYou`. */
+    private val holdTriggers: (Boolean) -> Unit = {},
+    private val completedCallbackAtSubmit: Boolean = SurveyLifecycle.COMPLETED_CALLBACK_AT_SUBMIT,
 ) {
     internal companion object {
         /**
@@ -45,6 +48,10 @@ internal class SurveyManager(
     @Volatile private var surveyConfigs: Map<String, SurveyConfig> = emptyMap()
     private val isPresenting = AtomicBoolean(false)
     private var currentSurveyId: String? = null
+    /** Submitted, and its thank-you still on screen. A survey asked for meanwhile is shown once it has closed. */
+    private var thankYouUp = false
+    private var afterThankYou: (() -> Unit)? = null
+    private val thankYouLock = Any()
     /** the content of the survey on screen, on every event it emits. Set with [currentSurveyId]. */
     @Volatile private var currentContentStamp: Map<String, Any> = emptyMap()
 
@@ -156,6 +163,7 @@ internal class SurveyManager(
     internal fun shutdown() {
         scope.cancel()
         currentSurveyId = null
+        synchronized(thankYouLock) { thankYouUp = false; afterThankYou = null }
         isPresenting.set(false)
     }
 
@@ -180,6 +188,14 @@ internal class SurveyManager(
             ai.appdna.sdk.Log.debug("[Surveys] $surveyId suppressed — SDK in runtime-locked mode")
             return
         }
+
+        // Submit used to free the slot; now the survey holds it until its thank-you has closed, so a survey the host asks
+        // for in between (from `onSurveyCompleted`) waits for that instead of being refused.
+        val waits = synchronized(thankYouLock) {
+            if (thankYouUp && afterThankYou == null) afterThankYou = { presentSurvey(surveyId, activeConfig, triggerEvent) }
+            thankYouUp
+        }
+        if (waits) return
 
         if (!isPresenting.compareAndSet(false, true)) return
         currentSurveyId = surveyId
@@ -216,20 +232,27 @@ internal class SurveyManager(
         SurveyActivity.questionAnsweredCallback = { qId, qType, answer ->
             onQuestionAnswered(qId, qType, answer)
         }
-        SurveyActivity.launch(context, surveyId, config) { result ->
+        var completedAnswers: List<SurveyAnswer> = emptyList()
+        SurveyActivity.launch(context, surveyId, config, onClosed = {
+            onThankYouClosed(surveyId, config, completedAnswers)
+        }) { result ->
             SurveyActivity.questionAnsweredCallback = null
-            isPresenting.set(false)
 
             when (result) {
+                // At Submit, while the thank-you is on screen. What shows something waits for it to close.
                 is SurveyResult.Completed -> {
+                    completedAnswers = result.answers
+                    synchronized(thankYouLock) { thankYouUp = true }
+                    holdTriggers(true)
                     frequencyTracker.recordDisplay(surveyId)
                     trackCompleted(surveyId, config, result.answers)
                     submitResponse(surveyId, config, result.answers)
-                    executeFollowUp(config, result.answers)
+                    executeFollowUp(surveyId, config, result.answers, FollowUpPhase.AT_SUBMIT)
                     // Fire onSurveyCompleted with the typed responses.
-                    fireOnSurveyCompleted(surveyId, result.answers)
+                    if (completedCallbackAtSubmit) fireOnSurveyCompleted(surveyId, result.answers)
                 }
                 is SurveyResult.Dismissed -> {
+                    isPresenting.set(false)
                     frequencyTracker.recordDisplay(surveyId)
                     eventTracker.track("survey_dismissed", mapOf(
                         "survey_id" to surveyId,
@@ -241,6 +264,22 @@ internal class SurveyManager(
             }
         }
     }
+
+    /** The thank-you has left the screen: the slot is free, then the triggers and follow-ups it was holding back run. */
+    private fun onThankYouClosed(surveyId: String, config: SurveyConfig, answers: List<SurveyAnswer>) {
+        val next = synchronized(thankYouLock) {
+            thankYouUp = false
+            afterThankYou.also { afterThankYou = null }
+        }
+        isPresenting.set(false)
+        holdTriggers(false)
+        executeFollowUp(surveyId, config, answers, FollowUpPhase.AT_CLOSE)
+        if (!completedCallbackAtSubmit) fireOnSurveyCompleted(surveyId, answers)
+        next?.invoke()
+    }
+
+    /** A win-back is a signal with nothing to show, so it goes with the answers; a prompt or a form waits its turn. */
+    internal enum class FollowUpPhase { AT_SUBMIT, AT_CLOSE }
 
     // Main-thread fan-out helpers. Read the host's delegate
     // fresh on every call so a delegate registered after configure still
@@ -367,7 +406,7 @@ internal class SurveyManager(
         }
     }
 
-    private fun executeFollowUp(config: SurveyConfig, answers: List<SurveyAnswer>) {
+    private fun executeFollowUp(surveyId: String, config: SurveyConfig, answers: List<SurveyAnswer>, phase: FollowUpPhase) {
         val sentiment = determineSentiment(config, answers)
         val actions = config.followUpActions ?: return
 
@@ -377,7 +416,15 @@ internal class SurveyManager(
             SurveySentiment.NEUTRAL -> actions.onNeutral
         } ?: return
 
-        val surveyId = currentSurveyId ?: config.name
+        if ((action.action == "trigger_winback") && phase == FollowUpPhase.AT_SUBMIT) {
+            // Fire a trackable event for the host app to launch a winback campaign.
+            eventTracker.track("survey_followup_winback", mapOf(
+                "survey_id" to surveyId,
+                "sentiment" to sentiment.name.lowercase(),
+                "message" to (action.message ?: ""),
+            ) + config.contentStamp)
+        }
+        if (phase == FollowUpPhase.AT_SUBMIT) return
 
         /*
          * A STORE REVIEW PROMPT IS NEVER CONDITIONED ON THE ANSWER.
@@ -431,14 +478,7 @@ internal class SurveyManager(
                     "sentiment" to sentiment.name.lowercase(),
                 ) + config.contentStamp)
             }
-            "trigger_winback" -> {
-                // Fire a trackable event for the host app to launch a winback campaign.
-                eventTracker.track("survey_followup_winback", mapOf(
-                    "survey_id" to surveyId,
-                    "sentiment" to sentiment.name.lowercase(),
-                    "message" to (action.message ?: ""),
-                ) + config.contentStamp)
-            }
+            "trigger_winback" -> { /* Signalled at Submit, above. */ }
             "dismiss" -> { /* No-op */ }
         }
     }

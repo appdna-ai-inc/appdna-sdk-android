@@ -470,6 +470,7 @@ class SharedFixtureTest(
                 spy.state["results"] = ai.appdna.sdk.onboarding.PickerFixtureDrivers.dateRange(casesOf(action))
             "resolve_survey_answer_events" -> runSurveyAnswerEvents(action, spy)
             // Every tracked event (SDK and host) → message / survey trigger evaluation, once.
+            "survey_lifecycle" -> runSurveyLifecycle(action, spy)
             "dispatch_triggers" -> runDispatchTriggers(action, spy)
             "resolve_rive_input_kind" -> runRiveInputKind(action, spy)
             "track_events_with_observer" -> runEventObserver(action, spy)
@@ -3544,6 +3545,29 @@ class SharedFixtureTest(
                 else -> unsupported("survey_answer_events op ${op.getString("op")}")
             }
             e?.let { out.add("${it.questionId}=${it.answer}") }
+        }
+        spy.state["results"] = out
+    }
+
+    private fun runSurveyLifecycle(action: JSONObject, spy: Spy) {
+        val script = action.optJSONArray("script") ?: unsupported("survey_lifecycle without script")
+        val out = mutableListOf<String>()
+        val lifecycle = ai.appdna.sdk.feedback.SurveyLifecycle(
+            onResult = { r ->
+                out += when (r) {
+                    is ai.appdna.sdk.feedback.SurveyResult.Completed -> "completed:${r.answers.size}"
+                    is ai.appdna.sdk.feedback.SurveyResult.Dismissed -> "dismissed:${r.answeredCount}"
+                }
+            },
+            onClosed = { out += "closed" },
+        )
+        for (i in 0 until script.length()) {
+            when (val op = script.getString(i)) {
+                "submit" -> lifecycle.submit(listOf(ai.appdna.sdk.feedback.SurveyAnswer("q1", 8)))
+                "dismiss" -> lifecycle.dismiss(1)
+                "close" -> lifecycle.close()
+                else -> unsupported("survey_lifecycle op $op")
+            }
         }
         spy.state["results"] = out
     }

@@ -27,6 +27,9 @@ package ai.appdna.sdk.events
  * 3. **No re-entry.** An event tracked WHILE an event is being evaluated is queued behind it and
  *    evaluated after, never recursively. One drain loop at a time, on whichever thread started it —
  *    the caller's thread, where a host event has always been evaluated on this platform.
+ *
+ * While a submitted survey shows its thank-you ([holdForThankYou]) events are held as in rule 1 and evaluated once it
+ * has closed: a message authored on `survey_completed` would otherwise be drawn on a survey about to leave.
  */
 internal class TriggerDispatcher {
     /** SCREEN is the server-driven screen triggers (`ScreenManager.evaluateTriggers`), after the other two. */
@@ -41,6 +44,7 @@ internal class TriggerDispatcher {
     private val lock = Any()
     private var evaluator: Evaluator? = null
     private var configReady = false
+    private var thankYouUp = false
     private val pending = ArrayDeque<Item>()
     private val inbox = ArrayDeque<Item>()
     private var draining = false
@@ -57,7 +61,7 @@ internal class TriggerDispatcher {
         if (surfaces(event).isEmpty()) return
         val start: Boolean
         synchronized(lock) {
-            if (evaluator == null || !configReady) {
+            if (evaluator == null || !configReady || thankYouUp) {
                 if (pending.size >= PENDING_CAP) {
                     pending.removeFirst()
                     droppedWhileHeldCount++
@@ -93,18 +97,28 @@ internal class TriggerDispatcher {
         if (start) drain()
     }
 
+    /** A survey's thank-you is up (true) or has closed (false, which evaluates what was held, in order). */
+    fun holdForThankYou(up: Boolean) {
+        val start = synchronized(lock) {
+            thankYouUp = up
+            releaseHeldLocked()
+        }
+        if (start) drain()
+    }
+
     /** `shutdown()`: forget the managers and everything held or queued. */
     fun detach() {
         synchronized(lock) {
             evaluator = null
             configReady = false
+            thankYouUp = false
             pending.clear()
             inbox.clear()
         }
     }
 
     private fun releaseHeldLocked(): Boolean {
-        if (evaluator == null || !configReady || pending.isEmpty()) return false
+        if (evaluator == null || !configReady || thankYouUp || pending.isEmpty()) return false
         inbox.addAll(pending)
         pending.clear()
         if (draining) return false

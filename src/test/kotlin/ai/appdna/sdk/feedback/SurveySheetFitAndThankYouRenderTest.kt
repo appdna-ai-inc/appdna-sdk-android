@@ -20,17 +20,18 @@ import org.robolectric.annotation.Config
  *
  * 1. The sheet takes the question's height: every option of a five-option question is on screen without a scroll
  *    (the fixed 60% sheet cut the last ones), and a short question's sheet is shorter than the old 60%.
- * 2. Submit shows a thank-you and holds it before completing (it used to complete in the same frame, so the
- *    Activity finished before the text was drawn), with the respondent's `show_message` text when authored.
+ * 2. Submit completes at once and shows a thank-you, which closes the survey once read (it used to close in the same
+ *    frame, before the text was drawn), with the respondent's `show_message` text when authored.
  *
- * Red control: with the wrapper back on `fillMaxHeight(0.6f)` the last option is not displayed, and with the
- * immediate `onComplete` the completion is recorded before the thank-you.
+ * Red control: with the wrapper back on `fillMaxHeight(0.6f)` the last option is not displayed, and with
+ * `onThankYouDone` called at Submit the survey closes before the thank-you.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
 class SurveySheetFitAndThankYouRenderTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private var completed = 0
+    private var closed = 0
 
     private fun survey(options: Int, followUps: Map<String, Any>? = null, type: String = "custom") = SurveyConfig.fromMap(
         buildMap {
@@ -50,7 +51,7 @@ class SurveySheetFitAndThankYouRenderTest {
         // Edge to edge, as the survey Activity runs, so the window's insets (no keyboard here) reach Compose.
         compose.runOnUiThread { WindowCompat.setDecorFitsSystemWindows(compose.activity.window, false) }
         compose.setContent {
-            BottomSheetSurveyWrapper(config = config, onComplete = { completed++ }, onDismiss = {}, isDark = true)
+            BottomSheetSurveyWrapper(config = config, onComplete = { completed++ }, onDismiss = {}, isDark = true, onThankYouDone = { closed++ })
         }
         compose.mainClock.advanceTimeBy(500)
         compose.waitForIdle()
@@ -76,9 +77,11 @@ class SurveySheetFitAndThankYouRenderTest {
         compose.onNodeWithText("Submit").performClick()
         compose.mainClock.advanceTimeBy(400)
         compose.onNodeWithText(SurveyThankYou.DEFAULT_TEXT).assertIsDisplayed()
-        assertEquals("not closed while the thank-you is up", 0, completed)
+        assertEquals("completed at Submit", 1, completed)
+        assertEquals("not closed while the thank-you is up", 0, closed)
         compose.mainClock.advanceTimeBy(SurveyThankYou.PLAIN_HOLD_MS)
-        assertEquals("closed once the thank-you has been read", 1, completed)
+        assertEquals("closed once the thank-you has been read", 1, closed)
+        assertEquals("completed once", 1, completed)
     }
 
     @Test fun aPositiveRespondentSeesTheirShowMessageText() {
