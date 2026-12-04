@@ -300,7 +300,7 @@ class SurveySubmitCompletesTest {
 
     /** A survey the host shows from `onSurveyCompleted` is shown, after the first has closed. */
     @Test fun aSurveyAskedForFromTheCallbackIsShownAfterTheFirst() {
-        val second = survey(id = "fx_second")
+        val second = survey(questions = 2, id = "fx_second")
         onCompleted = { onCompleted = {}; manager.present("fx_second") }
         val c = present(survey(), second)
         answerAndSubmit()
@@ -310,6 +310,10 @@ class SurveySubmitCompletesTest {
         c.pause().stop().destroy()
         advance(200)
         assertEquals("$log", 2, count("survey_shown"))
+        tap("Choice 1")
+        tap("Next")
+        back(next)
+        assertFalse("Back steps to question 1: the first survey's teardown left the second's Back alone", next.get().isFinishing)
         back(next)
         assertEquals("the second is its own survey; $log", 1, count("delegate:dismissed"))
     }
