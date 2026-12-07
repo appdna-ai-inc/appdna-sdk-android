@@ -553,6 +553,7 @@ class SharedFixtureTest(
             "onboarding_google_credit" -> runOnboardingGoogleCredit(action, spy)
             // The core rule every wrapper bridge's auth gate and decoder use.
             "bridge_step_advance_reply" -> runBridgeStepAdvanceReply(action, spy)
+            "advance_gate" -> runAdvanceGate(action, spy)
             // Billing — the REAL billing core, FakeBillingClient-driven.
             "billing_ownership" -> runBillingOwnership(action, spy)
             "billing_setup_report" -> runBillingSetupReport(action, spy)
@@ -1723,6 +1724,48 @@ class SharedFixtureTest(
                 )
             }
         }
+    }
+
+    /** REAL [ai.appdna.sdk.onboarding.AdvanceGate]: the ops the flow host performs, in order. */
+    private fun runAdvanceGate(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("advance_gate without action.cases")
+        val out = mutableListOf<String>()
+        for (i in 0 until cases.length()) {
+            val gate = ai.appdna.sdk.onboarding.AdvanceGate()
+            val tickets = mutableMapOf<String, ai.appdna.sdk.onboarding.AdvanceGate.Ticket>()
+            val ops = cases.getJSONObject(i).getJSONArray("ops")
+            for (j in 0 until ops.length()) {
+                val o = ops.getJSONObject(j)
+                when (o.getString("op")) {
+                    "begin" -> {
+                        val d = o.getJSONObject("data")
+                        val data: Map<String, Any> = d.keys().asSequence().associateWith { d.get(it) }
+                        val ticket = gate.begin("s", o.getInt("index"), data)
+                        if (ticket != null) tickets[o.getString("id")] = ticket
+                        out += if (ticket != null) "sent" else "dropped"
+                    }
+                    "answer" -> {
+                        val r = when (o.getString("result")) {
+                            "proceed" -> ai.appdna.sdk.onboarding.StepAdvanceResult.Proceed
+                            "block" -> ai.appdna.sdk.onboarding.StepAdvanceResult.Block("no")
+                            "stay" -> ai.appdna.sdk.onboarding.StepAdvanceResult.Stay()
+                            "unhandled" -> ai.appdna.sdk.onboarding.StepAdvanceResult.ProceedWithData(mapOf("__appdna_unhandled" to true))
+                            else -> unsupported("result ${o.getString("result")}")
+                        }
+                        val applied = gate.answered(tickets.getValue(o.getString("id")), r, o.getInt("index"))
+                        out += when {
+                            applied == null -> "ignored"
+                            ai.appdna.sdk.onboarding.EmailPairRule.isUnhandled(applied) -> "unhandled"
+                            else -> ai.appdna.sdk.onboarding.stepAdvanceResultName(applied)
+                        }
+                    }
+                    "left" -> gate.left()
+                    "finish" -> gate.finish()
+                    else -> unsupported("op ${o.getString("op")}")
+                }
+            }
+        }
+        spy.state["results"] = out
     }
 
     /** `restore_purchases` under a provider with a host controller: the REAL paywall restore path. */
