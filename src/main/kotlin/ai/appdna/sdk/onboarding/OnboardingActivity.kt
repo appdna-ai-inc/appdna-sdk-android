@@ -2413,7 +2413,12 @@ internal fun OnboardingFlowHost(
                                 }
                             }
 
-                            coroutineScope.launch {
+                            // #2927: the host is asked on the NEXT main-loop turn, never inside the tap. The email
+                            // provider fires `email_login` and then the legacy `social_login` from ONE click; both
+                            // must hold a ticket before either answer is folded in, or a fast host decides the
+                            // press alone and the legacy call is sent as a press of its own. A dispatcher that runs
+                            // `launch` eagerly (a test's unconfined one) did exactly that; iOS's `Task {}` never does.
+                            coroutineScope.launch(kotlinx.coroutines.Dispatchers.Main) {
                                 // Wrap in
                                 // NonCancellable so `onboarding_hook_completed`
                                 // still fires (and handleHookResult cleanup
