@@ -47,6 +47,8 @@ object MessageChromeTags {
     const val SECONDARY = "appdna_message_secondary"
     const val DISMISS_TEXT = "appdna_message_dismiss_text"
     const val HERO = "appdna_message_hero"
+    /** The scrolling hero + copy of a modal or full-screen message; the buttons sit outside it, pinned. */
+    const val COPY_AREA = "appdna_message_copy_area"
 }
 
 /** An opaque Compose colour → `#RRGGBB` (for [SurfaceChrome.resolve], which reads CSS-order hex). */

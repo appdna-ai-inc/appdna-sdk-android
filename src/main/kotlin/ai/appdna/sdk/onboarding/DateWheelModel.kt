@@ -4,6 +4,11 @@ import java.util.Calendar
 import java.util.GregorianCalendar
 import java.util.Locale
 
+/** The selection band of a wheel (date or number) is its highlight colour at this opacity, as on iOS (`DateWheelBand`). */
+internal object WheelBand {
+    const val OPACITY = 0.1
+}
+
 /** The date logic of the themed wheel: what exists and may be picked, the same rules iOS answers. */
 internal object DateWheelModel {
     data class Ymd(val year: Int, val month: Int, val day: Int) : Comparable<Ymd> {
@@ -25,6 +30,34 @@ internal object DateWheelModel {
         }
         return if (seen.size == 3) seen else listOf("month", "day", "year")
     }
+
+    /** A day row's label: unpadded, Latin digits, as iOS `ThemedDateWheel` numbers its days. */
+    fun dayLabel(day: Int): String = String.format(Locale.US, "%d", day)
+
+    /**
+     * Whether the time wheel is 24-hour: `time_format` "24h" → yes, any other authored value ("12h") → no, unset → the
+     * device's setting, as iOS `ThemedDateWheel.is24Hour` follows the locale.
+     */
+    fun is24Hour(timeFormat: String?, deviceIs24: Boolean): Boolean =
+        timeFormat?.trim()?.takeIf { it.isNotEmpty() }?.lowercase()?.let { it == "24h" } ?: deviceIs24
+
+    /** The hour rows: 00–23 for a 24-hour wheel; 12, 1 … 11 (one half of the day) for a 12-hour one, as iOS. */
+    fun hourLabels(is24: Boolean): List<String> =
+        if (is24) (0..23).map { String.format(Locale.US, "%02d", it) }
+        else (0..11).map { if (it == 0) "12" else String.format(Locale.US, "%d", it) }
+
+    /** The row [hour] (0–23) sits on. */
+    fun hourIndex(hour: Int, is24: Boolean): Int = if (is24) hour.coerceIn(0, 23) else hour.coerceIn(0, 23) % 12
+
+    /** The hour (0–23) a row picks: a 12-hour row stays in the half [currentHour] is in (the AM/PM drum moves it). */
+    fun hourAt(index: Int, currentHour: Int, is24: Boolean): Int =
+        if (is24) index.coerceIn(0, 23) else (if (currentHour >= 12) 12 else 0) + index.coerceIn(0, 11)
+
+    /** [hour] moved to the morning or the afternoon, the same on the clock face. */
+    fun withMeridiem(hour: Int, pm: Boolean): Int = hour.coerceIn(0, 23) % 12 + if (pm) 12 else 0
+
+    /** A date-and-time wheel draws its date wheel above its time wheel, as iOS stacks them. */
+    fun stacksTimeUnderDate(mode: String): Boolean = mode == "datetime" || mode == "date_time"
 
     fun daysInMonth(year: Int, month: Int): Int =
         GregorianCalendar(year, month - 1, 1).getActualMaximum(Calendar.DAY_OF_MONTH)
