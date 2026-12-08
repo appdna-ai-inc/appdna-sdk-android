@@ -2110,7 +2110,9 @@ fun ContentBlockRendererView(
             // wrapped heading/body can exceed the authored height; matches iOS .frame non-clipping.
             val isTextBlock = block.type in setOf("heading", "text", "subheading", "subtitle", "body", "paragraph", "rich_text")
             val effectiveHeight = if (isInputBlock) null else block.element_height
-            val sizingModifier = Modifier.applyRelativeSizing(block.element_width, effectiveHeight, useMinHeight = isTextBlock)
+            // #3147: a ROW's element_height is a minimum too. A fixed height clipped a generated plan-summary row (72, with
+            // 16 padding top and bottom) to one line and squeezed its 48 dp icon to a dot; the console preview grows the row.
+            val sizingModifier = Modifier.applyRelativeSizing(block.element_width, effectiveHeight, useMinHeight = isTextBlock || block.type == "row")
 
             /*
              * Scroll-collapse, through the same `BlockCollapseOnScroll.progress` the Swift

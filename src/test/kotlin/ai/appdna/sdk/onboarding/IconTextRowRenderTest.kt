@@ -77,4 +77,25 @@ class IconTextRowRenderTest {
         println("MEASURE control text alone: width=${b.right - b.left}")
         assertTrue("control: the harness sees the text (width ${b.right - b.left})", b.right - b.left > Dp(100f))
     }
+
+    /** The generated plan-summary row: element_height 72, 16 padding, a 48px icon, and a two-paragraph rich text. */
+    @Test
+    fun `a row with element_height 72 grows to show both lines of its text`() {
+        val row = mapOf(
+            "id" to "r", "type" to "row", "row_child_fill" to false, "vertical_align" to "center", "element_height" to "72",
+            "element_width" to "100%", "children" to listOf(icon("48px"), mapOf("id" to "t", "type" to "rich_text", "element_width" to "80%",
+                "markdown_content" to "Synthetic label\n\n**Synthetic answer one, answer two**", "block_style" to mapOf("margin_left" to 12),
+                "style" to mapOf("font_size" to 15, "line_height" to 1.3))),
+            "block_style" to mapOf("padding_top" to 16, "padding_left" to 16, "padding_right" to 16, "padding_bottom" to 16,
+                "border_radius" to 16, "background_color" to "#F3F7F5"),
+        )
+        val blocks = OnboardingConfigParser.parseStepForTest(mapOf("id" to "s", "type" to "custom", "content_blocks" to listOf(row)))
+            ?.config?.content_blocks ?: error("step did not parse")
+        compose.setContent { ContentBlockRendererView(blocks = blocks, onAction = {}, toggleValues = mutableMapOf(), inputValues = mutableMapOf()) }
+        compose.mainClock.advanceTimeBy(1_000)
+        val b = compose.onNodeWithText("Synthetic answer", substring = true, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val h = b.bottom - b.top
+        println("MEASURE plan-summary rich text height=$h (two paragraphs at 15 sp need > 40 dp)")
+        assertTrue("both paragraphs must be laid out, not clipped to the fixed 72 dp row (text height $h)", h > Dp(45f))
+    }
 }
