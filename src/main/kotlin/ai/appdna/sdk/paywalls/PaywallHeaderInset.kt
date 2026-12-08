@@ -16,6 +16,27 @@ package ai.appdna.sdk.paywalls
  * the title reflows the moment the button appears.
  */
 object PaywallHeaderInset {
+    /**
+     * With `text_wrap: balance`, a header title / subtitle wraps BALANCED (`LineBreak.Heading`): its lines come out close to equal, so a two-line
+     * title does not leave one word alone on the second line. iOS (`BalancedWrap`) and the console (`text-wrap: balance`) same.
+     */
+    val BALANCED_WRAP = androidx.compose.ui.text.TextStyle(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading)
+
+    /** Header `text_wrap`: `balance` (trimmed, any case) wraps balanced; anything else is the greedy default. */
+    fun textWrap(raw: String?): String = if (raw?.trim()?.lowercase() == "balance") "balance" else "greedy"
+
+    /** The style to merge for [textWrap]: [BALANCED_WRAP] when balanced, nothing otherwise. */
+    fun wrapStyle(raw: String?): androidx.compose.ui.text.TextStyle =
+        if (textWrap(raw) == "balance") BALANCED_WRAP else androidx.compose.ui.text.TextStyle()
+
+    /**
+     * The space above a header's title, in dp: 40 on EVERY header, first or below another section, as published paywalls
+     * were authored against it (a later header's negative top margin cancels it). iOS / console same.
+     * a header's authored `top_inset` (clamped 0-120) replaces that figure wherever it sits: 0 closes the band under a
+     * hero, a small inset puts a nav title on the close control's row.
+     */
+    fun topInset(authored: Double? = null): Double = authored?.takeIf { it.isFinite() }?.coerceIn(0.0, 120.0) ?: 40.0
+
     /** The horizontal padding a centred header title needs on BOTH sides, in dp. */
     /**
      * [isFirstSection] false: the header sits below another section (a hero image, a chart), so the close control
@@ -49,6 +70,19 @@ object PaywallHeaderInset {
         val box = (dismiss?.size ?: 16f).toDouble() * 2
         return 16 + box / 2 + maxOf(MIN_TOUCH_TARGET_DP, box) / 2
     }
+
+    /**
+     * whether the body reserves room at its top for the close control, because its FIRST section does not
+     * own the top of the page. A `header` reserves its own inset beside the title, and a hero `image` / video /
+     * animation is meant to sit under a floating ✕; anything else (a plan card first, on a sheet) would have the ✕
+     * drawn over its corner, covering a badge and stealing taps. Pinned by `dto_parsing/paywall_close_first_section`
+     * on both platforms; the height reserved is each platform's own control bottom ([closeControlBottom] here).
+     */
+    fun reservesTopForFirstSection(dismiss: PaywallDismiss?, firstSectionType: String?): Boolean =
+        resolve(dismiss) > 0 && firstSectionType != null && firstSectionType !in TOP_OWNING_SECTIONS
+
+    /** The sections that own the top of the page: the ✕ floats over them by design. */
+    val TOP_OWNING_SECTIONS = setOf("header", "image", "video_background", "lottie", "rive")
 
     /** Material's minimum interactive size, which `IconButton` applies to the close control. */
     private const val MIN_TOUCH_TARGET_DP = 48.0
