@@ -32,6 +32,8 @@ the project uses [Semantic Versioning](https://semver.org/).
   image keeps sizing to its own legible icon. Shared fixture `dto_parsing/row_child_width`.
 - A `row`'s `element_height` is a minimum: a row whose content is taller grows instead of clipping it. A summary row
   authored at 72 with 16 padding showed one line of its two and squeezed its icon to a dot.
+- A `circular_gauge` ring (`arc`, `radial`) given less room than its size stays a circle, at the smaller diameter. It
+  drew as an ellipse (190 x 155 dp) under a fixed `element_height` with margins inside it.
 - A paywall `testimonial` with `layout: "minimal"` draws its attribution (`— name`) on its own line under the quote, in
   the `author_name` element style, as iOS does. It was appended to the quote's last line in the quote's style.
 - A `segmented_toggle` plans section no longer draws a check mark before the selected plan's name (iOS and the

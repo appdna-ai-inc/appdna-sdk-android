@@ -7366,8 +7366,13 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                 // arc / radial — full square Box with Canvas + center label.
                 val isRadial = variant == "radial"
                 val effectiveStroke = if (isRadial) strokeW * 2f else strokeW
+                // #3148: the ring is a SQUARE of min(size, the space it is given). `Modifier.size(size)` alone was shrunk on
+                // one axis only when the block had less room than its size (a fixed element_height 220 with 56 dp of
+                // margins inside it): 190 x 155 dp, an ellipse on a device, where the console draws a circle.
+                BoxWithConstraints(contentAlignment = Alignment.Center) {
+                val ringD = minOf(size, maxWidth, maxHeight)
                 Box(
-                    modifier = Modifier.size(size).padding((effectiveStroke / 2).dp),
+                    modifier = Modifier.size(ringD).testTag("appdna_circular_gauge_ring").padding((effectiveStroke / 2).dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
@@ -7418,6 +7423,7 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                             }
                         }
                     }
+                }
                 }
             }
         }
