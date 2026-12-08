@@ -1349,7 +1349,7 @@ fun PaywallScreen(
                             config = config,
                             // Only the first body section sits beside the close control (iOS the same).
                             headerCloseInset = if (index == 0) headerCloseInset else 0.dp,
-                            // #3138: lowered under another header so the two titles never draw on each other.
+                            // Lowered under another header so the two titles never draw on each other.
                             headerTopInset = PaywallHeaderInset.stackedTopInset(section, scrollableSections.getOrNull(index - 1), (config.layout.spacing ?: 16f).toDouble()).dp,
                             imageTopOutdent = if (heroBleedsTop && !paywallSplit) PaywallImageTopBleed.resolve(
                                 section.data?.image_look?.bleed_top, isFirstBodySection = index == 0, layoutPadding = pagePaddingOf(config),

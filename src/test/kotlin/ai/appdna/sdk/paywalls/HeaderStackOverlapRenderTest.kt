@@ -13,11 +13,11 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #3138: a header right under another header never draws its title on the one above, whatever margins the two carry.
+ * A header right under another header never draws its title on the one above, whatever margins the two carry.
  * Real `PaywallScreen`; the gap is the second title's top minus the first title's bottom (text boxes, so 0 or more means no
  * ink can touch). Four shapes, each with a short, a longer and a wrapping pair of titles (iOS `HeaderStackOverlapRenderTests`):
  * g1 a `-40` top margin cancelling the 40; g2 `-60` bottom over `52` top; g3 `-60` bottom over nothing (iPhone overlapped);
- * g4 no margins, `layout.spacing` `-60`. This side draws no `style.margin` yet (#2921), so g1-g3 are its spacing + 40 today;
+ * g4 no margins, `layout.spacing` `-60`. This side draws no `style.margin` yet, so g1-g3 are its spacing + 40 today;
  * the test is what keeps them clear once margins draw. CONTROLS: the harness reads both titles in order, and the lift does
  * not move a header under a non-header section (only its own 40 does). Synthetic copy.
  */
