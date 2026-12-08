@@ -353,6 +353,8 @@ class SharedFixtureTest(
             "resolve_warning_banner_ink" -> runWarningBannerInk(action, spy)
             "resolve_button_label_ink" -> runButtonLabelInk(action, spy)
             "resolve_row_fill" -> runRowFill(action, spy)
+            // #3147: the REAL RowChildWidth RowBlock lays each child out with.
+            "resolve_row_child_width" -> runRowChildWidth(action, spy)
             // An index read and its item / mega-doc reads, through the REAL RemoteConfigManager sections.
             "apply_config_index" -> runApplyConfigIndex(action, spy)
             "resolve_dropdown_field_ink" -> runDropdownFieldInk(action, spy)
@@ -4196,6 +4198,22 @@ class SharedFixtureTest(
         }
     }
 
+    /** #3147: each child of a row, through the REAL step parser and `RowChildWidth` (what RowBlock draws from). */
+    private fun runRowChildWidth(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_row_child_width without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            @Suppress("UNCHECKED_CAST")
+            val raw = (c.optJSONObject("block") ?: unsupported("resolve_row_child_width case without block")).asMap().filterValues { it != null } as Map<String, Any>
+            val step = mapOf("id" to "fixture_step", "type" to "custom", "content_blocks" to listOf(raw))
+            val row = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(step)?.config?.content_blocks?.firstOrNull()
+                ?: throw AssertionError("[resolve_row_child_width] the row did not parse")
+            (row.children ?: row.stack_children ?: emptyList()).map { ch ->
+                ai.appdna.sdk.onboarding.RowChildWidth.resolve(ch.type, ch.element_width, row.row_child_fill ?: true)
+            }
+        }
+    }
+
     /** A row's own fill, through the REAL step parser and `RowFill`: "<hex>@<opacity>" per case, null for none. */
     private fun runRowFill(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_row_fill without cases")
@@ -6897,8 +6915,7 @@ class SharedFixtureTest(
                 if (candidate.isDirectory) return candidate
                 here = here?.parentFile
             }
-            val codespace = File("/workspaces/appdna-ai/packages/sdk-shared-fixtures")
-            if (codespace.isDirectory) return codespace
+            // #3149: no fallback to another checkout. Gradle sets APPDNA_SDK_FIXTURES_DIR to the tree under test.
             error("Could not locate packages/sdk-shared-fixtures. Set APPDNA_SDK_FIXTURES_DIR.")
         }
 

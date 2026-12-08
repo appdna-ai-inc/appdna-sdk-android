@@ -151,6 +151,13 @@ android {
                 it.inputs.dir(fixtures)
                     .withPropertyName("sharedFixtures")
                     .withPathSensitivity(PathSensitivity.RELATIVE)
+                // #3149: the RUNTIME must read the tree declared above. Without this, SharedFixtureTest (and the other
+                // fixture runners) walked up from the working directory and fell back to the main checkout's fixtures, so
+                // a module tested from a copy ran another tree's fixtures: a mutated fixture still went green. An explicit
+                // APPDNA_SDK_FIXTURES_DIR from the caller still wins.
+                if (System.getenv("APPDNA_SDK_FIXTURES_DIR").isNullOrBlank()) {
+                    it.environment("APPDNA_SDK_FIXTURES_DIR", fixtures.absolutePath)
+                }
             }
         }
     }

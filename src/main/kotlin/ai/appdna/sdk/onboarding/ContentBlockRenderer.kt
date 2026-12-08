@@ -2125,7 +2125,9 @@ fun ContentBlockRendererView(
             // wrapped heading/body can exceed the authored height; matches iOS .frame non-clipping.
             val isTextBlock = block.type in setOf("heading", "text", "subheading", "subtitle", "body", "paragraph", "rich_text")
             val effectiveHeight = if (isInputBlock) null else block.element_height
-            val sizingModifier = Modifier.applyRelativeSizing(block.element_width, effectiveHeight, useMinHeight = isTextBlock)
+            // #3147: a ROW's element_height is a minimum too. A fixed height clipped a generated plan-summary row (72, with
+            // 16 padding top and bottom) to one line and squeezed its 48 dp icon to a dot; the console preview grows the row.
+            val sizingModifier = Modifier.applyRelativeSizing(block.element_width, effectiveHeight, useMinHeight = isTextBlock || block.type == "row")
 
             /*
              * Scroll-collapse, through the same `BlockCollapseOnScroll.progress` the Swift
@@ -7379,8 +7381,13 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                 // arc / radial — full square Box with Canvas + center label.
                 val isRadial = variant == "radial"
                 val effectiveStroke = if (isRadial) strokeW * 2f else strokeW
+                // #3148: the ring is a SQUARE of min(size, the space it is given). `Modifier.size(size)` alone was shrunk on
+                // one axis only when the block had less room than its size (a fixed element_height 220 with 56 dp of
+                // margins inside it): 190 x 155 dp, an ellipse on a device, where the console draws a circle.
+                BoxWithConstraints(contentAlignment = Alignment.Center) {
+                val ringD = minOf(size, maxWidth, maxHeight)
                 Box(
-                    modifier = Modifier.size(size).padding((effectiveStroke / 2).dp),
+                    modifier = Modifier.size(ringD).testTag("appdna_circular_gauge_ring").padding((effectiveStroke / 2).dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
@@ -7431,6 +7438,7 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -8599,12 +8607,18 @@ private fun RowBlock(
                         // A text / heading / rich text child that is not told to fill lays itself out full width,
                         // so measured first it took the whole row and left a button beside it 0 wide: not drawn, no
                         // accessibility node, a dead end. It now measures last, in what its siblings leave (never more).
-                        val yieldsWidth = !childFill && (cw == null || cw.trim().lowercase() == "auto") &&
-                            child.type in setOf("text", "heading", "rich_text")
-                        val childMod = if (cw != null && cw.endsWith("px")) Modifier.padding(start = 12.dp)
-                            else if (cwFractional) Modifier
-                            else if (yieldsWidth) Modifier.weight(1f, fill = false)
-                            else if (childFill) Modifier.weight(1f) else Modifier
+                        // #3147: one decision, RowChildWidth (the row_child_width shared fixture checks it). A px icon used to
+                        // get padding only, fill the whole row, and leave the text beside it 0 wide (empty info rows).
+                        val sizing = RowChildWidth.resolve(child.type, cw, childFill)
+                        val pxChild = cw != null && cw.trim().lowercase().endsWith("px")
+                        val childMod = when {
+                            sizing.startsWith("fixed:") -> Modifier.padding(start = 12.dp).width(sizing.removePrefix("fixed:").toFloat().dp)
+                            pxChild -> Modifier.padding(start = 12.dp) // an image: wraps its own legible size
+                            sizing.startsWith("fraction:") -> Modifier
+                            sizing == "yield" -> Modifier.weight(1f, fill = false)
+                            sizing == "fill" -> Modifier.weight(1f)
+                            else -> Modifier
+                        }
                         val overflowMod = if (child.overflow == "visible") childMod.zIndex(1f) else childMod
                         // Apply per-child element_height (px width handled above);
                         // pass-16 #16 — fractional width applied here. Skip height for input_*.
