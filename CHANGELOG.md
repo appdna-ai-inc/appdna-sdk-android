@@ -11,6 +11,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 - Onboarding `lucide` icons draw as outlines, as the console previews them, except the names the console fills (`star`, `heart`, `bell`, …); `toggle-left` / `toggle-right` draw a switch instead of a sliders glyph.
 - Onboarding switches (`toggle` and `input_toggle`) draw as a filled pill with a white knob, 51 x 31, as iOS does, instead of Material 3's outlined off state.
 - A radial `circular_gauge` ring is `stroke_width x 2` dp thick; it was drawn in pixels.
+- A wrapping row's `element_width: auto` text, heading, rich text or icon child hugs its content, so a row of chips stays on one line.
 - Lucide icons `pencil` and `arrow-up-right` draw their glyph; they drew a "?".
 - The named icon `fire` (a paywall badge, feature or timeline icon) draws an outline flame, as the console does, instead of the colour emoji. An icon given as `{ library: "emoji", name: "fire" }`, or a literal 🔥, still draws the emoji.
 - A paywall features section drawn as chips (`layout_type: chips`) draws each chip one text line tall (1.2 x `item_font_size`) with 8 above and below, as iOS draws it: it inherited the body line height and drew each row about 7dp taller. No new key.

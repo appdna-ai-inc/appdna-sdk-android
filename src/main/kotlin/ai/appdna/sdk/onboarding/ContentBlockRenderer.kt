@@ -9158,7 +9158,12 @@ private fun RowBlock(
                     childBlocks.forEach { child ->
                         val cw = child.element_width
                         val cwFractional = cw != null && cw.endsWith("%")
-                        val childSizeMod = Modifier.applyRelativeSizing(if (cwFractional) cw else null, if (child.type.startsWith("input_")) null else child.element_height)
+                        // #2974: an `auto` text / heading / rich_text / icon child hugs its content, as iOS's WrapLayout and
+                        // the console size it. Those blocks lay themselves out full width, so unsized each chip filled a
+                        // line and a row of chips drew as a column. The line's width still bounds a long one.
+                        val hugMod = if (RowChildSizing.mode(cw, false) == "hug" && child.type in setOf("text", "heading", "rich_text", "icon"))
+                            Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max) else Modifier
+                        val childSizeMod = hugMod.applyRelativeSizing(if (cwFractional) cw else null, if (child.type.startsWith("input_")) null else child.element_height)
                         Box(modifier = childSizeMod) {
                             RenderBlock(child, onAction, toggleValues, inputValues, loc, stepBlocks = stepBlocks)
                         }
