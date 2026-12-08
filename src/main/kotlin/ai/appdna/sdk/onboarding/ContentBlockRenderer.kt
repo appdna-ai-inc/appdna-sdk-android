@@ -2405,6 +2405,14 @@ internal fun RenderBlock(
  */
 internal val LocalBlockBleed = androidx.compose.runtime.compositionLocalOf { BlockFullBleed.Insets.ZERO }
 
+/**
+ * #2974: true while a text or heading is a content-sized child of a WRAPPING row (`wrap: true`, `element_width: auto`):
+ * it lays out at its own width (bounded by the line) instead of filling the row, as iOS's WrapLayout sizes it. Those
+ * blocks fill their row everywhere else; filling, each chip took a whole line and a row of chips drew as a column.
+ * (Intrinsic sizing cannot do this: the block wrapper reports no intrinsic width, so `IntrinsicSize.Max` gave ~0.)
+ */
+internal val LocalHugContentWidth = androidx.compose.runtime.compositionLocalOf { false }
+
 @Composable
 private fun RenderBlockContent(
     block: ContentBlock,
@@ -2625,8 +2633,7 @@ private fun HeadingBlock(block: ContentBlock, loc: ((String, String) -> String)?
         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         // Heading content blocks announce as a heading
         // to screen readers, matching iOS `accessibilityAddTraits(.isHeader)`.
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = (if (LocalHugContentWidth.current) Modifier else Modifier.fillMaxWidth())
             .semantics { heading() },
     )
 }
@@ -2693,7 +2700,7 @@ private fun TextBlock(block: ContentBlock, loc: ((String, String) -> String)? = 
             // limit (unchanged). Ellipsis is a no-op when unbounded.
             maxLines = maxLines,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = if (LocalHugContentWidth.current) Modifier else Modifier.fillMaxWidth(),
         )
     }
 }
@@ -9163,14 +9170,14 @@ private fun RowBlock(
                     childBlocks.forEach { child ->
                         val cw = child.element_width
                         val cwFractional = cw != null && cw.endsWith("%")
-                        // #2974: an `auto` text / heading / rich_text / icon child hugs its content, as iOS's WrapLayout and
-                        // the console size it. Those blocks lay themselves out full width, so unsized each chip filled a
-                        // line and a row of chips drew as a column. The line's width still bounds a long one.
-                        val hugMod = if (RowChildSizing.mode(cw, false) == "hug" && child.type in setOf("text", "heading", "rich_text", "icon"))
-                            Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max) else Modifier
-                        val childSizeMod = hugMod.applyRelativeSizing(if (cwFractional) cw else null, if (child.type.startsWith("input_")) null else child.element_height)
+                        // #2974: an `auto` text / heading child hugs its content, as iOS's WrapLayout and the console size
+                        // it ([LocalHugContentWidth]); the line's width still bounds a long one, which wraps inside it.
+                        val hug = RowChildSizing.mode(cw, false) == "hug" && child.type in setOf("text", "heading")
+                        val childSizeMod = Modifier.applyRelativeSizing(if (cwFractional) cw else null, if (child.type.startsWith("input_")) null else child.element_height)
                         Box(modifier = childSizeMod) {
+                            androidx.compose.runtime.CompositionLocalProvider(LocalHugContentWidth provides hug) {
                             RenderBlock(child, onAction, toggleValues, inputValues, loc, stepBlocks = stepBlocks)
+                            }
                         }
                     }
                 }

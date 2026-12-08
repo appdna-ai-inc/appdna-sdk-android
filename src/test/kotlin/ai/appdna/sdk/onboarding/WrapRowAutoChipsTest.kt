@@ -22,6 +22,8 @@ import org.robolectric.annotation.Config
  * every child being forced onto one row.
  */
 @RunWith(RobolectricTestRunner::class)
+// real text measurement: without it Robolectric measures a word as ~1px per character, so a hugging chip reads ~1dp wide
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h852dp-xxhdpi")
 class WrapRowAutoChipsTest {
     @get:Rule val compose = createComposeRule()
@@ -55,6 +57,8 @@ class WrapRowAutoChipsTest {
         assertEquals(a.top.value, c.top.value, 0.5f)
         assertTrue("left to right ($a / $b / $c)", a.left < b.left && b.left < c.left)
         assertTrue("a chip hugs its word (${a.right - a.left})", (a.right - a.left).value < 150f)
+        // and is as wide as its word, not collapsed: an intrinsic-width attempt drew every chip ~1dp wide
+        for (r in listOf(a, b, c)) assertTrue("a chip shows its whole word on one line ($r)", (r.right - r.left).value > 20f && (r.bottom - r.top).value < 30f)
     }
 
     @Test fun control_chipsThatDoNotFitWrapToANewLine() {
