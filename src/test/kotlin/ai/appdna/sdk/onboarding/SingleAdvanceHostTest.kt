@@ -121,13 +121,13 @@ class SingleAdvanceHostTest {
     }
 
     @Test
-    fun `a late block does not put its error over the step that replaced its own`() {
+    fun `a late email_login block does not put its error over the step that replaced its own`() {
         val host = Host { StepAdvanceResult.Proceed }
-        host.gates["social_login"] = CompletableDeferred()
+        host.gates["email_login"] = CompletableDeferred()
         show(three, host)
         tap("With email")
-        assertTrue(exists("Account form"))
-        host.gates.getValue("social_login").complete(StepAdvanceResult.Block("Late refusal")); settle()
+        assertTrue("the legacy proceed moved the flow on", exists("Account form"))
+        host.gates.getValue("email_login").complete(StepAdvanceResult.Block("Late refusal")); settle()
         assertFalse(exists("Late refusal"))
         assertTrue(exists("Account form"))
     }
@@ -135,7 +135,7 @@ class SingleAdvanceHostTest {
     @Test
     fun `an answer still owed for a step already left leaves no spinner, and the next step takes a press`() {
         val host = Host { StepAdvanceResult.Proceed }
-        host.gates["social_login"] = CompletableDeferred()
+        host.gates["email_login"] = CompletableDeferred()
         show(three, host)
         tap("With email")
         assertFalse(exists("Processing..."))
@@ -168,7 +168,7 @@ class SingleAdvanceHostTest {
 
     @Test
     fun `a skipTo and a proceed from one press navigate once`() {
-        show(three, Host { if (it == "email_login") StepAdvanceResult.SkipTo("goals") else StepAdvanceResult.Proceed })
+        show(three, Host { if (it == "social_login") StepAdvanceResult.SkipTo("goals") else StepAdvanceResult.Proceed })
         tap("With email")
         assertTrue(exists("Goals"))
         assertEquals(0, flowCompletions)
@@ -293,12 +293,31 @@ class SingleAdvanceHostTest {
     }
 
     @Test
-    fun `the published sample host that handles only the legacy action stays and tells the user`() {
-        show(three, sample("social_login"))
+    fun `a host that handles only the legacy social_login - one email tap, one advance, the account step shown`() {
+        // The published sample before email_login existed: it signs email users in under social_login and blocks
+        // every sign-in action it does not know, email_login included. That host must work exactly as before.
+        val host = sample("social_login")
+        show(three, host)
         tap("With email")
-        assertTrue(exists("Sign up"))
-        assertTrue(exists("Sign-in isn't available right now."))
-        assertEquals(emptyList<String>(), completed)
+        assertEquals(listOf<String?>("email_login", "social_login"), host.actions)
+        assertTrue(exists("Account form"))
+        assertEquals(listOf("signup", "form"), viewed)
+        assertEquals(listOf("signup"), completed)
+        assertFalse("the refused email_login call shows nothing", exists("Sign-in isn't available right now."))
+    }
+
+    @Test
+    fun `a legacy-only host whose social_login answers last still moves once`() {
+        val host = sample("social_login")
+        val legacy = CompletableDeferred<StepAdvanceResult>()
+        host.gates["social_login"] = legacy
+        show(three, host)
+        tap("With email")
+        assertTrue("email_login's refusal alone does not decide", exists("Sign up"))
+        assertFalse(exists("Sign-in isn't available right now."))
+        legacy.complete(StepAdvanceResult.ProceedWithData(mapOf("user_id" to "u"))); settle()
+        assertEquals(listOf("signup", "form"), viewed)
+        assertEquals(listOf("signup"), completed)
     }
 
     @Test
@@ -307,6 +326,7 @@ class SingleAdvanceHostTest {
         show(three, Host { host.answers(it) })
         tap("With email")
         assertTrue(exists("Sign up"))
+        assertTrue(exists("Sign-in isn't available right now."))
         host = sample("email_login", "social_login")
         tap("With email")
         assertTrue(exists("Account form"))
@@ -314,34 +334,32 @@ class SingleAdvanceHostTest {
     }
 
     @Test
-    fun `a wrong password is not walked past by a catch-all proceed, whichever answers first`() {
+    fun `the legacy proceed drives over an email_login refusal, once, whichever answers first`() {
         val host = Host { if (it == "email_login") StepAdvanceResult.Block("Wrong password") else StepAdvanceResult.Proceed }
         val gate = CompletableDeferred<StepAdvanceResult>()
+        host.gates["email_login"] = gate
         show(three, host)
         tap("With email")
-        assertTrue(exists("Wrong password"))
-        assertTrue(exists("Sign up"))
-        host.gates["email_login"] = gate
-        tap("With email")
-        assertTrue("the legacy answer does not decide while email_login is awaited", exists("Sign up"))
+        assertTrue(exists("Account form"))
         gate.complete(StepAdvanceResult.Block("Wrong password")); settle()
-        assertTrue(exists("Sign up"))
-        assertEquals(emptyList<String>(), completed)
+        assertFalse(exists("Wrong password"))
+        assertEquals(listOf("signup", "form"), viewed)
+        assertEquals(listOf("signup"), completed)
     }
 
     @Test
-    fun `a stay from email_login keeps the step and the legacy proceed does not move it`() {
-        show(three, Host { if (it == "email_login") StepAdvanceResult.Stay("Check your inbox") else StepAdvanceResult.Proceed })
+    fun `two stays keep the step`() {
+        show(three, Host { StepAdvanceResult.Stay("Check your inbox") })
         tap("With email")
         assertTrue(exists("Sign up"))
         assertEquals(emptyList<String>(), completed)
     }
 
     @Test
-    fun `an email_login refusal does not wait for a legacy call that never returns, and a retry works`() {
+    fun `a legacy refusal does not wait for an email_login call that never returns, and a retry works`() {
         var answer: StepAdvanceResult = StepAdvanceResult.Block("Wrong password")
         val host = Host { answer }
-        host.gates["social_login"] = CompletableDeferred()
+        host.gates["email_login"] = CompletableDeferred()
         show(three, host)
         tap("With email")
         assertTrue(exists("Wrong password"))
@@ -362,11 +380,20 @@ class SingleAdvanceHostTest {
     }
 
     @Test
-    fun `an email_login proceedWithData is the data that is kept`() {
+    fun `a host that handles only email_login (legacy unhandled) still signs in, once`() {
+        val unhandled = StepAdvanceResult.ProceedWithData(mapOf("__appdna_unhandled" to true))
+        show(three, Host { if (it == "social_login") unhandled else StepAdvanceResult.Proceed })
+        tap("With email")
+        assertEquals(listOf("signup", "form"), viewed)
+        assertEquals(listOf("signup"), completed)
+    }
+
+    @Test
+    fun `the legacy proceedWithData is the data that is kept`() {
         show(flow(), Host { StepAdvanceResult.ProceedWithData(mapOf("by" to (it ?: ""))) })
         tap("With email")
-        assertEquals("email_login", completedData.single()?.get("action"))
-        assertEquals("email_login", (finalResponses?.get("signup") as? Map<*, *>)?.get("by"))
+        assertEquals("social_login", completedData.single()?.get("action"))
+        assertEquals("social_login", (finalResponses?.get("signup") as? Map<*, *>)?.get("by"))
     }
 
     @Test
