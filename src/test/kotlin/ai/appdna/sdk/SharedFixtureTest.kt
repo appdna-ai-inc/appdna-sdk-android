@@ -280,7 +280,7 @@ class SharedFixtureTest(
             "multi_buttons_layout" -> runMultiButtonsLayout(action, spy)
             "compose_map_url" -> runComposeMapUrl(action, spy)
             "compose_cta_plan_name" -> runComposeCtaPlanName(action, spy)
-            // #3137 — the REAL policy the Social Login renderer asks before drawing a provider.
+            // The REAL policy the Social Login renderer asks before drawing a provider.
             "social_provider_drawn" -> runSocialProviderDrawn(action, spy)
             "select_item_placement" -> runSelectItemPlacement(action, spy)
             "receive_push" -> runReceivePush(action, spy)

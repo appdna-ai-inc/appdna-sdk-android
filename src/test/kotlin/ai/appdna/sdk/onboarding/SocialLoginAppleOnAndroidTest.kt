@@ -30,7 +30,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #3137 — the Apple provider of a `social_login` block, through the REAL `ContentBlockRendererView`.
+ * The Apple provider of a `social_login` block, through the REAL `ContentBlockRendererView`.
  *
  * Android drew no Apple button, ever. It draws one now when the host sets
  * `AppDNAOptions.appleSignInOnAndroid` (its app runs Apple's web sign-in), and still hides it when the host
@@ -121,7 +121,7 @@ class SocialLoginAppleOnAndroidTest {
 }
 
 /**
- * The Apple button's PIXELS (#3137): with the option on it draws a black button with the Apple mark and adds no
+ * The Apple button's PIXELS: with the option on it draws a black button with the Apple mark and adds no
  * red (the emoji (the glyph this code carried before, never seen because the button was never drawn); with it off,
  * no black button. THE CONTROL: the Google button's blue fill is drawn in both frames.
  */
