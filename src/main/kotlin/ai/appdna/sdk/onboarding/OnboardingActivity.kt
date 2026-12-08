@@ -4813,6 +4813,13 @@ private fun BlockBasedStepView(
         LocalRemoteValidation provides remoteValidation,
         // #2983: Lucide icons draw as the onboarding console draws them, outlines except its solid silhouettes.
         ai.appdna.sdk.core.LocalLucideConsoleOutline provides true,
+        // #3112: a Text that sets only its size takes the font's own line height, as iOS's `.font(.system(size:))` does.
+        // It inherited Material's body style, whose 24sp line height is fixed whatever the size, so every small label
+        // that wraps (a grid tile's two-line title, a consent line) was spaced ~1.6x its size apart. Texts that set
+        // their own line height, and blocks that pass a whole `TextStyle`, are unchanged.
+        androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(
+            lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified,
+        ),
     ) {
     WidgetHowtoSheet(widgetWiring, ::loc)
     Box(modifier = modifier.entryAnimation(effectiveConfig.animation?.entry_animation, effectiveConfig.animation?.entry_duration_ms)) {

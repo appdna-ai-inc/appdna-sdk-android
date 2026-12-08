@@ -18,6 +18,8 @@ object SliderHeadline {
     const val DEFAULT_SIZE = 36.0
     const val STOP_ICON_SIZE = 32f
     const val INACTIVE_OPACITY = 0.35f
+    /** a headline slider's height: iOS's 31pt slider (Material's 48dp touch minimum spaced the stops and labels apart). */
+    const val TRACK_ROW_HEIGHT = 31f
 
     fun isHeadline(fc: Map<String, Any?>?): Boolean = fc?.get("slider_style") == "headline"
 

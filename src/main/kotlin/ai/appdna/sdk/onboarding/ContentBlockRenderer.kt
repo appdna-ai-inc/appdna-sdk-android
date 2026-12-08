@@ -14086,6 +14086,9 @@ private fun FormInputSliderBlock(
             colors = sliderColors,
             // a headline slider's track (and thumb) inset from each side; the stop row keeps the full width.
             modifier = Modifier.fillMaxWidth()
+                // #3112 (calai-10): a headline slider is iOS's 31pt tall, as the console spaces it. Material's 48dp
+                // touch minimum set the stop icons ~60dp above the track and the stop labels ~40dp below (iOS ~40 / ~28).
+                .let { m -> if (SliderHeadline.isHeadline(block.field_config)) m.height(maxOf(SliderHeadline.TRACK_ROW_HEIGHT, customThumbSize ?: 0f).dp) else m }
                 .padding(horizontal = (if (SliderHeadline.isHeadline(block.field_config)) SliderHeadline.trackInset(block.field_config) else 0f).dp)
                 .testTag("slider.track"),
         )
