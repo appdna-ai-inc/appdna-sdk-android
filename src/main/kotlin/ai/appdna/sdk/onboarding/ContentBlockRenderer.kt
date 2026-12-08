@@ -4984,16 +4984,11 @@ private fun ToggleBlock(block: ContentBlock, toggleValues: MutableMap<String, Bo
             // override the same payload renders indigo on iOS and green on
             // Android. Track-thumb pair below mirrors iOS where the entire
             // track + thumb adopts the tint when checked.
-            Switch(
+            // #2986: a filled pill with a white knob, as iOS and the console draw it (not Material 3's ring).
+            // Presentational: the Row's toggleable owns the click + a11y semantics.
+            ai.appdna.sdk.core.PillSwitch(
                 checked = checked,
-                // Null handler so the Row's
-                // toggleable owns the click + a11y semantics; Switch is now
-                // a presentational visual.
-                onCheckedChange = null,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = settings.onColor?.let { StyleEngine.parseColor(it) } ?: ai.appdna.sdk.AppDNA.brandAccentColor(),
-                ),
+                onColor = settings.onColor?.let { StyleEngine.parseColor(it) } ?: ai.appdna.sdk.AppDNA.brandAccentColor(),
             )
         }
         block.toggle_description?.let {
@@ -14073,7 +14068,7 @@ private fun FormInputToggleBlock(
     val onColor = StyleEngine.parseColor(block.field_style?.toggle_on_color ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"))
     // Device QA (2026-08-03): toggle_off_color + thumb_color were decoded but only on-color applied.
     // Honor all four Switch colors (parity with iOS custom toggle).
-    val offColor = StyleEngine.parseColor(block.field_style?.toggle_off_color ?: "#E5E5EA")
+    val offColor = block.field_style?.toggle_off_color?.let { StyleEngine.parseColor(it) } ?: ai.appdna.sdk.core.PillSwitchMetrics.DEFAULT_OFF
     val thumbColor = StyleEngine.parseColor(block.field_style?.thumb_color ?: "#FFFFFF")
     val label = block.field_label ?: block.toggle_label ?: ""
     // Restore saved value on back nav.
@@ -14120,19 +14115,8 @@ private fun FormInputToggleBlock(
             fontWeight = labelStyle.weight?.let { formFontWeight(it) },
             color = labelStyle.color?.let { StyleEngine.parseColor(it) } ?: Color.Unspecified,
         )
-        Switch(
-            checked = checked,
-            // Null handler so the Row's
-            // toggleable owns the click + a11y semantics; Switch is a
-            // presentational visual.
-            onCheckedChange = null,
-            colors = SwitchDefaults.colors(
-                checkedTrackColor = onColor,
-                uncheckedTrackColor = offColor,
-                checkedThumbColor = thumbColor,
-                uncheckedThumbColor = thumbColor,
-            ),
-        )
+        // #2986: the authored on / off / thumb colours on a filled pill, as iOS and the console draw it.
+        ai.appdna.sdk.core.PillSwitch(checked = checked, onColor = onColor, offColor = offColor, thumbColor = thumbColor)
     }
 
     LaunchedEffect(Unit) {
