@@ -1336,6 +1336,9 @@ fun PaywallScreen(
                     val collapseRatio = if (section.collapse_on_scroll == true) globalCollapseRatio else 0f
                     val collapseAlpha = 1f - collapseRatio
                     val collapseHeight = if (collapseRatio >= 1f) 0.dp else androidx.compose.ui.unit.Dp.Unspecified
+                    // A text section right under another is lowered so its text never draws on the text above (iOS / console same).
+                    val outerLift = PaywallHeaderInset.outerLift(section, scrollableSections.getOrNull(index - 1), (config.layout.spacing ?: 16f).toDouble())
+                    if (outerLift > 0.0) Spacer(modifier = Modifier.height(outerLift.dp))
                     Box(
                         modifier = Modifier
                             .then(if (collapseHeight == 0.dp) Modifier.height(0.dp) else Modifier)
@@ -1350,7 +1353,8 @@ fun PaywallScreen(
                             config = config,
                             // Only the first body section sits beside the close control (iOS the same).
                             headerCloseInset = if (index == 0) headerCloseInset else 0.dp,
-                            headerTopInset = PaywallHeaderInset.topInset(section.looks?.top_inset).dp,
+                            // Lowered under another header so the two titles never draw on each other.
+                            headerTopInset = PaywallHeaderInset.stackedTopInset(section, scrollableSections.getOrNull(index - 1), (config.layout.spacing ?: 16f).toDouble()).dp,
                             imageTopOutdent = if (heroBleedsTop && !paywallSplit) PaywallImageTopBleed.resolve(
                                 section.data?.image_look?.bleed_top, isFirstBodySection = index == 0, layoutPadding = pagePaddingOf(config),
                                 statusInset = if (fullscreenPresentation) WindowInsets.statusBars.asPaddingValues().calculateTopPadding().value.toDouble() else 0.0,
@@ -1467,11 +1471,13 @@ fun PaywallScreen(
             // horizontal inset as the scrolled content. Mirrors iOS
             // safeAreaInset(.bottom) ordering (PaywallRenderer.swift:141-230).
             // The authored bottom-zone sections, above the CTA, in authored order.
-            bottomZoneSections.forEach { pinned ->
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = (config.layout.padding ?: 20f).dp)) {
+            bottomZoneSections.forEachIndexed { n, pinned ->
+                val pinnedLift = PaywallHeaderInset.outerLift(pinned, bottomZoneSections.getOrNull(n - 1), (config.layout.spacing ?: 16f).toDouble())
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = (config.layout.padding ?: 20f).dp).padding(top = pinnedLift.dp)) {
                     PaywallSectionView(
                         section = pinned,
                         config = config,
+                        headerTopInset = PaywallHeaderInset.stackedTopInset(pinned, bottomZoneSections.getOrNull(n - 1), (config.layout.spacing ?: 16f).toDouble()).dp,
                         selectedPlanId = selectedPlanId,
                         isPurchasing = isPurchasing,
                         onPlanSelect = { planId ->
@@ -2008,11 +2014,14 @@ private fun PaywallPitchPane(
         itemsIndexed(
             items = sections,
             key = { idx, section -> "${section.type}_${section.id ?: idx}" },
-        ) { _, section ->
+        ) { idx, section ->
+            val pitchLift = PaywallHeaderInset.outerLift(section, sections.getOrNull(idx - 1), (config.layout.spacing ?: 16f).toDouble())
+            if (pitchLift > 0.0) Spacer(modifier = Modifier.height(pitchLift.dp))
             PaywallSectionView(
                 section = section,
                 config = config,
                 headerCloseInset = headerCloseInset,
+                headerTopInset = PaywallHeaderInset.stackedTopInset(section, sections.getOrNull(idx - 1), (config.layout.spacing ?: 16f).toDouble()).dp,
                 selectedPlanId = null,
                 isPurchasing = false,
                 onPlanSelect = {},
