@@ -4958,10 +4958,10 @@ private fun SocialLoginBlock(
     onAction: (String) -> Unit,
     loc: ((String, String) -> String)? = null,
 ) {
-    // Apple Sign-In is iOS-only; Android has no native Apple auth and the AppDNA SDK
-    // can't perform it, so never RENDER "Continue with Apple" on Android (iOS keeps it). This also
-    // frees a button's worth of vertical space so the "Already have an account?" links below the
-    // social buttons stay on-screen.
+    // "Continue with Apple" is drawn on Android only when the host set
+    // `AppDNAOptions.appleSignInOnAndroid` (its app runs Apple's web sign-in on the tap; the SDK runs
+    // no sign-in for any provider). Otherwise it is hidden, as it always was here; iOS always draws it.
+    // See `socialProviderDrawn`.
     // IMPORTANT: apple is kept in this list so the per-provider loc index (`block.<id>.provider.<n>`)
     // matches iOS, which indexes over the FULL enabled list (ContentBlockRendererView.swift:1295,
     // `filter { $0.enabled != false }`). The apple button itself is skipped inside renderProvider —
@@ -5015,9 +5015,9 @@ private fun SocialLoginBlock(
         // Local helper closes over block/loc/buttonStyle/etc to keep
         // the per-provider rendering identical in both groups.
         val renderProvider: @androidx.compose.runtime.Composable (Int, SocialProvider) -> Unit = renderer@ { index, provider ->
-            // Apple Sign-In has no native Android path — skip its render but keep its index slot
+            // Apple without the host's `appleSignInOnAndroid`: skip its render but keep its index slot
             // (assigned by the caller) so subsequent providers keep the same loc index as iOS.
-            if (provider.type.lowercase() == "apple") return@renderer
+            if (!socialProviderDrawn(provider.type, ai.appdna.sdk.AppDNA.options.appleSignInOnAndroid)) return@renderer
             val label = provider.label ?: when (provider.type) {
                 "apple" -> "Continue with Apple"
                 "google" -> "Continue with Google"
@@ -5108,16 +5108,9 @@ private fun SocialLoginBlock(
             val providerBorderWidth = (provider.border_width ?: if (buttonStyle == "outlined") 1.5f else 0f).dp
 
             val providerIcon = when (provider.type) {
-                // \u2014 `\uF8FF` is in Apple's Private-Use range
-                // and renders as a tofu box on every Android device (NotoSans
-                // has no Apple glyph). iOS uses `Image(systemName:"applelogo")`
-                // SF Symbol which Android cannot replicate without an asset
-                // import. Pragmatic fallback: red apple emoji `\uD83C\uDF4E` \u2014
-                // universally renders on Android, conveys "Apple" in the
-                // sign-in row even if it's not the official logo. Replace
-                // with a bundled Apple Sign-In branded vector drawable in a
-                // follow-up if HIG-strict branding is required.
-                "apple" -> "\uD83C\uDF4E"
+                // Apple draws [ai.appdna.sdk.core.AppleMark] (a vector, in the title colour) in the
+                // icon row below, so it has no text glyph here.
+                "apple" -> ""
                 "google" -> "G"
                 // \u2014 no glyph for email: the envelope rendered white on the
                 // brand-white email button (invisible) and its reserved 8dp pushed the
@@ -5287,6 +5280,18 @@ private fun SocialLoginBlock(
                                 modifier = Modifier.size(18.dp).padding(end = 0.dp),
                             )
                         }
+                        Spacer(Modifier.width(8.dp))
+                    } else if (provider.type.trim().lowercase() == "apple") {
+                        // The Apple logo in the title's colour (Sign in with Apple guidelines), not the
+                        // red emoji this drew before — see [ai.appdna.sdk.core.AppleMark].
+                        androidx.compose.foundation.Image(
+                            imageVector = ai.appdna.sdk.core.AppleMark.vector,
+                            contentDescription = null,
+                            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(providerIconColor),
+                            modifier = Modifier
+                                .size(ai.appdna.sdk.core.AppleMark.SIZE_DP.dp)
+                                .testTag("social_login_apple_mark"),
+                        )
                         Spacer(Modifier.width(8.dp))
                     } else if (providerIcon.isNotBlank()) {
                         Text(providerIcon, fontSize = providerIconFontSize, fontWeight = providerIconFontWeight, modifier = Modifier.padding(end = 8.dp), color = providerIconColor)

@@ -84,7 +84,11 @@ class SampleApp : Application() {
              *
              * It is the sample app, not the SDK: an integrator's own log level is their choice.
              */
-            options = ai.appdna.sdk.AppDNAOptions(logLevel = ai.appdna.sdk.LogLevel.DEBUG),
+            options = ai.appdna.sdk.AppDNAOptions(logLevel = ai.appdna.sdk.LogLevel.DEBUG).apply {
+                // An app that runs Sign in with Apple on Android sets this to draw the Apple button. The sample
+                // runs no sign-in, so it is off unless a device walk turns it on.
+                appleSignInOnAndroid = SampleConfig.appleSignInOnAndroid(this@SampleApp)
+            },
         )
         // Register the delegate AFTER configure, the way an integrator would.
         AppDNA.paywall.setDelegate(SamplePaywallLog)

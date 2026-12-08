@@ -188,6 +188,22 @@ data class AppDNAOptions(
     var vetoTimeoutSeconds: Double? = null
 
     /**
+     * Set to `true` when your app can sign a user in with Apple on Android, through Apple's web
+     * (OAuth) flow. An onboarding Social Login block then draws its "Continue with Apple" button on
+     * Android, and a tap emits `social_login` with `provider = "apple"` to
+     * [ai.appdna.sdk.onboarding.AppDNAOnboardingDelegate.onBeforeStepAdvance], as every provider does.
+     * Your app runs the sign-in; the SDK runs none, for any provider.
+     *
+     * Default `false`: the Apple button is not drawn on Android, because a tap would reach an app
+     * that cannot answer it. iOS always draws it and ignores this option.
+     *
+     * A body property, not a constructor parameter, for the same binary-compatibility reason as
+     * [vetoTimeoutSeconds]: `AppDNAOptions().apply { appleSignInOnAndroid = true }`. Not part of
+     * `equals` / `hashCode` / `copy`.
+     */
+    var appleSignInOnAndroid: Boolean = false
+
+    /**
      * The values the host chose, null where it left the default — the "set by host" half of each runtime
      * setting (`RuntimeSettings`: host > bootstrap > default). Derived from the value, not recorded: the public
      * properties keep their non-null types and defaults (Java getters, `copy()` and `componentN()` unchanged),

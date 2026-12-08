@@ -3,7 +3,8 @@
 // A walk needs a dozen surfaces, and this sample has one button per surface type with ids baked into
 // the code. A walk build instead carries its menu in the merged manifest (`-PappdnaWalkMenu=<base64>`,
 // see build.gradle.kts): base64 of {"title", "items": [{"title", "kind", "value"}]}, where kind is one
-// of flow, default_flow, placement, paywall, survey, survey_placement, screen, track, identify, reset, push, set_push_token. Empty by default, so a stock build opens
+// of flow, default_flow, placement, paywall, survey, survey_placement, screen, track, identify, reset, push, set_push_token,
+// apple_on_android. Empty by default, so a stock build opens
 // on the demo screen exactly as before. 🔴 This module is mirrored to the PUBLIC SDK repo: no key, id or
 // URL is committed here — the values are supplied by whoever builds the walk.
 package ai.appdna.sample
@@ -95,6 +96,13 @@ internal object WalkMenu {
             }
             // A token handed in as a host's own FirebaseMessagingService would: the SDK registers its own instead.
             "set_push_token" -> { AppDNA.setPushToken(item.value); WalkLog.note("setPushToken(${item.value.take(12)}…)") }
+            // The `appleSignInOnAndroid` option is read at configure, so this stores the choice for the NEXT launch
+            // (SampleApp reads it); the walk relaunches the app after tapping it.
+            "apple_on_android" -> {
+                val on = item.value == "true"
+                SampleConfig.setAppleSignInOnAndroid(activity, on)
+                WalkLog.note("appleSignInOnAndroid → $on on the next launch")
+            }
             else -> WalkLog.note("unknown walk item kind ${item.kind}")
         }
     }
@@ -144,6 +152,24 @@ internal object WalkLog : ai.appdna.sdk.generated.AppDNALifecycleDelegate, AppDN
     // the responses a completed flow delivered. Observe-only: every hook returns the SDK's default.
     override fun onOnboardingStepChanged(flowId: String, stepId: String, stepIndex: Int, totalSteps: Int) {
         note("step ${stepIndex + 1}/$totalSteps $stepId")
+    }
+
+    // A sign-in tap reaches the host here; logged so a walk reads WHICH provider was tapped (a Social Login
+    // button emits `social_login` with its `provider`). Returns the SDK's default, as every hook here does.
+    override suspend fun onBeforeStepAdvance(
+        flowId: String,
+        fromStepId: String,
+        stepIndex: Int,
+        stepType: String,
+        responses: Map<String, Any>,
+        stepData: Map<String, Any>?,
+    ): ai.appdna.sdk.onboarding.StepAdvanceResult {
+        stepData?.get("action")?.let {
+            val line = "advance action=$it provider=${stepData["provider"] ?: "-"}"
+            note(line)
+            android.util.Log.i("AppDNA-E2E", "AppDNA-E2E $line")
+        }
+        return ai.appdna.sdk.onboarding.StepAdvanceResult.Proceed
     }
 
     override fun onOnboardingCompleted(flowId: String, responses: Map<String, Any>) {

@@ -280,6 +280,8 @@ class SharedFixtureTest(
             "multi_buttons_layout" -> runMultiButtonsLayout(action, spy)
             "compose_map_url" -> runComposeMapUrl(action, spy)
             "compose_cta_plan_name" -> runComposeCtaPlanName(action, spy)
+            // #3137 — the REAL policy the Social Login renderer asks before drawing a provider.
+            "social_provider_drawn" -> runSocialProviderDrawn(action, spy)
             "select_item_placement" -> runSelectItemPlacement(action, spy)
             "receive_push" -> runReceivePush(action, spy)
             "tap_push" -> runTapPush(action, spy)
@@ -2261,6 +2263,14 @@ class SharedFixtureTest(
                 plan = if (c.isNull("plan")) null else c.optString("plan"),
                 format = if (c.isNull("format")) null else c.optString("format"),
             )
+        }
+    }
+
+    private fun runSocialProviderDrawn(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("social_provider_drawn needs action.cases")
+        spy.state["drawn"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            ai.appdna.sdk.onboarding.socialProviderDrawn(c.getString("provider"), c.getBoolean("apple_sign_in_on_android"))
         }
     }
 

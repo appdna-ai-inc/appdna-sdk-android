@@ -7,6 +7,11 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `AppDNAOptions.appleSignInOnAndroid` (default `false`). Set it when your app runs Sign in with Apple on Android
+  (Apple's web flow): an onboarding Social Login block then draws its Apple button on Android, with the Apple logo in the
+  button's text colour, and a tap reaches `onBeforeStepAdvance` as `social_login` with `provider = "apple"`. Unset, the
+  Apple button stays hidden on Android, as before. See
+  [Onboarding](https://docs.appdna.ai/sdks/android/onboarding#sign-in-with-apple-on-android).
 - Dark mode colours for onboarding flows and paywalls. `settings.dark` (`progress_color`, `progress_track_color`) colours
   a flow's progress bar on a device in dark appearance; on a paywall, a `dark` map beside the light colours it pairs
   (`cta.style.dark`, a section's `config.dark`, a section's `config.cta.style.dark`) is written over them in dark
