@@ -78,6 +78,8 @@ class PillSwitchRenderTest {
             "field_config" to mapOf("default_value" to false), "field_style" to mapOf("toggle_on_color" to "#00809D"),
         ))
         assertTrue("the knob is white (was ${at(bmp, 15.5f)})", near(at(bmp, 15.5f), Color.White))
+        // a FULL-height knob reaches 4.5dp from the left (it spans 2-29); Material's 16dp off thumb leaves track there
+        assertTrue("the knob is full height, white at 4.5dp (was ${at(bmp, 4.5f)})", near(at(bmp, 4.5f), Color.White))
         assertTrue("the far track is the off grey (was ${at(bmp, 42f)})", near(at(bmp, 42f), PillSwitchMetrics.DEFAULT_OFF))
     }
 

@@ -28,7 +28,8 @@ class SizeOnlyTextLeadingTest {
                     "field_config" to mapOf("display_style" to "grid", "grid_columns" to 2, "title_font_size" to 15, "option_height" to 150)),
             ))),
         )!!
-        compose.setContent { OnboardingStepView(step = step, effectiveConfig = step.config, onNext = {}, onSkip = {}) }
+        // inside a MaterialTheme, as a host app draws it: Material's body style (24sp line) is what a size-only Text inherited
+        compose.setContent { androidx.compose.material3.MaterialTheme { OnboardingStepView(step = step, effectiveConfig = step.config, onNext = {}, onSkip = {}) } }
         compose.waitForIdle()
         val two = compose.onNodeWithText("First line\nSecond line", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val one = compose.onNodeWithText("Single", useUnmergedTree = true).getUnclippedBoundsInRoot()

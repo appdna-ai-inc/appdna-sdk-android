@@ -58,6 +58,7 @@ class ChartRenderTest {
     private var shot = 0
     // setContent may run once per test: later renders swap the block through state.
     private var shown: androidx.compose.runtime.MutableState<Pair<ContentBlock, Boolean>?>? = null
+    private var themed = false
     private fun render(b: ContentBlock, throughRenderer: Boolean = false): Bitmap {
         val st = shown
         if (st == null) {
@@ -65,6 +66,17 @@ class ChartRenderTest {
             shown = state
             compose.setContent {
                 val cur = state.value
+                // a test may draw inside a MaterialTheme, as a host app does (Material's body style is what Text inherits)
+                if (themed) androidx.compose.material3.MaterialTheme { ChartBox(cur) } else ChartBox(cur)
+            }
+        } else {
+            st.value = b to throughRenderer
+        }
+        return capture()
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun ChartBox(cur: Pair<ContentBlock, Boolean>?) {
                 Box(Modifier.size(200.dp, 100.dp).background(Color.White)) {
                     if (cur != null) {
                         androidx.compose.runtime.key(cur) {
@@ -76,10 +88,9 @@ class ChartRenderTest {
                         }
                     }
                 }
-            }
-        } else {
-            st.value = b to throughRenderer
-        }
+    }
+
+    private fun capture(): Bitmap {
         compose.waitForIdle()
         val path = "build/chart-render/${System.nanoTime()}-${shot++}.png"
         java.io.File(path).parentFile?.mkdirs()
@@ -247,6 +258,7 @@ class ChartRenderTest {
     // through the text and the word's bottom was missing. CONTROL: ink is found at all (the white "Wg" on the blue pill).
     @Test
     fun theBadgePillHoldsItsWholeWord() {
+        themed = true
         val f = render(block(twoLines(0, 10, mapOf("series_badge_text" to "Wg"))))
         assertTrue("control: the blue pill is drawn", (8..60).count { isBlue(rgb(f, it, 82)) } > 10)
         val pill = compose.onNodeWithTag("appdna_chart_series_badge_pill", useUnmergedTree = true).getUnclippedBoundsInRoot()
