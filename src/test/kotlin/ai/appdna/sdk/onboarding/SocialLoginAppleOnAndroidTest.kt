@@ -121,8 +121,8 @@ class SocialLoginAppleOnAndroidTest {
 }
 
 /**
- * The Apple button's PIXELS (#3137): with the option on it draws a black button with the Apple mark and no
- * red emoji (the glyph this code carried before, never seen because the button was never drawn); with it off,
+ * The Apple button's PIXELS (#3137): with the option on it draws a black button with the Apple mark and adds no
+ * red (the emoji (the glyph this code carried before, never seen because the button was never drawn); with it off,
  * no black button. THE CONTROL: the Google button's blue fill is drawn in both frames.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -168,6 +168,7 @@ class SocialLoginAppleOnAndroidPixelTest {
         assertTrue("control: the Google fill draws in both frames ($off / $on)", off.googleBlue > 2000 && on.googleBlue > 2000)
         assertTrue("with the option off a black Apple button drew (${off.black})", off.black < 200)
         assertTrue("with the option on no black Apple button drew (${on.black})", on.black > 2000)
-        assertEquals("the Apple button drew a red glyph (the emoji)", 0, on.red)
+        // The Google mark has a red arm, so red pixels exist in both frames; the Apple button must add none.
+        assertEquals("the Apple button drew a red glyph (the emoji)", off.red, on.red)
     }
 }
