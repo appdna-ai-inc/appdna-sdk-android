@@ -2408,7 +2408,7 @@ internal fun OnboardingFlowHost(
                             // DispatchWorkItem.cancel() at OnboardingRenderer.swift:502.
                             val graceTimerJob = coroutineScope.launch {
                                 kotlinx.coroutines.delay(300)
-                                if (!hookFinished.get() && advanceGate.isLive(ticket, currentIndex)) {
+                                if (!hookFinished.get() && advanceGate.isLive(ticket, currentIndex) && advanceGate.isAwaited(ticket)) {
                                     isProcessing = true
                                 }
                             }

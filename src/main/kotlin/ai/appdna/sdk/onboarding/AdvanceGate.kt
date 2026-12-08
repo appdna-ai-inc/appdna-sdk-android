@@ -41,6 +41,9 @@ internal class AdvanceGate {
             .also { it.press.asked += action; inFlight += it }
     }
 
+    /** Is this ticket's answer still awaited? Not once the press stopped waiting on it (a refusal shown, or decided). */
+    fun isAwaited(ticket: Ticket): Boolean = inFlight.any { it === ticket }
+
     /** May this ticket still act on the flow, which is now at [currentIndex]? */
     fun isLive(ticket: Ticket, currentIndex: Int): Boolean =
         !finished && !ticket.press.decided && ticket.serial == serial && ticket.stepIndex == currentIndex
