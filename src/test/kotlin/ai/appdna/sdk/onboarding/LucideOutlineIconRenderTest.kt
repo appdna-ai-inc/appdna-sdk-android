@@ -104,7 +104,8 @@ class LucideOutlineIconRenderTest {
         )!!
         compose.setContent {
             Column(Modifier.background(Color.White)) {
-                Box(Modifier.background(Color.White).testTag("field")) {
+                // bounded, so the step (which fills what it is given) leaves room on screen for the two references
+                Box(Modifier.size(393.dp, 200.dp).background(Color.White).testTag("field")) {
                     OnboardingStepView(step = step, effectiveConfig = step.config, onNext = {}, onSkip = {})
                 }
                 Box(Modifier.background(Color.White).testTag("filled")) { Icon(Icons.Filled.Visibility, null, Modifier.size(40.dp), tint = Color.Black) }
