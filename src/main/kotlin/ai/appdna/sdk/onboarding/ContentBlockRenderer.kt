@@ -7881,13 +7881,16 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                     contentAlignment = Alignment.Center,
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
+                        // #3109: the stroke is in dp, as the padding above and the console's px (= dp) are. Passing the
+                        // number straight to `Stroke` drew it in PIXELS, a ring ~2.6x thinner on a 420dpi phone.
+                        val strokePx = effectiveStroke.dp.toPx()
                         // Track
                         drawArc(
                             color = trackColor,
                             startAngle = 0f,
                             sweepAngle = 360f,
                             useCenter = false,
-                            style = Stroke(width = effectiveStroke, cap = StrokeCap.Round),
+                            style = Stroke(width = strokePx, cap = StrokeCap.Round),
                         )
                         // Fill — start at 12 o'clock (-90°)
                         val fillSweep = animatedProgress * 360f
@@ -7897,7 +7900,7 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                                 startAngle = -90f,
                                 sweepAngle = fillSweep,
                                 useCenter = false,
-                                style = Stroke(width = effectiveStroke, cap = StrokeCap.Round),
+                                style = Stroke(width = strokePx, cap = StrokeCap.Round),
                             )
                         } else {
                             drawArc(
@@ -7905,7 +7908,7 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                                 startAngle = -90f,
                                 sweepAngle = fillSweep,
                                 useCenter = false,
-                                style = Stroke(width = effectiveStroke, cap = StrokeCap.Round),
+                                style = Stroke(width = strokePx, cap = StrokeCap.Round),
                             )
                         }
                     }
