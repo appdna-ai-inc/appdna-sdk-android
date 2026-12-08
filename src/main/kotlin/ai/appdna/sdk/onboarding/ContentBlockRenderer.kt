@@ -94,8 +94,8 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 // QA-R16 — Material icons for password show/hide toggle (replaces literal emoji).
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.selection.selectable
@@ -10946,7 +10946,9 @@ private fun FormFieldLabel(block: ContentBlock) {
                 // top-level label_font_size, then 15sp (was field_style-only, so a
                 // top-level label_font_size was honored on iOS but dropped here).
                 fontSize = (block.field_style?.label_font_size ?: block.label_font_size ?: 15.0).sp,
-                fontWeight = FontWeight.Medium,
+                // #3110: an authored `field_style.label_font_weight` (as the toggle label reads it); unset stays medium,
+                // the default all three surfaces draw (whether that default should be regular is parked for the owner).
+                fontWeight = formFontWeight(block.field_style?.label_font_weight) ?: FontWeight.Medium,
                 color = block.field_style?.label_color?.let { StyleEngine.parseColor(it) } ?: UnstyledInk.label(),
             )
         }
@@ -11075,7 +11077,23 @@ internal fun FormInputTextBlock(
                     shape = RoundedCornerShape(cornerRadius),
                 ),
         ) {
-            androidx.compose.material3.OutlinedTextField(
+            // #3110: a BasicTextField in Material's outlined decoration, so an authored `field_height` is the field's height,
+            // as iOS draws it (a minimum, content-centred). `OutlinedTextField` adds Material's own 56dp minimum on top,
+            // so a 46 field drew 56 tall. Unset keeps that 56dp minimum and Material's padding, exactly as before.
+            val fieldColors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                focusedTextColor = textColor,
+                unfocusedTextColor = textColor,
+                focusedContainerColor = focusedBgColor,
+                unfocusedContainerColor = bgColor,
+                cursorColor = UnstyledInk.cursor(),
+                // Built-in border always zeroed: the authored width is drawn by the
+                // outer Box, or (when the block draws its own outline) the block_style
+                // capsule owns it — either way the field itself stays border-less.
+                focusedBorderColor = Color.Transparent,
+                unfocusedBorderColor = Color.Transparent,
+            )
+            val fieldShape = RoundedCornerShape(cornerRadius)
+            androidx.compose.foundation.text.BasicTextField(
                 value = text,
                 onValueChange = { typed ->
                     // `field_config.text_transform` (uppercase / lowercase) applies to what is shown and stored. iOS parity.
@@ -11084,64 +11102,78 @@ internal fun FormInputTextBlock(
                     inputValues[fieldId] = v
                     validationConfig?.let { c -> remoteValidation?.valueChanged(fieldId, v, c) }
                 },
-                trailingIcon = if (vstate != null) ({ RemoteValidationIndicator(vstate.phase, StyleEngine.parseColor(borderHex)) })
-                    else if (trailingButton != null) ({
-                        val on = InputTrailingButton.enabled(text)
-                        Box(
-                            modifier = Modifier
-                                .padding(end = 6.dp)
-                                .alpha(if (on) 1f else InputTrailingButton.DISABLED_OPACITY)
-                                .clip(RoundedCornerShape(50))
-                                .background(StyleEngine.parseColor(trailingButton.bgHex))
-                                .clickable(enabled = on) {
-                                    // "submit" confirms the field and stays; "next" also advances, as the step's CTA does.
-                                    trailingFocus.clearFocus()
-                                    if (trailingButton.action == "next") onAction?.invoke("next")
-                                }
-                                .semantics { role = androidx.compose.ui.semantics.Role.Button }
-                                .testTag("input.trailing_button")
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                        ) {
-                            Text(trailingButton.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                                color = StyleEngine.parseColor(trailingButton.textHex), maxLines = 1)
-                        }
-                    })
-                    else null,
+                modifier = Modifier.fieldName(fieldAccessibilityName(block.field_label, block.field_placeholder)).fillMaxWidth()
+                    .let { m -> if (fieldHeightDp != null) m.heightIn(min = fieldHeightDp.dp) else m.defaultMinSize(minHeight = androidx.compose.material3.OutlinedTextFieldDefaults.MinHeight) },
+                // Size AND weight from the authored field style.
+                textStyle = TextStyle(color = textColor, fontSize = inputFontSize, fontWeight = fieldInputFontWeight(block), textAlign = InputTextAlign.textAlign(block.field_config)),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(UnstyledInk.cursor()),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = {
                     validationConfig?.let { remoteValidation?.confirm(fieldId) }
                     defaultKeyboardAction(androidx.compose.ui.text.input.ImeAction.Done)
                 }),
-                placeholder = {
-                    Text(
-                        text = block.field_placeholder ?: "",
-                        color = block.field_style?.placeholder_color?.let { StyleEngine.parseColor(it) } ?: UnstyledInk.placeholder(UnstyledSecondaryInk.LIGHT_HEX),
-                        // `input_text_align` — the placeholder needs the field's width for an alignment to show.
-                        textAlign = InputTextAlign.textAlign(block.field_config),
-                        modifier = Modifier.fillMaxWidth().testTag("input.placeholder"),
-                    )
-                },
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                     keyboardType = kbType,
                     imeAction = androidx.compose.ui.text.input.ImeAction.Done,
                 ),
-                shape = RoundedCornerShape(cornerRadius),
-                // Size AND weight from the authored field style.
-                textStyle = TextStyle(fontSize = inputFontSize, fontWeight = fieldInputFontWeight(block), textAlign = InputTextAlign.textAlign(block.field_config)),
-                modifier = if (fieldHeightDp != null) Modifier.fieldName(fieldAccessibilityName(block.field_label, block.field_placeholder)).fillMaxWidth().heightIn(min = fieldHeightDp.dp) else Modifier.fieldName(fieldAccessibilityName(block.field_label, block.field_placeholder)).fillMaxWidth(),
                 singleLine = true,
                 interactionSource = interactionSource,
-                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = textColor,
-                    unfocusedTextColor = textColor,
-                    focusedContainerColor = focusedBgColor,
-                    unfocusedContainerColor = bgColor,
-                    cursorColor = UnstyledInk.cursor(),
-                    // Built-in border always zeroed: the authored width is drawn by the
-                    // outer Box, or (when the block draws its own outline) the block_style
-                    // capsule owns it — either way the field itself stays border-less.
-                    focusedBorderColor = Color.Transparent,
-                    unfocusedBorderColor = Color.Transparent,
-                ),
+                decorationBox = { innerTextField ->
+                    androidx.compose.material3.OutlinedTextFieldDefaults.DecorationBox(
+                        value = text,
+                        innerTextField = innerTextField,
+                        enabled = true,
+                        singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.VisualTransformation.None,
+                        interactionSource = interactionSource,
+                        placeholder = {
+                            Text(
+                                text = block.field_placeholder ?: "",
+                                color = block.field_style?.placeholder_color?.let { StyleEngine.parseColor(it) } ?: UnstyledInk.placeholder(UnstyledSecondaryInk.LIGHT_HEX),
+                                // the field's own text size, as iOS's prompt and the console's placeholder draw it. Unsized it
+                                // took Material's 16sp body style (a 11.5 field drew a 16 placeholder).
+                                fontSize = inputFontSize,
+                                // the font's own line height: the decoration's body style carries a fixed 24sp line, which
+                                // made the placeholder (and so the field) taller than an authored `field_height`.
+                                style = androidx.compose.material3.LocalTextStyle.current.copy(lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified),
+                                // `input_text_align` — the placeholder needs the field's width for an alignment to show.
+                                textAlign = InputTextAlign.textAlign(block.field_config),
+                                modifier = Modifier.fillMaxWidth().testTag("input.placeholder"),
+                            )
+                        },
+                        trailingIcon = if (vstate != null) ({ RemoteValidationIndicator(vstate.phase, StyleEngine.parseColor(borderHex)) })
+                            else if (trailingButton != null) ({
+                                val on = InputTrailingButton.enabled(text)
+                                Box(
+                                    modifier = Modifier
+                                        .padding(end = 6.dp)
+                                        .alpha(if (on) 1f else InputTrailingButton.DISABLED_OPACITY)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(StyleEngine.parseColor(trailingButton.bgHex))
+                                        .clickable(enabled = on) {
+                                            // "submit" confirms the field and stays; "next" also advances, as the step's CTA does.
+                                            trailingFocus.clearFocus()
+                                            if (trailingButton.action == "next") onAction?.invoke("next")
+                                        }
+                                        .semantics { role = androidx.compose.ui.semantics.Role.Button }
+                                        .testTag("input.trailing_button")
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                ) {
+                                    Text(trailingButton.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                                        color = StyleEngine.parseColor(trailingButton.textHex), maxLines = 1)
+                                }
+                            })
+                            else null,
+                        colors = fieldColors,
+                        // an authored height keeps 12 above and below the text (iOS's padding); unset, Material's 16.
+                        contentPadding = if (fieldHeightDp != null) androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                            else androidx.compose.material3.OutlinedTextFieldDefaults.contentPadding(),
+                        container = {
+                            androidx.compose.material3.OutlinedTextFieldDefaults.ContainerBox(
+                                enabled = true, isError = false, interactionSource = interactionSource, colors = fieldColors, shape = fieldShape,
+                            )
+                        },
+                    )
+                },
             )
         }
         val message = vstate?.message
@@ -11244,6 +11276,7 @@ private fun FormInputTextAreaBlock(
                     Text(
                         text = block.field_placeholder ?: "",
                         color = block.field_style?.placeholder_color?.let { StyleEngine.parseColor(it) } ?: UnstyledInk.placeholder(UnstyledSecondaryInk.LIGHT_HEX),
+                        fontSize = fieldInputFontSize(block),
                     )
                 },
                 shape = RoundedCornerShape(cornerRadius),
@@ -11422,73 +11455,100 @@ private fun FormInputPasswordBlock(
         // Mirror FormInputTextBlock font_size + field_height onto the password sibling.
         val pwFontSize = fieldInputFontSize(block)
         val pwFieldHeightDp = (block.field_config?.get("field_height") as? Number)?.toFloat()
-        androidx.compose.material3.OutlinedTextField(
+        // #3110: a BasicTextField in Material's outlined decoration, as the text field: an authored `field_height` is the
+        // field's height (Material's 56dp minimum drew a 46 field 56 tall; the eye's 48dp slot is the floor now).
+        val pwColors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+            // Border-LESS when the block already draws a container border
+            // (block_style.border_width > 0), else the field + block outlines double up.
+            focusedBorderColor = if ((block.block_style?.border_width ?: 0.0) > 0.0) Color.Transparent else focusedBorder,
+            unfocusedBorderColor = if ((block.block_style?.border_width ?: 0.0) > 0.0) Color.Transparent else unfocusedBorder,
+            focusedTextColor = textCol,
+            unfocusedTextColor = textCol,
+            focusedPlaceholderColor = placeholderCol,
+            unfocusedPlaceholderColor = placeholderCol,
+            focusedLabelColor = focusedBorder,
+            unfocusedLabelColor = unfocusedBorder,
+            cursorColor = cursorCol,
+            // Honor field_style.background_color ("Field Fill") like the
+            // Text/TextArea siblings + iOS; defaults Transparent so M3's default surface fill
+            // doesn't draw inside the border (the "double border" vs the page bg).
+            // Differentiate focused_background_color on focus like the
+            // Text/TextArea siblings (focusedBgColor = focused_background_color ?? background_color).
+            focusedContainerColor = block.field_style?.focused_background_color?.let { StyleEngine.parseColor(it) }
+                ?: block.field_style?.background_color?.let { StyleEngine.parseColor(it) } ?: Color.Transparent,
+            unfocusedContainerColor = block.field_style?.background_color?.let { StyleEngine.parseColor(it) } ?: Color.Transparent,
+        )
+        val pwShape = RoundedCornerShape((block.field_style?.corner_radius ?: 8.0).dp)
+        val pwInteraction = remember { MutableInteractionSource() }
+        val pwTransformation = if (passwordVisible)
+                androidx.compose.ui.text.input.VisualTransformation.None
+            else
+                androidx.compose.ui.text.input.PasswordVisualTransformation()
+        androidx.compose.foundation.text.BasicTextField(
             value = text,
             onValueChange = {
                 text = it
                 inputValues[fieldId] = it
             },
-            placeholder = {
-                Text(
-                    block.field_placeholder ?: "Password", color = placeholderCol,
-                    textAlign = InputTextAlign.textAlign(block.field_config), modifier = Modifier.fillMaxWidth(),
-                )
-            },
-            shape = RoundedCornerShape((block.field_style?.corner_radius ?: 8.0).dp),
             // Size AND weight from the authored field style.
-            textStyle = androidx.compose.ui.text.TextStyle(fontSize = pwFontSize, fontWeight = fieldInputFontWeight(block), textAlign = InputTextAlign.textAlign(block.field_config)),
+            textStyle = androidx.compose.ui.text.TextStyle(color = textCol, fontSize = pwFontSize, fontWeight = fieldInputFontWeight(block), textAlign = InputTextAlign.textAlign(block.field_config)),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(cursorCol),
             // \u2014 Password Autofill keyboard + Done return key.
-            modifier = Modifier.fieldName(fieldAccessibilityName(block.field_label, block.field_placeholder)).fillMaxWidth().let { if (pwFieldHeightDp != null) it.heightIn(min = pwFieldHeightDp.dp) else it },
+            modifier = Modifier.fieldName(fieldAccessibilityName(block.field_label, block.field_placeholder)).fillMaxWidth()
+                .let { if (pwFieldHeightDp != null) it.heightIn(min = pwFieldHeightDp.dp) else it.defaultMinSize(minHeight = androidx.compose.material3.OutlinedTextFieldDefaults.MinHeight) },
             singleLine = true,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                 keyboardType = androidx.compose.ui.text.input.KeyboardType.Password,
                 imeAction = androidx.compose.ui.text.input.ImeAction.Done,
             ),
-            visualTransformation = if (passwordVisible)
-                androidx.compose.ui.text.input.VisualTransformation.None
-            else
-                androidx.compose.ui.text.input.PasswordVisualTransformation(),
-            // `show_reveal_toggle: false` draws no eye ([PasswordRevealToggle]).
-            trailingIcon = if (!PasswordRevealToggle.resolve(block.field_config)) null else ({
-                // QA-R16 \u2014 replace literal `\uD83D\uDE48`/`\uD83D\uDC41` emoji with
-                // proper Material icons so the eye toggle scales correctly
-                // with system font size and renders consistently across
-                // OEM emoji fonts.
-                // `reveal_icon_color` / `reveal_icon_size` ([PasswordRevealIconLook]); unset as before.
-                val eye = PasswordRevealIconLook.resolve(block.field_config)
-                androidx.compose.material3.IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                    androidx.compose.material3.Icon(
-                        imageVector = if (passwordVisible)
-                            androidx.compose.material.icons.Icons.Filled.VisibilityOff
-                        else
-                            androidx.compose.material.icons.Icons.Filled.Visibility,
-                        contentDescription = if (passwordVisible) "Hide password" else "Show password",
-                        tint = eye.color?.let { StyleEngine.parseColor(it) } ?: iconCol,
-                        modifier = eye.size?.let { Modifier.size(it.dp) } ?: Modifier,
-                    )
-                }
-            }),
-            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                // Border-LESS when the block already draws a container border
-                // (block_style.border_width > 0), else the field + block outlines double up.
-                focusedBorderColor = if ((block.block_style?.border_width ?: 0.0) > 0.0) Color.Transparent else focusedBorder,
-                unfocusedBorderColor = if ((block.block_style?.border_width ?: 0.0) > 0.0) Color.Transparent else unfocusedBorder,
-                focusedTextColor = textCol,
-                unfocusedTextColor = textCol,
-                focusedPlaceholderColor = placeholderCol,
-                unfocusedPlaceholderColor = placeholderCol,
-                focusedLabelColor = focusedBorder,
-                unfocusedLabelColor = unfocusedBorder,
-                cursorColor = cursorCol,
-                // Honor field_style.background_color ("Field Fill") like the
-                // Text/TextArea siblings + iOS; defaults Transparent so M3's default surface fill
-                // doesn't draw inside the border (the "double border" vs the page bg).
-                // Differentiate focused_background_color on focus like the
-                // Text/TextArea siblings (focusedBgColor = focused_background_color ?? background_color).
-                focusedContainerColor = block.field_style?.focused_background_color?.let { StyleEngine.parseColor(it) }
-                    ?: block.field_style?.background_color?.let { StyleEngine.parseColor(it) } ?: Color.Transparent,
-                unfocusedContainerColor = block.field_style?.background_color?.let { StyleEngine.parseColor(it) } ?: Color.Transparent,
-            ),
+            visualTransformation = pwTransformation,
+            interactionSource = pwInteraction,
+            decorationBox = { innerTextField ->
+                androidx.compose.material3.OutlinedTextFieldDefaults.DecorationBox(
+                    value = text,
+                    innerTextField = innerTextField,
+                    enabled = true,
+                    singleLine = true,
+                    visualTransformation = pwTransformation,
+                    interactionSource = pwInteraction,
+                    placeholder = {
+                        Text(
+                            block.field_placeholder ?: "Password", color = placeholderCol, fontSize = pwFontSize,
+                            style = androidx.compose.material3.LocalTextStyle.current.copy(lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified),
+                            textAlign = InputTextAlign.textAlign(block.field_config), modifier = Modifier.fillMaxWidth(),
+                        )
+                    },
+                    // `show_reveal_toggle: false` draws no eye ([PasswordRevealToggle]).
+                    trailingIcon = if (!PasswordRevealToggle.resolve(block.field_config)) null else ({
+                        // QA-R16 \u2014 replace literal `\uD83D\uDE48`/`\uD83D\uDC41` emoji with
+                        // proper Material icons so the eye toggle scales correctly
+                        // with system font size and renders consistently across
+                        // OEM emoji fonts.
+                        // `reveal_icon_color` / `reveal_icon_size` ([PasswordRevealIconLook]); unset as before.
+                        val eye = PasswordRevealIconLook.resolve(block.field_config)
+                        androidx.compose.material3.IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            androidx.compose.material3.Icon(
+                                // #2983: the outline eye, as iOS (`eye` / `eye.slash`) and the console draw it; Filled was a solid eye.
+                                imageVector = if (passwordVisible)
+                                    androidx.compose.material.icons.Icons.Outlined.VisibilityOff
+                                else
+                                    androidx.compose.material.icons.Icons.Outlined.Visibility,
+                                contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                                tint = eye.color?.let { StyleEngine.parseColor(it) } ?: iconCol,
+                                modifier = eye.size?.let { Modifier.size(it.dp) } ?: Modifier,
+                            )
+                        }
+                    }),
+                    colors = pwColors,
+                    contentPadding = if (pwFieldHeightDp != null) androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)
+                        else androidx.compose.material3.OutlinedTextFieldDefaults.contentPadding(),
+                    container = {
+                        androidx.compose.material3.OutlinedTextFieldDefaults.ContainerBox(
+                            enabled = true, isError = false, interactionSource = pwInteraction, colors = pwColors, shape = pwShape,
+                        )
+                    },
+                )
+            },
         )
     }
 }

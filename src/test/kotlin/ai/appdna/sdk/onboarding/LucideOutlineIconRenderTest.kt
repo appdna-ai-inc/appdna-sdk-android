@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Icon
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -16,6 +18,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import ai.appdna.sdk.core.IconReference
 import ai.appdna.sdk.core.iconVector
@@ -88,6 +91,37 @@ class LucideOutlineIconRenderTest {
         val (step, filled, outlined) = measure("heart", Icons.Filled.Favorite, Icons.Outlined.FavoriteBorder)
         assertTrue("the references differ (filled $filled, outlined $outlined)", filled > outlined * 3 / 2)
         assertTrue("the step's heart is the filled one (step $step, filled $filled, outlined $outlined)", near(step, filled))
+    }
+
+    // centr-06: the password field's reveal eye is the OUTLINE eye, as iOS (`eye`) and the console draw it. Same ink
+    // comparison, with the eye drawn at 40dp (`reveal_icon_size`) beside both references.
+    @Test fun passwordRevealEyeIsTheOutlinedEye() {
+        val step = OnboardingConfigParser.parseStepForTest(
+            mapOf("id" to "s", "type" to "content", "config" to mapOf("content_blocks" to listOf(
+                mapOf("id" to "p", "type" to "input_password", "field_id" to "p", "field_placeholder" to " ",
+                    "field_config" to mapOf("reveal_icon_size" to 40, "reveal_icon_color" to "#000000")),
+            ))),
+        )!!
+        compose.setContent {
+            Column(Modifier.background(Color.White)) {
+                Box(Modifier.background(Color.White).testTag("field")) {
+                    OnboardingStepView(step = step, effectiveConfig = step.config, onNext = {}, onSkip = {})
+                }
+                Box(Modifier.background(Color.White).testTag("filled")) { Icon(Icons.Filled.Visibility, null, Modifier.size(40.dp), tint = Color.Black) }
+                Box(Modifier.background(Color.White).testTag("outlined")) { Icon(Icons.Outlined.Visibility, null, Modifier.size(40.dp), tint = Color.Black) }
+            }
+        }
+        compose.waitForIdle()
+        // an unmerged node cannot be captured on its own: capture the step's box and count inside the eye's bounds.
+        val b = compose.onNode(androidx.compose.ui.test.hasContentDescription("Show password"), useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val box = compose.onNodeWithTag("field").fetchSemanticsNode().boundsInRoot
+        val shot = compose.onNodeWithTag("field").roboBitmap("lucide-outline")
+        val eye = android.graphics.Bitmap.createBitmap(shot, (b.left - box.left).toInt(), (b.top - box.top).toInt(), b.width.toInt(), b.height.toInt())
+            .countPixels { r, g, bl -> r < 100 && g < 100 && bl < 100 }
+        val filled = ink("filled"); val outlined = ink("outlined")
+        assertTrue("the references differ (filled $filled, outlined $outlined)", filled > outlined * 5 / 4)
+        assertTrue("the eye is the outlined one (eye $eye, outlined $outlined, filled $filled)", near(eye, outlined))
     }
 
     @Test fun control_outsideAnOnboardingStepTheFilledGlyphIsKept() {
