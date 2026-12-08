@@ -16,11 +16,22 @@ package ai.appdna.sdk.onboarding
  * - `wrap`: anything else hugs its content.
  */
 internal object RowChildWidth {
-    fun resolve(type: String, elementWidth: String?, rowChildFill: Boolean): String {
+    /**
+     * #3150 (owner, 8 Dec 2026): the start inset a px-width child gets. 12 dp ONLY when the row has no left padding (the
+     * case the original "inset from the left edge" request was about); a padded row already insets it, and the console
+     * and iOS place the child at the padding, so Android does too.
+     */
+    fun startInset(rowPaddingLeft: Double?): Float = if ((rowPaddingLeft ?: 0.0) > 0.0) 0f else 12f
+
+    fun resolve(type: String, elementWidth: String?, rowChildFill: Boolean, rowPaddingLeft: Double? = null): String {
         val w = elementWidth?.trim()?.lowercase()
         if (w != null && w.endsWith("px")) {
             val n = w.dropLast(2).trim().toFloatOrNull()
-            if (n != null && n > 0f) return if (type == "image") "wrap" else "fixed:${fmt(n)}"
+            if (n != null && n > 0f) {
+                if (type == "image") return "wrap"
+                val inset = startInset(rowPaddingLeft)
+                return if (inset > 0f) "fixed:${fmt(n)}@inset:${fmt(inset)}" else "fixed:${fmt(n)}"
+            }
         }
         if (w != null && w.endsWith("%")) {
             val f = w.dropLast(1).trim().toFloatOrNull()

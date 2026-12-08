@@ -8556,7 +8556,7 @@ private fun RowBlock(
             } else emptyList()
             val pctReserved = childBlocks.sumOf { c ->
                 // a fixed-width child is drawn wrap-content with a 12dp start inset (below)
-                ((parseSizeValue(c.element_width) as? SizeValue.Px)?.let { it.value + 12f } ?: 0f).toDouble()
+                ((parseSizeValue(c.element_width) as? SizeValue.Px)?.let { it.value + RowChildWidth.startInset(block.block_style?.padding_left) } ?: 0f).toDouble()
             }.toFloat() + (if (leadingIcon != null) leadingIconBgSize.value else 0f) +
                 (if (distribution == "start") rowGap.value * maxOf(0, childBlocks.size - 1 + (if (leadingIcon != null) 1 else 0)) else 0f)
             androidx.compose.foundation.layout.BoxWithConstraints(modifier = modifier.then(baseMod)) {
@@ -8609,11 +8609,13 @@ private fun RowBlock(
                         // accessibility node, a dead end. It now measures last, in what its siblings leave (never more).
                         // #3147: one decision, RowChildWidth (the row_child_width shared fixture checks it). A px icon used to
                         // get padding only, fill the whole row, and leave the text beside it 0 wide (empty info rows).
-                        val sizing = RowChildWidth.resolve(child.type, cw, childFill)
+                        val sizing = RowChildWidth.resolve(child.type, cw, childFill, block.block_style?.padding_left)
                         val pxChild = cw != null && cw.trim().lowercase().endsWith("px")
+                        // #3150: the 12 dp start inset only in a row with no left padding (owner, 8 Dec 2026).
+                        val inset = RowChildWidth.startInset(block.block_style?.padding_left).dp
                         val childMod = when {
-                            sizing.startsWith("fixed:") -> Modifier.padding(start = 12.dp).width(sizing.removePrefix("fixed:").toFloat().dp)
-                            pxChild -> Modifier.padding(start = 12.dp) // an image: wraps its own legible size
+                            sizing.startsWith("fixed:") -> Modifier.padding(start = inset).width(sizing.removePrefix("fixed:").substringBefore("@").toFloat().dp)
+                            pxChild -> Modifier.padding(start = inset) // an image: wraps its own legible size
                             sizing.startsWith("fraction:") -> Modifier
                             sizing == "yield" -> Modifier.weight(1f, fill = false)
                             sizing == "fill" -> Modifier.weight(1f)

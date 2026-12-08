@@ -30,6 +30,8 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A `row`'s child with a `px` `element_width` now takes that width, as on iOS. An `icon` at `48px` beside a text at
   `80%` used to fill the whole row and leave the text 0 wide, so an "icon + text" info row drew as an empty box. A `px`
   image keeps sizing to its own legible icon. Shared fixture `dto_parsing/row_child_width`.
+- A `px` child in a row with a left padding is no longer inset an extra 12 dp; it sits at the padding, as on iOS and in
+  the console preview. A row with no left padding keeps the 12 dp inset.
 - A `row`'s `element_height` is a minimum: a row whose content is taller grows instead of clipping it. A summary row
   authored at 72 with 16 padding showed one line of its two and squeezed its icon to a dot.
 - A `circular_gauge` ring (`arc`, `radial`) given less room than its size stays a circle, at the smaller diameter. It

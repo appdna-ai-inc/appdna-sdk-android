@@ -4209,7 +4209,7 @@ class SharedFixtureTest(
             val row = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(step)?.config?.content_blocks?.firstOrNull()
                 ?: throw AssertionError("[resolve_row_child_width] the row did not parse")
             (row.children ?: row.stack_children ?: emptyList()).map { ch ->
-                ai.appdna.sdk.onboarding.RowChildWidth.resolve(ch.type, ch.element_width, row.row_child_fill ?: true)
+                ai.appdna.sdk.onboarding.RowChildWidth.resolve(ch.type, ch.element_width, row.row_child_fill ?: true, row.block_style?.padding_left)
             }
         }
     }

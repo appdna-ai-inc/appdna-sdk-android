@@ -98,4 +98,36 @@ class IconTextRowRenderTest {
         println("MEASURE plan-summary rich text height=$h (two paragraphs at 15 sp need > 40 dp)")
         assertTrue("both paragraphs must be laid out, not clipped to the fixed 72 dp row (text height $h)", h > Dp(45f))
     }
+
+    /** #3150 (owner, 8 Dec 2026): the 12 dp start inset only in a row with no left padding. Three rows in ONE composition:
+     *  a text alone (the base x), an unpadded icon row, a padded (16) icon row. Measured: where each text starts. */
+    private fun insetRows(): Triple<Dp, Dp, Dp> {
+        fun row(id: String, label: String, withIcon: Boolean, padLeft: Int?): Map<String, Any> {
+            val style = mutableMapOf<String, Any>("background_color" to "#F3F7F5"); if (padLeft != null) style["padding_left"] = padLeft
+            val kids = (if (withIcon) listOf(icon("48px") + mapOf("id" to "i$id")) else emptyList()) +
+                listOf(mapOf("id" to "t$id", "type" to "text", "element_width" to "70%", "text" to label))
+            return mapOf("id" to id, "type" to "row", "row_child_fill" to false, "vertical_align" to "center", "children" to kids, "block_style" to style)
+        }
+        val blocks = OnboardingConfigParser.parseStepForTest(mapOf("id" to "s", "type" to "custom", "content_blocks" to listOf(
+            row("a", "Inset base text", false, null), row("b", "Inset bare text", true, null), row("c", "Inset padded text", true, 16))))
+            ?.config?.content_blocks ?: error("step did not parse")
+        compose.setContent { ContentBlockRendererView(blocks = blocks, onAction = {}, toggleValues = mutableMapOf(), inputValues = mutableMapOf()) }
+        compose.mainClock.advanceTimeBy(1_000)
+        fun left(t: String) = compose.onNodeWithText(t, useUnmergedTree = true).getUnclippedBoundsInRoot().left
+        return Triple(left("Inset base text"), left("Inset bare text"), left("Inset padded text"))
+    }
+
+    @Test
+    fun `a padded row places its px icon at the padding - no extra inset`() {
+        val (base, _, padded) = insetRows()
+        println("MEASURE inset padded: base=$base text=$padded (expected base + 16 padding + 48 icon + 8 row gap)")
+        assertTrue("padded row: text at base + 16 + 48 + 8 gap (got ${padded - base} past base)", kotlin.math.abs((padded - base).value - 72f) < 1.5f)
+    }
+
+    @Test
+    fun `an unpadded row keeps the 12 dp inset before its px icon`() {
+        val (base, bare, _) = insetRows()
+        println("MEASURE inset unpadded: base=$base text=$bare (expected base + 12 inset + 48 icon + 8 row gap)")
+        assertTrue("unpadded row: text at base + 12 + 48 + 8 gap (got ${bare - base} past base)", kotlin.math.abs((bare - base).value - 68f) < 1.5f)
+    }
 }
