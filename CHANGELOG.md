@@ -13,6 +13,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A radial `circular_gauge` ring is `stroke_width x 2` dp thick; it was drawn in pixels.
 - A wrapping row's `element_width: auto` text, heading, rich text or icon child hugs its content, so a row of chips stays on one line.
 - The measurement ruler is as tall as its tallest part (at least 56), its ticks stand on the band's foot, the needle runs from the band's top, and the selected tick sits under the needle.
+- A line chart's series badge pill holds its whole word; the row cut off its bottom.
 - Lucide icons `pencil` and `arrow-up-right` draw their glyph; they drew a "?".
 - The named icon `fire` (a paywall badge, feature or timeline icon) draws an outline flame, as the console does, instead of the colour emoji. An icon given as `{ library: "emoji", name: "fire" }`, or a literal 🔥, still draws the emoji.
 - A paywall features section drawn as chips (`layout_type: chips`) draws each chip one text line tall (1.2 x `item_font_size`) with 8 above and below, as iOS draws it: it inherited the body line height and drew each row about 7dp taller. No new key.

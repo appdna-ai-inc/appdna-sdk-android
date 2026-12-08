@@ -20,6 +20,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -239,6 +241,22 @@ class ChartRenderTest {
     private fun isDark(c: Triple<Int, Int, Int>) = c.first < 90 && c.second < 90 && c.third < 90
     private fun isYellow(c: Triple<Int, Int, Int>) = c.first > 220 && c.second > 200 && c.third < 120
     private fun inPill(b: Bitmap, pred: (Triple<Int, Int, Int>) -> Boolean) = (4..80).sumOf { x -> (74..90).count { y -> pred(rgb(b, x, y)) } }
+
+    // #2997: the pill holds its whole word: a 16dp pill (2 + 12 + 2, the console's) with blue under the lowest ink row,
+    // descender included. Red before: the Material 24sp line made the pill 28dp tall in the 18dp row, so the row cut it
+    // through the text and the word's bottom was missing. CONTROL: ink is found at all (the white "Wg" on the blue pill).
+    @Test
+    fun theBadgePillHoldsItsWholeWord() {
+        val f = render(block(twoLines(0, 10, mapOf("series_badge_text" to "Wg"))))
+        assertTrue("control: the blue pill is drawn", (8..60).count { isBlue(rgb(f, it, 82)) } > 10)
+        val pill = compose.onNodeWithTag("appdna_chart_series_badge_pill", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val row = compose.onNodeWithTag("appdna_chart_series_badge", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val h = (pill.bottom - pill.top).value
+        // the tagged node is the pill or its text box (12 + 2 + 2, or the 12 line): either way not Material's 24sp line
+        assertTrue("a 12sp line in a 16dp pill, not the 24sp Material line (was ${h}dp)", h in 11f..17f)
+        assertTrue("inside its 18dp row (pill ${pill.top}..${pill.bottom}, row ${row.top}..${row.bottom})",
+            pill.top >= row.top - 0.5.dp && pill.bottom <= row.bottom + 0.5.dp)
+    }
 
     // The pill's text is read off the pill's fill (the series colour): dark ink on a light fill, white on a dark one.
     @Test
