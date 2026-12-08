@@ -66,6 +66,8 @@ fun NetworkImage(
     contentDescription: String? = null,
     // image_position: how the (cropped) image aligns within its frame.
     alignment: Alignment = Alignment.Center,
+    /** false: no spinner while loading, only [placeholderColor] (a full-screen background draws nothing, as iOS). */
+    showLoadingIndicator: Boolean = true,
 ) {
     if (url.isNullOrBlank()) {
         Box(modifier = modifier.background(placeholderColor))
@@ -108,7 +110,7 @@ fun NetworkImage(
                         .background(placeholderColor),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(
+                    if (showLoadingIndicator) CircularProgressIndicator(
                         modifier = Modifier.fillMaxSize(0.3f),
                         color = Color.White.copy(alpha = 0.5f),
                         strokeWidth = 2.dp,

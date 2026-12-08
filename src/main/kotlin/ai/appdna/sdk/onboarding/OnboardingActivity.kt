@@ -2921,7 +2921,11 @@ private fun StepFullScreenBackground(currentStep: OnboardingStep?) {
                     }
                 }
                 "image" -> {
-                    Box(Modifier.fillMaxSize()) {
+                    // An OPAQUE base under the picture: while it loads (or if it fails) the step is the theme's
+                    // background, as iOS's full-screen presentation is, never the host app behind a see-through
+                    // window. It also fills the `contain` bars. The picture itself shows nothing until it arrives
+                    // (iOS draws `Color.clear` for every phase but success), no grey veil and no spinner.
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                         val imageScale = when (bg.image_fit?.lowercase()) {
                             "fit", "contain" -> androidx.compose.ui.layout.ContentScale.Fit
                             else -> androidx.compose.ui.layout.ContentScale.Crop
@@ -2930,6 +2934,8 @@ private fun StepFullScreenBackground(currentStep: OnboardingStep?) {
                             url = bg.image_url,
                             modifier = Modifier.fillMaxSize(),
                             contentScale = imageScale,
+                            placeholderColor = Color.Transparent,
+                            showLoadingIndicator = false,
                         )
                         bg.overlay?.takeIf { it.isNotEmpty() && it.lowercase() != "transparent" }?.let { overlay ->
                             val op = bg.overlay_opacity ?: run {
@@ -4816,8 +4822,11 @@ private fun BlockBasedStepView(
             // gradient finish at the safe-area bottom and render darker in the content area than the
             // full-bleed copy shows in the nav region: the banded "gap"/dark area below the CTA the
             // user reported (iOS spans full-screen → uniform). Skip the duplicate color/gradient
-            // fills here; image/lottie/rive animate and stay (root also draws them, harmless).
-            val bgType = if (bg.type == "color" || bg.type == "gradient") "__rootPaintsFullBleed__" else bg.type
+            // fills here. An IMAGE is skipped too (#2942): the root draws it full-bleed under the status bar, as iOS
+            // does, and a second copy here was a different size (bounded to the content), so the picture showed twice
+            // with a hard seam below the chrome, everything in it sat ~37dp low, and an overlay doubled wherever the
+            // picture does not cover. Lottie / rive stay: the root draws only a neutral base for them, not the player.
+            val bgType = if (bg.type == "color" || bg.type == "gradient" || bg.type == "image") "__rootPaintsFullBleed__" else bg.type
             when (bgType) {
                 "color" -> bg.color?.let {
                     Box(Modifier.fillMaxSize().background(ai.appdna.sdk.core.StyleEngine.parseColor(it)))
@@ -4855,38 +4864,6 @@ private fun BlockBasedStepView(
                             }
                         }
                         Box(Modifier.fillMaxSize().background(brush))
-                    }
-                }
-                "image" -> {
-                    Box(Modifier.fillMaxSize()) {
-                        // Read `image_fit` from DTO instead
-                        // of hardcoding Crop. Matches iOS imageFit() helper at
-                        // StyleEngine.swift:337 — "fit" → letterbox, "fill"/
-                        // "cover"/null → fill.
-                        val imageScale = when (bg.image_fit?.lowercase()) {
-                            "fit", "contain" -> androidx.compose.ui.layout.ContentScale.Fit
-                            else -> androidx.compose.ui.layout.ContentScale.Crop
-                        }
-                        ai.appdna.sdk.core.NetworkImage(
-                            url = bg.image_url,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = imageScale,
-                        )
-                        // Overlay opacity per iOS
-                        // StyleEngine.swift:343-358. Pure black/white default
-                        // hexes (editor default) get 0.4 opacity so the image
-                        // remains visible; explicit overlay_opacity wins.
-                        bg.overlay?.takeIf { it.isNotEmpty() && it.lowercase() != "transparent" }?.let { overlay ->
-                            val op = bg.overlay_opacity ?: run {
-                                val l = overlay.lowercase()
-                                if (l == "#000000" || l == "#ffffff" || l == "000000" || l == "ffffff") 0.4 else null
-                            }
-                            val color = ai.appdna.sdk.core.StyleEngine.parseColor(overlay)
-                            val tinted = if (op != null) color.copy(alpha = op.toFloat()) else color
-                            Box(Modifier.fillMaxSize().background(tinted))
-                        }
-                        // a gradient scrim over the photo (iOS StyleEngine.backgroundView).
-                        ai.appdna.sdk.core.OverlayGradientScrim(bg.overlay_gradient, Modifier.fillMaxSize())
                     }
                 }
                 "lottie" -> {
