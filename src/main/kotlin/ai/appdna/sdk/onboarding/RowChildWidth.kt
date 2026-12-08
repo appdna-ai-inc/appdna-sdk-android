@@ -10,7 +10,7 @@ package ai.appdna.sdk.onboarding
  *   out at its `px` width (`applyRelativeSizing` frames it).
  * - `wrap`: an `image` with a `px` width keeps wrapping its own content. ImageBlock draws a legible leading icon
  *   at 32 dp even when 15px is authored, and a 15 dp box would cut it.
- * - `fraction:<f>`: a `%` width is that fraction of what the row has left.
+ * - `fraction:<f>`: a `%` width is a fraction, sized by the row's percentage rule (#2750 `rowPercentContainer`).
  * - `yield`: a text / heading / rich text child with no width measures last, in what its siblings leave.
  * - `fill`: `row_child_fill` (the default) shares the row by weight.
  * - `wrap`: anything else hugs its content.
