@@ -84,11 +84,12 @@ class HeaderStackOverlapRenderTest {
     }
 
     @Test fun `control - a header under a non-header section is not lifted`() {
-        // g3's margins under a legal section: the lift is header-on-header only, so the second header's 40 is all that moves it
-        // (with a lift, a top_inset of 0 would be lifted back by the same shortfall and the difference would shrink).
-        val g3 = shapes.getValue("g3")
-        val withInset = gap(g3, titles[0], firstType = "legal")
-        val noInset = gap(g3, titles[0], firstType = "legal", secondTopInset = 0)
+        // A legal line with an `-8` bottom margin over a header: the lift is header-on-header only, so the second header's 40 is
+        // all that moves it (with a lift, a top_inset of 0 would be lifted back by the shortfall and the difference would shrink).
+        // -8, not g3's -60: once margins draw, -60 would put the header above the line, which is a different defect.
+        val shape = Shape(24, 32, mapOf("top" to 0, "bottom" to -8, "left" to 0, "right" to 0), mapOf("top" to 0, "bottom" to 52, "left" to 0))
+        val withInset = gap(shape, titles[0], firstType = "legal")
+        val noInset = gap(shape, titles[0], firstType = "legal", secondTopInset = 0)
         assertEquals(40f, withInset - noInset, 0.6f)
     }
 }
