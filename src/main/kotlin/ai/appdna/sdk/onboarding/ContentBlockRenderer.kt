@@ -8573,12 +8573,18 @@ private fun RowBlock(
                         // A text / heading / rich text child that is not told to fill lays itself out full width,
                         // so measured first it took the whole row and left a button beside it 0 wide: not drawn, no
                         // accessibility node, a dead end. It now measures last, in what its siblings leave (never more).
-                        val yieldsWidth = !childFill && (cw == null || cw.trim().lowercase() == "auto") &&
-                            child.type in setOf("text", "heading", "rich_text")
-                        val childMod = if (cw != null && cw.endsWith("px")) Modifier.padding(start = 12.dp)
-                            else if (cwFractional) Modifier
-                            else if (yieldsWidth) Modifier.weight(1f, fill = false)
-                            else if (childFill) Modifier.weight(1f) else Modifier
+                        // #3147: one decision, RowChildWidth (the row_child_width shared fixture checks it). A px icon used to
+                        // get padding only, fill the whole row, and leave the text beside it 0 wide (empty info rows).
+                        val sizing = RowChildWidth.resolve(child.type, cw, childFill)
+                        val pxChild = cw != null && cw.trim().lowercase().endsWith("px")
+                        val childMod = when {
+                            sizing.startsWith("fixed:") -> Modifier.padding(start = 12.dp).width(sizing.removePrefix("fixed:").toFloat().dp)
+                            pxChild -> Modifier.padding(start = 12.dp) // an image: wraps its own legible size
+                            sizing.startsWith("fraction:") -> Modifier
+                            sizing == "yield" -> Modifier.weight(1f, fill = false)
+                            sizing == "fill" -> Modifier.weight(1f)
+                            else -> Modifier
+                        }
                         val overflowMod = if (child.overflow == "visible") childMod.zIndex(1f) else childMod
                         // Apply per-child element_height (px width handled above);
                         // pass-16 #16 — fractional width applied here. Skip height for input_*.
