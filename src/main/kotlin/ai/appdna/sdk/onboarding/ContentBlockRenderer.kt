@@ -13340,6 +13340,10 @@ private fun SelectOptionStyle.SelectGridOptionCell(
                     text = option.label,
                     // Grid honors block-level title default (0.85 factor, parity with iOS gridSelectView + preview).
                     fontSize = (option.title_font_size?.toFloat() ?: defaultTitleSize * 0.85f).sp,
+                    // #3112 (clue-09): a wrapped tile title at 1.3x its size, as the source and the console space it.
+                    // It inherited Material's fixed 24sp body line, ~1.9x a 12.75sp title. Scoped to the grid title: a
+                    // step-wide change to every size-only text tightened option subtitles and badges (duolingo-14/15).
+                    lineHeight = androidx.compose.ui.unit.TextUnit(1.3f, androidx.compose.ui.unit.TextUnitType.Em),
                     color = optTitleColor,
                     fontWeight = (option.title_font_weight ?: gTitleWeight)?.let { wStr ->
                         ai.appdna.sdk.core.FontResolver.fontWeight(wStr.toIntOrNull() ?: when (wStr.lowercase()) {

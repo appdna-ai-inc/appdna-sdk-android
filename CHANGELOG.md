@@ -17,7 +17,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A text, multi-line or password field's placeholder takes the field's text size (`field_style.font_size`, default 14).
 - A form field's label takes an authored `field_style.label_font_weight`; unset stays medium.
 - A text or password field with an authored `field_config.field_height` is that tall, as on iOS (a password field's reveal eye keeps a 48dp floor); Material's own 56dp minimum made a 46 field 56. The password reveal eye is the outline eye, as iOS and the console draw it.
-- In an onboarding step, a text that sets only its size (a grid tile's title, an option's label, a consent line) wraps at the font's own line height, as iOS does, instead of Material's fixed 24sp body line height, which spaced small wrapped labels about 1.6x their size apart.
+- A grid option tile's wrapped title is spaced at 1.3x its size, as the console and the source draw it; it inherited Material's fixed 24sp body line (~1.9x for a 12.75sp title).
 - A headline slider (`slider_style: headline`) is iOS's 31 tall, so its stop icons and the labels under it sit as close to the track as on iOS; Material's 48dp touch minimum spaced them apart.
 - Lucide icons `pencil` and `arrow-up-right` draw their glyph; they drew a "?".
 - The named icon `fire` (a paywall badge, feature or timeline icon) draws an outline flame, as the console does, instead of the colour emoji. An icon given as `{ library: "emoji", name: "fire" }`, or a literal 🔥, still draws the emoji.
