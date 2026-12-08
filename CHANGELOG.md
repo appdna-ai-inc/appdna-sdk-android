@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A negative margin no longer pulls a paywall section's text onto the text above it: any section that carries text, not only a header, is lowered just enough that the two do not touch. A negative margin still pulls content over an image, video, Lottie, Rive, spacer or divider, so a title over a hero image keeps its overlap. No new key.
 - A paywall header drawn right under another header is lowered just enough that its title never draws on the one above: a `-60` bottom margin over a `0` top margin put the second title over the first. Shapes that already clear (a `-40` top margin cancelling the 40) are unchanged. A header in the pinned bottom zone or a split's leading pane now honours its `top_inset`, as on iOS (it always drew 40 there). No new key.
 - The named icon `fire` (a paywall badge, feature or timeline icon) draws an outline flame, as the console does, instead of the colour emoji. An icon given as `{ library: "emoji", name: "fire" }`, or a literal 🔥, still draws the emoji.
 - A paywall features section drawn as chips (`layout_type: chips`) draws each chip one text line tall (1.2 x `item_font_size`) with 8 above and below, as iOS draws it: it inherited the body line height and drew each row about 7dp taller. No new key.

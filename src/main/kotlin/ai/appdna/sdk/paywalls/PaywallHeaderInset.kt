@@ -47,15 +47,39 @@ object PaywallHeaderInset {
         maxOf(0.0, -(previousBottom + gapBetween + top + inset))
 
     /**
-     * The space above a header's title in a stack: [topInset], plus [stackedHeaderLift] when the section above is a header.
-     * [spacing] is the `Spacer` the stack draws between them, which Compose never draws below 0. This side draws no
-     * `style.margin` yet, so [aboveBottom] and [top] are 0 here; whatever draws the margins passes them too.
+     * The sections a negative margin may pull content over (or pull over others): images and other media, and the text-free
+     * spacer / divider. Every other section carries text. iOS / console same.
      */
-    fun stackedTopInset(section: PaywallSection, above: PaywallSection?, spacing: Double, aboveBottom: Double = 0.0, top: Double = 0.0): Double {
-        val inset = topInset(PaywallSectionLooks.of(section)?.top_inset)
-        if (section.type != "header" || above?.type != "header") return inset
-        return inset + stackedHeaderLift(previousBottom = aboveBottom, gapBetween = maxOf(0.0, spacing), top = top, inset = inset)
+    val MEDIA_SECTIONS = setOf("image", "video", "video_background", "lottie", "rive", "spacer", "divider")
+
+    /** Whether a section of this type carries text, so nothing may be pulled onto it and it may not be pulled onto text. */
+    fun isTextBearing(type: String?): Boolean = type !in MEDIA_SECTIONS
+
+    /**
+     * [stackedHeaderLift] between two text-bearing sections; 0 when either is media, so a title over a hero image keeps its
+     * overlap. [inset] is the space above a header's title (its top inset), 0 for any other section. iOS / console same.
+     */
+    fun stackLift(previousType: String?, type: String?, previousBottom: Double, gapBetween: Double, top: Double, inset: Double): Double =
+        if (isTextBearing(previousType) && isTextBearing(type)) stackedHeaderLift(previousBottom, gapBetween, top, inset) else 0.0
+
+    /**
+     * The lift [section] needs under [above] in a stack. [spacing] is the `Spacer` the stack draws between them, which Compose
+     * never draws below 0. This side draws no `style.margin` yet, so [aboveBottom] and [top] are 0 here and the lift is 0;
+     * whatever draws the margins passes them too.
+     */
+    fun stackLiftFor(section: PaywallSection, above: PaywallSection?, spacing: Double, aboveBottom: Double = 0.0, top: Double = 0.0): Double {
+        if (above == null) return 0.0
+        val inset = if (section.type == "header") topInset(PaywallSectionLooks.of(section)?.top_inset) else 0.0
+        return stackLift(above.type, section.type, aboveBottom, maxOf(0.0, spacing), top, inset)
     }
+
+    /** The space above a header's title in a stack: [topInset], plus [stackLiftFor] (a header carries its lift inside). */
+    fun stackedTopInset(section: PaywallSection, above: PaywallSection?, spacing: Double, aboveBottom: Double = 0.0, top: Double = 0.0): Double =
+        topInset(PaywallSectionLooks.of(section)?.top_inset) + stackLiftFor(section, above, spacing, aboveBottom, top)
+
+    /** The lift drawn ABOVE a non-header section (a header draws its own, in [stackedTopInset]). */
+    fun outerLift(section: PaywallSection, above: PaywallSection?, spacing: Double, aboveBottom: Double = 0.0, top: Double = 0.0): Double =
+        if (section.type == "header") 0.0 else stackLiftFor(section, above, spacing, aboveBottom, top)
 
     /** The horizontal padding a centred header title needs on BOTH sides, in dp. */
     /**

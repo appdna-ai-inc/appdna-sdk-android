@@ -1335,6 +1335,9 @@ fun PaywallScreen(
                     val collapseRatio = if (section.collapse_on_scroll == true) globalCollapseRatio else 0f
                     val collapseAlpha = 1f - collapseRatio
                     val collapseHeight = if (collapseRatio >= 1f) 0.dp else androidx.compose.ui.unit.Dp.Unspecified
+                    // A text section right under another is lowered so its text never draws on the text above (iOS / console same).
+                    val outerLift = PaywallHeaderInset.outerLift(section, scrollableSections.getOrNull(index - 1), (config.layout.spacing ?: 16f).toDouble())
+                    if (outerLift > 0.0) Spacer(modifier = Modifier.height(outerLift.dp))
                     Box(
                         modifier = Modifier
                             .then(if (collapseHeight == 0.dp) Modifier.height(0.dp) else Modifier)
@@ -1468,7 +1471,8 @@ fun PaywallScreen(
             // safeAreaInset(.bottom) ordering (PaywallRenderer.swift:141-230).
             // The authored bottom-zone sections, above the CTA, in authored order.
             bottomZoneSections.forEachIndexed { n, pinned ->
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = (config.layout.padding ?: 20f).dp)) {
+                val pinnedLift = PaywallHeaderInset.outerLift(pinned, bottomZoneSections.getOrNull(n - 1), (config.layout.spacing ?: 16f).toDouble())
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = (config.layout.padding ?: 20f).dp).padding(top = pinnedLift.dp)) {
                     PaywallSectionView(
                         section = pinned,
                         config = config,
@@ -2010,6 +2014,8 @@ private fun PaywallPitchPane(
             items = sections,
             key = { idx, section -> "${section.type}_${section.id ?: idx}" },
         ) { idx, section ->
+            val pitchLift = PaywallHeaderInset.outerLift(section, sections.getOrNull(idx - 1), (config.layout.spacing ?: 16f).toDouble())
+            if (pitchLift > 0.0) Spacer(modifier = Modifier.height(pitchLift.dp))
             PaywallSectionView(
                 section = section,
                 config = config,
