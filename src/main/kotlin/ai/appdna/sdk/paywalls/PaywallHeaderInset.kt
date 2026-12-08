@@ -37,6 +37,26 @@ object PaywallHeaderInset {
      */
     fun topInset(authored: Double? = null): Double = authored?.takeIf { it.isFinite() }?.coerceIn(0.0, 120.0) ?: 40.0
 
+    /**
+     * #3138: the extra room a header needs above it so its title never draws on the header right above it. Everything between
+     * the two boxes is composed: the previous header's bottom margin, any gap the stack adds (here `layout.spacing`), this
+     * header's top margin and its top inset. Below 0, the shortfall; otherwise 0, so a shape that composes to 0 or more draws
+     * exactly as before. iOS / console same.
+     */
+    fun stackedHeaderLift(previousBottom: Double, gapBetween: Double, top: Double, inset: Double): Double =
+        maxOf(0.0, -(previousBottom + gapBetween + top + inset))
+
+    /**
+     * The space above a header's title in a stack: [topInset], plus [stackedHeaderLift] when the section above is a header.
+     * [spacing] is the `Spacer` the stack draws between them, which Compose never draws below 0. This side draws no
+     * `style.margin` yet (#2921), so [aboveBottom] and [top] are 0 here; whatever draws the margins passes them too.
+     */
+    fun stackedTopInset(section: PaywallSection, above: PaywallSection?, spacing: Double, aboveBottom: Double = 0.0, top: Double = 0.0): Double {
+        val inset = topInset(PaywallSectionLooks.of(section)?.top_inset)
+        if (section.type != "header" || above?.type != "header") return inset
+        return inset + stackedHeaderLift(previousBottom = aboveBottom, gapBetween = maxOf(0.0, spacing), top = top, inset = inset)
+    }
+
     /** The horizontal padding a centred header title needs on BOTH sides, in dp. */
     /**
      * [isFirstSection] false: the header sits below another section (a hero image, a chart), so the close control

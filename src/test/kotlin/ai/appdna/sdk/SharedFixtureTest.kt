@@ -3196,6 +3196,8 @@ class SharedFixtureTest(
             if (type == "scroll_cue_enabled") return@map "${ai.appdna.sdk.paywalls.PaywallScrollCue.enabled(if (c.has("scroll_cue")) c.getBoolean("scroll_cue") else null)}"
             if (type == "header_wrap") return@map ai.appdna.sdk.paywalls.PaywallHeaderInset.textWrap(d?.text_wrap)
             if (type == "header_top") return@map n(ai.appdna.sdk.paywalls.PaywallHeaderInset.topInset(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull())?.top_inset))
+            if (type == "header_stack_lift") return@map n(ai.appdna.sdk.paywalls.PaywallHeaderInset.stackedHeaderLift(c.optDouble("previous_bottom", 0.0), c.optDouble("gap_between", 0.0), c.optDouble("top", 0.0),
+                ai.appdna.sdk.paywalls.PaywallHeaderInset.topInset(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull())?.top_inset)))
             if (type == "dismiss_square") return@map "${n(e.dismissCornerRadius(parsed?.dismiss?.glyph_corner_radius))}|${e.dismissFill(parsed?.dismiss?.glyph_bg_color) ?: ""}"
             if (type == "cta_shadow") return@map e.ctaShadow(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))?.let { "${it.color}|${n(it.blur)}|${n(it.x)}|${n(it.y)}" } ?: ""
             if (type == "cta_subtitle_position") return@map e.ctaSubtitlePosition(d)
