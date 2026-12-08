@@ -30,15 +30,15 @@ import org.robolectric.annotation.GraphicsMode
 class RadialGaugeStrokeDpRenderTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun thicknessPx(strokeWidth: Int): Int {
+    private fun thicknessPx(strokeWidth: Int, variant: String = "radial"): Int {
         val step = OnboardingConfigParser.parseStepForTest(
             mapOf(
                 "id" to "s", "type" to "content",
                 "config" to mapOf(
                     "content_blocks" to listOf(
                         mapOf(
-                            "id" to "g", "type" to "circular_gauge", "gauge_variant" to "radial", "gauge_value" to 0,
-                            "height" to 120, "stroke_width" to strokeWidth, "track_color" to "#FF0000", "bar_color" to "#0000FF",
+                            "id" to "g", "type" to "circular_gauge", "gauge_variant" to variant, "gauge_value" to 0,
+                            "height" to (if (variant == "speedometer") 240 else 120), "stroke_width" to strokeWidth, "track_color" to "#FF0000", "bar_color" to "#0000FF",
                             "animate" to false,
                         ),
                     ),
@@ -56,7 +56,11 @@ class RadialGaugeStrokeDpRenderTest {
         var top = -1; var bottom = -1
         for (y in 0 until bmp.height) for (x in 0 until bmp.width) if (red(x, y)) { if (top < 0) top = y; bottom = y; break }
         assertTrue("the ring is drawn at all", top >= 0)
-        val mid = (top + bottom) / 2
+        // the ring's 9 o'clock point: the row through the leftmost red pixel (a full ring's middle row; the
+        // speedometer's 220-degree arc passes through it too).
+        var minX = Int.MAX_VALUE; val rows = mutableListOf<Int>()
+        for (y in top..bottom) for (x in 0 until bmp.width) if (red(x, y)) { if (x < minX) { minX = x; rows.clear() }; if (x == minX) rows.add(y); break }
+        val mid = rows[rows.size / 2]
         val first = (0 until bmp.width).first { red(it, mid) }
         var run = 0
         while (first + run < bmp.width && red(first + run, mid)) run++
@@ -65,6 +69,12 @@ class RadialGaugeStrokeDpRenderTest {
 
     @Test fun radialRingIsStrokeWidthTimesTwoDp() {
         val px = thicknessPx(4)
+        assertTrue("8dp = 24px thick (was $px px)", px in 20..28)
+    }
+
+    // #3121: the speedometer variant had the same px-for-dp stroke.
+    @Test fun speedometerArcIsStrokeWidthDp() {
+        val px = thicknessPx(8, "speedometer")
         assertTrue("8dp = 24px thick (was $px px)", px in 20..28)
     }
 

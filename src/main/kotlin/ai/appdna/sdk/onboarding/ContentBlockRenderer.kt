@@ -7690,9 +7690,13 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                         .padding(strokeW.dp / 2),
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
+                        // #3121: every width in here is authored in dp; a Canvas draws pixels, so convert (as #3109 did for
+                        // the arc and radial variants). The bare numbers drew a ~2.6x thinner arc and needle on a 420dpi phone.
+                        val sw = strokeW.dp.toPx()
+                        val nw = needleW.dp.toPx()
                         val cx = this.size.width / 2f
-                        val radius = (this.size.width / 2f) - strokeW / 2f
-                        val cy = radius + strokeW / 2f
+                        val radius = (this.size.width / 2f) - sw / 2f
+                        val cy = radius + sw / 2f
                         // Speedometer angle math: SwiftUI Path arc uses iOS coordinate system;
                         // Compose drawArc startAngle is measured from 3 o'clock (right) clockwise.
                         // To replicate iOS sweep starting at 270° - sweep/2, we offset by -90.
@@ -7706,7 +7710,7 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                             startAngle = startAngle,
                             sweepAngle = sweepDeg.toFloat(),
                             useCenter = false,
-                            style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                            style = Stroke(width = sw, cap = StrokeCap.Round),
                             topLeft = arcOffset,
                             size = arcSize,
                         )
@@ -7718,7 +7722,7 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                                 startAngle = startAngle,
                                 sweepAngle = fillSweep,
                                 useCenter = false,
-                                style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                                style = Stroke(width = sw, cap = StrokeCap.Round),
                                 topLeft = arcOffset,
                                 size = arcSize,
                             )
@@ -7728,13 +7732,13 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                                 startAngle = startAngle,
                                 sweepAngle = fillSweep,
                                 useCenter = false,
-                                style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                                style = Stroke(width = sw, cap = StrokeCap.Round),
                                 topLeft = arcOffset,
                                 size = arcSize,
                             )
                         }
                         // Needle — rotated around (cx, cy).
-                        val needleLen = radius - strokeW / 2f - 12f
+                        val needleLen = radius - sw / 2f - 12.dp.toPx()
                         val needleAngleFromUp = -sweepDeg / 2.0 + sweepDeg * animatedProgress
                         // Convert "up = 0°" to Compose canvas: subtract 90° because Canvas
                         // rotation is from 3 o'clock; so needle_angle_canvas = needleAngleFromUp - 90°
@@ -7745,13 +7749,13 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                             color = needleCol,
                             start = androidx.compose.ui.geometry.Offset(cx, cy),
                             end = androidx.compose.ui.geometry.Offset(tipX, tipY),
-                            strokeWidth = needleW,
+                            strokeWidth = nw,
                             cap = StrokeCap.Round,
                         )
                         // Hub circle
                         drawCircle(
                             color = needleCol,
-                            radius = maxOf(6f, needleW * 1.75f),
+                            radius = maxOf(6.dp.toPx(), nw * 1.75f),
                             center = androidx.compose.ui.geometry.Offset(cx, cy),
                         )
                     }
@@ -7759,13 +7763,14 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                     val density = LocalDensity.current
                     val sizePxFloat = with(density) { size.toPx() }
                     val cxPx = sizePxFloat / 2f
-                    val radiusPx = sizePxFloat / 2f - strokeW / 2f
-                    val cyPx = radiusPx + strokeW / 2f
+                    val swPx = with(density) { strokeW.dp.toPx() }
+                    val radiusPx = sizePxFloat / 2f - swPx / 2f
+                    val cyPx = radiusPx + swPx / 2f
                     val endpointX = endpointSinX * radiusPx
                     val endpointY = endpointCosY * radiusPx
                     val labelOffsetXmin = with(density) { (cxPx - endpointX).toDp() }
                     val labelOffsetXmax = with(density) { (cxPx + endpointX).toDp() }
-                    val labelOffsetY = with(density) { (cyPx + endpointY + strokeW).toDp() }
+                    val labelOffsetY = with(density) { (cyPx + endpointY + swPx).toDp() }
                     Text(
                         text = minLabel,
                         fontSize = minMaxFontSz,

@@ -10,7 +10,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 - An onboarding step whose background is an image draws it once, full-bleed under the status bar, as iOS does. It was drawn a second time inside the content area, so the picture showed twice with a seam below the status bar and sat lower than authored. While the picture loads the step is the theme's background, never see-through.
 - Onboarding `lucide` icons draw as outlines, as the console previews them, except the names the console fills (`star`, `heart`, `bell`, …); `toggle-left` / `toggle-right` draw a switch instead of a sliders glyph.
 - Onboarding switches (`toggle` and `input_toggle`) draw as a filled pill with a white knob, 51 x 31, as iOS does, instead of Material 3's outlined off state.
-- A radial `circular_gauge` ring is `stroke_width x 2` dp thick; it was drawn in pixels.
+- A radial `circular_gauge` ring is `stroke_width x 2` dp thick, and a speedometer's arc and needle are in dp; they were drawn in pixels.
 - A wrapping row's `element_width: auto` text, heading, rich text or icon child hugs its content, so a row of chips stays on one line.
 - The measurement ruler is as tall as its tallest part (at least 56), its ticks stand on the band's foot, the needle runs from the band's top, and the selected tick sits under the needle.
 - A line chart's series badge pill holds its whole word; the row cut off its bottom.
