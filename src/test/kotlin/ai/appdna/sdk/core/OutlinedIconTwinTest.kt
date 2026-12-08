@@ -24,6 +24,8 @@ class OutlinedIconTwinTest {
         "search", "add", "remove", "warning", "error", "code", "credit_card", "arrow_back", "refresh", "menu", "more_vert",
         "done", "arrow_downward", "arrow_upward", "bar_chart", "battery_full", "content_copy", "filter_list", "help", "memory",
         "open_in_new", "storage", "terminal", "tune", "wifi",
+        // a stroke arrow (lucide `arrow-up-right`), and the flame lucide `fire` draws as an outline in both tables.
+        "north_east", "local_fire_department_outline",
     )
 
     @Test fun `every mapped icon's outlined twin differs from the filled one, except the stroke glyphs`() {

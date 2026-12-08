@@ -4811,6 +4811,8 @@ private fun BlockBasedStepView(
         LocalStepInteraction provides stepInteraction,
         LocalWidgetAction provides widgetWiring.channel,
         LocalRemoteValidation provides remoteValidation,
+        // #2983: Lucide icons draw as the onboarding console draws them, outlines except its solid silhouettes.
+        ai.appdna.sdk.core.LocalLucideConsoleOutline provides true,
     ) {
     WidgetHowtoSheet(widgetWiring, ::loc)
     Box(modifier = modifier.entryAnimation(effectiveConfig.animation?.entry_animation, effectiveConfig.animation?.entry_duration_ms)) {

@@ -12024,7 +12024,7 @@ internal fun OptionLibraryIcon(look: OptionIconLook.Resolved, titleColor: Color,
     val ref = ai.appdna.sdk.core.IconReference(look.library, look.name, look.color ?: "#000000", look.size.toFloat())
     val tint = look.color?.let { StyleEngine.parseColor(it) } ?: titleColor
     val glyph: @Composable () -> Unit = {
-        val vector = ai.appdna.sdk.core.iconVector(ref)
+        val vector = ai.appdna.sdk.core.iconVector(ref, lucideOutlineRule = ai.appdna.sdk.core.LocalLucideConsoleOutline.current)
         if (vector != null) {
             Icon(imageVector = vector, contentDescription = null, tint = tint, modifier = Modifier.size(look.size.dp))
         } else {

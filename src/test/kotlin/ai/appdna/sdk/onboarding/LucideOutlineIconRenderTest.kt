@@ -1,0 +1,101 @@
+package ai.appdna.sdk.onboarding
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
+import ai.appdna.sdk.core.IconReference
+import ai.appdna.sdk.core.iconVector
+import ai.appdna.sdk.paywalls.countPixels
+import ai.appdna.sdk.paywalls.roboBitmap
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * #2983: an onboarding icon block naming a Lucide glyph draws it as the onboarding console does: an OUTLINE (Lucide's own
+ * look, and the source screen's), except the silhouettes the console fills (`lucide-solid.ts`). Android drew the FILLED
+ * Material twin of every name, so a lock, an eye or a pencil was a solid black shape.
+ *
+ * Rendered through the real `OnboardingStepView` (which provides the rule) and compared by ink with the two Material
+ * glyphs drawn alongside at the same size: the step's lock matches the outlined lock, not the filled one. CONTROLS: a
+ * solid name (heart) still matches the FILLED heart, so the rule is not "outline everything"; the two references differ
+ * by far more than the tolerance, so the harness can tell them apart; and outside an onboarding step (no provider) the
+ * resolver keeps the filled glyph, so paywalls and messages are unchanged.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w393dp-h852dp-xxhdpi")
+class LucideOutlineIconRenderTest {
+    @get:Rule val compose = createComposeRule()
+
+    private fun ink(tag: String) =
+        compose.onNodeWithTag(tag).roboBitmap("lucide-outline").countPixels { r, g, b -> r < 100 && g < 100 && b < 100 }
+
+    /** Ink of the step's icon, the filled reference and the outlined reference, all at 96dp. */
+    private fun measure(name: String, filled: ImageVector, outlined: ImageVector): Triple<Int, Int, Int> {
+        val step = OnboardingConfigParser.parseStepForTest(
+            mapOf(
+                "id" to "s", "type" to "content",
+                "config" to mapOf(
+                    "content_blocks" to listOf(
+                        mapOf("id" to "i", "type" to "icon", "icon_ref" to mapOf("library" to "lucide", "name" to name, "color" to "#000000"), "icon_size" to 96),
+                    ),
+                ),
+            ),
+        )!!
+        compose.setContent {
+            Column(Modifier.background(Color.White)) {
+                Box(Modifier.size(393.dp, 300.dp).background(Color.White).testTag("step")) {
+                    OnboardingStepView(step = step, effectiveConfig = step.config, onNext = {}, onSkip = {})
+                }
+                Box(Modifier.background(Color.White).testTag("filled")) { Icon(filled, null, Modifier.size(96.dp), tint = Color.Black) }
+                Box(Modifier.background(Color.White).testTag("outlined")) { Icon(outlined, null, Modifier.size(96.dp), tint = Color.Black) }
+            }
+        }
+        compose.waitForIdle()
+        return Triple(ink("step"), ink("filled"), ink("outlined"))
+    }
+
+    private fun near(a: Int, b: Int) = kotlin.math.abs(a - b) <= maxOf(40, b / 10)
+
+    @Test fun lucideLockInAStepDrawsTheOutlinedLock() {
+        val (step, filled, outlined) = measure("lock", Icons.Filled.Lock, Icons.Outlined.Lock)
+        assertTrue("the references differ (filled $filled, outlined $outlined)", filled > outlined * 3 / 2)
+        assertTrue("the step's lock is the outlined one (step $step, outlined $outlined, filled $filled)", near(step, outlined))
+    }
+
+    @Test fun control_aSolidNameKeepsTheFilledGlyph() {
+        val (step, filled, outlined) = measure("heart", Icons.Filled.Favorite, Icons.Outlined.FavoriteBorder)
+        assertTrue("the references differ (filled $filled, outlined $outlined)", filled > outlined * 3 / 2)
+        assertTrue("the step's heart is the filled one (step $step, filled $filled, outlined $outlined)", near(step, filled))
+    }
+
+    @Test fun control_outsideAnOnboardingStepTheFilledGlyphIsKept() {
+        assertSame(Icons.Filled.Lock, iconVector(IconReference("lucide", "lock")))
+        assertSame(Icons.Outlined.Lock, iconVector(IconReference("lucide", "lock"), lucideOutlineRule = true))
+        assertSame(Icons.Filled.Favorite, iconVector(IconReference("lucide", "heart"), lucideOutlineRule = true))
+        // the switch glyphs, not Material `tune` (a sliders glyph)
+        assertEquals("Outlined.ToggleOff", iconVector(IconReference("lucide", "toggle-left"), lucideOutlineRule = true)?.name)
+        assertEquals("Filled.ToggleOn", iconVector(IconReference("lucide", "toggle-right"))?.name)
+    }
+}

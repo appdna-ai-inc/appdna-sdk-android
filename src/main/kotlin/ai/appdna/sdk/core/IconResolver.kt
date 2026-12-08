@@ -7,6 +7,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -34,7 +35,7 @@ fun IconView(
     val iconColor = ref.color?.let { StyleEngine.parseColor(it) } ?: Color.Unspecified
 
     // The vector, when any table reaches one (`iconVector`, the one ladder tests read); else each library's fallback.
-    iconVector(ref, outline)?.let { vector ->
+    iconVector(ref, outline, lucideOutlineRule = LocalLucideConsoleOutline.current)?.let { vector ->
         Icon(imageVector = vector, contentDescription = null, modifier = modifier.size(iconSize), tint = iconColor)
         return
     }
@@ -130,7 +131,9 @@ fun IconView(
  *  - `sf-symbols`: the name through the SF Symbol table, else the name itself as a Material name.
  * Shared fixture `icon_name_resolution` holds every name the console offers or writes; iOS draws each of them too.
  */
-internal fun iconVector(ref: IconReference, outline: Boolean = false): ImageVector? {
+internal fun iconVector(ref: IconReference, outline: Boolean = false, lucideOutlineRule: Boolean = false): ImageVector? {
+    // #2983: under the onboarding console's rule a Lucide name draws its OUTLINED twin unless the console draws it solid.
+    val wantOutline = outline || (lucideOutlineRule && ref.library == "lucide" && lucideKey(ref.name) !in LucideIconMapping.drawnSolid)
     val material = when (ref.library) {
         "material" -> ref.name
         "lucide" -> LucideIconMapping.toMaterial[lucideKey(ref.name)]
@@ -138,8 +141,18 @@ internal fun iconVector(ref: IconReference, outline: Boolean = false): ImageVect
         else -> null
     } ?: return null
     // the outlined variant where the table has one; else the filled icon, so `outline` never drops a glyph.
-    return (if (outline) MaterialIconMapping.resolveOutlined(material) else null) ?: MaterialIconMapping.resolve(material)
+    return (if (wantOutline) MaterialIconMapping.resolveOutlined(material) else null) ?: MaterialIconMapping.resolve(material)
 }
+
+/**
+ * #2983: whether a Lucide icon draws by the onboarding console's outline rule. Lucide glyphs are outlines; the onboarding
+ * preview draws them as outlines except the silhouettes it fills to match the phones (`LucideIconMapping.drawnSolid`).
+ * Android drew the FILLED Material twin of every Lucide name, so a lock, an info circle, an eye or a pencil that the
+ * console and the source screen draw as an outline was a solid black shape. The onboarding step provides `true`; other
+ * surfaces (paywalls, messages, surveys) keep their own icon conventions and leave it `false`. An explicit
+ * `outline = true` still wins everywhere.
+ */
+val LocalLucideConsoleOutline = staticCompositionLocalOf { false }
 
 /** A Lucide name as the tables key it: `check-circle` stays; the component name `CheckCircle` becomes `check-circle`. */
 internal fun lucideKey(name: String): String {
@@ -303,6 +316,8 @@ object MaterialIconMapping {
             "wb_sunny" to Icons.Outlined.WbSunny,
             "wifi" to Icons.Outlined.Wifi,
             "workspace_premium" to Icons.Outlined.WorkspacePremium,
+            "toggle_off" to Icons.Outlined.ToggleOff,
+            "toggle_on" to Icons.Outlined.ToggleOn,
         )
     }
 
@@ -431,6 +446,8 @@ object MaterialIconMapping {
         "wb_sunny" to Icons.Filled.WbSunny,
         "wifi" to Icons.Filled.Wifi,
         "workspace_premium" to Icons.Filled.WorkspacePremium,
+        "toggle_off" to Icons.Filled.ToggleOff,
+        "toggle_on" to Icons.Filled.ToggleOn,
     )
 
     val toEmoji: Map<String, String> = mapOf(
@@ -453,6 +470,19 @@ object MaterialIconMapping {
 }
 
 object LucideIconMapping {
+    /**
+     * The Lucide names the onboarding console draws SOLID, so they keep the filled Material glyph under
+     * [LocalLucideConsoleOutline]: `LUCIDE_SOLID`, `LUCIDE_BARS` and the keys of `LUCIDE_KNOCKOUT` in
+     * `src/lib/ui/editors/previews/lucide-solid.ts`. `lucide-solid-parity.test.tsx` holds this set equal to those.
+     */
+    val drawnSolid: Set<String> = setOf(
+        "star", "heart", "home", "user", "users", "bell", "cloud", "zap", "flag", "bookmark", "moon", "shield", "crown",
+        "tag", "send", "message-circle", "folder", "file", "pie-chart", "trophy", "gift", "thumbs-up", "thumbs-down",
+        "sparkles",
+        "bar-chart", "bar-chart-2",
+        "circle-arrow-right", "arrow-right-circle",
+    )
+
     val toMaterial: Map<String, String> = mapOf(
         "check" to "done",
         // an outline flame on every surface, as the console draws lucide `Flame` (no longer the colour emoji).
@@ -550,8 +580,9 @@ object LucideIconMapping {
         "shield-check" to "verified_user",
         "calendar-days" to "calendar_today",
         "bar-chart-2" to "bar_chart",
-        "toggle-left" to "tune",
-        "toggle-right" to "tune",
+        // a switch, as lucide draws it (a pill and a knob); it drew Material `tune`, a sliders glyph (#2983).
+        "toggle-left" to "toggle_off",
+        "toggle-right" to "toggle_on",
         "circle-check" to "check_circle",
         "circle-arrow-out-up-right" to "open_in_new",
         // lucide-react names generated and imported icons carry that the picker did not offer.

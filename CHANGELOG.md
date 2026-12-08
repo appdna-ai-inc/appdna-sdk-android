@@ -8,6 +8,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 - An onboarding step whose background is an image draws it once, full-bleed under the status bar, as iOS does. It was drawn a second time inside the content area, so the picture showed twice with a seam below the status bar and sat lower than authored. While the picture loads the step is the theme's background, never see-through.
+- Onboarding `lucide` icons draw as outlines, as the console previews them, except the names the console fills (`star`, `heart`, `bell`, …); `toggle-left` / `toggle-right` draw a switch instead of a sliders glyph.
 - Lucide icons `pencil` and `arrow-up-right` draw their glyph; they drew a "?".
 - The named icon `fire` (a paywall badge, feature or timeline icon) draws an outline flame, as the console does, instead of the colour emoji. An icon given as `{ library: "emoji", name: "fire" }`, or a literal 🔥, still draws the emoji.
 - A paywall features section drawn as chips (`layout_type: chips`) draws each chip one text line tall (1.2 x `item_font_size`) with 8 above and below, as iOS draws it: it inherited the body line height and drew each row about 7dp taller. No new key.
