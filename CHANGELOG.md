@@ -9,6 +9,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ### Changed
 - An onboarding step whose background is an image draws it once, full-bleed under the status bar, as iOS does. It was drawn a second time inside the content area, so the picture showed twice with a seam below the status bar and sat lower than authored. While the picture loads the step is the theme's background, never see-through.
 - Onboarding `lucide` icons draw as outlines, as the console previews them, except the names the console fills (`star`, `heart`, `bell`, …); `toggle-left` / `toggle-right` draw a switch instead of a sliders glyph.
+- Onboarding `lucide` outlines are Lucide's own glyphs (generated from the lucide-react package the console draws with, `scripts/gen-android-lucide-glyphs.mjs`), not Material stand-ins: the eye has a ring pupil, the pencil, lock and switch are Lucide's, and `bar-chart-2` is three thin bars. `bar-chart` keeps its solid bars.
 - Onboarding switches (`toggle` and `input_toggle`) draw as a filled pill with a white knob, 51 x 31, as iOS does, instead of Material 3's outlined off state.
 - A radial `circular_gauge` ring is `stroke_width x 2` dp thick, and a speedometer's arc and needle are in dp; they were drawn in pixels.
 - A wrapping row's `element_width: auto` text, heading, rich text or icon child hugs its content, so a row of chips stays on one line.

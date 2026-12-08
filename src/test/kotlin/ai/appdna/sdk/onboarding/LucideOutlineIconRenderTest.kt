@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Visibility
@@ -81,10 +83,39 @@ class LucideOutlineIconRenderTest {
 
     private fun near(a: Int, b: Int) = kotlin.math.abs(a - b) <= maxOf(40, b / 10)
 
-    @Test fun lucideLockInAStepDrawsTheOutlinedLock() {
+    @Test fun lucideLockInAStepDrawsAnOutline() {
         val (step, filled, outlined) = measure("lock", Icons.Filled.Lock, Icons.Outlined.Lock)
         assertTrue("the references differ (filled $filled, outlined $outlined)", filled > outlined * 3 / 2)
-        assertTrue("the step's lock is the outlined one (step $step, outlined $outlined, filled $filled)", near(step, outlined))
+        // Lucide's own lock (thin strokes): far less ink than the filled lock, about an outline's worth
+        assertTrue("the step's lock is an outline (step $step, outlined $outlined, filled $filled)", step < filled * 2 / 3 && step > outlined / 3)
+    }
+
+    // #2983 follow-up: a step draws Lucide's OWN glyph (lucide-react paths, as the console and iOS), not Material's twin.
+    // The vector drawn is `Lucide.eye` (red with the change reverted: `Outlined.Visibility`). CONTROL on the pixels: the
+    // eye is drawn and its pupil is a ring (centre empty), so the step really drew an outline eye.
+    @Test fun lucideEyeHasARingPupil() {
+        val step = OnboardingConfigParser.parseStepForTest(
+            mapOf("id" to "s", "type" to "content", "config" to mapOf("content_blocks" to listOf(
+                mapOf("id" to "i", "type" to "icon", "icon_ref" to mapOf("library" to "lucide", "name" to "eye", "color" to "#000000"), "icon_size" to 96),
+            ))),
+        )!!
+        compose.setContent {
+            Box(Modifier.size(393.dp, 300.dp).background(Color.White).testTag("step")) {
+                OnboardingStepView(step = step, effectiveConfig = step.config, onNext = {}, onSkip = {})
+            }
+        }
+        compose.waitForIdle()
+        val bmp = compose.onNodeWithTag("step").roboBitmap("lucide-outline")
+        // the glyph's bounding box of dark pixels, then its centre
+        var l = Int.MAX_VALUE; var t = Int.MAX_VALUE; var r = -1; var b = -1
+        for (y in 0 until bmp.height) for (x in 0 until bmp.width) {
+            val p = bmp.getPixel(x, y)
+            if (((p shr 16) and 0xFF) < 100 && ((p shr 8) and 0xFF) < 100 && (p and 0xFF) < 100) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y }
+        }
+        assertTrue("the eye is drawn", r > l && b > t)
+        val c = bmp.getPixel((l + r) / 2, (t + b) / 2)
+        assertTrue("the pupil's centre is empty, a ring (was ${Integer.toHexString(c)})", ((c shr 16) and 0xFF) > 200)
+        assertEquals("Lucide.eye", iconVector(IconReference("lucide", "eye"), lucideOutlineRule = true)?.name)
     }
 
     @Test fun control_aSolidNameKeepsTheFilledGlyph() {
@@ -125,12 +156,24 @@ class LucideOutlineIconRenderTest {
         assertTrue("the eye is the outlined one (eye $eye, outlined $outlined, filled $filled)", near(eye, outlined))
     }
 
+    // #3131: lucide `bar-chart-2` is three thin bars (the design, the console's outline); Material's BarChart is solid
+    // rectangles whether filled or outlined, so a step draws Lucide's own strokes: far less ink than the solid bars.
+    // CONTROL: `bar-chart` (heavy bars in its source screens, the console's LUCIDE_BARS) stays Material's solid bars.
+    @Test fun barChart2DrawsThinBarsAndBarChartStaysSolid() {
+        val (thin, filled, _) = measure("bar-chart-2", Icons.Filled.BarChart, Icons.Outlined.BarChart)
+        // three 2-unit strokes at 96dp carry ~60% of the solid bars' ink (measured 11706 vs 19584); solid = 100%
+        assertTrue("thin strokes, not solid bars (step $thin, solid $filled)", thin < filled * 3 / 4)
+        assertEquals("Lucide.bar-chart-2", iconVector(IconReference("lucide", "bar-chart-2"), lucideOutlineRule = true)?.name)
+        assertTrue("but drawn (step $thin)", thin > filled / 10)
+        assertSame(Icons.Filled.BarChart, iconVector(IconReference("lucide", "bar-chart"), lucideOutlineRule = true))
+    }
+
     @Test fun control_outsideAnOnboardingStepTheFilledGlyphIsKept() {
         assertSame(Icons.Filled.Lock, iconVector(IconReference("lucide", "lock")))
-        assertSame(Icons.Outlined.Lock, iconVector(IconReference("lucide", "lock"), lucideOutlineRule = true))
+        assertEquals("Lucide.lock", iconVector(IconReference("lucide", "lock"), lucideOutlineRule = true)?.name)
         assertSame(Icons.Filled.Favorite, iconVector(IconReference("lucide", "heart"), lucideOutlineRule = true))
         // the switch glyphs, not Material `tune` (a sliders glyph)
-        assertEquals("Outlined.ToggleOff", iconVector(IconReference("lucide", "toggle-left"), lucideOutlineRule = true)?.name)
+        assertEquals("Lucide.toggle-left", iconVector(IconReference("lucide", "toggle-left"), lucideOutlineRule = true)?.name)
         assertEquals("Filled.ToggleOn", iconVector(IconReference("lucide", "toggle-right"))?.name)
     }
 }
