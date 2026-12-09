@@ -477,6 +477,7 @@ class OnboardingActivity : ComponentActivity() {
             val stepId = f.steps.getOrNull(idx)?.id ?: ""
             // See onFlowDismissed above: the viewed step is reported before the dismiss.
             viewModel.hostDataPresentations.current?.fireStepViewedIfOwed()
+            viewModel.advanceGate.finish()
             viewModel.onFlowDismissed?.invoke(stepId, idx)
         }
         // cleanup() calls reset() + finish(); no need for super.onBackPressed()
@@ -842,6 +843,14 @@ internal fun OnboardingFlowHost(
 
     // Hook state
     var isProcessing by remember { mutableStateOf(false) }
+    // One press leaves a step at most once; see [AdvanceGate]. In the VM so an answer in flight across an Activity
+    // recreation is still the one that counts.
+    val advanceGate = viewModel?.advanceGate ?: remember { AdvanceGate() }
+    // Every way out of the flow closes the gate, so a late answer cannot complete or dismiss it a second time.
+    @Suppress("NAME_SHADOWING")
+    val onFlowCompleted: (Map<String, Any>) -> Unit = { advanceGate.finish(); onFlowCompleted(it) }
+    @Suppress("NAME_SHADOWING")
+    val onFlowDismissed: (String, Int) -> Unit = { id, idx -> advanceGate.finish(); onFlowDismissed(id, idx) }
     // The in-flight guard for element interactions moved from here (flow-level) to
     // the step's per-PRESENTATION `InteractionCoordinator`: a slow reply from a step the user left no
     // longer blocks the next step's interactions.
@@ -1360,6 +1369,10 @@ internal fun OnboardingFlowHost(
             HapticEngine.triggerIfEnabled(hostView, hapticConfig?.triggers?.on_step_advance, hapticConfig)
         }
         navigationHistory.addAll(outcome.historyPush)
+        if (outcome.navigation.completesStep) {
+            advanceGate.left()
+            isProcessing = false
+        }
         if (outcome.responses != responses) {
             responses.clear()
             responses.putAll(outcome.responses)
@@ -1498,6 +1511,7 @@ internal fun OnboardingFlowHost(
         if (navigationHistory.isNotEmpty()) {
             navigationHistory.removeAt(navigationHistory.lastIndex)
         }
+        advanceGate.left()
         currentIndex = previousIndex
     }
 
@@ -1566,7 +1580,14 @@ internal fun OnboardingFlowHost(
         }
     }
 
-    fun handleHookResult(result: StepAdvanceResult, step: OnboardingStep) {
+    // The answer to [ticket]'s call: applied when the press is still the step's to decide, otherwise dropped.
+    fun handleHookResult(answer: StepAdvanceResult, step: OnboardingStep, ticket: AdvanceGate.Ticket, completion: Triple<String, Int, Map<String, Any>?>) {
+        val live = advanceGate.isLive(ticket, currentIndex)
+        val result = advanceGate.answered(ticket, answer, currentIndex)
+        // A dead ticket leaves the spinner to whichever press is in flight on the step now on screen.
+        if (live) isProcessing = advanceGate.isWaiting && isProcessing
+        if (result == null) return
+        pendingStepCompletion = completion
         applyOutcome(
             OnboardingAdvance.apply(
                 flow = flow,
@@ -2305,6 +2326,9 @@ internal fun OnboardingFlowHost(
                         // against the NEW step and skipped it (a generated loading → result screen was never
                         // shown on Android; iOS showed it). Only the step on screen may advance.
                         if (!StepAdvanceGate.isCurrent(stepIdx, currentIndex)) return@advance
+                        // A double tap whose first tap is still with the host is not sent again.
+                        val asksFirst = delegate != null || step.hook?.enabled == true
+                        val ticket = if (asksFirst) advanceGate.begin(step.id, stepIdx, data) ?: return@advance else null
                         // 🔴 THE PASSWORD GOES TO THE HOST — AND NOWHERE ELSE.
                         //
                         // Both sinks below used to take the RAW field map, which on a `login` /
@@ -2359,12 +2383,11 @@ internal fun OnboardingFlowHost(
                         // The emit now happens in [applyOutcome], the single place a decision becomes
                         // navigation, and only when the flow ACTUALLY LEAVES the step. iOS does the
                         // same, at the same seam.
-                        if (delegate != null || step.hook?.enabled == true) {
-                            pendingStepCompletion = Triple(step.id, currentIndex, safeData)
-                        }
+                        val completion = Triple(step.id, currentIndex, safeData)
+                        if (ticket != null) pendingStepCompletion = completion
 
                         // Determine hook type — client delegate takes priority
-                        if (delegate != null) {
+                        if (delegate != null && ticket != null) {
                             // Client-side hook
                             // Match iOS 300ms grace window
                             // (OnboardingRenderer.swift:483-503). iOS schedules a
@@ -2385,12 +2408,17 @@ internal fun OnboardingFlowHost(
                             // DispatchWorkItem.cancel() at OnboardingRenderer.swift:502.
                             val graceTimerJob = coroutineScope.launch {
                                 kotlinx.coroutines.delay(300)
-                                if (!hookFinished.get()) {
+                                if (!hookFinished.get() && advanceGate.isLive(ticket, currentIndex) && advanceGate.isAwaited(ticket)) {
                                     isProcessing = true
                                 }
                             }
 
-                            coroutineScope.launch {
+                            // #2927: the host is asked on the NEXT main-loop turn, never inside the tap. The email
+                            // provider fires `email_login` and then the legacy `social_login` from ONE click; both
+                            // must hold a ticket before either answer is folded in, or a fast host decides the
+                            // press alone and the legacy call is sent as a press of its own. A dispatcher that runs
+                            // `launch` eagerly (a test's unconfined one) did exactly that; iOS's `Task {}` never does.
+                            coroutineScope.launch(kotlinx.coroutines.Dispatchers.Main) {
                                 // Wrap in
                                 // NonCancellable so `onboarding_hook_completed`
                                 // still fires (and handleHookResult cleanup
@@ -2413,18 +2441,17 @@ internal fun OnboardingFlowHost(
                                     hookFinished.set(true)
                                     graceTimerJob.cancel()
                                     val durationMs = System.currentTimeMillis() - startTime
-                                    isProcessing = false
                                     trackHookEvent(ONBOARDING_HOOK_COMPLETED_EVENT, step, mapOf(
                                         "hook_type" to "client",
                                         "result" to resultName(result),
                                         "duration_ms" to durationMs,
                                     ))
-                                    handleHookResult(result, step)
+                                    handleHookResult(result, step, ticket, completion)
                                 }
                             }
                         } else {
                             val hookConfig = step.hook?.takeIf { it.enabled }
-                            if (hookConfig != null) {
+                            if (hookConfig != null && ticket != null) {
                             // Server-side hook (P1)
                             loadingText = hookConfig.loading_text ?: "Processing..."
                             isProcessing = true
@@ -2462,13 +2489,12 @@ internal fun OnboardingFlowHost(
                                         }
                                     )
                                     val durationMs = System.currentTimeMillis() - startTime
-                                    isProcessing = false
                                     trackHookEvent(ONBOARDING_HOOK_COMPLETED_EVENT, step, mapOf(
                                         "hook_type" to "server",
                                         "result" to resultName(result),
                                         "duration_ms" to durationMs,
                                     ))
-                                    handleHookResult(result, step)
+                                    handleHookResult(result, step, ticket, completion)
                                 }
                             }
                             } else {
