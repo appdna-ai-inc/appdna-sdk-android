@@ -24,7 +24,8 @@ import org.robolectric.annotation.GraphicsMode
  * card holding its name, struck original price, price, trial and savings; no price line is drawn under the control; a tap
  * selects the segment and the CTA buys it. Pixels too: the authored selected fill (#00C853) is drawn on the selected card.
  * RED before: the key was not read, so the Material segmented row drew the names only and the price under it.
- * THE CONTROL: unset draws no segment card, no trial or savings, and keeps the price line.
+ * THE CONTROL: unset draws no segment card, no trial or savings, and keeps the price line, in ink readable on the page
+ * (it was white on every page: RED before that fix, 0 dark pixels).
  * iOS twin `PaywallSegmentContentsRenderTests`; rule pinned by `dto_parsing/paywall_segment_contents`. Synthetic content.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -85,5 +86,11 @@ class PaywallSegmentContentsRenderTest {
         assertTrue("no segment cards without the opt-in", segments().isEmpty())
         assertTrue("no trial or savings in the names-only control", !has("Save 50%") && !has("7-day free trial"))
         assertTrue("the selected price line stays", has("\$59.99 / year"))
+        // ...and it is VISIBLE on the white page: its ink is dark, not the white priceStyle starts from.
+        val px = compose.onNodeWithTag(SEGMENTED_PRICE_LINE_TAG, useUnmergedTree = true).captureToImage().toPixelMap()
+        var dark = 0
+        for (x in 0 until px.width) for (y in 0 until px.height) { val c = px[x, y]; if (c.red < 0.4f && c.green < 0.4f && c.blue < 0.4f) dark++ }
+        println("[segment-contents] android names-only price-line dark px=$dark")
+        assertTrue("the price line is drawn in readable ink on the white page ($dark dark px)", dark > 50)
     }
 }

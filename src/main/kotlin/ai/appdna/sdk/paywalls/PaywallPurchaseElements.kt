@@ -1250,6 +1250,8 @@ internal object PaywallSegmentContents {
 
 /** Test tags on the `segment_contents: full` control and each of its segments. */
 internal const val SEGMENTED_FULL_TAG = "appdna_paywall_segmented_full"
+/** Test tag on the names-only control's selected-price line under it. */
+internal const val SEGMENTED_PRICE_LINE_TAG = "appdna_paywall_segmented_price_line"
 internal const val SEGMENTED_FULL_SEGMENT_TAG = "appdna_paywall_segmented_full_segment"
 
 /**
