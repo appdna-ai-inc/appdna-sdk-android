@@ -318,6 +318,11 @@ class SharedFixtureTest(
                     ?: unsupported("follow_pending_messages needs org_id, app_id and a script of known ops")
                 spy.state.putAll(state)
             }
+            // onMessageAction / onOnboardingCompleted only once the SDK's screen is gone (REAL MessageManager, OnboardingCompletion).
+            "callbacks_after_surface_closed" -> {
+                spy.state["results"] = ai.appdna.sdk.messages.CallbacksAfterCloseRig.run(ctx, action)
+                    ?: unsupported("callbacks_after_surface_closed needs messages, flow_id, responses and known cases")
+            }
             // A config-driven message triggered with no resumed activity, through the REAL MessageManager.
             "hold_config_messages" -> {
                 val p = pipeline ?: Pipeline(fixtureName).also { pipeline = it }
