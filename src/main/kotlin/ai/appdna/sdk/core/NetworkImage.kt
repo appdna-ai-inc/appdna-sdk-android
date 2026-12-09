@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImagePainter
@@ -68,6 +69,11 @@ fun NetworkImage(
     alignment: Alignment = Alignment.Center,
     /** false: no spinner while loading, only [placeholderColor] (a full-screen background draws nothing, as iOS). */
     showLoadingIndicator: Boolean = true,
+    /**
+     * true (onboarding image blocks): while loading, the subtle [ImageLoadingShimmer] at the frame's size instead of
+     * [placeholderColor] and a spinner; on failure nothing visible, the size kept ([ImageLoadingLook]).
+     */
+    shimmerWhileLoading: Boolean = false,
 ) {
     if (url.isNullOrBlank()) {
         Box(modifier = modifier.background(placeholderColor))
@@ -82,6 +88,7 @@ fun NetworkImage(
             placeholderColor = placeholderColor,
             contentDescription = contentDescription,
             alignment = alignment,
+            shimmerWhileLoading = shimmerWhileLoading,
         )
         return
     }
@@ -103,7 +110,9 @@ fun NetworkImage(
         // Mirror the prior loading / error visuals exactly so visual
         // snapshots and host-app expectations don't shift.
         when (painter.state) {
-            is AsyncImagePainter.State.Loading -> {
+            is AsyncImagePainter.State.Loading -> if (shimmerWhileLoading) {
+                ImageLoadingShimmer(Modifier.fillMaxSize())
+            } else {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -117,7 +126,9 @@ fun NetworkImage(
                     )
                 }
             }
-            is AsyncImagePainter.State.Error -> {
+            is AsyncImagePainter.State.Error -> if (shimmerWhileLoading) {
+                Box(Modifier.fillMaxSize().testTag("image_loading.clear"))
+            } else {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -144,6 +155,7 @@ private fun SvgNetworkImage(
     placeholderColor: Color,
     contentDescription: String?,
     alignment: Alignment = Alignment.Center,
+    shimmerWhileLoading: Boolean = false,
 ) {
     var bitmap by remember(url) { mutableStateOf<Bitmap?>(null) }
     var failed by remember(url) { mutableStateOf(false) }
@@ -178,6 +190,10 @@ private fun SvgNetworkImage(
     }
 
     val current = bitmap
+    if (shimmerWhileLoading && current == null) {
+        if (failed) Box(modifier.fillMaxSize().testTag("image_loading.clear")) else ImageLoadingShimmer(modifier.fillMaxSize())
+        return
+    }
     Box(
         modifier = modifier.background(placeholderColor),
         contentAlignment = Alignment.Center,

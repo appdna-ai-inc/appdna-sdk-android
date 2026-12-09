@@ -3194,6 +3194,7 @@ private fun ImageBlock(block: ContentBlock) {
                     // which is why the reporter's "Fit" attempt did nothing.
                     contentScale = contentScale,
                     contentDescription = block.imageAccessibilityLabel,
+                    shimmerWhileLoading = true,
                 )
                 Box(
                     modifier = Modifier
@@ -3248,6 +3249,7 @@ private fun ImageBlock(block: ContentBlock) {
                 contentScale = contentScale,
                 alignment = imageAlignment,
                 contentDescription = block.imageAccessibilityLabel,
+                shimmerWhileLoading = true,
             )
         }
         return
@@ -3266,6 +3268,7 @@ private fun ImageBlock(block: ContentBlock) {
                 contentScale = if (explicitW != null) androidx.compose.ui.layout.ContentScale.Fit else contentScale,
                 alignment = imageAlignment,
                 contentDescription = block.imageAccessibilityLabel,
+                shimmerWhileLoading = true,
             )
             ai.appdna.sdk.core.OverlayGradientScrim(scrim, Modifier.matchParentSize())
         }
@@ -3284,6 +3287,7 @@ private fun ImageBlock(block: ContentBlock) {
         contentScale = if (explicitW != null) androidx.compose.ui.layout.ContentScale.Fit else contentScale,
         alignment = imageAlignment,
         contentDescription = block.imageAccessibilityLabel,
+        shimmerWhileLoading = true,
     )
 }
 

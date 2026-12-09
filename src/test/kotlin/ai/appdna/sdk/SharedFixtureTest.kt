@@ -355,6 +355,7 @@ class SharedFixtureTest(
             "resolve_custom_view_fallback" -> runCustomViewFallback(action, spy)
             "resolve_warning_banner_ink" -> runWarningBannerInk(action, spy)
             "resolve_button_label_ink" -> runButtonLabelInk(action, spy)
+            "resolve_image_loading_look" -> runImageLoadingLook(action, spy)
             "resolve_row_fill" -> runRowFill(action, spy)
             // The REAL RowChildWidth RowBlock lays each child out with.
             "resolve_row_child_width" -> runRowChildWidth(action, spy)
@@ -5496,6 +5497,19 @@ class SharedFixtureTest(
                 ai.appdna.sdk.onboarding.GoogleMapsAttribution.Backdrop.Plain(backdrop), c.optBoolean("dark_appearance"),
             )
         }
+    }
+
+    /** An image block's look before its picture arrives, through the REAL `ImageLoadingLook` NetworkImage draws from. */
+    private fun runImageLoadingLook(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_image_loading_look without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            ai.appdna.sdk.core.ImageLoadingLook.resolve(
+                c.optString("phase").ifEmpty { unsupported("resolve_image_loading_look case without phase") },
+                c.optBoolean("reduce_motion", false),
+            )
+        }
+        spy.state["tokens"] = ai.appdna.sdk.core.ImageLoadingLook.tokens()
     }
 
     /** A button label's colour with the variant default counted, through the REAL step parser and `ButtonLabelColour.label`. */
