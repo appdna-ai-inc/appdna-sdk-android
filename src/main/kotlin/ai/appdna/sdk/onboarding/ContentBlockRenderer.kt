@@ -2430,6 +2430,7 @@ internal val LocalBlockBleed = androidx.compose.runtime.compositionLocalOf { Blo
 internal val LocalHugContentWidth = androidx.compose.runtime.compositionLocalOf { false }
 
 /** The id of the block a stacked row is drawing as its direct child (null outside a row): a divider there keeps no top margin. */
+internal val LocalRowChildId = androidx.compose.runtime.compositionLocalOf<String?> { null }
 
 @Composable
 private fun RenderBlockContent(
@@ -4903,6 +4904,10 @@ private fun ListBlock(block: ContentBlock, loc: ((String, String) -> String)? = 
 
 @Composable
 private fun DividerBlock(block: ContentBlock) {
+    // A divider that is a child of a stacked row keeps no margin above it: a row's children sit `spacing` apart and
+    // nothing more, so the console drops it there (ROW_CHILD_FLUSH) and a grouped list's rows sat ~16 dp further apart
+    // on the phone than in the console. The margin below it stays.
+    val flushTop = LocalRowChildId.current == block.id
     // Port iOS ContentBlockRendererView.swift
     // :473-478 single `Rectangle().padding(.vertical, divider_margin_y)`.
     // Was emitting 3 children (Spacer/Box/Spacer) into the parent
@@ -4915,7 +4920,8 @@ private fun DividerBlock(block: ContentBlock) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = (block.divider_margin_y ?: 16.0).dp) // Unset default 16 to match editor+preview (was 8)
+            // Unset default 16 to match editor+preview (was 8)
+            .padding(top = if (flushTop) 0.dp else (block.divider_margin_y ?: 16.0).dp, bottom = (block.divider_margin_y ?: 16.0).dp)
             .height((block.divider_thickness ?: 1.0).dp)
             .background(StyleEngine.parseColor(block.divider_color ?: "#E5E7EB")),
     )
@@ -9178,6 +9184,7 @@ private fun RowBlock(
                         modifier = childSizeMod,
                         contentAlignment = if (centreChildren && child.horizontal_align == null) Alignment.TopCenter else Alignment.TopStart,
                     ) {
+                        androidx.compose.runtime.CompositionLocalProvider(LocalRowChildId provides child.id) {
                         RenderBlock(
                             block = child,
                             onAction = onAction,
@@ -9186,6 +9193,7 @@ private fun RowBlock(
                             loc = loc,
                             stepBlocks = stepBlocks,
                         )
+                        }
                     }
                 }
             }
