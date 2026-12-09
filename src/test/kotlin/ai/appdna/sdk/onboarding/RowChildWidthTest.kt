@@ -12,4 +12,9 @@ class RowChildWidthTest {
     @Test fun `a percent text is a fraction`() = assertEquals("fraction:0.78", RowChildWidth.resolve("text", "78%", false))
     @Test fun `a text with no width yields`() = assertEquals("yield", RowChildWidth.resolve("rich_text", null, false))
     @Test fun `row_child_fill shares by weight`() = assertEquals("fill", RowChildWidth.resolve("button", null, true))
+    @Test fun `a bare number is a px width`() = assertEquals("fixed:44@inset:12", RowChildWidth.resolve("icon", "44", false, null))
+    @Test fun `an auto text yields even under row_child_fill`() = assertEquals("yield", RowChildWidth.resolve("text", "auto", true))
+    @Test fun `an auto icon hugs its glyph`() = assertEquals("wrap", RowChildWidth.resolve("icon", "auto", true))
+    @Test fun `an auto button under row_child_fill fills`() = assertEquals("fill", RowChildWidth.resolve("button", "auto", true))
+    @Test fun `fill is fill`() = assertEquals("fill", RowChildWidth.resolve("text", "fill", false))
 }

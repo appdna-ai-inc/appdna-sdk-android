@@ -1,19 +1,22 @@
 package ai.appdna.sdk.onboarding
 
 /**
- * How a horizontal row lays out ONE child's width. The one decision `RowBlock` draws from, and what the
- * `row_child_width` shared fixture checks on both platforms.
+ * How a horizontal row lays out ONE child's width, as a string the `row_child_width` shared fixture checks on both
+ * platforms. It is the SAME decision `RowBlock` draws from, not a copy: the mode is [RowChildSizing.mode] and
+ * [RowChildSizing.yieldsWidth] (the `block_look_row_child_sizing` fixture), and the fixed child's start inset is
+ * [startInset]; RowBlock calls those three. What RowBlock adds that this summary does not: an unsized or `auto`
+ * child beside a `fill` sibling takes at most an equal share (`weight(1f, fill = false)`), so the fill child keeps
+ * a width.
  *
- * - `fixed:<n>`: a `px` width is that width. An `icon` block fills whatever it is given (IconBlock is
- *   `fillMaxWidth`), so a `px` icon given no width took the WHOLE row, and the text beside it got 0 width: the generated
- *   "icon + text" info rows and plan summaries drew as empty boxes (G11 run 4, 8 Dec 2026). iOS lays the same child
- *   out at its `px` width (`applyRelativeSizing` frames it).
- * - `wrap`: an `image` with a `px` width keeps wrapping its own content. ImageBlock draws a legible leading icon
- *   at 32 dp even when 15px is authored, and a 15 dp box would cut it.
+ * - `fixed:<n>` (`@inset:<i>` in a row with no left padding): a px width (`"48px"` or a bare `"48"`) is that width. An
+ *   `icon` block fills whatever it is given, so a px icon given no width took the WHOLE row and the text beside it got 0
+ *   width: an "icon + text" info row drew as an empty box. iOS lays the same child out at its px width.
+ * - `wrap`: an `image` with a px width keeps wrapping its own content (ImageBlock draws a legible leading icon at
+ *   32 dp even when 15px is authored, and a 15 dp box would cut it); and any child that hugs its content.
  * - `fraction:<f>`: a `%` width is a fraction, sized by the row's percentage rule (`rowPercentContainer`).
- * - `yield`: a text / heading / rich text child with no width measures last, in what its siblings leave.
- * - `fill`: `row_child_fill` (the default) shares the row by weight.
- * - `wrap`: anything else hugs its content.
+ * - `yield`: a text / heading / rich text child with no width or `auto` measures last, in what its siblings leave.
+ * - `fill`: `"fill"`, or unsized (or `auto`, for a block that does not hug) under `row_child_fill`: shares the row
+ *   by weight.
  */
 internal object RowChildWidth {
     /**
@@ -23,22 +26,24 @@ internal object RowChildWidth {
      */
     fun startInset(rowPaddingLeft: Double?): Float = if ((rowPaddingLeft ?: 0.0) > 0.0) 0f else 12f
 
+    /** The blocks an `auto` width hugs in RowBlock (`IntrinsicSize.Max`); other `auto` blocks size themselves. */
+    private val HUGS = setOf("icon", "text", "heading", "rich_text")
+
     fun resolve(type: String, elementWidth: String?, rowChildFill: Boolean, rowPaddingLeft: Double? = null): String {
-        val w = elementWidth?.trim()?.lowercase()
-        if (w != null && w.endsWith("px")) {
-            val n = w.dropLast(2).trim().toFloatOrNull()
-            if (n != null && n > 0f) {
+        val mode = RowChildSizing.mode(elementWidth, rowChildFill)
+        if (RowChildSizing.yieldsWidth(type, mode)) return "yield"
+        return when (mode) {
+            "fixed" -> {
                 if (type == "image") return "wrap"
+                val n = (parseSizeValue(elementWidth) as SizeValue.Px).value
                 val inset = startInset(rowPaddingLeft)
-                return if (inset > 0f) "fixed:${fmt(n)}@inset:${fmt(inset)}" else "fixed:${fmt(n)}"
+                if (inset > 0f) "fixed:${fmt(n)}@inset:${fmt(inset)}" else "fixed:${fmt(n)}"
             }
+            "percent" -> "fraction:${fmt((parseSizeValue(elementWidth) as SizeValue.Percent).fraction)}"
+            "fill" -> "fill"
+            "hug" -> if (rowChildFill && type !in HUGS) "fill" else "wrap"
+            else -> "wrap"
         }
-        if (w != null && w.endsWith("%")) {
-            val f = w.dropLast(1).trim().toFloatOrNull()
-            if (f != null) return "fraction:${fmt(f / 100f)}"
-        }
-        if (!rowChildFill && (w == null || w == "auto") && type in setOf("text", "heading", "rich_text")) return "yield"
-        return if (rowChildFill) "fill" else "wrap"
     }
 
     private fun fmt(v: Float): String {
