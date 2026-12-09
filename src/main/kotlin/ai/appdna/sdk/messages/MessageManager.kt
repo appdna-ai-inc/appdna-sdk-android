@@ -463,6 +463,9 @@ class MessageManager internal constructor(
             // `show` keeps the message on screen across a recreation of the host's activity (a fold,
             // an unfold, a rotation), and runs onClosed once, when it is really gone.
             var openedShare = false
+            // The CTA's onMessageAction waits for the message to be gone ([onClosed]): a host that starts a screen
+            // from it starts it over its own activity, not over the message about to close.
+            var tappedAction: Pair<String, Map<String, Any>?>? = null
             surface.show(
                 messageId,
                 activity,
@@ -473,9 +476,9 @@ class MessageManager internal constructor(
                         "in_app_message_clicked",
                         mapOf("message_id" to messageId, "cta_action" to ctaActionType) + contentStamp,
                     )
-                    // onMessageAction with action type + cta data
+                    // onMessageAction with action type + cta data, told in onClosed once the message is gone.
                     val ctaData: Map<String, Any>? = config.content.cta_action?.url?.let { mapOf("url" to it) }
-                    mainHandler.post { delegate?.onMessageAction(messageId, ctaActionType, ctaData) }
+                    if (tappedAction == null) tappedAction = ctaActionType to ctaData
 
                     // A share opens the system chooser over the host: the close that follows must not draw a held
                     // message behind it. It waits for the next activity resume — the user coming back from the
@@ -491,6 +494,7 @@ class MessageManager internal constructor(
                 },
                 onClosed = {
                     isPresenting.set(false)
+                    tappedAction?.let { (type, data) -> mainHandler.post { delegate?.onMessageAction(messageId, type, data) } }
                     mainHandler.post { delegate?.onMessageDismissed(messageId) }
                     // The next held message, if one is waiting — not behind a share chooser just opened.
                     if (!openedShare) mainHandler.post { releaseHeld() }
