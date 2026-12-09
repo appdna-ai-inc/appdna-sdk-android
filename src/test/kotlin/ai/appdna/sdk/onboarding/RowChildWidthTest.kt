@@ -3,7 +3,7 @@ package ai.appdna.sdk.onboarding
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** #3147: the row's per-child width decision (the shared fixture `row_child_width` runs the same cases on iOS). */
+/** The row's per-child width decision (the shared fixture `row_child_width` runs the same cases on iOS). */
 class RowChildWidthTest {
     @Test fun `a px icon in a padded row is fixed at its width, no inset`() = assertEquals("fixed:48", RowChildWidth.resolve("icon", "48px", false, 16.0))
     @Test fun `a px icon in an unpadded row gets the 12 dp inset`() = assertEquals("fixed:48@inset:12", RowChildWidth.resolve("icon", "48px", false, null))
