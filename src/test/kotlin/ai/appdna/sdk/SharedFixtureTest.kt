@@ -359,6 +359,8 @@ class SharedFixtureTest(
             "resolve_button_label_weight" -> runButtonLabelWeight(action, spy)
             // The REAL FormFieldLabelWeight a form field's label is drawn at, 100-900.
             "resolve_form_field_label_weight" -> runFormFieldLabelWeight(action, spy)
+            // The REAL BlockFullBleed.stepHorizontalInset the step is padded with.
+            "resolve_step_horizontal_inset" -> runStepHorizontalInset(action, spy)
             "resolve_row_fill" -> runRowFill(action, spy)
             // The REAL RowChildWidth RowBlock lays each child out with.
             "resolve_row_child_width" -> runRowChildWidth(action, spy)
@@ -5530,6 +5532,17 @@ class SharedFixtureTest(
                 ?: throw AssertionError("[resolve_button_label_weight] the block did not parse")
             ai.appdna.sdk.onboarding.ButtonLabelTypography.style(block.style).fontWeight?.weight
                 ?: throw AssertionError("[resolve_button_label_weight] no weight")
+        }
+    }
+
+    /** The step's side inset for a column width, through the REAL `BlockFullBleed.stepHorizontalInset`. */
+    private fun runStepHorizontalInset(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_step_horizontal_inset without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val w = cases.getJSONObject(i).optDouble("width", Double.NaN)
+            if (w.isNaN()) unsupported("resolve_step_horizontal_inset case without width")
+            // Two decimals, as the fixture states them (31.44 is 393 * 0.08 up to float noise).
+            Math.round(ai.appdna.sdk.onboarding.BlockFullBleed.stepHorizontalInset(w) * 100.0) / 100.0
         }
     }
 
