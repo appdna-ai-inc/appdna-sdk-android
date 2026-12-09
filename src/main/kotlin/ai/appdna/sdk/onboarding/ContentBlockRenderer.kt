@@ -9322,8 +9322,11 @@ private fun RowBlock(
                         val childMod = if (RowChildSizing.yieldsWidth(child.type, mode)) {
                             // Text lays itself out full width, so measured first it took the whole row and a button
                             // beside it got 0 wide: not drawn, no accessibility node, a dead end. Text measures LAST,
-                            // in what its siblings leave (at most that, never forced to fill it).
-                            Modifier.weight(1f, fill = false)
+                            // in what its siblings leave (at most that, never forced to fill it). It is as wide as its
+                            // own line, not as the space left: a text block lays itself out full width, so a centred row
+                            // of a question and a text button pushed the button to the row's end and drew the group
+                            // off-centre, where iOS's HStack and the console hug the text.
+                            Modifier.weight(1f, fill = false).width(androidx.compose.foundation.layout.IntrinsicSize.Max)
                         } else when (mode) {
                             "fixed" -> if (child.type == "image") Modifier.padding(start = inset)
                                 else Modifier.padding(start = inset).width((sized as SizeValue.Px).value.dp)
