@@ -132,6 +132,8 @@ data class MessageContent(
     val presentation: ai.appdna.sdk.core.SurfacePresentationConfig? = null,
     /** Content blocks (the onboarding block system) drawn under the title / body of a modal or fullscreen message. */
     val content_blocks: List<ai.appdna.sdk.onboarding.ContentBlock> = emptyList(),
+    /** The same blocks as a dark device draws them ([MessageDarkBlocks], prepared at parse); null without blocks. */
+    val content_blocks_dark: List<ai.appdna.sdk.onboarding.ContentBlock>? = null,
 ) {
     /** `plain` drops the disc; anything else draws it. */
     val resolvedCloseButtonStyle: String get() = if (close_button_style == "plain") "plain" else "disc"
@@ -212,6 +214,7 @@ fun MessageContent.resolved(isDark: Boolean): MessageContent {
         secondary_cta_icon = d.secondary_cta_icon ?: secondary_cta_icon,
         particle_effect = d.particle_effect ?: particle_effect,
         blur_backdrop = d.blur_backdrop ?: blur_backdrop,
+        content_blocks = content_blocks_dark ?: content_blocks,
         // Drop the dark block on the resolved copy so downstream consumers
         // can't accidentally re-resolve.
         dark = null,
@@ -356,6 +359,13 @@ internal object MessageConfigParser {
      * SAME parser the live config path uses. Returns null on failure → caller
      * falls back to the active entity.
      */
+    /** One bad block costs that block, not the message. A block whose `type` is not a string is dropped, as iOS's decoder throws on it. */
+    private fun decodeBlocks(raw: List<*>?): List<ai.appdna.sdk.onboarding.ContentBlock> = raw.orEmpty().mapNotNull { b ->
+        @Suppress("UNCHECKED_CAST")
+        (b as? Map<String, Any?>)?.takeIf { it["type"] is String }
+            ?.let { runCatching { ai.appdna.sdk.onboarding.OnboardingConfigParser.decodeRawBlock(it) }.getOrNull() }
+    }
+
     fun parseSingleMessage(data: Map<String, Any>): MessageConfig? {
         return try {
             parseMessage(data)
@@ -414,11 +424,15 @@ internal object MessageConfigParser {
             close_button_style = (contentMap["close_button_style"] as? String)?.let { if (it == "plain") "plain" else "disc" },
             presentation = ai.appdna.sdk.core.SurfacePresentationConfig.fromMap(contentMap["presentation"]),
             // One bad block costs that block, not the message.
-            content_blocks = (contentMap["content_blocks"] as? List<*>).orEmpty().mapNotNull { raw ->
-                @Suppress("UNCHECKED_CAST")
-                // A block whose `type` is not a string is dropped, as iOS's decoder throws on it.
-                (raw as? Map<String, Any?>)?.takeIf { it["type"] is String }
-                    ?.let { runCatching { ai.appdna.sdk.onboarding.OnboardingConfigParser.decodeRawBlock(it) }.getOrNull() }
+            content_blocks = decodeBlocks(contentMap["content_blocks"] as? List<*>),
+            // The dark appearance of the same blocks, from the raw maps (their `dark` maps are still there).
+            content_blocks_dark = (contentMap["content_blocks"] as? List<*>)?.takeIf { it.isNotEmpty() }?.let { raw ->
+                val d = contentMap["dark"] as? Map<*, *>
+                val surface = MessageDarkDefault.resolve(
+                    light = MessageDarkDefault.Colours(contentMap["background_color"] as? String, contentMap["text_color"] as? String, contentMap["button_color"] as? String, contentMap["button_text_color"] as? String),
+                    dark = MessageDarkDefault.Colours(d?.get("background_color") as? String, d?.get("text_color") as? String, d?.get("button_color") as? String, d?.get("button_text_color") as? String),
+                ).background ?: "#FFFFFF"
+                decodeBlocks(MessageDarkBlocks.resolve(raw, surface))
             },
             text_color = contentMap["text_color"] as? String,
             button_color = contentMap["button_color"] as? String,
