@@ -13094,11 +13094,15 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
                 )
                 Spacer(Modifier.width(8.dp))
             }
+            val optCentred = (option.text_alignment ?: gTextAlignment) == "center"
+            // A wrapped title fills the column, so the column's alignment alone centres only a one-line title: every
+            // line of a centred option is centred too, as the console draws it.
+            val optLineAlign = if (optCentred) TextAlign.Center else TextAlign.Start
             Column(
                 modifier = Modifier.weight(1f),
                 // Per-option center alignment (was always start-aligned).
                 // Mirrors iOS FormInputBlockViews.swift:601 (VStack .center/.leading).
-                horizontalAlignment = if ((option.text_alignment ?: gTextAlignment) == "center") Alignment.CenterHorizontally else Alignment.Start,
+                horizontalAlignment = if (optCentred) Alignment.CenterHorizontally else Alignment.Start,
             ) {
                 if (!option.label_markdown.isNullOrEmpty()) {
                     OptionMarkdownTitle(
@@ -13108,6 +13112,7 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
                             fontSize = (option.title_font_size?.toFloat() ?: defaultTitleSize).sp,
                             color = optTitleColor,
                             fontFamily = optionFontFamily,
+                            textAlign = optLineAlign,
                         ),
                         linkColor = (cfg?.get("option_link_color") as? String)?.let { StyleEngine.parseColor(it) } ?: Color(0xFF6366F1),
                         onPlainTap = { pickOption(option.value) },
@@ -13122,6 +13127,7 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
                     fontFamily = optionFontFamily,
                     maxLines = if (optionTextWrap) Int.MAX_VALUE else 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    textAlign = optLineAlign,
                     fontWeight = (option.title_font_weight ?: gTitleWeight)?.let { wStr ->
                         ai.appdna.sdk.core.FontResolver.fontWeight(wStr.toIntOrNull() ?: when (wStr.lowercase()) {
                             "thin" -> 100; "extralight", "ultralight" -> 200
@@ -13153,6 +13159,7 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
                         fontFamily = optionFontFamily,
                         maxLines = if (optionTextWrap) Int.MAX_VALUE else 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        textAlign = optLineAlign,
                     )
                 }
             }
