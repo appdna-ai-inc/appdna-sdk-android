@@ -80,7 +80,7 @@ class Flows10LayoutDefectsRenderTest {
         assertTrue("the text sits beside the image", heading.left >= image.right)
     }
 
-    /** #1 (clue 06 / centr 11) — an icon beside rich text, unsized or 36px: the text keeps its width. */
+    /** #1 — an icon beside rich text, unsized or 36px: the text keeps its width. */
     @Test
     fun anIconBesideTextLeavesTheTextItsWidth() {
         show(

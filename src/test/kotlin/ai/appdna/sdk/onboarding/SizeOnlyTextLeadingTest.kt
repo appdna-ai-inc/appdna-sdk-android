@@ -14,12 +14,12 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #3112 (clue-09): a wrapped grid tile title (15 x 0.85 = 12.75sp) is spaced at 1.3x its size, as the source and the
+ * A wrapped grid tile title (15 x 0.85 = 12.75sp) is spaced at 1.3x its size, as the source and the
  * console space it, not Material's fixed 24sp body line (~1.9x).
  *
  * And the round-B regression it must not bring back: 77ad65fa80 dropped the inherited line height for EVERY size-only
  * text in a step, which tightened a stacked option's two-line subtitle and shrank an option's corner badge
- * (duolingo-14/15 went faithful -> close). Those keep their line pitch: a 15sp subtitle at >= 1.35x, the badge's text at
+ * (two such tiles went faithful -> close). Those keep their line pitch: a 15sp subtitle at >= 1.35x, the badge's text at
  * >= 20dp tall. Red: with the step-wide override the subtitle pitched at ~1.17x and the badge text ~13dp.
  *
  * Read off each text's own layout (pitch = height / lineCount), inside a MaterialTheme as a host draws it.

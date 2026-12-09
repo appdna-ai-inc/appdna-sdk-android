@@ -99,7 +99,7 @@ class SliderHeadlineRenderTest {
         compose.onNodeWithText("4 kg").fetchSemanticsNode()
     }
 
-    // DEFECTS calai-10 — the stepped Material slider dotted its track at every step (a dashed look). Red before the
+    // The stepped Material slider dotted its track at every step (a dashed look). Red before the
     // fix: the inactive track right of the thumb carried tick-coloured pixels.
     @Test fun theInactiveTrackIsSolid() {
         render(headline + mapOf("default_value" to 0.3))

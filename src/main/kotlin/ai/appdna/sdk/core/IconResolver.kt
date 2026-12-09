@@ -132,9 +132,9 @@ fun IconView(
  * Shared fixture `icon_name_resolution` holds every name the console offers or writes; iOS draws each of them too.
  */
 internal fun iconVector(ref: IconReference, outline: Boolean = false, lucideOutlineRule: Boolean = false): ImageVector? {
-    // #2983: under the onboarding console's rule a Lucide name draws its OUTLINED twin unless the console draws it solid.
+    // Under the onboarding console's rule a Lucide name draws its OUTLINED twin unless the console draws it solid.
     val lucideOutline = lucideOutlineRule && ref.library == "lucide" && lucideKey(ref.name) !in LucideIconMapping.drawnSolid
-    // #2983 / #3131: inside an onboarding step a Lucide outline is Lucide's OWN glyph, as the console and iOS draw it
+    // Inside an onboarding step a Lucide outline is Lucide's OWN glyph, as the console and iOS draw it
     // (Material's outlined twins differ: a solid eye pupil, another pencil, `bar_chart`'s solid bars).
     if (lucideOutline) LucideIconMapping.lucideVector(lucideKey(ref.name))?.let { return it }
     val wantOutline = outline || lucideOutline
@@ -149,7 +149,7 @@ internal fun iconVector(ref: IconReference, outline: Boolean = false, lucideOutl
 }
 
 /**
- * #2983: whether a Lucide icon draws by the onboarding console's outline rule. Lucide glyphs are outlines; the onboarding
+ * Whether a Lucide icon draws by the onboarding console's outline rule. Lucide glyphs are outlines; the onboarding
  * preview draws them as outlines except the silhouettes it fills to match the phones (`LucideIconMapping.drawnSolid`).
  * Android drew the FILLED Material twin of every Lucide name, so a lock, an info circle, an eye or a pencil that the
  * console and the source screen draw as an outline was a solid black shape. The onboarding step provides `true`; other
@@ -606,7 +606,7 @@ object LucideIconMapping {
         "shield-check" to "verified_user",
         "calendar-days" to "calendar_today",
         "bar-chart-2" to "bar_chart",
-        // a switch, as lucide draws it (a pill and a knob); it drew Material `tune`, a sliders glyph (#2983).
+        // a switch, as lucide draws it (a pill and a knob); it drew Material `tune`, a sliders glyph.
         "toggle-left" to "toggle_off",
         "toggle-right" to "toggle_on",
         "circle-check" to "check_circle",

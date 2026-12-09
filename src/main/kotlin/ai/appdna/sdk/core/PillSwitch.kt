@@ -19,7 +19,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
 /**
- * #2986: the onboarding switch, drawn as iOS draws it and the console previews it: a FILLED pill track (the off colour
+ * The onboarding switch, drawn as iOS draws it and the console previews it: a FILLED pill track (the off colour
  * when off, the on colour when on) with a full-height white knob that slides across. Material 3's `Switch` draws its
  * off state as an outlined ring with a small grey thumb inside, which no source screen or console preview shows.
  *

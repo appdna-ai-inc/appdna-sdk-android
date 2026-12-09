@@ -124,7 +124,7 @@ class SocialProofAvatarsRenderTest {
         compose.onNodeWithTag("social_proof.avatar_caption", useUnmergedTree = true).fetchSemanticsNode()
     }
 
-    // DEFECTS calai-14 — an award of "4.8 ★★★★★" over "100K+ store ratings" wrapped onto four lines inside the laurel
+    // An award of "4.8 ★★★★★" over "100K+ store ratings" wrapped onto four lines inside the laurel
     // (96dp wide, 24sp theme line heights). Red before the fix: the item was ~100dp tall.
     @Test fun anAwardTitleAndSubtitleStayWithinTheLaurel() {
         val resolved = SocialProofVariants.resolve("award", listOf(mapOf("title" to "4.8 ★★★★★", "subtitle" to "100K+ store ratings")))!!

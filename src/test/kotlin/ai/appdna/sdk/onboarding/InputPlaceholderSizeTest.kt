@@ -15,12 +15,12 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * headspace-05: a text / password field's placeholder is drawn at the field's own text size (`field_style.font_size`),
+ * A text / password field's placeholder is drawn at the field's own text size (`field_style.font_size`),
  * as iOS's prompt and the console's placeholder are. Unsized, it took Material's 16sp body style, ~30% larger than an
  * 11.5 field. Read off the laid-out text of the placeholder itself. CONTROL: a field with no size draws the 14sp default,
  * so the value read is the resolved field size and not a constant.
  *
- * #3110 (same class of defect, the field's box): an authored `field_height` sets the field's height, as on iOS.
+ * The same class of defect, the field's box: an authored `field_height` sets the field's height, as on iOS.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w393dp-h852dp-xxhdpi")
@@ -47,7 +47,7 @@ class InputPlaceholderSizeTest {
     @Test fun passwordPlaceholderTakesTheFieldSize() =
         assertEquals(11.5f, placeholderSp("input_password", "Password here", mapOf("font_size" to 11.5)), 0.01f)
 
-    // #3110: an authored `field_height` is the field's height (a minimum, as iOS), not Material's 56dp minimum on top of it.
+    // An authored `field_height` is the field's height (a minimum, as iOS), not Material's 56dp minimum on top of it.
     // CONTROL: unset keeps Material's 56dp, so the measurement is the authored value and not a constant.
     private fun fieldHeightDp(fieldConfig: Map<String, Any>, type: String = "input_text"): Float {
         val step = OnboardingConfigParser.parseStepForTest(
@@ -78,7 +78,7 @@ class InputPlaceholderSizeTest {
         assertEquals("56dp tall (was $h)", 56f, h, 1f)
     }
 
-    // #3110: an authored `field_style.label_font_weight` reaches the field's label; unset stays medium.
+    // An authored `field_style.label_font_weight` reaches the field's label; unset stays medium.
     private fun labelWeight(style: Map<String, Any>): Int {
         val step = OnboardingConfigParser.parseStepForTest(
             mapOf("id" to "s", "type" to "content", "config" to mapOf("content_blocks" to listOf(

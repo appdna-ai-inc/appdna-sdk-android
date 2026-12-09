@@ -2408,7 +2408,7 @@ internal fun RenderBlock(
 internal val LocalBlockBleed = androidx.compose.runtime.compositionLocalOf { BlockFullBleed.Insets.ZERO }
 
 /**
- * #2974: true while a text or heading is a content-sized child of a WRAPPING row (`wrap: true`, `element_width: auto`):
+ * True while a text or heading is a content-sized child of a WRAPPING row (`wrap: true`, `element_width: auto`):
  * it lays out at its own width (bounded by the line) instead of filling the row, as iOS's WrapLayout sizes it. Those
  * blocks fill their row everywhere else; filling, each chip took a whole line and a row of chips drew as a column.
  * (Intrinsic sizing cannot do this: the block wrapper reports no intrinsic width, so `IntrinsicSize.Max` gave ~0.)
@@ -4993,7 +4993,7 @@ private fun ToggleBlock(block: ContentBlock, toggleValues: MutableMap<String, Bo
             // override the same payload renders indigo on iOS and green on
             // Android. Track-thumb pair below mirrors iOS where the entire
             // track + thumb adopts the tint when checked.
-            // #2986: a filled pill with a white knob, as iOS and the console draw it (not Material 3's ring).
+            // A filled pill with a white knob, as iOS and the console draw it (not Material 3's ring).
             // Presentational: the Row's toggleable owns the click + a11y semantics.
             ai.appdna.sdk.core.PillSwitch(
                 checked = checked,
@@ -7704,7 +7704,7 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                         .padding(strokeW.dp / 2),
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
-                        // #3121: every width in here is authored in dp; a Canvas draws pixels, so convert (as #3109 did for
+                        // Every width in here is authored in dp; a Canvas draws pixels, so convert (as the radial ring did for
                         // the arc and radial variants). The bare numbers drew a ~2.6x thinner arc and needle on a 420dpi phone.
                         val sw = strokeW.dp.toPx()
                         val nw = needleW.dp.toPx()
@@ -7905,7 +7905,7 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                     contentAlignment = Alignment.Center,
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
-                        // #3109: the stroke is in dp, as the padding above and the console's px (= dp) are. Passing the
+                        // The stroke is in dp, as the padding above and the console's px (= dp) are. Passing the
                         // number straight to `Stroke` drew it in PIXELS, a ring ~2.6x thinner on a 420dpi phone.
                         val strokePx = effectiveStroke.dp.toPx()
                         // Track
@@ -9183,7 +9183,7 @@ private fun RowBlock(
                     childBlocks.forEach { child ->
                         val cw = child.element_width
                         val cwFractional = cw != null && cw.endsWith("%")
-                        // #2974: an `auto` text / heading child hugs its content, as iOS's WrapLayout and the console size
+                        // An `auto` text / heading child hugs its content, as iOS's WrapLayout and the console size
                         // it ([LocalHugContentWidth]); the line's width still bounds a long one, which wraps inside it.
                         val hug = RowChildSizing.mode(cw, false) == "hug" && child.type in setOf("text", "heading")
                         val childSizeMod = Modifier.applyRelativeSizing(if (cwFractional) cw else null, if (child.type.startsWith("input_")) null else child.element_height)
@@ -10976,7 +10976,7 @@ private fun FormFieldLabel(block: ContentBlock) {
                 // top-level label_font_size, then 15sp (was field_style-only, so a
                 // top-level label_font_size was honored on iOS but dropped here).
                 fontSize = (block.field_style?.label_font_size ?: block.label_font_size ?: 15.0).sp,
-                // #3110: an authored `field_style.label_font_weight` (as the toggle label reads it); unset stays medium,
+                // An authored `field_style.label_font_weight` (as the toggle label reads it); unset stays medium,
                 // the default all three surfaces draw (whether that default should be regular is parked for the owner).
                 fontWeight = formFontWeight(block.field_style?.label_font_weight) ?: FontWeight.Medium,
                 color = block.field_style?.label_color?.let { StyleEngine.parseColor(it) } ?: UnstyledInk.label(),
@@ -11107,7 +11107,7 @@ internal fun FormInputTextBlock(
                     shape = RoundedCornerShape(cornerRadius),
                 ),
         ) {
-            // #3110: a BasicTextField in Material's outlined decoration, so an authored `field_height` is the field's height,
+            // A BasicTextField in Material's outlined decoration, so an authored `field_height` is the field's height,
             // as iOS draws it (a minimum, content-centred). `OutlinedTextField` adds Material's own 56dp minimum on top,
             // so a 46 field drew 56 tall. Unset keeps that 56dp minimum and Material's padding, exactly as before.
             val fieldColors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
@@ -11485,7 +11485,7 @@ private fun FormInputPasswordBlock(
         // Mirror FormInputTextBlock font_size + field_height onto the password sibling.
         val pwFontSize = fieldInputFontSize(block)
         val pwFieldHeightDp = (block.field_config?.get("field_height") as? Number)?.toFloat()
-        // #3110: a BasicTextField in Material's outlined decoration, as the text field: an authored `field_height` is the
+        // A BasicTextField in Material's outlined decoration, as the text field: an authored `field_height` is the
         // field's height (Material's 56dp minimum drew a 46 field 56 tall; the eye's 48dp slot is the floor now).
         val pwColors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
             // Border-LESS when the block already draws a container border
@@ -11558,7 +11558,7 @@ private fun FormInputPasswordBlock(
                         val eye = PasswordRevealIconLook.resolve(block.field_config)
                         androidx.compose.material3.IconButton(onClick = { passwordVisible = !passwordVisible }) {
                             androidx.compose.material3.Icon(
-                                // #2983: the outline eye, as iOS (`eye` / `eye.slash`) and the console draw it; Filled was a solid eye.
+                                // The outline eye, as iOS (`eye` / `eye.slash`) and the console draw it; Filled was a solid eye.
                                 imageVector = if (passwordVisible)
                                     androidx.compose.material.icons.Icons.Outlined.VisibilityOff
                                 else
@@ -13358,9 +13358,9 @@ private fun SelectOptionStyle.SelectGridOptionCell(
                     text = option.label,
                     // Grid honors block-level title default (0.85 factor, parity with iOS gridSelectView + preview).
                     fontSize = (option.title_font_size?.toFloat() ?: defaultTitleSize * 0.85f).sp,
-                    // #3112 (clue-09): a wrapped tile title at 1.3x its size, as the source and the console space it.
+                    // A wrapped tile title at 1.3x its size, as the source and the console space it.
                     // It inherited Material's fixed 24sp body line, ~1.9x a 12.75sp title. Scoped to the grid title: a
-                    // step-wide change to every size-only text tightened option subtitles and badges (duolingo-14/15).
+                    // step-wide change to every size-only text tightened option subtitles and badges.
                     lineHeight = androidx.compose.ui.unit.TextUnit(1.3f, androidx.compose.ui.unit.TextUnitType.Em),
                     color = optTitleColor,
                     fontWeight = (option.title_font_weight ?: gTitleWeight)?.let { wStr ->
@@ -14082,7 +14082,7 @@ private fun FormInputSliderBlock(
             activeTrackColor = fillCol,
             inactiveTrackColor = trackCol,
             // A stepped Material slider dots its track at every step, which read as a DASHED track; iOS and the
-            // console draw a plain one (DEFECTS calai-10).
+            // console draw a plain one.
             activeTickColor = Color.Transparent,
             inactiveTickColor = Color.Transparent,
         )
@@ -14120,7 +14120,7 @@ private fun FormInputSliderBlock(
             colors = sliderColors,
             // a headline slider's track (and thumb) inset from each side; the stop row keeps the full width.
             modifier = Modifier.fillMaxWidth()
-                // #3112 (calai-10): a headline slider is iOS's 31pt tall, as the console spaces it. Material's 48dp
+                // A headline slider is iOS's 31pt tall, as the console spaces it. Material's 48dp
                 // touch minimum set the stop icons ~60dp above the track and the stop labels ~40dp below (iOS ~40 / ~28).
                 .let { m -> if (SliderHeadline.isHeadline(block.field_config)) m.height(maxOf(SliderHeadline.TRACK_ROW_HEIGHT, customThumbSize ?: 0f).dp) else m }
                 .padding(horizontal = (if (SliderHeadline.isHeadline(block.field_config)) SliderHeadline.trackInset(block.field_config) else 0f).dp)
@@ -14220,7 +14220,7 @@ private fun FormInputToggleBlock(
             fontWeight = labelStyle.weight?.let { formFontWeight(it) },
             color = labelStyle.color?.let { StyleEngine.parseColor(it) } ?: Color.Unspecified,
         )
-        // #2986: the authored on / off / thumb colours on a filled pill, as iOS and the console draw it.
+        // The authored on / off / thumb colours on a filled pill, as iOS and the console draw it.
         ai.appdna.sdk.core.PillSwitch(checked = checked, onColor = onColor, offColor = offColor, thumbColor = thumbColor)
     }
 

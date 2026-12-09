@@ -256,7 +256,7 @@ class ChartRenderTest {
     private fun isYellow(c: Triple<Int, Int, Int>) = c.first > 220 && c.second > 200 && c.third < 120
     private fun inPill(b: Bitmap, pred: (Triple<Int, Int, Int>) -> Boolean) = (4..80).sumOf { x -> (74..90).count { y -> pred(rgb(b, x, y)) } }
 
-    // #2997: the pill holds its whole word: a 16dp pill (2 + 12 + 2, the console's) with blue under the lowest ink row,
+    // The pill holds its whole word: a 16dp pill (2 + 12 + 2, the console's) with blue under the lowest ink row,
     // descender included. Red before: the Material 24sp line made the pill 28dp tall in the 18dp row, so the row cut it
     // through the text and the word's bottom was missing. CONTROL: ink is found at all (the white "Wg" on the blue pill).
     @Test

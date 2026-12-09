@@ -2413,7 +2413,7 @@ internal fun OnboardingFlowHost(
                                 }
                             }
 
-                            // #2927: the host is asked on the NEXT main-loop turn, never inside the tap. The email
+                            // The host is asked on the NEXT main-loop turn, never inside the tap. The email
                             // provider fires `email_login` and then the legacy `social_login` from ONE click; both
                             // must hold a ticket before either answer is folded in, or a fast host decides the
                             // press alone and the legacy call is sent as a press of its own. A dispatcher that runs
@@ -4837,7 +4837,7 @@ private fun BlockBasedStepView(
         LocalStepInteraction provides stepInteraction,
         LocalWidgetAction provides widgetWiring.channel,
         LocalRemoteValidation provides remoteValidation,
-        // #2983: Lucide icons draw as the onboarding console draws them, outlines except its solid silhouettes.
+        // Lucide icons draw as the onboarding console draws them, outlines except its solid silhouettes.
         ai.appdna.sdk.core.LocalLucideConsoleOutline provides true,
     ) {
     WidgetHowtoSheet(widgetWiring, ::loc)
@@ -4850,7 +4850,7 @@ private fun BlockBasedStepView(
             // gradient finish at the safe-area bottom and render darker in the content area than the
             // full-bleed copy shows in the nav region: the banded "gap"/dark area below the CTA the
             // user reported (iOS spans full-screen → uniform). Skip the duplicate color/gradient
-            // fills here. An IMAGE is skipped too (#2942): the root draws it full-bleed under the status bar, as iOS
+            // fills here. An IMAGE is skipped too: the root draws it full-bleed under the status bar, as iOS
             // does, and a second copy here was a different size (bounded to the content), so the picture showed twice
             // with a hard seam below the chrome, everything in it sat ~37dp low, and an overlay doubled wherever the
             // picture does not cover. Lottie / rive stay: the root draws only a neutral base for them, not the player.

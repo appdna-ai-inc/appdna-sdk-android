@@ -37,7 +37,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2983: an onboarding icon block naming a Lucide glyph draws it as the onboarding console does: an OUTLINE (Lucide's own
+ * An onboarding icon block naming a Lucide glyph draws it as the onboarding console does: an OUTLINE (Lucide's own
  * look, and the source screen's), except the silhouettes the console fills (`lucide-solid.ts`). Android drew the FILLED
  * Material twin of every name, so a lock, an eye or a pencil was a solid black shape.
  *
@@ -90,7 +90,7 @@ class LucideOutlineIconRenderTest {
         assertTrue("the step's lock is an outline (step $step, outlined $outlined, filled $filled)", step < filled * 2 / 3 && step > outlined / 3)
     }
 
-    // #2983 follow-up: a step draws Lucide's OWN glyph (lucide-react paths, as the console and iOS), not Material's twin.
+    // A step draws Lucide's OWN glyph (lucide-react paths, as the console and iOS), not Material's twin.
     // The vector drawn is `Lucide.eye` (red with the change reverted: `Outlined.Visibility`). CONTROL on the pixels: the
     // eye is drawn and its pupil is a ring (centre empty), so the step really drew an outline eye.
     @Test fun lucideEyeHasARingPupil() {
@@ -124,7 +124,7 @@ class LucideOutlineIconRenderTest {
         assertTrue("the step's heart is the filled one (step $step, filled $filled, outlined $outlined)", near(step, filled))
     }
 
-    // centr-06: the password field's reveal eye is the OUTLINE eye, as iOS (`eye`) and the console draw it. Same ink
+    // The password field's reveal eye is the OUTLINE eye, as iOS (`eye`) and the console draw it. Same ink
     // comparison, with the eye drawn at 40dp (`reveal_icon_size`) beside both references.
     @Test fun passwordRevealEyeIsTheOutlinedEye() {
         val step = OnboardingConfigParser.parseStepForTest(
@@ -156,7 +156,7 @@ class LucideOutlineIconRenderTest {
         assertTrue("the eye is the outlined one (eye $eye, outlined $outlined, filled $filled)", near(eye, outlined))
     }
 
-    // #3131: lucide `bar-chart-2` is three thin bars (the design, the console's outline); Material's BarChart is solid
+    // Lucide `bar-chart-2` is three thin bars (the design, the console's outline); Material's BarChart is solid
     // rectangles whether filled or outlined, so a step draws Lucide's own strokes: far less ink than the solid bars.
     // CONTROL: `bar-chart` (heavy bars in its source screens, the console's LUCIDE_BARS) stays Material's solid bars.
     @Test fun barChart2DrawsThinBarsAndBarChartStaysSolid() {

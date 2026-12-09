@@ -525,11 +525,11 @@ private fun ChartSeriesBadge(model: ChartModel, color: Color, modifier: Modifier
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit, placeholderColor = Color.Transparent)
         }
         if (model.seriesLabel.isNotEmpty()) {
-            // #2997: a line that fits the 18dp row (the Material default 24sp line overflowed it).
+            // A line that fits the 18dp row (the Material default 24sp line overflowed it).
             androidx.compose.material3.Text(model.seriesLabel, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, lineHeight = 16.sp)
         }
         if (model.seriesBadgeText.isNotEmpty()) {
-            // #2997: a 12sp line, as the console's pill (`lineHeight: 12px`, 2 + 12 + 2 = 16 in the 18dp row). Without it
+            // A 12sp line, as the console's pill (`lineHeight: 12px`, 2 + 12 + 2 = 16 in the 18dp row). Without it
             // the Material default 24sp line made the pill 28dp tall in an 18dp row, and the row cut its text's bottom.
             androidx.compose.material3.Text(model.seriesBadgeText, color = StyleEngine.parseColor(model.seriesBadgeTextColor), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                 lineHeight = 12.sp,

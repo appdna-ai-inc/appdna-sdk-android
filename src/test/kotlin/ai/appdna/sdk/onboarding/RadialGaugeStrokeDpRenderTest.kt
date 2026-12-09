@@ -17,7 +17,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #3109: a radial `circular_gauge` ring is `stroke_width * 2` DP thick, as the console draws it (CSS px) and the padding
+ * A radial `circular_gauge` ring is `stroke_width * 2` DP thick, as the console draws it (CSS px) and the padding
  * around the same ring already assumed. It was drawn in PIXELS: on this xxhdpi (3 px/dp) harness a `stroke_width 4` ring
  * was 8 px (2.7dp) instead of 24 px (8dp).
  *
@@ -72,7 +72,7 @@ class RadialGaugeStrokeDpRenderTest {
         assertTrue("8dp = 24px thick (was $px px)", px in 20..28)
     }
 
-    // #3121: the speedometer variant had the same px-for-dp stroke.
+    // The speedometer variant had the same px-for-dp stroke.
     @Test fun speedometerArcIsStrokeWidthDp() {
         val px = thicknessPx(8, "speedometer")
         assertTrue("8dp = 24px thick (was $px px)", px in 20..28)

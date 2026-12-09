@@ -76,7 +76,7 @@ class LoadingPercentRenderTest {
         compose.onNodeWithText("Preparing your plan").fetchSemanticsNode()
     }
 
-    // DEFECTS calai-16 — a two-line 30sp message drew its lines on top of each other: the theme's text style carries a
+    // A two-line 30sp message drew its lines on top of each other: the theme's text style carries a
     // fixed 24sp line height. Red before the fix (the node was ~48dp tall for two 30sp lines).
     @Test fun aTwoLineMessageGetsTwoFullLines() {
         render(mapOf("loading_order" to listOf("percent", "message", "bar"), "loading_text_weight" to "bold"),

@@ -16,7 +16,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * #2974: a wrapping row (`wrap: true`) of short `element_width: auto` text chips draws them side by side on one line, as
+ * A wrapping row (`wrap: true`) of short `element_width: auto` text chips draws them side by side on one line, as
  * iOS's WrapLayout and the console do. Android gave each chip the full line, so three chips stacked as a column.
  * CONTROL: eight chips that do not fit one line wrap onto a second, so "one line" is the layout's doing and not
  * every child being forced onto one row.

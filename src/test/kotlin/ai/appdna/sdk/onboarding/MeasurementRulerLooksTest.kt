@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * DEFECTS calai-09 — the measurement ruler, RENDERED through the real [MeasurementWheelBlock]: with
+ * The measurement ruler, RENDERED through the real [MeasurementWheelBlock]: with
  * `unit_toggle_style: "pill"` the unit toggle is a small pill that hugs its two labels, and with `ruler_labels: false`
  * the ruler draws no numbers (red before: neither key existed, so a flow could not reach the console's look).
  * Controls: absent keys keep today's look — numbers at the major ticks and the wide segmented bar.
@@ -78,11 +78,11 @@ class MeasurementRulerLooksTest {
         val mid = (root.left + root.right).value / 2
         assertTrue("from the leading edge: ${f.left}", kotlin.math.abs((f.left - root.left).value) < 1f)
         assertTrue("to the needle (centre $mid): ${f.right}", kotlin.math.abs(f.right.value - mid) < 1.5f)
-        // #3111: as tall as its tallest part, at least 56 (32dp majors + 14dp of numbers here), as the console draws it.
+        // As tall as its tallest part, at least 56 (32dp majors + 14dp of numbers here), as the console draws it.
         assertTrue("the ruler band's height (56dp): ${f.bottom - f.top}", kotlin.math.abs((f.bottom - f.top).value - 56f) < 1f)
     }
 
-    // #3111: a tape authored as the source screen draws it (ticks 30 / 50, a 70dp needle, a shaded band, no numbers): the
+    // A tape authored as the source screen draws it (ticks 30 / 50, a 70dp needle, a shaded band, no numbers): the
     // ticks stand on the band's foot, the needle runs from its top, and the selected tick sits under the needle. Red
     // before: the tape was centred in a fixed 84dp band (feet ~10dp above the foot, needle 7dp below the top) and the
     // row of columns was laid out from the band's left edge, so no tick sat under the needle. CONTROL: the band is the

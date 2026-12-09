@@ -19,7 +19,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2986: an onboarding switch (`toggle` block and `input_toggle`) is a filled pill with a full-height white knob, as iOS
+ * An onboarding switch (`toggle` block and `input_toggle`) is a filled pill with a full-height white knob, as iOS
  * (`FormInputBlockViews.swift`, 51 x 31, knob 27) and the console draw it. Material 3 drew its OFF state as an outlined
  * ring with a small grey thumb, which no source screen shows.
  *

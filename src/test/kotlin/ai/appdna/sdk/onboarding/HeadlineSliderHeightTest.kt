@@ -12,7 +12,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * #3112 (calai-10): a headline slider (`slider_style: headline`) is iOS's 31pt tall, so the block under it sits as close
+ * A headline slider (`slider_style: headline`) is iOS's 31pt tall, so the block under it sits as close
  * to its stop icons as on iOS and in the console. Material's 48dp touch minimum put the stop icons ~60dp above the
  * track and the labels under it ~40dp below. Measured as the distance from the stop row's foot to the next block's top:
  * 4 + 6 + 31 + the 12dp block gap = 53 (it was 4 + 6 + 48 + 12 = 70). CONTROL: a 44dp `slider_thumb_size` grows the

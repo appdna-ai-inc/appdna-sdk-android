@@ -17,7 +17,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2942: a step whose background is an IMAGE is drawn ONCE, full-bleed under the status bar, as iOS and the console draw
+ * A step whose background is an IMAGE is drawn ONCE, full-bleed under the status bar, as iOS and the console draw
  * it. The host used to paint it at the root AND again inside the safe-area content, so the content area carried a second,
  * differently sized copy: a hard seam below the chrome, the picture ~37dp low, and an authored overlay applied twice.
  *
@@ -25,7 +25,7 @@ import org.robolectric.annotation.GraphicsMode
  * draws there) and the content area the SAME shade; a second copy inside the content darkens the content area to about
  * half of the strip. THE CONTROLS: the overlay is seen at all (the content is darker than the white theme), and a
  * COLOUR step with the same black-0.5 look-alike is uniform too, so the comparison is not passing because nothing at the
- * top is ever drawn. The status-bar shade (#2684) is switched off so it cannot be mistaken for either.
+ * top is ever drawn. The status-bar shade is switched off so it cannot be mistaken for either.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -92,7 +92,7 @@ class ImageBackgroundDrawnOnceRenderTest {
             kotlin.math.abs(strip - content) < 6.0)
     }
 
-    // headspace-01: while the picture loads, the step is OPAQUE (the theme's background), so the host app never shows
+    // While the picture loads, the step is OPAQUE (the theme's background), so the host app never shows
     // through. Red before: the loading placeholder was a 20% grey veil over nothing, so the frame was see-through.
     @Test fun aLoadingImageBackgroundIsOpaqueThemeBackground() {
         val bmp = frame("loading", mapOf("type" to "image", "image_url" to "https://example.invalid/bg.png"))
