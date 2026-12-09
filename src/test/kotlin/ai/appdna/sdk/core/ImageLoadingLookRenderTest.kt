@@ -6,8 +6,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.test.captureToImage
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
+import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
@@ -38,10 +39,15 @@ class ImageLoadingLookRenderTest {
             }
         }
         compose.waitForIdle()
-        val px = compose.onRoot().captureToImage().toPixelMap()
+        // Roborazzi's capture, written to a scratch file and read back (captureToImage never settles under Robolectric
+        // here). The task type is set on the call only: no JVM-wide record property is set or leaked.
+        val path = "build/tmp/image-loading/shimmer-$reduceMotion.png"
+        java.io.File(path).parentFile?.mkdirs()
+        compose.onRoot().captureRoboImage(path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
+        val bmp = android.graphics.BitmapFactory.decodeFile(path) ?: error("no frame")
         var base = 0; var band = 0
-        for (y in 0 until px.height) for (x in 0 until px.width) {
-            val c = px[x, y]; val r = (c.red * 255).toInt(); val g = (c.green * 255).toInt(); val b = (c.blue * 255).toInt()
+        for (y in 0 until bmp.height) for (x in 0 until bmp.width) {
+            val c = bmp.getPixel(x, y); val r = android.graphics.Color.red(c); val g = android.graphics.Color.green(c); val b = android.graphics.Color.blue(c)
             if (r in 238..252 && g in 5..16 && b in 5..16) base++
             if (r in 218..240 && g in 18..45 && b in 18..45) band++
         }
