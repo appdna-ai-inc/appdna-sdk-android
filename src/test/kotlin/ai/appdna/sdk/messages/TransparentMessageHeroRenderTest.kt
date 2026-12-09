@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -58,7 +59,7 @@ class TransparentMessageHeroRenderTest {
         mapOf(
             "name" to "synthetic",
             "message_type" to type,
-            "content" to buildMap {
+            "content" to buildMap<String, Any> {
                 put("title", "A synthetic message title")
                 put("body", "Body copy")
                 put("cta_text", "Primary action")
