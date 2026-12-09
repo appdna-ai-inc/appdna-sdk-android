@@ -3327,7 +3327,7 @@ class SharedFixtureTest(
             val doc = cases.getJSONObject(i).getJSONObject("paywall").asMap().filterValues { it != null } as Map<String, Any>
             val config = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("p", doc) ?: return@map "no"
             val cue = config.layout.scroll_cue?.toString() ?: "-"
-            val consent = config.sections.firstOrNull()?.data?.consent_font_size?.let { v ->
+            val consent = config.sections.firstOrNull()?.data?.purchase_chrome?.consent_font_size?.let { v ->
                 if (v % 1f == 0f) v.toInt().toString() else v.toDouble().toString()
             } ?: "-"
             "yes|sections=${config.sections.size}|scroll_cue=$cue|glyph=${config.dismiss?.glyph ?: "-"}|consent=$consent"
