@@ -122,7 +122,7 @@ internal object WalkLog : ai.appdna.sdk.generated.AppDNALifecycleDelegate, AppDN
     val deepLink = mutableStateOf<String?>(null)
     private val main = Handler(Looper.getMainLooper())
     private val clock = SimpleDateFormat("HH:mm:ss", Locale.US)
-    private val keys = listOf("flow_id", "paywall_id", "survey_id", "product_id", "placement", "step_id", "error", "reason", "url", "responses")
+    private val keys = listOf("flow_id", "paywall_id", "survey_id", "product_id", "placement", "step_id", "experiment_id", "variant", "error", "reason", "url", "responses")
 
     /** Read by the test validator: a real backend check fails without a network, so it gives no answer then. */
     private var connectivity: android.net.ConnectivityManager? = null
