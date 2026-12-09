@@ -6243,16 +6243,16 @@ private fun RatingBlock(
                 // value >= i fills, value >= i-0.5 half-fills, else empty.
                 val full = selectedRating >= i
                 val half = !full && allowHalf && selectedRating >= i - 0.5
-                Icon(
-                    imageVector = when {
-                        full -> Icons.Filled.Star
-                        half -> androidx.compose.material.icons.Icons.Filled.StarHalf
-                        else -> Icons.Outlined.Star
-                    },
-                    contentDescription = "Star $i",
-                    tint = if (full || half) activeColor else inactiveColor,
+                // The console's star (`RatingStarGlyph`): it fills its star_size box, where the Material star sat ~18%
+                // smaller inside its own margin.
+                RatingStar(
+                    fill = if (full) 1f else if (half) 0.5f else 0f,
+                    filledColor = activeColor,
+                    emptyColor = inactiveColor,
                     modifier = Modifier
                         .size(starSize)
+                        .testTag("rating_star_$i")
+                        .semantics { contentDescription = "Star $i" }
                         .clickable {
                             // Toggle half ↔ full when allow_half on
                             // a re-tap of the currently-filled star.
@@ -8276,6 +8276,7 @@ internal fun DateWheelPickerBlock(
         if (c != wanted) clamps++
         selectedYear = c.year; selectedMonth = c.month; selectedDay = c.day
         inputValues[fieldId] = DateWheelModel.answer(mode, c, selectedHour, selectedMinute, wheelZone)
+        // A move by the user: the answer is theirs now, so a CTA gated on this wheel may hold.
         inputValues.remove(DateWheelModel.untouchedKey(fieldId))
     }
 
