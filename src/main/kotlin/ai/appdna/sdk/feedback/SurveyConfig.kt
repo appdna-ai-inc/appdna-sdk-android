@@ -604,6 +604,13 @@ data class SurveyAppearance(
                     ctaHeight = (raw["cta_height"] as? Number)?.toDouble(),
                     subtitleFontSize = (raw["subtitle_font_size"] as? Number)?.toDouble(),
                     subtitleColor = raw["subtitle_color"] as? String,
+                    inputBackgroundColor = raw["input_background_color"] as? String,
+                    inputBorderColor = raw["input_border_color"] as? String,
+                    inputBorderWidth = (raw["input_border_width"] as? Number)?.toDouble(),
+                    inputFocusColor = raw["input_focus_color"] as? String,
+                    inputTextColor = raw["input_text_color"] as? String,
+                    inputPlaceholderColor = raw["input_placeholder_color"] as? String,
+                    inputCornerRadius = (raw["input_corner_radius"] as? Number)?.toDouble(),
                 )
             }
 
@@ -757,6 +764,14 @@ data class SurveyTheme(
     /** The question subtitle's size (default 15sp) and colour (default the derived INK-2). */
     val subtitleFontSize: Double? = null,
     val subtitleColor: String? = null,
+    /** the free-text field (`input_*`); unset, each is what the field drew before (SurfaceChrome derives it). */
+    val inputBackgroundColor: String? = null,
+    val inputBorderColor: String? = null,
+    val inputBorderWidth: Double? = null,
+    val inputFocusColor: String? = null,
+    val inputTextColor: String? = null,
+    val inputPlaceholderColor: String? = null,
+    val inputCornerRadius: Double? = null,
 ) : ai.appdna.sdk.core.SparseMergeable<SurveyTheme> {
     /** The question subtitle's size: the authored size clamped to 10..24, else 15. */
     val resolvedSubtitleFontSize: Double
@@ -798,6 +813,13 @@ data class SurveyTheme(
         ctaHeight = ctaHeight ?: baseline.ctaHeight,
         subtitleFontSize = subtitleFontSize ?: baseline.subtitleFontSize,
         subtitleColor = subtitleColor ?: baseline.subtitleColor,
+        inputBackgroundColor = inputBackgroundColor ?: baseline.inputBackgroundColor,
+        inputBorderColor = inputBorderColor ?: baseline.inputBorderColor,
+        inputBorderWidth = inputBorderWidth ?: baseline.inputBorderWidth,
+        inputFocusColor = inputFocusColor ?: baseline.inputFocusColor,
+        inputTextColor = inputTextColor ?: baseline.inputTextColor,
+        inputPlaceholderColor = inputPlaceholderColor ?: baseline.inputPlaceholderColor,
+        inputCornerRadius = inputCornerRadius ?: baseline.inputCornerRadius,
     )
 }
 

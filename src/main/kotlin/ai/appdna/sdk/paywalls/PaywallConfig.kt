@@ -530,6 +530,21 @@ data class PaywallSectionData(
     // normal | medium | semibold | bold. iOS honors it via resolveCTAFontWeight;
     // Android dropped it (hardcoded SemiBold) before this.
     val cta_font_weight: String? = null,
+    /**
+     * the promo-code section's own look (`promo_input`): the keys the console's Input / Button Styling writes
+     * (plus the design system's input border and placeholder); dark through the section's `config.dark` like every other
+     * section colour. [border_radius] is the field's and the button's. Resolved by [PromoFieldStyle].
+     */
+    val input_bg_color: String? = null,
+    val input_border_color: String? = null,
+    val input_text_color: String? = null,
+    val input_placeholder_color: String? = null,
+    val input_border_width: Float? = null,
+    val input_font_size: Float? = null,
+    val button_bg: String? = null,
+    val button_text_color: String? = null,
+    val button_font_size: Float? = null,
+    val button_font_weight: String? = null,
 )
 
 // Sub-types for new paywall sections
@@ -1847,6 +1862,16 @@ internal object PaywallConfigParser {
                 cta_height = d.num(SURFACE, path, "cta_height")?.toFloat(),
                 cta_font_size = d.num(SURFACE, path, "cta_font_size")?.toFloat(),
                 cta_font_weight = d.str(SURFACE, path, "cta_font_weight"),
+                input_bg_color = d.str(SURFACE, path, "input_bg_color"),
+                input_border_color = d.str(SURFACE, path, "input_border_color"),
+                input_text_color = d.str(SURFACE, path, "input_text_color"),
+                input_placeholder_color = d.str(SURFACE, path, "input_placeholder_color"),
+                input_border_width = d.num(SURFACE, path, "input_border_width")?.toFloat(),
+                input_font_size = d.num(SURFACE, path, "input_font_size")?.toFloat(),
+                button_bg = d.str(SURFACE, path, "button_bg"),
+                button_text_color = d.str(SURFACE, path, "button_text_color"),
+                button_font_size = d.num(SURFACE, path, "button_font_size")?.toFloat(),
+                button_font_weight = d.str(SURFACE, path, "button_font_weight"),
             )
         }
 
