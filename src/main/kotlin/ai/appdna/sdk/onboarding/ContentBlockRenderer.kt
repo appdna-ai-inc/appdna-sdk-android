@@ -2131,13 +2131,16 @@ fun ContentBlockRendererView(
     // is centred, as iOS's column centres it; a full-width child is unaffected. Rules 1 keeps the leading edge.
     val centresNarrow = PlacementRules.centres(LocalPlacementRules.current)
 
+    // The blocks stack StepBlockGap.GAP apart, except that a spacer or a divider takes no gap above itself (its own height
+    // or margin is the space), as the console draws them (owner). The gap is each block's own top padding, not the
+    // column's arrangement, so it can differ per block.
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.Top,
         horizontalAlignment = if (centresNarrow) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         var animationCount = 0
-        visibleBlocks.forEach { rawBlock ->
+        visibleBlocks.forEachIndexed { blockIndex, rawBlock ->
           // Keyed by block id: when a split moves the step's hero out of this list on a
           // fold, the blocks after it keep their own state rather than inheriting a neighbour's.
           androidx.compose.runtime.key(rawBlock.id) {
@@ -2191,6 +2194,8 @@ fun ContentBlockRendererView(
                 .then(if (collapseProgress >= 1f) Modifier.requiredHeight(0.dp) else Modifier)
                 .clipToBounds()
 
+            val gapAbove = StepBlockGap.above(isFirst = blockIndex == 0, type = block.type).dp
+            if (gapAbove.value > 0f) androidx.compose.foundation.layout.Spacer(Modifier.height(gapAbove))
             if (shouldAnimate) {
                 block.entrance_animation?.let { anim ->
                     EntranceAnimationWrapper(animation = anim) {
@@ -2236,6 +2241,8 @@ internal fun needsOuterAlignmentBox(elementWidth: String?, horizontalAlign: Stri
     // A bare number is dp (`parseSizeValue`), so it constrains the width as `px` does.
     return w.endsWith("%") || w.endsWith("px") || w.trim().toDoubleOrNull() != null
 }
+
+/**
  * At rest, a looping drum ([CyclicWheel]) moves silently to the middle copy of the row in its band: the rows are
  * identical, so nothing on screen changes, and there is a full set of rows either side again.
  */

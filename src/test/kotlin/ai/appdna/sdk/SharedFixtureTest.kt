@@ -348,6 +348,7 @@ class SharedFixtureTest(
             "load_served_screen" -> runLoadServedScreen(action, spy)
             "resolve_option_label_markdown" -> runOptionLabelMarkdown(action, spy)
             "resolve_date_wheel" -> runDateWheel(action, spy)
+            "resolve_step_block_gap" -> runStepBlockGap(action, spy)
             "resolve_container_children" -> runContainerChildren(action, spy)
             "resolve_rating_answer" -> runRatingAnswer(action, spy)
             "resolve_loading_variant" -> runLoadingVariant(action, spy)
@@ -7157,7 +7158,15 @@ class SharedFixtureTest(
                 }
                 else -> unsupported("resolve_date_wheel op")
             }
+        }
+    }
 
+    /** The gap a step's block column leaves above each block: the renderer's own `StepBlockGap.above`. */
+    private fun runStepBlockGap(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_step_block_gap without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val types = cases.getJSONObject(i).getJSONArray("types")
+            (0 until types.length()).map { j -> ai.appdna.sdk.onboarding.StepBlockGap.above(isFirst = j == 0, type = types.getString(j)).toInt() }
         }
     }
 
