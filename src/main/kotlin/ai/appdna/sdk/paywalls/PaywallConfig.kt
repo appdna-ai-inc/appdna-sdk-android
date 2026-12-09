@@ -566,6 +566,8 @@ data class PaywallSectionData(
     val plan_indicator: PaywallPlanIndicatorLook = PaywallPlanIndicatorLook(),
     /** `carousel_cards`: `name_row` leads each card with the plan's image (else icon) beside a large name. */
     val carousel_card_layout: String? = null,
+    /** `carousel_cards`: page dots under the cards, only when authored true ([PaywallCarouselLook]). */
+    val show_page_dots: Boolean? = null,
     /** Border color when card IS selected. */
     val selected_border_color: String? = null,
     /** Background color when card IS selected. */
@@ -2105,6 +2107,7 @@ internal object PaywallConfigParser {
                 unselected_border_color = d.str(SURFACE, path, "unselected_border_color"),
                 unselected_bg_color = d.str(SURFACE, path, "unselected_bg_color"),
                 carousel_card_layout = d.str(SURFACE, path, "carousel_card_layout"),
+                show_page_dots = d.bool(SURFACE, path, "show_page_dots"),
                 selected_border_color = d.str(SURFACE, path, "selected_border_color"),
                 selected_bg_color = d.str(SURFACE, path, "selected_bg_color"),
                 show_divider = d.bool(SURFACE, path, "show_divider"),
@@ -2703,9 +2706,11 @@ object PaywallImageFit {
  */
 object PaywallCarouselLook {
     const val TAG = "appdna_paywall_carousel_pager"
-    data class Resolved(val pageWidth: Float, val snap: String)
-    fun resolve(columnWidth: Float, layout: String?): Resolved {
+    const val DOTS_TAG = "appdna_paywall_carousel_dots"
+    data class Resolved(val pageWidth: Float, val snap: String, val dots: Boolean = false)
+    /** Page dots draw under the cards only when the author turns `show_page_dots` on (owner decision), as the console. */
+    fun resolve(columnWidth: Float, layout: String?, showPageDots: Boolean? = null): Resolved {
         val w = maxOf(200f, columnWidth * 0.8f).coerceAtMost(columnWidth)
-        return Resolved(w, if (layout?.trim()?.lowercase()?.replace("-", "_") == "name_row") "start" else "center")
+        return Resolved(w, if (layout?.trim()?.lowercase()?.replace("-", "_") == "name_row") "start" else "center", showPageDots == true)
     }
 }

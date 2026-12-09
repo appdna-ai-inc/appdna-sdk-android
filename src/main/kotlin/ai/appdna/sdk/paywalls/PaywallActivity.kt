@@ -3681,24 +3681,12 @@ internal fun PaywallSectionView(
                     }
                     "carousel_cards" -> {
                         /*
-                         * ONE CARD PER PAGE, WITH DOTS, like iOS.
+                         * SNAP-PAGED CARDS, the next one peeking, as the console previews them.
                          *
-                         * 🔴 This value used to share the arm above, so Android drew
-                         * `carousel_cards` and `horizontal_scroll` IDENTICALLY — while the Console
-                         * offers them as two separate choices, and iOS gives `carousel_cards` its
-                         * own `case` (a paged `TabView`, which on iOS means full-width pages plus
-                         * page dots). So an author picked the second option, got the first one on
-                         * Android, and had nothing to tell them why.
-                         *
-                         * `check:plan-display-parity` could not see it: both platforms HAD an arm,
-                         * so neither side was missing anything. Only reading the two bodies showed
-                         * it, which is why the gate now also asserts that a style with its own arm
-                         * on one platform is not grouped away on the other.
-                         *
-                         * Full-width pages (no `contentPadding` peek) is the behavioural difference
-                         * that matters; the dots are what a reader uses to know how many plans
-                         * there are, and they read off the PAGE rather than assuming a dark
-                         * backdrop.
+                         * `carousel_cards` has its own arm (it used to share `horizontal_scroll`'s, so the two Console
+                         * choices drew identically on Android). Each card is 80% of the column, so the next plan shows
+                         * at the edge ([PaywallCarouselLook]); page dots draw only when `show_page_dots` is authored
+                         * (owner decision), and when they do they read off the PAGE rather than assuming a dark backdrop.
                          */
                         val pagerState = rememberPagerState(
                             initialPage = plans.indexOfFirst { it.id == selectedPlanId }.coerceAtLeast(0),
@@ -3731,10 +3719,10 @@ internal fun PaywallSectionView(
                             }
                         }
                         }
-                        if (plans.size > 1) {
+                        if (plans.size > 1 && section.data?.show_page_dots == true) {
                             Spacer(Modifier.height(10.dp))
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().testTag(PaywallCarouselLook.DOTS_TAG),
                                 horizontalArrangement = Arrangement.Center,
                             ) {
                                 repeat(plans.size) { idx ->

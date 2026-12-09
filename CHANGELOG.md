@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A `carousel_cards` plan carousel draws page dots only when the section authors `show_page_dots: true` (the console's **Show page dots**); it always drew them. Live carousels lose their dots on this SDK unless the author turns them on.
 - A paywall `plans` section drawn as `carousel_cards` shows the next card peeking at the edge, as the console previews it: each card is 80% of the column (at least 200 dp); a `name_row` card sits at the leading edge, a stacked card in the middle. Every card was a full-width page.
 - A paywall or onboarding text style's `text_decoration` is drawn: `underline`, `line-through` (or both), or `none`, as the console's Style tab sets it; an underlined Restore link drew without its underline.
 - An icon authored as an outline with a Lucide name (a paywall chip's help glyph, `*_icon_style: outline`) draws Lucide's own outline, as the console does; Material's outlined `help` was a filled disc.

@@ -355,8 +355,9 @@ class SharedFixtureTest(
                     val c = cases.getJSONObject(i)
                     val r = ai.appdna.sdk.paywalls.PaywallCarouselLook.resolve(c.getDouble("column_width").toFloat(),
                         ai.appdna.sdk.paywalls.PaywallPurchaseElements.carouselCardLayout(
-                            ai.appdna.sdk.paywalls.PaywallSectionData(carousel_card_layout = c.optString("carousel_card_layout").takeIf { it.isNotEmpty() })))
-                    listOf(Math.round(r.pageWidth).toInt(), r.snap)
+                            ai.appdna.sdk.paywalls.PaywallSectionData(carousel_card_layout = c.optString("carousel_card_layout").takeIf { it.isNotEmpty() })),
+                        c.opt("show_page_dots") as? Boolean)
+                    listOf(Math.round(r.pageWidth).toInt(), r.snap, r.dots)
                 }
             }
             "resolve_paywall_image_fit" -> {
