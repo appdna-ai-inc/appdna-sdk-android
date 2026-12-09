@@ -31,7 +31,7 @@ internal object CallbacksAfterCloseRig {
 
     fun run(context: Context, action: JSONObject): List<List<String>>? {
         val cases = action.optJSONArray("cases") ?: return null
-        return (0 until cases.length()).map { i -> runCase(context, cases.getString(i), action) ?: return null }
+        return (0 until cases.length()).map { i -> runCase(context, cases.getJSONObject(i).optString("name"), action) ?: return null }
     }
 
     private fun runCase(context: Context, name: String, action: JSONObject): List<String>? {
