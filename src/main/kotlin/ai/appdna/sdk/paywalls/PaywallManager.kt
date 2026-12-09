@@ -462,6 +462,10 @@ internal class PaywallManager(
         AppDNA.billing.manager?.takeIf { !it.purchaseInFlight }?.let { mgr ->
             mgr.currentPaywallMetadata = metadata
             mgr.currentPaywallId = paywallId
+            // The experiment this paywall's presentation was bucketed into (control OR treatment), so
+            // /billing/verify carries experiment_id. It was declared and reset but never set, so every Android
+            // subscription row had a null experiment_id, as iOS did.
+            mgr.currentExperimentId = experimentManager?.surfaceExperimentId("paywall", paywallId)
             // the purchase is credited to the content that sold it.
             mgr.currentPaywallContentStamp = config.contentStamp
         }
