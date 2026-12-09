@@ -3298,6 +3298,18 @@ internal val ContentBlock.shareText: String? get() = field_config?.get("share_te
 internal val ContentBlock.shareUrl: String? get() = field_config?.get("share_url") as? String
 
 @Composable
+/**
+ * A button label's typography before its own `text_color` / `font_size`: 17sp semibold, merged with the block's
+ * Typography `style`. A style that names no `font_weight` keeps semibold (iOS `ButtonLabelFont`: `style.font_weight
+ * ?? 600`). Shared fixture `dto_parsing/button_label_weight_default.fixture.json`.
+ */
+internal object ButtonLabelTypography {
+    fun style(style: TextStyleConfig?): TextStyle {
+        val base = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+        return if (style != null) StyleEngine.applyTextStyle(base, style) else base
+    }
+}
+
 private fun ButtonBlock(
     block: ContentBlock,
     onAction: (String) -> Unit,
@@ -3315,7 +3327,6 @@ private fun ButtonBlock(
     val text = block.text ?: "Continue"
     // 16→17sp matching iOS
     // .body.weight(.semibold) at ContentBlockRendererView.swift:395-396.
-    val baseStyle = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
     // The button-specific `text_color` beats the generic Typography colour.
     //
     // It was the other way round: `applyTextStyle` folds `block.style.color` into the style and it
@@ -3325,7 +3336,7 @@ private fun ButtonBlock(
     // Specificity decides, the same rule used everywhere else here. Only an EXPLICITLY set
     // `text_color` wins; unset leaves Typography in charge, so a flow styled through Typography
     // alone is untouched. iOS parity.
-    val styledBase = if (block.style != null) StyleEngine.applyTextStyle(baseStyle, block.style) else baseStyle
+    val styledBase = ButtonLabelTypography.style(block.style)
     val colouredStyle = block.text_color?.takeIf { it.isNotBlank() }
         ?.let { styledBase.copy(color = StyleEngine.parseColor(it)) } ?: styledBase
     // The button's own authored "Font size". Same specificity rule as `text_color`
