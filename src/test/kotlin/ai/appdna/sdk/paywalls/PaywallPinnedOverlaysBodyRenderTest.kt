@@ -23,8 +23,11 @@ import java.io.File
 
 /**
  * The paywall body against the pinned group, RENDERED through the real `PaywallScreen` and read back as pixels.
- * A white page; a body of red header blocks (spacing 0) far taller than the screen; a pinned CTA on a translucent blue
- * `pinned_fade_color`. Sampled across the group's 40dp footer band (`layout.footer_padding`), under the button:
+ * A white page; a body of red header blocks (spacing 0, each authored `top_inset: 0`) far taller than the screen, so the
+ * body is red with no white between its blocks; a pinned CTA on a translucent blue `pinned_fade_color`. (A header
+ * keeps 40 above its title by default, outside its coloured container: that would put a 40dp band of white page
+ * between every two blocks, and the sampled row could land on white whatever the body does.) Sampled across the
+ * group's 40dp footer band (`layout.footer_padding`), under the button:
  *   - unset: the body stops at the group's top edge, so the band is blue over the white PAGE (no red);
  *   - `pinned_overlays_body: true`: the body runs on under the group, so the band is blue over the red BODY.
  * Both CTAs still buy. iOS draws the same (`PaywallRenderer` masks the body at the group's top unless the key is set);
@@ -42,7 +45,7 @@ class PaywallPinnedOverlaysBodyRenderTest {
 
     private fun render(ctaConfig: Map<String, Any>) {
         val blocks = (1..24).map { i ->
-            mapOf("id" to "h$i", "type" to "header", "data" to mapOf("title" to "Row $i"),
+            mapOf("id" to "h$i", "type" to "header", "data" to mapOf("title" to "Row $i", "top_inset" to 0),
                 "style" to mapOf("container" to mapOf("background" to mapOf("type" to "color", "color" to "#FF0000"))))
         }
         val doc = mapOf<String, Any>(
