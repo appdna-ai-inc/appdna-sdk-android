@@ -47,6 +47,8 @@ internal object PlanOfferColours {
  */
 internal object PlanCardTile {
     const val WASH = 0.1
+    /** What an unselected card washes the page with: white, as iOS `PlanCard` does. A constant, not an authorable colour. */
+    const val UNSELECTED_WASH_HEX = "#FFFFFF"
     /** iOS `Color.gray` (systemGray) at 30%: the unselected card's border when none is authored. */
     const val UNSELECTED_BORDER_HEX = "#8E8E93"
     const val UNSELECTED_BORDER_ALPHA = 0.3f
@@ -59,7 +61,7 @@ internal object PlanCardTile {
         fun wash(fg: String) = p?.let { compositeRounded(fg, it, WASH) } ?: "${fg.uppercase()}@$WASH"
         return Fills(
             selected = pick(selectedBg) ?: wash(pick(accent) ?: "#6366F1"),
-            unselected = pick(unselectedBg) ?: wash("#FFFFFF"),
+            unselected = pick(unselectedBg) ?: wash(UNSELECTED_WASH_HEX),
         )
     }
 
