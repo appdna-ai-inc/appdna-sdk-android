@@ -1100,6 +1100,15 @@ internal fun fieldInputFontWeight(block: ContentBlock): androidx.compose.ui.text
     formFontWeight(block.field_style?.font_weight)
 
 /** A form weight name or number (`semibold`, `600`) as a font weight; null when unset or unknown. */
+/**
+ * A form field label's weight: the authored `field_style.label_font_weight` (a name or 400…900), else medium. iOS
+ * `FormFieldLabelWeight`, the console preview's field label; shared fixture `dto_parsing/form_field_label_weight.fixture.json`.
+ */
+internal object FormFieldLabelWeight {
+    fun resolve(raw: String?): androidx.compose.ui.text.font.FontWeight =
+        formFontWeight(raw) ?: androidx.compose.ui.text.font.FontWeight.Medium
+}
+
 internal fun formFontWeight(raw: String?): androidx.compose.ui.text.font.FontWeight? =
     when (raw?.lowercase()) {
         "thin" -> androidx.compose.ui.text.font.FontWeight.Thin
@@ -10988,8 +10997,8 @@ private fun FormFieldLabel(block: ContentBlock) {
                 // top-level label_font_size was honored on iOS but dropped here).
                 fontSize = (block.field_style?.label_font_size ?: block.label_font_size ?: 15.0).sp,
                 // An authored `field_style.label_font_weight` (as the toggle label reads it); unset stays medium,
-                // the default all three surfaces draw (whether that default should be regular is parked for the owner).
-                fontWeight = formFontWeight(block.field_style?.label_font_weight) ?: FontWeight.Medium,
+                // the default all three surfaces draw ([FormFieldLabelWeight]).
+                fontWeight = FormFieldLabelWeight.resolve(block.field_style?.label_font_weight),
                 color = block.field_style?.label_color?.let { StyleEngine.parseColor(it) } ?: UnstyledInk.label(),
             )
         }

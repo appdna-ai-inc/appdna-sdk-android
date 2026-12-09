@@ -357,6 +357,8 @@ class SharedFixtureTest(
             "resolve_button_label_ink" -> runButtonLabelInk(action, spy)
             // The REAL ButtonLabelTypography ButtonBlock draws its label with: the weight, 100-900.
             "resolve_button_label_weight" -> runButtonLabelWeight(action, spy)
+            // The REAL FormFieldLabelWeight a form field's label is drawn at, 100-900.
+            "resolve_form_field_label_weight" -> runFormFieldLabelWeight(action, spy)
             "resolve_row_fill" -> runRowFill(action, spy)
             // The REAL RowChildWidth RowBlock lays each child out with.
             "resolve_row_child_width" -> runRowChildWidth(action, spy)
@@ -5528,6 +5530,20 @@ class SharedFixtureTest(
                 ?: throw AssertionError("[resolve_button_label_weight] the block did not parse")
             ai.appdna.sdk.onboarding.ButtonLabelTypography.style(block.style).fontWeight?.weight
                 ?: throw AssertionError("[resolve_button_label_weight] no weight")
+        }
+    }
+
+    /** A form field label's weight through the REAL step parser and `FormFieldLabelWeight` (what the label draws). */
+    private fun runFormFieldLabelWeight(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_form_field_label_weight without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            @Suppress("UNCHECKED_CAST")
+            val raw = (c.optJSONObject("block") ?: unsupported("resolve_form_field_label_weight case without block")).asMap().filterValues { it != null } as Map<String, Any>
+            val step = mapOf("id" to "fixture_step", "type" to "custom", "content_blocks" to listOf(raw))
+            val block = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(step)?.config?.content_blocks?.firstOrNull()
+                ?: throw AssertionError("[resolve_form_field_label_weight] the block did not parse")
+            ai.appdna.sdk.onboarding.FormFieldLabelWeight.resolve(block.field_style?.label_font_weight).weight
         }
     }
 
