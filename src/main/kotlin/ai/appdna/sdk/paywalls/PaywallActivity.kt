@@ -5850,6 +5850,10 @@ internal fun PaywallSectionView(
             )
             // a `bleed_top` hero grows by how far it reaches up (its slot already starts at the top edge).
             val imageHeight = (section.data?.height ?: 240f).dp + imageTopOutdent
+            // A picture drawn whole (`contain` / `none`) takes its own height at the column width, up to the authored height,
+            // as the console sizes it (maxHeight) and iOS frames it: a fixed box left page-coloured bands round it.
+            val hugsPicture = PaywallImageFit.hugsPicture(section.data?.image_look?.image_fit)
+            val heightMod = if (hugsPicture) Modifier.heightIn(max = imageHeight) else Modifier.height(imageHeight)
             Box(
                 modifier = Modifier
                     .then(
@@ -5861,7 +5865,7 @@ internal fun PaywallSectionView(
                         } else Modifier,
                     )
                     .fillMaxWidth()
-                    .height(imageHeight)
+                    .then(heightMod)
                     .testTag(PaywallImageTopBleed.HERO_TAG),
             ) {
                 ai.appdna.sdk.core.NetworkImage(
@@ -5871,7 +5875,7 @@ internal fun PaywallSectionView(
                     // as well as once it has drawn. A blank Alt Text makes the image decorative: skipped.
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(imageHeight)
+                        .then(heightMod)
                         .clip(RoundedCornerShape(bleed.cornerRadius.dp))
                         .then(Modifier.authoredImageSemantics(PaywallImageAccessibility.label(section.data)))
                         .run { with(StyleEngine) { applyContainerStyle(section.style?.container) } },

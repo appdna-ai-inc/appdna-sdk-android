@@ -2691,6 +2691,9 @@ object PaywallImageFit {
         else -> "cover"
     }
 
+    /** Whether the section's box hugs the picture's own height (up to the authored height): `contain` and `none`. */
+    fun hugsPicture(fit: Any?): Boolean = resolve(fit) == "contain" || resolve(fit) == "none"
+
     fun scale(fit: Any?): androidx.compose.ui.layout.ContentScale = when (resolve(fit)) {
         "contain" -> androidx.compose.ui.layout.ContentScale.Fit
         "fill" -> androidx.compose.ui.layout.ContentScale.FillBounds
