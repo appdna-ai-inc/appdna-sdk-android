@@ -520,6 +520,15 @@ internal object PaywallPurchaseElements {
         val icon = nonBlank(cfg?.purchase_chrome?.footer_note_help_icon) ?: return null
         return FooterNoteHelp(icon, nonBlank(cfg?.purchase_chrome?.footer_note_help_color), nonBlank(cfg?.purchase_chrome?.footer_note_help_url))
     }
+    /**
+     * The help glyph drawn as Lucide's own outline when the chip is outlined and the name is a Lucide glyph, as the
+     * console draws it; null otherwise (the icon tables draw it). Material's outlined `help` is a FILLED disc with a
+     * question mark, so an outlined `help-circle` drew solid.
+     */
+    fun footerHelpLucideOutline(help: FooterNoteHelp, cfg: PaywallSectionData?): androidx.compose.ui.graphics.vector.ImageVector? =
+        if (footerNoteIconStyle(cfg) != "outline") null
+        else ai.appdna.sdk.core.LucideIconMapping.lucideVector(help.icon.trim().lowercase())
+
     const val FOOTER_NOTE_HELP_SIZE = 16f
     const val FOOTER_NOTE_HELP_GAP = 10f
     const val TAG_FOOTER_HELP = "appdna_paywall_footer_help"
@@ -919,7 +928,10 @@ internal fun PaywallFooterHelpGlyph(help: PaywallPurchaseElements.FooterNoteHelp
             .testTag(PaywallPurchaseElements.TAG_FOOTER_HELP)
             .then(if (help.url != null) Modifier.clickable { onOpen(help.url) }.semantics { contentDescription = label } else Modifier),
     ) {
-        ai.appdna.sdk.core.NamedIcon.reference(help.icon, hexOf(color), size)?.let {
+        val lucide = PaywallPurchaseElements.footerHelpLucideOutline(help, cfg)
+        if (lucide != null) {
+            androidx.compose.material3.Icon(imageVector = lucide, contentDescription = null, tint = color, modifier = Modifier.size(size.dp))
+        } else ai.appdna.sdk.core.NamedIcon.reference(help.icon, hexOf(color), size)?.let {
             ai.appdna.sdk.core.IconView(ref = it, defaultSize = size, outline = PaywallPurchaseElements.footerNoteIconStyle(cfg) == "outline")
         }
     }
