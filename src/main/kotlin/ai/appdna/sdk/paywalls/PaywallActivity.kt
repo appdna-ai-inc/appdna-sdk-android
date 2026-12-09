@@ -3091,12 +3091,23 @@ internal fun PaywallSectionView(
              * `readableHex` returns `#FFFFFF` and the composite is byte-identical to the white-16%
              * that shipped, so nothing that is live today moves.
              */
-            val selectedTileHex = section.data?.selected_bg_color
-                ?: PaywallTextDefaults.composite(
-                    PaywallTextDefaults.readableHex(config.pageBackgroundHex()),
-                    config.pageBackgroundHex(),
-                    0.16,
-                )
+            /*
+             * The plan CARD's fills, resolved once for both states (`PlanCardTile`, as iOS `PlanCard` and the console):
+             * the selected card is the brand accent at 10% over the page, the unselected one WHITE at 10% over it.
+             * The selected tile used to be the page's readable INK at 16% (grey on a white page) and the unselected
+             * card the ink at 10%, so one document drew a grey selected plan here and an accent-tinted one on iOS.
+             * `selectedTileHex` is what every arm judges selected text against, so it follows the same fill.
+             */
+            val cardTile = PlanCardTile.fills(
+                section.data?.selected_bg_color, section.data?.unselected_bg_color,
+                ai.appdna.sdk.AppDNA.brandAccentHex, config.pageBackgroundHex(),
+            )
+            val selectedTileHex = PlanCardTile.opaqueHex(cardTile.selected)
+            /** The unselected CARD's tile as a hex (null over a gradient / image page), for its text. */
+            val cardUnselectedTileHex = PlanCardTile.opaqueHex(cardTile.unselected)
+            val cardUnselectedFill = PlanCardTile.color(cardTile.unselected)
+            val cardSelectedFill = PlanCardTile.color(cardTile.selected)
+            val cardUnselectedBorderDefault = StyleEngine.parseColor(PlanCardTile.UNSELECTED_BORDER_HEX).copy(alpha = PlanCardTile.UNSELECTED_BORDER_ALPHA)
 
             @Composable
             fun PlanCard(plan: PaywallPlan, planIdx: Int, modifier: Modifier = Modifier) {
@@ -3131,8 +3142,9 @@ internal fun PaywallSectionView(
                 val elevation = cardShadowElevation
                 // PW-9: honor authored selected/unselected border + bg colors.
                 val selectedBorderColor = customSelectedBorder ?: ai.appdna.sdk.AppDNA.brandAccentColor()
-                val unselectedBorder = unselectedBorderColor
-                val selectedBg = customSelectedBg ?: ai.appdna.sdk.AppDNA.brandAccentColor().copy(alpha = 0.1f)
+                // iOS `PlanCard.unselectedBorder`: the authored colour, else grey at 30%, 1pt. This card drew no border.
+                val unselectedBorder = unselectedBorderColor ?: cardUnselectedBorderDefault
+                val selectedBg = customSelectedBg ?: cardSelectedFill
                 /*
                  * COMPOSITED OVER THE PAGE, the way iOS does it and the way the contrast
                  * repair already reasons about it.
@@ -3158,9 +3170,7 @@ internal fun PaywallSectionView(
                  * the same defect the pill arm had. Byte-identical on any dark page, where
                  * `readable` returns `#FFFFFF` and the composite is the one that shipped.
                  */
-                val unselectedBg = unselectedBgColor
-                    ?: unselectedTileHex?.let { StyleEngine.parseColor(it) }
-                    ?: Color.White.copy(alpha = 0.1f)
+                val unselectedBg = unselectedBgColor ?: cardUnselectedFill
                 /*
                  * PW-9: text color flips when selected if author provided one.
                  *
@@ -3180,15 +3190,10 @@ internal fun PaywallSectionView(
                  * dark page `readable` returns `#FFFFFF`, which is what `Color.Unspecified`
                  * resolved to there, so nothing that ships today moves.
                  */
-                val selectedTileForInk = PaywallTextDefaults.composite(
-                    ai.appdna.sdk.AppDNA.brandAccentHex,
-                    config.pageBackgroundHex(),
-                    0.1,
-                )
                 val resolvedTextColor = if (isSelected) {
-                    selectedTextColor ?: PaywallTextDefaults.readable(selectedTileForInk)
+                    selectedTextColor ?: PaywallTextDefaults.readable(selectedTileHex)
                 } else {
-                    PaywallTextDefaults.readable(unselectedTileHex)
+                    PaywallTextDefaults.readable(cardUnselectedTileHex)
                 }
                 // Room for the straddling badge, above the card rather than inside it (iOS `PlanCard`'s top padding).
                 val badgeReservedTop = if (plan.badge != null && badgePosition != "inline" && !badgeIsBanner) {
@@ -4524,7 +4529,7 @@ internal fun PaywallSectionView(
                              * the first device frame after this change showed the Monthly plan as
                              * bare text with no card at all. Gray at 30% reads on both.
                              */
-                            val unselBorder = unselectedBorderColor ?: Color.Gray.copy(alpha = 0.3f)
+                            val unselBorder = unselectedBorderColor ?: cardUnselectedBorderDefault
                             // `radio_color` / `radio_unselected_color` when authored (iOS / console same).
                             val radioTint = PaywallPurchaseElements.radioColors(section.data)
                             val radioColor = if (isSelected) (radioTint.first?.let { parseHexColor(it) } ?: selectedTextColor ?: selBorder)
@@ -4558,7 +4563,7 @@ internal fun PaywallSectionView(
                             val planTextColor = if (isSelected) {
                                 selectedTextColor ?: PaywallTextDefaults.readable(selectedTileHex)
                             } else {
-                                unselectedTileHex?.let { PaywallTextDefaults.readable(it) } ?: Color.Unspecified
+                                PaywallTextDefaults.readable(cardUnselectedTileHex)
                             }
                             // The price colour in iOS PlanCard's order: the plan's own `price_color`, then
                             // the selected colour, then the Style tab's price colour, then the tile ink. This arm
@@ -4601,12 +4606,9 @@ internal fun PaywallSectionView(
                                         // an opaque subtle tone from the authored selected color (darker)
                                         // so it stays theme-aware + distinct; fall back to a subtle navy.
                                         containerColor = if (isSelected) selectedPlanTileFill(customSelectedBg, selectedTileHex)
-                                            else (unselectedBgColor
-                                                // The page's own 10% wash, opaque, so this
-                                                // tile matches iOS instead of a navy constant.
-                                                ?: unselectedTileHex?.let { StyleEngine.parseColor(it) }
-                                                ?: customSelectedBg?.let { androidx.compose.ui.graphics.lerp(it, Color.Black, 0.40f) }
-                                                ?: Color(0xFF1B2540))
+                                            // iOS `PlanCard`: white at 10% over the page (opaque on a flat page, the wash
+                                            // itself over a gradient or image), unless `unselected_bg_color` is authored.
+                                            else (unselectedBgColor ?: cardUnselectedFill)
                                     )
                                 ) {
                                     Column(modifier = Modifier.fillMaxWidth()) {

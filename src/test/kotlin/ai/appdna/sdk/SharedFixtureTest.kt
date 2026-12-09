@@ -410,6 +410,7 @@ class SharedFixtureTest(
             "scroll_cue_visible" -> runPaywallScrollCue(action, spy)
             "split_plan_price" -> runSplitPlanPrice(action, spy)
             "resolve_plan_offer_colours" -> runPlanOfferColours(action, spy)
+            "resolve_plan_card_tile" -> runPlanCardTile(action, spy)
             "resolve_unstyled_secondary_ink" -> runUnstyledSecondaryInk(action, spy)
             "resolve_icon_grid_icon" -> runIconGridIcon(action, spy)
             "resolve_testimonial_card" -> runTestimonialCard(action, spy)
@@ -5149,6 +5150,17 @@ class SharedFixtureTest(
             fun opt(k: String): String? = if (c.isNull(k)) null else c.getString(k)
             val r = ai.appdna.sdk.paywalls.PlanOfferColours.resolve(opt("trial_text_color"), opt("savings_text_color"), opt("accent") ?: "")
             mapOf("trial" to r.trial, "savings" to r.savings)
+        }
+    }
+
+    /** A plan card's selected / unselected fills, through the REAL `PlanCardTile.fills` the plans section draws. */
+    private fun runPlanCardTile(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_plan_card_tile without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            fun opt(k: String): String? = if (!c.has(k) || c.isNull(k)) null else c.getString(k)
+            val r = ai.appdna.sdk.paywalls.PlanCardTile.fills(opt("selected_bg_color"), opt("unselected_bg_color"), opt("accent"), opt("page"))
+            mapOf("selected" to r.selected, "unselected" to r.unselected)
         }
     }
 
