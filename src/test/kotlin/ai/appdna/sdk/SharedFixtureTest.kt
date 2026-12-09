@@ -355,7 +355,7 @@ class SharedFixtureTest(
             "resolve_warning_banner_ink" -> runWarningBannerInk(action, spy)
             "resolve_button_label_ink" -> runButtonLabelInk(action, spy)
             "resolve_row_fill" -> runRowFill(action, spy)
-            // #3147: the REAL RowChildWidth RowBlock lays each child out with.
+            // The REAL RowChildWidth RowBlock lays each child out with.
             "resolve_row_child_width" -> runRowChildWidth(action, spy)
             // An index read and its item / mega-doc reads, through the REAL RemoteConfigManager sections.
             "apply_config_index" -> runApplyConfigIndex(action, spy)
@@ -368,7 +368,7 @@ class SharedFixtureTest(
             "measure_badge_placement" -> runBadgePlacement(action, spy)
             "resolve_text_input_border" -> runTextInputBorder(action, spy)
             "resolve_element_size" -> runElementSize(action, spy)
-            // #2750 — the REAL rowPercentContainer a row hands its percentage children.
+            // The REAL rowPercentContainer a row hands its percentage children.
             "resolve_row_percent_widths" -> runRowPercentWidths(action, spy)
             // the REAL SurfaceChrome.resolve every survey + message view draws with.
             "resolve_surface_chrome" -> runSurfaceChrome(action, spy)
@@ -4208,7 +4208,7 @@ class SharedFixtureTest(
         }
     }
 
-    /** #3147: each child of a row, through the REAL step parser and `RowChildWidth` (what RowBlock draws from). */
+    /** Each child of a row, through the REAL step parser and `RowChildWidth` (what RowBlock draws from). */
     private fun runRowChildWidth(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_row_child_width without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
@@ -6925,7 +6925,7 @@ class SharedFixtureTest(
                 if (candidate.isDirectory) return candidate
                 here = here?.parentFile
             }
-            // #3149: no fallback to another checkout. Gradle sets APPDNA_SDK_FIXTURES_DIR to the tree under test.
+            // No fallback to another checkout. Gradle sets APPDNA_SDK_FIXTURES_DIR to the tree under test.
             error("Could not locate packages/sdk-shared-fixtures. Set APPDNA_SDK_FIXTURES_DIR.")
         }
 

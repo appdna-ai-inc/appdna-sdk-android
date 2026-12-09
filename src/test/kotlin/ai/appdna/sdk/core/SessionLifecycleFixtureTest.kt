@@ -125,7 +125,7 @@ class SessionLifecycleFixtureTest {
             if (candidate.isDirectory) return candidate
             here = here?.parentFile
         }
-        // #3149: no fallback to another checkout. Gradle sets APPDNA_SDK_FIXTURES_DIR to the tree under test.
+        // No fallback to another checkout. Gradle sets APPDNA_SDK_FIXTURES_DIR to the tree under test.
         return null
     }
 }

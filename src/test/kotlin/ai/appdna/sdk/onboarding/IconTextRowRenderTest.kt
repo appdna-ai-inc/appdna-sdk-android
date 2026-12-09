@@ -13,7 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * #3147: a `row` of an `icon` with a px `element_width` and a text with a `%` width, which is the "icon + text" info row
+ * A `row` of an `icon` with a px `element_width` and a text with a `%` width, which is the "icon + text" info row
  * generated onboarding uses for notes, tips and the plan summary. On Android the icon filled the whole row and the
  * text got 0 width: an empty box, with no text drawn and no accessibility node (G11 run 4, screens 2, 9 and 15).
  *
@@ -99,7 +99,7 @@ class IconTextRowRenderTest {
         assertTrue("both paragraphs must be laid out, not clipped to the fixed 72 dp row (text height $h)", h > Dp(45f))
     }
 
-    /** #3150 (owner, 8 Dec 2026): the 12 dp start inset only in a row with no left padding. Three rows in ONE composition:
+    /** The 12 dp start inset only in a row with no left padding. Three rows in ONE composition:
      *  a text alone (the base x), an unpadded icon row, a padded (16) icon row. Measured: where each text starts. */
     private fun insetRows(): Triple<Dp, Dp, Dp> {
         fun row(id: String, label: String, withIcon: Boolean, padLeft: Int?): Map<String, Any> {

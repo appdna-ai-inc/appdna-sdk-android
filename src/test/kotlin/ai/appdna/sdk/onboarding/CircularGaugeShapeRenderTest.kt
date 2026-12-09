@@ -12,7 +12,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * #3148: a `circular_gauge` (ring) given less height than its size drew as an ELLIPSE on Android (190 x 155 dp on a
+ * A `circular_gauge` (ring) given less height than its size drew as an ELLIPSE on Android (190 x 155 dp on a
  * device, G11 run 4 screen 5): `element_height: "220"` with 24 + 32 dp of margins inside it left the ring's
  * `Modifier.size(200)` shrunk on one axis only. Measured on the REAL renderer: the ring's own box.
  * CONTROL: with room to spare the ring is its authored 200 dp square (the harness measures the ring).

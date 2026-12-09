@@ -1,7 +1,7 @@
 package ai.appdna.sdk.onboarding
 
 /**
- * How a horizontal row lays out ONE child's width (#3147). The one decision `RowBlock` draws from, and what the
+ * How a horizontal row lays out ONE child's width. The one decision `RowBlock` draws from, and what the
  * `row_child_width` shared fixture checks on both platforms.
  *
  * - `fixed:<n>`: a `px` width is that width. An `icon` block fills whatever it is given (IconBlock is
@@ -10,14 +10,14 @@ package ai.appdna.sdk.onboarding
  *   out at its `px` width (`applyRelativeSizing` frames it).
  * - `wrap`: an `image` with a `px` width keeps wrapping its own content. ImageBlock draws a legible leading icon
  *   at 32 dp even when 15px is authored, and a 15 dp box would cut it.
- * - `fraction:<f>`: a `%` width is a fraction, sized by the row's percentage rule (#2750 `rowPercentContainer`).
+ * - `fraction:<f>`: a `%` width is a fraction, sized by the row's percentage rule (`rowPercentContainer`).
  * - `yield`: a text / heading / rich text child with no width measures last, in what its siblings leave.
  * - `fill`: `row_child_fill` (the default) shares the row by weight.
  * - `wrap`: anything else hugs its content.
  */
 internal object RowChildWidth {
     /**
-     * #3150 (owner, 8 Dec 2026): the start inset a px-width child gets. 12 dp ONLY when the row has no left padding (the
+     * The start inset a px-width child gets. 12 dp ONLY when the row has no left padding (the
      * case the original "inset from the left edge" request was about); a padded row already insets it, and the console
      * and iOS place the child at the padding, so Android does too.
      */
