@@ -89,6 +89,10 @@ internal object DarkPageFixtureDriver {
         return when (val path = parts.drop(1).joinToString(".")) {
             "style.color" -> block.style?.color
             "block_style.background_color" -> block.block_style?.background_color
+            // a button block's own fill, label and radius (the design system's button targets)
+            "bg_color" -> block.bg_color
+            "text_color" -> block.text_color
+            "button_corner_radius" -> block.button_corner_radius?.toInt()
             else -> if (parts.size == 4 && parts[1] == "field_options" && parts[3] == "bg_color") {
                 block.field_options?.getOrNull(parts[2].toInt())?.bg_color
             } else {
