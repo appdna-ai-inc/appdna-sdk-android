@@ -349,6 +349,16 @@ class SharedFixtureTest(
             "resolve_option_label_markdown" -> runOptionLabelMarkdown(action, spy)
             "resolve_date_wheel" -> runDateWheel(action, spy)
             "resolve_step_block_gap" -> runStepBlockGap(action, spy)
+            "resolve_paywall_carousel" -> {
+                val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_carousel without cases")
+                spy.state["results"] = (0 until cases.length()).map { i ->
+                    val c = cases.getJSONObject(i)
+                    val r = ai.appdna.sdk.paywalls.PaywallCarouselLook.resolve(c.getDouble("column_width").toFloat(),
+                        ai.appdna.sdk.paywalls.PaywallPurchaseElements.carouselCardLayout(
+                            ai.appdna.sdk.paywalls.PaywallSectionData(carousel_card_layout = c.optString("carousel_card_layout").takeIf { it.isNotEmpty() })))
+                    listOf(Math.round(r.pageWidth).toInt(), r.snap)
+                }
+            }
             "resolve_paywall_image_fit" -> {
                 val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_image_fit without cases")
                 spy.state["results"] = (0 until cases.length()).map { i ->

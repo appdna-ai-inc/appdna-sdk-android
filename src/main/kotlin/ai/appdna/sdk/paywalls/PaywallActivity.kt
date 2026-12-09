@@ -3704,9 +3704,17 @@ internal fun PaywallSectionView(
                             initialPage = plans.indexOfFirst { it.id == selectedPlanId }.coerceAtLeast(0),
                             pageCount = { plans.size }
                         )
+                        // Each card is 80% of the column (at least 200), so the next card peeks at the edge, as the
+                        // console previews it: a `name_row` card sits at the leading edge, a stacked card in the middle.
+                        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val carousel = PaywallCarouselLook.resolve(maxWidth.value, PaywallPurchaseElements.carouselCardLayout(section.data))
+                        val sidePad = if (carousel.snap == "center") ((maxWidth.value - carousel.pageWidth) / 2f).coerceAtLeast(0f).dp else 0.dp
                         HorizontalPager(
                             state = pagerState,
                             pageSpacing = cardGap,
+                            pageSize = androidx.compose.foundation.pager.PageSize.Fixed(carousel.pageWidth.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = sidePad),
+                            modifier = Modifier.testTag(PaywallCarouselLook.TAG),
                         ) { planIdx ->
                             if (PaywallPurchaseElements.carouselCardLayout(section.data) == "name_row") {
                                 val p = plans[planIdx]
@@ -3721,6 +3729,7 @@ internal fun PaywallSectionView(
                             } else {
                             PlanCard(plan = plans[planIdx], planIdx = planIdx, modifier = Modifier.fillMaxWidth())
                             }
+                        }
                         }
                         if (plans.size > 1) {
                             Spacer(Modifier.height(10.dp))

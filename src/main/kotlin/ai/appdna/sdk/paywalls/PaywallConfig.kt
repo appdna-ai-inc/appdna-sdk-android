@@ -2695,3 +2695,17 @@ object PaywallImageFit {
         else -> androidx.compose.ui.layout.ContentScale.Crop
     }
 }
+
+/**
+ * A `carousel_cards` plan carousel, as the console previews it: each card is 80% of the column wide (at least 200, never
+ * wider than the column), so the next card peeks at the edge; a `name_row` card snaps to the leading edge, a stacked card
+ * to the middle. Android drew one full-width card per page, which showed nothing of the next plan.
+ */
+object PaywallCarouselLook {
+    const val TAG = "appdna_paywall_carousel_pager"
+    data class Resolved(val pageWidth: Float, val snap: String)
+    fun resolve(columnWidth: Float, layout: String?): Resolved {
+        val w = maxOf(200f, columnWidth * 0.8f).coerceAtMost(columnWidth)
+        return Resolved(w, if (layout?.trim()?.lowercase()?.replace("-", "_") == "name_row") "start" else "center")
+    }
+}

@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A paywall `plans` section drawn as `carousel_cards` shows the next card peeking at the edge, as the console previews it: each card is 80% of the column (at least 200 dp); a `name_row` card sits at the leading edge, a stacked card in the middle. Every card was a full-width page.
 - A paywall or onboarding text style's `text_decoration` is drawn: `underline`, `line-through` (or both), or `none`, as the console's Style tab sets it; an underlined Restore link drew without its underline.
 - An icon authored as an outline with a Lucide name (a paywall chip's help glyph, `*_icon_style: outline`) draws Lucide's own outline, as the console does; Material's outlined `help` was a filled disc.
 - A date wheel's day and month columns loop, as its hour and minute columns do: at 1 January, 31 sits above the 1st and December above January. The year column stops at its ends. A wheel left on its authored `default_date_value` still stores that date, beside `<field_id>_untouched: true`; a button whose `cta_dependencies` name the wheel stays inactive until the user moves it.
