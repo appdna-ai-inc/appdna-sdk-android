@@ -635,6 +635,27 @@ data class PaywallSectionData(
     val item_font_size: Float? = null,
     /** Timeline `icon_disc` look (marker, connector, title keys), grouped for [PaywallTimelineLook]. */
     val timeline_look: PaywallTimelineLook = PaywallTimelineLook(),
+    /** The promo-code section's field and Apply button look, grouped for [PaywallPromoLook]. */
+    val promo_look: PaywallPromoLook = PaywallPromoLook(),
+)
+
+/**
+ * the promo-code section's own look (`promo_input`): the keys the console's Input / Button Styling writes (plus the
+ * design system's input border and placeholder); dark through the section's `config.dark` like every other section
+ * colour. [PaywallSectionData.border_radius] is the field's and the button's. Resolved by [PromoFieldStyle].
+ */
+@Stable
+data class PaywallPromoLook(
+    val input_bg_color: String? = null,
+    val input_border_color: String? = null,
+    val input_text_color: String? = null,
+    val input_placeholder_color: String? = null,
+    val input_border_width: Float? = null,
+    val input_font_size: Float? = null,
+    val button_bg: String? = null,
+    val button_text_color: String? = null,
+    val button_font_size: Float? = null,
+    val button_font_weight: String? = null,
 )
 
 /*
@@ -654,21 +675,6 @@ data class PaywallCtaLook(
     val cta_font_size: Float? = null,
     /** Console "Font Weight": normal | medium | semibold | bold (iOS `resolveCTAFontWeight`). */
     val cta_font_weight: String? = null,
-    /**
-     * the promo-code section's own look (`promo_input`): the keys the console's Input / Button Styling writes
-     * (plus the design system's input border and placeholder); dark through the section's `config.dark` like every other
-     * section colour. [border_radius] is the field's and the button's. Resolved by [PromoFieldStyle].
-     */
-    val input_bg_color: String? = null,
-    val input_border_color: String? = null,
-    val input_text_color: String? = null,
-    val input_placeholder_color: String? = null,
-    val input_border_width: Float? = null,
-    val input_font_size: Float? = null,
-    val button_bg: String? = null,
-    val button_text_color: String? = null,
-    val button_font_size: Float? = null,
-    val button_font_weight: String? = null,
     /** A second, smaller line inside the CTA button under its label (`cta` and `sticky_footer` sections). */
     val cta_subtitle: String? = null,
     val cta_subtitle_color: String? = null,
@@ -2183,26 +2189,6 @@ internal object PaywallConfigParser {
                             angle = (g.num(SURFACE, "$path.cta_gradient", "angle"))?.toDouble(),
                             stops = stopsList,
                         )
-                    }
-                    PaywallGradient(
-                        type = g.str(SURFACE, "$path.cta_gradient", "type"),
-                        angle = (g.num(SURFACE, "$path.cta_gradient", "angle"))?.toDouble(),
-                        stops = stopsList,
-                    )
-                },
-                cta_height = d.num(SURFACE, path, "cta_height")?.toFloat(),
-                cta_font_size = d.num(SURFACE, path, "cta_font_size")?.toFloat(),
-                cta_font_weight = d.str(SURFACE, path, "cta_font_weight"),
-                input_bg_color = d.str(SURFACE, path, "input_bg_color"),
-                input_border_color = d.str(SURFACE, path, "input_border_color"),
-                input_text_color = d.str(SURFACE, path, "input_text_color"),
-                input_placeholder_color = d.str(SURFACE, path, "input_placeholder_color"),
-                input_border_width = d.num(SURFACE, path, "input_border_width")?.toFloat(),
-                input_font_size = d.num(SURFACE, path, "input_font_size")?.toFloat(),
-                button_bg = d.str(SURFACE, path, "button_bg"),
-                button_text_color = d.str(SURFACE, path, "button_text_color"),
-                button_font_size = d.num(SURFACE, path, "button_font_size")?.toFloat(),
-                button_font_weight = d.str(SURFACE, path, "button_font_weight"),
                     },
                     cta_height = d.num(SURFACE, path, "cta_height")?.toFloat(),
                     cta_font_size = d.num(SURFACE, path, "cta_font_size")?.toFloat(),
@@ -2287,6 +2273,18 @@ internal object PaywallConfigParser {
                     icon_style = d.str(SURFACE, path, "icon_style"),
                     step_gap = d.num(SURFACE, path, "step_gap")?.toFloat(),
                     disc_border_width = d.num(SURFACE, path, "disc_border_width")?.toFloat(),
+                ),
+                promo_look = PaywallPromoLook(
+                    input_bg_color = d.str(SURFACE, path, "input_bg_color"),
+                    input_border_color = d.str(SURFACE, path, "input_border_color"),
+                    input_text_color = d.str(SURFACE, path, "input_text_color"),
+                    input_placeholder_color = d.str(SURFACE, path, "input_placeholder_color"),
+                    input_border_width = d.num(SURFACE, path, "input_border_width")?.toFloat(),
+                    input_font_size = d.num(SURFACE, path, "input_font_size")?.toFloat(),
+                    button_bg = d.str(SURFACE, path, "button_bg"),
+                    button_text_color = d.str(SURFACE, path, "button_text_color"),
+                    button_font_size = d.num(SURFACE, path, "button_font_size")?.toFloat(),
+                    button_font_weight = d.str(SURFACE, path, "button_font_weight"),
                 ),
             )
         }

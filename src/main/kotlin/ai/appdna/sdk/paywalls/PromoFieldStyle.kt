@@ -38,21 +38,21 @@ internal data class PromoFieldStyle(
 
         fun resolve(cfg: PaywallSectionData?, brandAccent: String? = ai.appdna.sdk.AppDNA.brandAccentHex): PromoFieldStyle {
             fun set(s: String?) = s?.takeIf { it.isNotEmpty() }
-            val fill = set(cfg?.input_bg_color) ?: DEFAULT_FILL
-            val border = set(cfg?.input_border_color)
-            val buttonFill = set(cfg?.button_bg) ?: set(cfg?.accent_color) ?: brandAccent ?: "#6366F1"
+            val fill = set(cfg?.promo_look?.input_bg_color) ?: DEFAULT_FILL
+            val border = set(cfg?.promo_look?.input_border_color)
+            val buttonFill = set(cfg?.promo_look?.button_bg) ?: set(cfg?.accent_color) ?: brandAccent ?: "#6366F1"
             return PromoFieldStyle(
                 fill = fill,
-                ink = set(cfg?.input_text_color) ?: PaywallTextDefaults.readableHex(fill),
-                placeholder = set(cfg?.input_placeholder_color),
+                ink = set(cfg?.promo_look?.input_text_color) ?: PaywallTextDefaults.readableHex(fill),
+                placeholder = set(cfg?.promo_look?.input_placeholder_color),
                 border = border,
-                borderWidth = if (border == null) 0f else maxOf(0f, cfg?.input_border_width ?: 1f),
+                borderWidth = if (border == null) 0f else maxOf(0f, cfg?.promo_look?.input_border_width ?: 1f),
                 radius = maxOf(0f, cfg?.border_radius ?: DEFAULT_RADIUS),
                 buttonFill = buttonFill,
-                buttonInk = set(cfg?.button_text_color) ?: PaywallTextDefaults.readableHex(buttonFill),
-                inputFontSize = cfg?.input_font_size?.takeIf { it > 0f },
-                buttonFontSize = cfg?.button_font_size?.takeIf { it > 0f },
-                buttonFontWeight = set(cfg?.button_font_weight),
+                buttonInk = set(cfg?.promo_look?.button_text_color) ?: PaywallTextDefaults.readableHex(buttonFill),
+                inputFontSize = cfg?.promo_look?.input_font_size?.takeIf { it > 0f },
+                buttonFontSize = cfg?.promo_look?.button_font_size?.takeIf { it > 0f },
+                buttonFontWeight = set(cfg?.promo_look?.button_font_weight),
             )
         }
     }
