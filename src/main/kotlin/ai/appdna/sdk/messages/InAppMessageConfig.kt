@@ -179,21 +179,27 @@ data class MessageDismissPolicy(val allowed: Boolean, val delaySeconds: Double) 
 /**
  * Render-time resolver. In dark mode, any field
  * set on [MessageContent.dark] overrides the matching field above; everything
- * else falls back to the light (default) value. In light mode or when no
- * `dark` overrides exist, returns this unchanged.
+ * else falls back to the light (default) value, and the four colours a message
+ * draws take the dark default where they would not work on a dark surface
+ * ([MessageDarkDefault]). In light mode returns this unchanged.
  *
  * Mirrors iOS `MessageContent.resolved(for: ColorScheme)` in
  * `InAppMessaging/MessageConfig.swift`.
  */
 fun MessageContent.resolved(isDark: Boolean): MessageContent {
     if (!isDark) return this
-    val d = this.dark ?: return this
+    val d = this.dark ?: MessageContentDark()
+    // The four colours: the message's own dark value, else the dark default ([MessageDarkDefault]).
+    val colours = MessageDarkDefault.resolve(
+        light = MessageDarkDefault.Colours(background_color, text_color, button_color, button_text_color),
+        dark = MessageDarkDefault.Colours(d.background_color, d.text_color, d.button_color, d.button_text_color),
+    )
     return this.copy(
         image_url = d.image_url ?: image_url,
-        background_color = d.background_color ?: background_color,
-        text_color = d.text_color ?: text_color,
-        button_color = d.button_color ?: button_color,
-        button_text_color = d.button_text_color ?: button_text_color,
+        background_color = colours.background,
+        text_color = colours.text,
+        button_color = colours.button,
+        button_text_color = colours.buttonText,
         button_corner_radius = d.button_corner_radius ?: button_corner_radius,
         corner_radius = d.corner_radius ?: corner_radius,
         // Typography stays light-only by design — messages don't vary
