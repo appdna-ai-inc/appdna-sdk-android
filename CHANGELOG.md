@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A paywall or onboarding text style's `text_decoration` is drawn: `underline`, `line-through` (or both), or `none`, as the console's Style tab sets it; an underlined Restore link drew without its underline.
 - A date wheel's day and month columns loop, as its hour and minute columns do: at 1 January, 31 sits above the 1st and December above January. The year column stops at its ends. A wheel left on its authored `default_date_value` still stores that date, beside `<field_id>_untouched: true`; a button whose `cta_dependencies` name the wheel stays inactive until the user moves it.
 - A step's blocks no longer put the 12 dp block gap above a `spacer` or a `divider`: the spacer's `spacer_height`, or the divider's `divider_margin_y`, is the whole space, as the console draws it. Each authored spacer drew 12 dp taller than authored. No new key.
 - A `divider` that is a child of a stacked row keeps only its `divider_margin_y` below it, as the console lays out a row's children. No new key.

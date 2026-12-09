@@ -2403,6 +2403,7 @@ internal object PaywallConfigParser {
             line_height = (it.num(SURFACE, path, "line_height"))?.toDouble(),
             letter_spacing = (it.num(SURFACE, path, "letter_spacing"))?.toDouble(),
             opacity = (it.num(SURFACE, path, "opacity"))?.toDouble(),
+            text_decoration = it.str(SURFACE, path, "text_decoration"),
         )
     }
 
