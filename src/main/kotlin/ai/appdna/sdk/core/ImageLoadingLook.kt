@@ -45,21 +45,28 @@ object ImageLoadingLook {
     fun tokens(): String = "$BASE_ALPHA_PCT|$HIGHLIGHT_ALPHA_PCT|$PERIOD_MS"
 }
 
-/** The loading fill, filling whatever size the caller gives it (the image block's own frame). */
+/**
+ * The loading fill, filling whatever size the caller gives it (the image block's own frame). [sweepAt] pins the band
+ * (0…1 across the block) instead of animating it; tests draw it mid-block, the screen never sets it.
+ */
 @Composable
-fun ImageLoadingShimmer(modifier: Modifier = Modifier, reduceMotion: Boolean = rememberReduceMotion()) {
+fun ImageLoadingShimmer(modifier: Modifier = Modifier, reduceMotion: Boolean = rememberReduceMotion(), sweepAt: Float? = null) {
     val base = ImageLoadingLook.INK.copy(alpha = ImageLoadingLook.BASE_ALPHA_PCT / 100f)
     if (ImageLoadingLook.resolve("loading", reduceMotion) == "static") {
         Box(modifier.background(base).testTag("image_loading.static"))
         return
     }
     val highlight = ImageLoadingLook.INK.copy(alpha = ImageLoadingLook.HIGHLIGHT_ALPHA_PCT / 100f)
-    val progress = rememberInfiniteTransition(label = "image_loading").animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(ImageLoadingLook.PERIOD_MS, easing = LinearEasing), RepeatMode.Restart),
-        label = "image_loading_sweep",
-    )
+    val progress: androidx.compose.runtime.State<Float> = if (sweepAt != null) {
+        androidx.compose.runtime.remember(sweepAt) { androidx.compose.runtime.mutableFloatStateOf(sweepAt) }
+    } else {
+        rememberInfiniteTransition(label = "image_loading").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(ImageLoadingLook.PERIOD_MS, easing = LinearEasing), RepeatMode.Restart),
+            label = "image_loading_sweep",
+        )
+    }
     Box(
         modifier
             .background(base)

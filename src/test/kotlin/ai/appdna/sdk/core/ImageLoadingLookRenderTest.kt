@@ -21,8 +21,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * [ImageLoadingShimmer] drawn on a red page, the clock paused mid-sweep: the shimmer draws a lighter band over its base
- * fill; with Reduce Motion it is the base fill alone, at any clock time. CONTROL: the base fill is read in both.
+ * [ImageLoadingShimmer] drawn on a red page with its band pinned mid-sweep (`sweepAt`; an infinite animation never lets
+ * the capture settle): the shimmer draws a lighter band over its base fill; with Reduce Motion it is the base fill alone,
+ * the pinned band ignored. CONTROL: the base fill is read in both.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -31,13 +32,12 @@ class ImageLoadingLookRenderTest {
     @get:Rule val compose = createComposeRule()
 
     private fun counts(reduceMotion: Boolean): Pair<Int, Int> {
-        compose.mainClock.autoAdvance = false
         compose.setContent {
             Box(Modifier.background(Color.Red)) {
-                ImageLoadingShimmer(Modifier.width(300.dp).height(100.dp), reduceMotion = reduceMotion)
+                ImageLoadingShimmer(Modifier.width(300.dp).height(100.dp), reduceMotion = reduceMotion, sweepAt = 0.5f)
             }
         }
-        compose.mainClock.advanceTimeBy(ImageLoadingLook.PERIOD_MS / 2L)
+        compose.waitForIdle()
         val px = compose.onRoot().captureToImage().toPixelMap()
         var base = 0; var band = 0
         for (y in 0 until px.height) for (x in 0 until px.width) {
