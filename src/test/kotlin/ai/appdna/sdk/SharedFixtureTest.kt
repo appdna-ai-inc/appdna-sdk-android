@@ -366,6 +366,7 @@ class SharedFixtureTest(
             "resolve_form_field_label_weight" -> runFormFieldLabelWeight(action, spy)
             // The REAL BlockFullBleed.stepHorizontalInset the step is padded with.
             "resolve_step_horizontal_inset" -> runStepHorizontalInset(action, spy)
+            "resolve_image_loading_look" -> runImageLoadingLook(action, spy)
             "resolve_row_fill" -> runRowFill(action, spy)
             // The REAL RowChildWidth RowBlock lays each child out with.
             "resolve_row_child_width" -> runRowChildWidth(action, spy)
@@ -5567,6 +5568,19 @@ class SharedFixtureTest(
             else style.container
             (container ?: throw AssertionError("[resolve_paywall_container_radius] $name: no container parsed")).uniformCornerRadius
         }
+    }
+
+    /** An image block's look before its picture arrives, through the REAL `ImageLoadingLook` NetworkImage draws from. */
+    private fun runImageLoadingLook(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_image_loading_look without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            ai.appdna.sdk.core.ImageLoadingLook.resolve(
+                c.optString("phase").ifEmpty { unsupported("resolve_image_loading_look case without phase") },
+                c.optBoolean("reduce_motion", false),
+            )
+        }
+        spy.state["tokens"] = ai.appdna.sdk.core.ImageLoadingLook.tokens()
     }
 
     /** A button label's colour with the variant default counted, through the REAL step parser and `ButtonLabelColour.label`. */
