@@ -718,6 +718,8 @@ data class PaywallSegmentedToggleLook(
     val show_selected_price: Boolean? = null,
     /** `hug` sizes the control to its plan names and centres it; `fill` (the default) spans the row. */
     val segmented_width: String? = null,
+    /** `full` draws a card per segment (name, struck original price, price, trial, savings, subtitle); else names only. */
+    val segment_contents: String? = null,
     /** the capsule control's height (24-64) and plan-name size (10-24); unset = today's size. */
     val segmented_height: Float? = null,
     val segmented_font_size: Float? = null,
@@ -2209,6 +2211,7 @@ internal object PaywallConfigParser {
                 segmented = PaywallSegmentedToggleLook(
                     show_selected_price = d.bool(SURFACE, path, "show_selected_price"),
                     segmented_width = d.str(SURFACE, path, "segmented_width"),
+                    segment_contents = d.str(SURFACE, path, "segment_contents"),
                     segmented_height = d.num(SURFACE, path, "segmented_height")?.toFloat(),
                     segmented_font_size = d.num(SURFACE, path, "segmented_font_size")?.toFloat(),
                 ),

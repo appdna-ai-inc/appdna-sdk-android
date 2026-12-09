@@ -3806,8 +3806,16 @@ internal fun PaywallSectionView(
                          */
                         val segLook = PaywallSegmentedLook.resolve(section.data, ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1")
                         val segHug = PaywallPurchaseElements.segmentedWidth(section.data) == "hug"
+                        // `segment_contents: full`: a card per segment with its price, trial and savings (iOS same).
+                        val segFull = PaywallSegmentContents.isFull(section.data)
                         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        if (segLook.custom) {
+                        if (segFull) {
+                            PaywallSegmentedFullRow(
+                                plans = plans, selectedIndex = selectedIdx, onSelect = { onPlanSelect(plans[it].id) },
+                                cfg = section.data, loc = { k, v -> loc(k, v) }, pageBackgroundHex = config.pageBackgroundHex(),
+                                accentHex = ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1",
+                            )
+                        } else if (segLook.custom) {
                             PaywallSegmentedCapsule(
                                 names = plans.mapIndexed { planIdx, plan -> loc("plan.$planIdx.name", plan.displayName) },
                                 selectedIndex = selectedIdx,
@@ -3859,7 +3867,7 @@ internal fun PaywallSectionView(
                         }
                         }
                         // `show_selected_price: false` leaves the price to the page's own text (iOS same).
-                        selectedPlan?.takeIf { section.data?.segmented?.show_selected_price != false }?.let { sp ->
+                        selectedPlan?.takeIf { !segFull && section.data?.segmented?.show_selected_price != false }?.let { sp ->
                             Spacer(Modifier.height(12.dp))
                             Text(
                                 text = loc("plan.$selectedIdx.price", sp.displayPrice) +

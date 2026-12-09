@@ -3223,6 +3223,14 @@ class SharedFixtureTest(
             if (type == "features_look") return@map "${e.featuresTitle(d) ?: ""}|${e.isChipsLayout(d)}"
             if (type == "segmented") return@map "${d?.segmented?.show_selected_price != false}"
             if (type == "segmented_width") return@map e.segmentedWidth(d)
+            if (type == "segment_contents") {
+                // the price line under the control, then each plan's segment parts (PaywallSegmentContents).
+                val c2 = ai.appdna.sdk.paywalls.PaywallSegmentContents
+                val line = !c2.isFull(d) && d?.segmented?.show_selected_price != false
+                return@map "$line|" + (d?.plans ?: emptyList()).mapIndexed { idx, p ->
+                    c2.parts(d, p, idx).joinToString(",") { "${it.kind}=${it.text}" }
+                }.joinToString(";")
+            }
             if (type == "segmented_size") return@map e.segmentedSize(d).let { (h, f) -> "${h?.let { n(it) } ?: ""}|${f?.let { n(it) } ?: ""}" }
             if (type == "timeline_inline") return@map "${e.timelineTitleInline(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))}"
             if (type == "strike_position") return@map e.strikethroughPosition(d, ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))
