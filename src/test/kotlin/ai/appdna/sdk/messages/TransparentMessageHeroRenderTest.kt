@@ -81,21 +81,22 @@ class TransparentMessageHeroRenderTest {
     }
 
     private fun renderContent(content: @androidx.compose.runtime.Composable () -> Unit): Read {
-        compose.mainClock.autoAdvance = false
+        // The clock advances on its own (a capture waits for idle, which a paused clock never reaches); the image
+        // loader's IO is let finish between looks.
         compose.setContent { Box(Modifier.size(412.dp, 915.dp)) { content() } }
-        for (i in 0 until 150) {
-            compose.mainClock.advanceTimeByFrame()
+        for (i in 0 until 60) {
+            compose.mainClock.advanceTimeBy(200)
             org.robolectric.shadows.ShadowLooper.idleMainLooper()
-            Thread.sleep(30)
-            if (i % 5 != 4) continue
-            val px = compose.onRoot().captureToImage().asAndroidBitmapCompat()
+            Thread.sleep(100)
+            // While the picture loads, a spinner animates and a capture can time out waiting for idle: look again.
+            val px = try { compose.onRoot().captureToImage().asAndroidBitmapCompat() } catch (e: androidx.compose.ui.test.ComposeTimeoutException) { continue }
             var minX = Int.MAX_VALUE; var minY = Int.MAX_VALUE; var maxY = -1
             for (y in 0 until px.height step 2) for (x in 0 until px.width step 2) {
                 if (close(px.getPixel(x, y), marker)) { if (x < minX) minX = x; if (y < minY) minY = y; if (y > maxY) maxY = y }
             }
             if (maxY >= 0) {
                 // Let the crossfade finish before reading.
-                repeat(20) { compose.mainClock.advanceTimeByFrame() }
+                compose.mainClock.advanceTimeBy(1_000)
                 val settled = compose.onRoot().captureToImage().asAndroidBitmapCompat()
                 val y = (minY + maxY) / 2
                 return Read(minX, minY, maxY, settled.getPixel(minX - 30, y))
