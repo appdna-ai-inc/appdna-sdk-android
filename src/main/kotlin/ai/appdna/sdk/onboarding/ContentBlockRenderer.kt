@@ -484,9 +484,12 @@ object PlacementRules {
 val LocalPlacementRules = androidx.compose.runtime.staticCompositionLocalOf { PlacementRules.LEGACY }
 
 internal fun mapBlockAlignment(horizontal: String?, vertical: String?): Alignment {
-    val h = when (horizontal) {
-        "left" -> Alignment.Start
-        "right" -> Alignment.End
+    // `leading` / `trailing` (what generated and hand-authored flows write; iOS and the console read them) and `start` /
+    // `end` name the same sides as `left` / `right`. They fell through to centre, so under placement rules 2 a leading
+    // rating in a review card's first cell sat in the middle of the cell.
+    val h = when (horizontal?.trim()?.lowercase()) {
+        "left", "leading", "start" -> Alignment.Start
+        "right", "trailing", "end" -> Alignment.End
         else -> Alignment.CenterHorizontally
     }
     val v = when (vertical) {
