@@ -137,6 +137,10 @@ internal fun iconVector(ref: IconReference, outline: Boolean = false, lucideOutl
     // Inside an onboarding step a Lucide outline is Lucide's OWN glyph, as the console and iOS draw it
     // (Material's outlined twins differ: a solid eye pupil, another pencil, `bar_chart`'s solid bars).
     if (lucideOutline) LucideIconMapping.lucideVector(lucideKey(ref.name))?.let { return it }
+    // An explicitly outlined Lucide name (a paywall's `*_icon_style: outline`) is Lucide's own outline too, as the
+    // console draws it: Material's "outlined" theme of a solid shape is still solid (its outlined `help` is a filled
+    // disc with a question mark, where Lucide's `help-circle` is a ring).
+    if (outline && ref.library == "lucide") LucideIconMapping.lucideVector(lucideKey(ref.name))?.let { return it }
     val wantOutline = outline || lucideOutline
     val material = when (ref.library) {
         "material" -> ref.name
