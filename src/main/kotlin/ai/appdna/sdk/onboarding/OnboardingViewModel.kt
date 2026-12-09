@@ -35,6 +35,9 @@ import ai.appdna.sdk.events.EventTracker
  */
 internal class OnboardingViewModel : ViewModel() {
 
+    /** Which presses may still move the flow; kept here so a recreated Activity keeps the same gate. */
+    val advanceGate = AdvanceGate()
+
     /** Active flow under presentation. `null` until [bind] runs. */
     var flow: OnboardingFlowConfig? = null
         private set

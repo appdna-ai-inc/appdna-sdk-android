@@ -30,10 +30,14 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.content.Intent
@@ -79,17 +83,19 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import kotlinx.coroutines.delay
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarHalf
 import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 // QA-R16 — Material icons for password show/hide toggle (replaces literal emoji).
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.selection.selectable
@@ -99,6 +105,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -216,6 +223,22 @@ data class BlockGradientStyle(
 // MARK: - Block Style Modifier Extension
 
 /**
+ * A block's outer margin, any sign: what `Modifier.padding` does (the child is measured `start + end` narrower and
+ * `top + bottom` shorter, and placed `start`, `top` in), with negative sides allowed. A negative side makes the child
+ * larger than the space it reports and places it outside that space, which is what SwiftUI's `.padding` does with a
+ * negative length: the block draws past the edge, and its neighbours lay out as if it were that much smaller.
+ */
+internal fun Modifier.blockMargin(top: Dp, bottom: Dp, start: Dp, end: Dp): Modifier = this.then(
+    Modifier.layout { measurable, constraints ->
+        val s = start.roundToPx(); val e = end.roundToPx(); val t = top.roundToPx(); val b = bottom.roundToPx()
+        val placeable = measurable.measure(constraints.offset(-(s + e), -(t + b)))
+        val width = constraints.constrainWidth((placeable.width + s + e).coerceAtLeast(0))
+        val height = constraints.constrainHeight((placeable.height + t + b).coerceAtLeast(0))
+        layout(width, height) { placeable.placeRelative(s, t) }
+    },
+)
+
+/**
  * Applies `block_style` design tokens to any Composable's Modifier.
  * Order: inner padding → background → clip/border → shadow → opacity → outer margin.
  */
@@ -224,13 +247,17 @@ fun Modifier.applyBlockStyle(style: BlockStyle?, clipContent: Boolean = true): M
 
     var mod = this
 
-    // Outer margin (top/bottom/left/right)
+    // Outer margin (top/bottom/left/right), either sign, as iOS draws it (`BlockStyleModifier`: `.padding(edge, margin)`).
+    // A NEGATIVE side pulls the block out past that edge: it overlaps the block before it (top), lets the next block
+    // ride up over it (bottom), or reaches past the column's side (left / right). Compose `Modifier.padding` rejects a
+    // negative value (it threw on a mixed-sign margin and an all-negative one was dropped), so this is the same layout
+    // padding does, without the sign check: see [blockMargin].
     val mTop = style.margin_top ?: 0.0
     val mBottom = style.margin_bottom ?: 0.0
     val mLeft = style.margin_left ?: 0.0
     val mRight = style.margin_right ?: 0.0
-    if (mTop > 0 || mBottom > 0 || mLeft > 0 || mRight > 0) {
-        mod = mod.then(Modifier.padding(top = mTop.dp, bottom = mBottom.dp, start = mLeft.dp, end = mRight.dp))
+    if (mTop != 0.0 || mBottom != 0.0 || mLeft != 0.0 || mRight != 0.0) {
+        mod = mod.then(Modifier.blockMargin(top = mTop.dp, bottom = mBottom.dp, start = mLeft.dp, end = mRight.dp))
     }
 
     // Opacity
@@ -613,6 +640,8 @@ data class ContentBlock(
     val dot_size: Double? = null,
     val dot_spacing: Double? = null,
     val active_dot_width: Double? = null,
+    /** The width of every dot but the active one; null = `dot_size` (round dots, as shipped). */
+    val inactive_dot_width: Double? = null,
     // SPEC — page_indicator dot shape: "circle" (default) | "triangle" | "rectangle" | "star"
     // social_login fields
     // ImmutableList for Compose stability.
@@ -905,6 +934,14 @@ data class SocialProvider(
      * everywhere except its type.
      */
     val font_size: Float? = null,
+    /** the label's weight, 100–900 ([SocialLabelWeightLook]); null draws SemiBold as before. */
+    val font_weight: Double? = null,
+    /** the glyph's size, 10–48 dp ([SocialIconSizeLook]); null keeps today's sizes. */
+    val icon_size: Double? = null,
+    /** The space between the glyph and the label, 0–40 dp ([SocialIconSpacingLook]); null keeps today's 8 (Facebook 10). */
+    val icon_spacing: Double? = null,
+    /** The provider's glyph on or off ([SocialProviderGlyph]): false draws none, true gives email an envelope. */
+    val show_icon: Boolean? = null,
 )
 
 /** Countdown labels config. */
@@ -1008,6 +1045,8 @@ data class FormFieldBlockStyle(
     val focused_border_color: String? = null,
     val label_color: String? = null,
     val label_font_size: Double? = null,
+    /** flows10 — the label's weight (`regular` … `black`, or `400` … `900`). Read by the toggle's inline label. */
+    val label_font_weight: String? = null,
     /** Settable in the console and honoured by the web preview since it
      *  shipped, but decoded by NEITHER native, so authors set a control that did nothing on
      *  device. "hidden" is the value with a defined meaning; "inline"/"floating" are not
@@ -1120,7 +1159,11 @@ internal fun fieldInputFontSize(block: ContentBlock): androidx.compose.ui.unit.T
  * Mirrors iOS `fieldInputFontWeight`.
  */
 internal fun fieldInputFontWeight(block: ContentBlock): androidx.compose.ui.text.font.FontWeight? =
-    when (block.field_style?.font_weight?.lowercase()) {
+    formFontWeight(block.field_style?.font_weight)
+
+/** A form weight name or number (`semibold`, `600`) as a font weight; null when unset or unknown. */
+internal fun formFontWeight(raw: String?): androidx.compose.ui.text.font.FontWeight? =
+    when (raw?.lowercase()) {
         "thin" -> androidx.compose.ui.text.font.FontWeight.Thin
         "light" -> androidx.compose.ui.text.font.FontWeight.Light
         "regular", "normal", "400" -> androidx.compose.ui.text.font.FontWeight.Normal
@@ -1224,6 +1267,8 @@ data class InputOption(
     val text_alignment: String? = null,
     /** Per-option badge straddling the row top border. */
     val badge: OptionBadge? = null,
+    /** An icon-library glyph for the option (`{ library, name, color? }`), drawn instead of the `icon` emoji. iOS parity. */
+    val icon_ref: ai.appdna.sdk.core.IconReference? = null,
     /**
      * The keys of this option whose drawn text took a Google location answer's content, each with that
      * text as the user typed it (every Google answer in it replaced by its `raw_query`), as the resolver
@@ -2332,11 +2377,13 @@ internal fun RenderBlock(
      * is the measured distance from this block's SLOT to the window edge, read by
      * `onGloballyPositioned` OUTSIDE the bleed so the measurement cannot feed on its own result.
      */
-    val needsEdge = BlockFullBleed.needsMeasuredEdge(block.field_config)
+    // An image's `bleed_sides` is its own two-sided bleed (`ImageBleed`): the image fills the wider box. iOS parity.
+    val bleedConfig = ImageBleed.blockBleedConfig(block.type, block.field_config)
+    val needsEdge = BlockFullBleed.needsMeasuredEdge(bleedConfig)
     var edgeDistances by remember(block.id) { mutableStateOf(Pair(0.0, 0.0)) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val bleed = BlockFullBleed.resolve(
-        block.field_config,
+        bleedConfig,
         stepInset = BlockFullBleed.stepHorizontalInset(ai.appdna.sdk.core.surfaceColumnWidthDp().toDouble(), LocalStepContentPadding.current),
         edgeTop = edgeDistances.first,
         edgeBottom = edgeDistances.second,
@@ -2345,8 +2392,11 @@ internal fun RenderBlock(
     // Placement rules 2: the offset is applied OUTSIDE the block's style, so a nudged block moves with its background, as
     // iOS and the preview draw it. Rules 1 keeps the order that shipped (the background stays, the content moves).
     val offsetOutside = PlacementRules.centres(LocalPlacementRules.current)
+    // `field_config.rotation` turns the block about its centre ([BlockTransform]); its layout space is unchanged.
+    val turn = BlockTransform.resolve(block.field_config).rotation
     val contentModifier = with(StyleEngine) {
-        (if (offsetOutside) Modifier.applyBlockPosition(
+        (if (turn != 0.0) Modifier.graphicsLayer(rotationZ = turn.toFloat()) else Modifier)
+        .then(if (offsetOutside) Modifier.applyBlockPosition(
             verticalAlign = null,
             horizontalAlign = null,
             verticalOffset = block.vertical_offset,
@@ -2427,6 +2477,14 @@ internal fun RenderBlock(
  */
 internal val LocalBlockBleed = androidx.compose.runtime.compositionLocalOf { BlockFullBleed.Insets.ZERO }
 
+/**
+ * True while a text or heading is a content-sized child of a WRAPPING row (`wrap: true`, `element_width: auto`):
+ * it lays out at its own width (bounded by the line) instead of filling the row, as iOS's WrapLayout sizes it. Those
+ * blocks fill their row everywhere else; filling, each chip took a whole line and a row of chips drew as a column.
+ * (Intrinsic sizing cannot do this: the block wrapper reports no intrinsic width, so `IntrinsicSize.Max` gave ~0.)
+ */
+internal val LocalHugContentWidth = androidx.compose.runtime.compositionLocalOf { false }
+
 @Composable
 private fun RenderBlockContent(
     block: ContentBlock,
@@ -2447,10 +2505,41 @@ private fun RenderBlockContent(
         "image" -> ImageBlock(block)
         "media_gallery" -> MediaGalleryBlock(block)
         "animated_image" -> AnimatedImageBlock(block)
+        // award laurels / big-number stats / a press-logo row; unset colours follow the backdrop ink.
+        "social_proof" -> ai.appdna.sdk.core.SocialProofVariants.resolve(block.field_config?.get("sub_type"), block.field_config?.get("proof_items"))?.let { resolved ->
+            ai.appdna.sdk.core.SocialProofVariantRow(
+                resolved = resolved,
+                caption = block.text?.let { loc?.invoke("block.${block.id}.text", it) ?: it },
+                ink = UnstyledInk.text(),
+                accentHex = block.field_config?.get("accent_color") as? String,
+                textHex = block.field_config?.get("text_color") as? String,
+                avatarSizeValue = block.field_config?.get("avatar_size"),
+                ringHex = block.field_config?.get("ring_color") as? String,
+            )
+        }
+        // a line or bar graph; nothing to draw (fewer than 2 readable points) draws nothing.
+        "chart" -> {
+            val pair = ai.appdna.sdk.core.StackedPairModel.from(block.field_config, block.height)
+            if (pair != null) {
+                ai.appdna.sdk.core.StackedPairView(pair)
+            } else {
+                ai.appdna.sdk.core.ChartModel.from(block.field_config, block.height)?.let { ai.appdna.sdk.core.ChartView(it) }
+            }
+        }
         "section_background" -> SectionBackgroundBlock(block, onAction, toggleValues, inputValues, loc, stepBlocks)
         "carousel" -> CarouselBlock(block, onAction, toggleValues, inputValues, loc, stepBlocks)
         "otp_input" -> OtpInputBlock(block, inputValues, onInteract)
         "warning_banner" -> WarningBannerBlock(block, loc)
+        // the paywall's comparison table from the same keys under `field_config`, inked against the step's surface.
+        "comparison_table" -> {
+            val pageHex = ComparisonTableBlock.pageHex(LocalGoogleAttributionBackdrop.current, googleAttributionThemeIsDark())
+            androidx.compose.runtime.CompositionLocalProvider(ai.appdna.sdk.paywalls.LocalPaywallPageHex provides pageHex) {
+                ai.appdna.sdk.paywalls.PaywallComparisonTableSection(
+                    section = ai.appdna.sdk.paywalls.PaywallConfigParser.comparisonTableFromBlock(block.field_config),
+                    loc = { _, fallback -> fallback },
+                )
+            }
+        }
         "password_strength" -> PasswordStrengthBlock(block)
         "speech_bubble" -> SpeechBubbleBlock(block, loc)
         "feedback_panel" -> FeedbackPanelBlock(block, loc)
@@ -2463,7 +2552,9 @@ private fun RenderBlockContent(
         "button" -> ButtonBlock(block, onAction, loc, stepBlocks, inputValues, onInteract = onInteract)
         // Device QA (s20/s22) — CTA-style button that plays `audio_url` on tap.
         "sound_button" -> SoundButtonBlock(block, onAction, loc, stepBlocks, inputValues, onInteract = onInteract)
-        "spacer" -> Spacer(modifier = Modifier.height((block.spacer_height ?: 24.0).dp)) // Unset default 24 to match editor+preview (was 16)
+        // Unset default 24 to match editor+preview (was 16). As wide as it is offered, as iOS's flexible `Spacer()` is:
+        // a spacer with only a height was 0 wide, so one drawn as a pill (`container_bg_color`) in a row showed nothing.
+        "spacer" -> Spacer(modifier = Modifier.fillMaxWidth().height((block.spacer_height ?: 24.0).dp))
         "list" -> ListBlock(block, loc)
         "divider" -> DividerBlock(block)
         "badge" -> BadgeBlock(block, loc)
@@ -2499,7 +2590,7 @@ private fun RenderBlockContent(
         // Pricing card
         "pricing_card" -> PricingCardBlock(block, onAction, inputValues)
         // Form input block renderers (22 types)
-        "input_text" -> FormInputTextBlock(block, inputValues, keyboardType = android.text.InputType.TYPE_CLASS_TEXT, loc = loc)
+        "input_text" -> FormInputTextBlock(block, inputValues, keyboardType = android.text.InputType.TYPE_CLASS_TEXT, loc = loc, onAction = onAction)
         "input_textarea" -> FormInputTextAreaBlock(block, inputValues)
         "input_number" -> FormInputTextBlock(block, inputValues, keyboardType = android.text.InputType.TYPE_CLASS_NUMBER, loc = loc)
         "input_email" -> FormInputTextBlock(block, inputValues, keyboardType = android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, loc = loc)
@@ -2586,9 +2677,24 @@ private fun HeadingBlock(block: ContentBlock, loc: ((String, String) -> String)?
      */
     val annotated = if (ai.appdna.sdk.core.HeadingColorRuns.has(shown)) {
         val linkColor = StyleEngine.parseColor(block.link_color ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"))
-        parseMarkdownToAnnotatedString(shown, styleWithAlign, linkColor)
+        parseMarkdownToAnnotatedString(shown, styleWithAlign, linkColor, linkUnderline = LinkUnderline.resolve(block.field_config))
     } else {
         androidx.compose.ui.text.AnnotatedString(shown)
+    }
+    // flows10 — `style.text_gradient` fills the heading with a gradient over its OWN bounds (as iOS
+    // `.foregroundStyle` does), so the Text wraps its content inside a full-width box aligned like the text.
+    val gradient = ai.appdna.sdk.core.TextGradient.resolve(block.style?.text_gradient)
+    if (gradient != null) {
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = gradientBoxAlignment(alignSource)) {
+            Text(
+                text = annotated,
+                style = styleWithAlign.copy(brush = ai.appdna.sdk.core.TextGradient.brush(gradient)),
+                maxLines = block.max_lines ?: Int.MAX_VALUE,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() }.testTag("text.gradient"),
+            )
+        }
+        return
     }
     Text(
         text = annotated,
@@ -2599,10 +2705,16 @@ private fun HeadingBlock(block: ContentBlock, loc: ((String, String) -> String)?
         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         // Heading content blocks announce as a heading
         // to screen readers, matching iOS `accessibilityAddTraits(.isHeader)`.
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = (if (LocalHugContentWidth.current) Modifier else Modifier.fillMaxWidth())
             .semantics { heading() },
     )
+}
+
+/** flows10 — where a gradient-filled heading / text sits in its row, from the authored alignment. */
+private fun gradientBoxAlignment(alignSource: String?): Alignment = when (alignSource) {
+    "center" -> Alignment.TopCenter
+    "right", "trailing" -> Alignment.TopEnd
+    else -> Alignment.TopStart
 }
 
 @Composable
@@ -2639,6 +2751,18 @@ private fun TextBlock(block: ContentBlock, loc: ((String, String) -> String)? = 
                 AnimatedTrailingDots(style = styleWithAlign)
             }
         }
+    } else if (ai.appdna.sdk.core.TextGradient.resolve(block.style?.text_gradient) != null) {
+        // flows10 — `style.text_gradient` over the text's own bounds (iOS `.foregroundStyle`).
+        val gradient = ai.appdna.sdk.core.TextGradient.resolve(block.style?.text_gradient)!!
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = gradientBoxAlignment(alignSource)) {
+            Text(
+                text = content,
+                style = styleWithAlign.copy(brush = ai.appdna.sdk.core.TextGradient.brush(gradient)),
+                maxLines = maxLines,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("text.gradient"),
+            )
+        }
     } else {
         Text(
             // Apply `style.text_transform` (uppercase/lowercase).
@@ -2648,7 +2772,7 @@ private fun TextBlock(block: ContentBlock, loc: ((String, String) -> String)? = 
             // limit (unchanged). Ellipsis is a no-op when unbounded.
             maxLines = maxLines,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = if (LocalHugContentWidth.current) Modifier else Modifier.fillMaxWidth(),
         )
     }
 }
@@ -2694,16 +2818,26 @@ private fun CarouselBlock(
         ?: StyleEngine.parseColor(ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1")
     val inactiveColor = (block.field_config?.get("indicator_color") as? String)?.let { StyleEngine.parseColor(it) }
         ?: Color(0xFF4B5563)
+    // `peek` narrows every page so the next one shows at the trailing edge, `spacing` apart ([CarouselLook]):
+    // the end padding is peek + spacing, so a page is `width - peek - spacing` wide, as on iOS. Unset = one full page.
+    val look = CarouselLook.resolve(block.field_config)
     Column(modifier = Modifier.fillMaxWidth()) {
         androidx.compose.foundation.pager.HorizontalPager(
             state = pagerState,
             modifier = Modifier.fillMaxWidth().height((block.height ?: 240.0).dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(end = (look.peek + look.spacing).dp),
+            pageSpacing = look.spacing.dp,
         ) { page ->
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
+            Box(
+                modifier = Modifier.fillMaxSize().then(
+                    if (look.peek > 0 || look.spacing > 0) Modifier.clipToBounds() else Modifier,
+                ),
+                contentAlignment = Alignment.TopStart,
+            ) {
                 RenderBlock(pages[page], onAction, toggleValues, inputValues, loc, stepBlocks = stepBlocks)
             }
         }
-        Row(
+        if (look.indicators) Row(
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             horizontalArrangement = Arrangement.Center,
         ) {
@@ -3013,7 +3147,8 @@ private fun ImageBlock(block: ContentBlock) {
     // box. Match iOS behaviour.
     if (block.image_url.isNullOrBlank()) return
 
-    val cr = (block.corner_radius ?: 0.0)
+    // An image bled to both side edges (`ImageBleed`) has square corners: a radius there would cut the screen edge.
+    val cr = if (ImageBleed.sides(block.field_config)) 0.0 else (block.corner_radius ?: 0.0)
     val isCircle = cr >= 9999
 
     val shapeModifier = if (block.overflow == "visible") {
@@ -3075,7 +3210,8 @@ private fun ImageBlock(block: ContentBlock) {
     // synthesis-card row) instead of ALWAYS fillMaxWidth. A small icon nested in a row was filling
     // the row's allocated width (~half the card) and ballooning, then the card clipped it. With a
     // fixed px width set, size the image to it (+ Fit so the icon isn't cropped); else fill width.
-    val explicitW = block.element_width?.takeIf { it.endsWith("px") }?.dropLast(2)?.toFloatOrNull()
+    // flows10 — `"44"` is 44 px too (iOS `SizeValue.parse`); only `"44px"` was read, so a bare number filled the row.
+    val explicitW = (parseSizeValue(block.element_width) as? SizeValue.Px)?.value
     // A small authored width (≤40px) is a leading/card icon. The authored 15px renders too
     // tiny to read; the old unconstrained path rendered it ~half the card wide then CLIPPED it. Render
     // it at a legible SQUARE (floor 32dp, never above the authored size for genuinely-larger images)
@@ -3187,6 +3323,24 @@ private fun ImageBlock(block: ContentBlock) {
         return
     }
     val aspectMod = if (aspectRatio != null) Modifier.aspectRatio(aspectRatio) else Modifier
+    // `field_config.overlay_gradient`: a scrim over the photo, clipped with it (iOS imageBlock).
+    val scrim = block.field_config?.get("overlay_gradient")
+    if (ai.appdna.sdk.core.TextGradient.resolve(scrim, defaultAngle = 180.0) != null) {
+        Box(
+            modifier = Modifier.then(imgWidthMod).then(aspectMod).heightIn(max = imgHeightMax).then(shapeModifier)
+                .authoredImageSemantics(block.imageAccessibilityLabel),
+        ) {
+            ai.appdna.sdk.core.NetworkImage(
+                url = block.image_url,
+                modifier = Modifier.then(if (aspectRatio != null) Modifier.matchParentSize() else Modifier.fillMaxWidth()).heightIn(max = imgHeightMax),
+                contentScale = if (explicitW != null) androidx.compose.ui.layout.ContentScale.Fit else contentScale,
+                alignment = imageAlignment,
+                contentDescription = block.imageAccessibilityLabel,
+            )
+            ai.appdna.sdk.core.OverlayGradientScrim(scrim, Modifier.matchParentSize())
+        }
+        return
+    }
     ai.appdna.sdk.core.NetworkImage(
         url = block.image_url,
         modifier = Modifier
@@ -3266,6 +3420,8 @@ private fun ButtonBlock(
     // Live validation — a field the host refused (or could not answer, under "block") draws the CTA disabled.
     val remoteRefuses = LocalRemoteValidation.current?.blocksCta(stepBlocks, inputValues) ?: false
     val fadesInactive = hasDependencies && !dependenciesMet && ctaDisabledHex == null
+    // `cta_unmet_display: "hidden"`: not drawn at all (its space kept) until the dependencies hold. iOS parity.
+    val hidesUnmet = hasDependencies && !dependenciesMet && CtaUnmetDisplay.resolve(block.field_config) == "hidden"
     val fillHex = run {
         val fallback = block.bg_color ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1")
         if (hasDependencies) {
@@ -3282,7 +3438,17 @@ private fun ButtonBlock(
     val bgColor = StyleEngine.parseColor(fillHex)
     // The colour the label draws in, and the spinner with it: `text_color ?: style.color ?: the variant's
     // default`, shared with iOS through [ButtonLabelColour.label] (iOS let a colourless style beat it).
-    val labelInk = StyleEngine.parseColor(ButtonLabelColour.label(block.text_color, block.style?.color, btnVariant, fillHex))
+    val labelHex = ButtonLabelColour.label(block.text_color, block.style?.color, btnVariant, fillHex)
+    val labelInk = StyleEngine.parseColor(labelHex)
+    // A library icon (`button_icon`) before the label, or after it when authored `trailing`. iOS parity.
+    val buttonIcon = ButtonIconLook.resolve(block.field_config)
+    // A chunky "3D" bottom edge (`border_bottom_width` / `border_bottom_color`). iOS parity.
+    // Drawn in its inactive look (dependencies unmet, or a consent CTA in its disabled colour): the edge goes flat. iOS parity.
+    val drawsDisabled = (hasDependencies && !dependenciesMet) || (ctaDisabledHex != null && fillHex == ctaDisabledHex &&
+        ctaDisabledHex != (ctaEnabledHex ?: block.bg_color ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1")))
+    val chunkyEdge = ChunkyEdge.button(block.field_config, fillHex, drawsDisabled)
+    // Drawn inactive, the label and its icon take `cta_disabled_text_color` ([CtaDisabledInk]); unset keeps the label's colour. iOS parity.
+    val disabledInk: String? = if (drawsDisabled && !hidesUnmet) CtaDisabledInk.resolve(block.field_config) else null
     val cornerRadius = (block.button_corner_radius ?: 12.0).dp
     // The AUTHORED border. "Border color" and "Border width" sit on every button panel and
     // on every multi-buttons child, and nothing read either: the ring was hardcoded to 1.5dp of the
@@ -3393,8 +3559,16 @@ private fun ButtonBlock(
             else -> onAction(action)
         }
     }
+    // A Yes / No style button stores its answer first (`answer_field` + `answer_value`), so the advance it triggers
+    // carries it and next-step rules can route on it. iOS parity.
+    val buttonAnswer = ButtonAnswer.resolve(block.field_config)
     // Inactive until its dependencies hold: the tap is not an action.
-    val onClick: () -> Unit = { if (dependenciesMet) actOnClick() }
+    val onClick: () -> Unit = {
+        if (dependenciesMet) {
+            buttonAnswer?.let { (field, value) -> (inputValues as? MutableMap<String, Any>)?.put(field, value) }
+            actOnClick()
+        }
+    }
 
     // Pressed style — collect interaction source for scale/opacity
     val interactionSource = remember { MutableInteractionSource() }
@@ -3432,10 +3606,22 @@ private fun ButtonBlock(
         Modifier.wrapContentWidth()
     }.then(refreshStateSemantics(refreshLoading, refreshTappable))
         .then(if (fadesInactive) Modifier.graphicsLayer(alpha = CtaDependencies.INACTIVE_OPACITY) else Modifier)
+        .then(
+            if (hidesUnmet) Modifier.testTag("cta-hidden").graphicsLayer(alpha = 0f).clearAndSetSemantics { }
+            else Modifier,
+        )
         .then(if (hasDependencies) Modifier.testTag(if (dependenciesMet) "cta-active" else "cta-inactive") else Modifier)
 
     // Gap 5: Gradient background support
     val shape = RoundedCornerShape(cornerRadius)
+    val chunkyMod: Modifier = chunkyEdge?.let {
+        Modifier.chunkyBottomEdge(it.width.dp, StyleEngine.parseColor(it.color ?: fillHex), shape)
+    } ?: Modifier
+    // a soft drop shadow on the face (`button_shadow_*`), drawn inside the chunky edge's room so it follows the
+    // face, not the face plus the edge. Never on a `text` button. iOS parity.
+    val shadowMod: Modifier = Modifier.buttonDropShadow(
+        if (btnVariant == "text") null else ButtonShadowLook.resolve(block.field_config), shape,
+    )
     val gradient = block.block_style?.background_gradient
     val gradientModifier = if (gradient != null) {
         val rads = gradient.angle * Math.PI / 180.0
@@ -3470,6 +3656,13 @@ private fun ButtonBlock(
             // The icon and its spacing are authored. The gap defaults to the 8dp the button
             // has always used, so a button with no icon settings lays out identically.
             val soundIconGap = ((block.field_config?.get("sound_icon_gap") as? Number)?.toFloat() ?: 8f).dp
+            if (buttonIcon != null && !buttonIcon.trailing) {
+                ai.appdna.sdk.core.IconView(
+                    ref = CtaDisabledInk.icon(buttonIcon, labelHex, disabledInk),
+                    modifier = Modifier.padding(end = soundIconGap).testTag("appdna_button_icon_${block.id}"),
+                    defaultSize = buttonIcon.size.toFloat(),
+                )
+            }
             block.icon_emoji?.let { emoji ->
                 if (emoji.isNotEmpty()) {
                     Text(emoji, modifier = Modifier.padding(end = soundIconGap))
@@ -3524,7 +3717,7 @@ private fun ButtonBlock(
              * on the two platforms, and 250 lines above this one `colouredStyle` was applying the
              * correct rule only for this `.copy(color = …)` to overwrite it.
              */
-            val resolvedTextColor = labelInk
+            val resolvedTextColor = disabledInk?.let { StyleEngine.parseColor(it) } ?: labelInk
             Text(
                 // Apply
                 // style.text_transform (uppercase/lowercase) matching iOS
@@ -3534,21 +3727,35 @@ private fun ButtonBlock(
                 // string. R17 covered Heading/Text/Timeline; ButtonBlock
                 // was missed.
                 text = block.style.applyTransform(displayText),
-                style = effectiveStyle.copy(color = resolvedTextColor),
+                // `button_underline` underlines the LABEL (never the icon), on every variant ([ButtonUnderline]).
+                style = effectiveStyle.copy(
+                    color = resolvedTextColor,
+                    textDecoration = if (ButtonUnderline.resolve(block.field_config)) {
+                        androidx.compose.ui.text.style.TextDecoration.Underline
+                    } else effectiveStyle.textDecoration,
+                ),
             )
+            if (buttonIcon != null && buttonIcon.trailing) {
+                ai.appdna.sdk.core.IconView(
+                    ref = CtaDisabledInk.icon(buttonIcon, labelHex, disabledInk),
+                    modifier = Modifier.padding(start = soundIconGap).testTag("appdna_button_icon_${block.id}"),
+                    defaultSize = buttonIcon.size.toFloat(),
+                )
+            }
         }
         } // RefreshLoadingContent
     }
 
-    // An authored `button_height` is the button's height; Material's default 8dp vertical content padding then left a
-    // 24dp-tall text button 8dp for its label (clipped to a sliver). iOS pads nothing vertically when a height is set.
+    // flows10 — an authored `button_height` is the button's height, and Material's default 8dp of vertical content
+    // padding then left a 24dp-tall text button 8dp for its label: "clipped to a sliver" in one place, not drawn at all
+    // inside a row in another. iOS pads nothing vertically when a height is set (`.padding(.vertical, 0)`).
     val btnPad = { h: Dp -> if (block.button_height != null) PaddingValues(horizontal = h, vertical = 0.dp) else null }
     when (btnVariant) {
         "outline" -> {
             // Outline variant — transparent bg, colored border + text
             OutlinedButton(
                 onClick = onClick,
-                modifier = widthMod.then(heightMod).then(pressedModifier),
+                modifier = widthMod.then(chunkyMod).then(shadowMod).then(heightMod).then(pressedModifier),
                 shape = shape,
                 border = authoredBorder,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = bgColor),
@@ -3561,7 +3768,7 @@ private fun ButtonBlock(
         "text" -> {
             TextButton(
                 onClick = onClick,
-                modifier = widthMod.then(heightMod).then(pressedModifier),
+                modifier = widthMod.then(chunkyMod).then(shadowMod).then(heightMod).then(pressedModifier),
                 shape = shape,
                 border = authoredBorder,
                 contentPadding = btnPad(12.dp) ?: ButtonDefaults.TextButtonContentPadding,
@@ -3576,6 +3783,8 @@ private fun ButtonBlock(
                 // Gradient button: use Box with gradient background + clickable
                 Box(
                     modifier = widthMod
+                        .then(chunkyMod)
+                        .then(shadowMod)
                         .then(heightMod)
                         .then(pressedModifier)
                         .clip(shape)
@@ -3589,7 +3798,7 @@ private fun ButtonBlock(
             } else {
                 Button(
                     onClick = onClick,
-                    modifier = widthMod.then(heightMod).then(pressedModifier),
+                    modifier = widthMod.then(chunkyMod).then(shadowMod).then(heightMod).then(pressedModifier),
                     shape = shape,
                     colors = ButtonDefaults.buttonColors(containerColor = bgColor),
                     border = authoredBorder,
@@ -3921,41 +4130,116 @@ private fun PasswordStrengthBlock(block: ContentBlock) {
 private fun SpeechBubbleBlock(block: ContentBlock, loc: ((String, String) -> String)? = null) {
     val bubbleColor = StyleEngine.parseColor(block.bg_color ?: "#FFFFFF")
     val textColor = StyleEngine.parseColor(block.text_color ?: "#111827")
-    val tailPos = (block.field_config?.get("bubble_tail") as? String) ?: "left"
+    // Tail side, border and type (`SpeechBubbleLook`); nothing authored draws the bubble as it always was. iOS parity.
+    val look = SpeechBubbleLook.resolve(block.field_config)
+    val tailPos = look.tail
     // Device QA — bubble interior font family (bubble_font_family; null → system) + tail geometry
     // (tail_width/tail_length; default 18×9). Parity w/ iOS speechBubbleBlock + console preview.
     val bubbleFontFamily = ai.appdna.sdk.core.FontResolver.resolve(block.field_config?.get("bubble_font_family") as? String)
-    val tailWidth = ((block.field_config?.get("tail_width") as? Number)?.toFloat() ?: 18f)
-    val tailLength = ((block.field_config?.get("tail_length") as? Number)?.toFloat() ?: 9f)
+    val tailWidth = look.tailWidth.toFloat()
+    val tailLength = look.tailLength.toFloat()
+    val border = look.borderWidth.toFloat()
+    val borderColor = StyleEngine.parseColor(look.borderColor)
     val text = loc?.invoke("block.${block.id}.text", block.text ?: "") ?: (block.text ?: "")
-    Column(modifier = Modifier.fillMaxWidth()) {
+    val style = TextStyle(
+        fontSize = look.fontSize.sp, fontWeight = FontWeight(look.fontWeight), color = textColor,
+        fontFamily = bubbleFontFamily, lineHeight = (look.fontSize + 5).sp,
+    )
+    // A `[word](color:HEX)` run colours that word and a `**bold**` run bolds it (`BubbleRuns`); other text draws as before.
+    val annotated = if (BubbleRuns.has(text)) parseMarkdownToAnnotatedString(text, style, textColor)
+        else androidx.compose.ui.text.AnnotatedString(text)
+    val bubbleShape = RoundedCornerShape(16.dp)
+    val bubble: @Composable (Modifier) -> Unit = { m ->
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+            modifier = m
+                .clip(bubbleShape)
                 .background(bubbleColor)
+                .then(if (border > 0f) Modifier.border(border.dp, borderColor, bubbleShape) else Modifier)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            Text(text, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = textColor, fontFamily = bubbleFontFamily, lineHeight = 20.sp)
+            Text(annotated, style = style, modifier = Modifier.testTag("appdna_bubble_text_${block.id}"))
         }
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Canvas(
-                modifier = Modifier
-                    .align(
-                        when (tailPos) {
-                            "center" -> Alignment.TopCenter
-                            "right" -> Alignment.TopEnd
-                            else -> Alignment.TopStart
-                        },
-                    )
-                    .padding(start = if (tailPos == "left") 24.dp else 0.dp, end = if (tailPos == "right") 24.dp else 0.dp)
-                    .size(width = tailWidth.dp, height = tailLength.dp),
+    }
+    if (tailPos == "leading") {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            SpeechBubbleTail(
+                leading = true, tailWidth = tailWidth, tailLength = tailLength, border = border,
+                fill = bubbleColor, stroke = borderColor,
+                modifier = Modifier.zIndex(1f).layout { m, c ->
+                    // Overlap the bubble by the border width, so the tail covers the bubble's border where they join.
+                    val p = m.measure(c)
+                    val overlap = border.dp.roundToPx()
+                    layout((p.width - overlap).coerceAtLeast(0), p.height) { p.place(0, 0) }
+                }.testTag("appdna_bubble_tail_${block.id}"),
+            )
+            bubble(Modifier.weight(1f))
+        }
+    } else {
+        // `element_width: "auto"` hugs the copy (as wide as its text, up to the width offered); otherwise the bubble spans
+        // the width, as it always has. iOS parity.
+        val hugs = block.element_width?.trim()?.lowercase() == "auto"
+        Column(modifier = if (hugs) Modifier.width(IntrinsicSize.Max) else Modifier.fillMaxWidth()) {
+            bubble(Modifier.fillMaxWidth())
+            Box(
+                modifier = Modifier.fillMaxWidth().layout { m, c ->
+                    // Pull the tail up by the border width (iOS `.padding(.top, -border)`), so it covers the join.
+                    val p = m.measure(c)
+                    val overlap = border.dp.roundToPx()
+                    layout(p.width, (p.height - overlap).coerceAtLeast(0)) { p.place(0, -overlap) }
+                },
             ) {
-                val p = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(0f, 0f); lineTo(size.width, 0f); lineTo(size.width / 2f, size.height); close()
-                }
-                drawPath(p, bubbleColor)
+                SpeechBubbleTail(
+                    leading = false, tailWidth = tailWidth, tailLength = tailLength, border = border,
+                    fill = bubbleColor, stroke = borderColor,
+                    modifier = Modifier
+                        .align(
+                            when (tailPos) {
+                                "center" -> Alignment.TopCenter
+                                "right" -> Alignment.TopEnd
+                                else -> Alignment.TopStart
+                            },
+                        )
+                        .padding(start = if (tailPos == "left") 24.dp else 0.dp, end = if (tailPos == "right") 24.dp else 0.dp)
+                        .testTag("appdna_bubble_tail_${block.id}"),
+                )
             }
+        }
+    }
+}
+
+/**
+ * A speech bubble's tail, filled in the bubble colour and, with a border, stroked on its two outer edges; it overlaps
+ * the bubble by the border width. `leading`: `tail_length + border` wide, `tail_width` tall, apex on the left;
+ * otherwise `tail_width` wide, `tail_length + border` tall, apex at the bottom. Mirrors iOS `SpeechBubbleTail`.
+ */
+@Composable
+private fun SpeechBubbleTail(
+    leading: Boolean,
+    tailWidth: Float,
+    tailLength: Float,
+    border: Float,
+    fill: Color,
+    stroke: Color,
+    modifier: Modifier = Modifier,
+) {
+    val reach = tailLength + border
+    Canvas(modifier = modifier.size(width = (if (leading) reach else tailWidth).dp, height = (if (leading) tailWidth else reach).dp)) {
+        val px = { v: Float -> v.dp.toPx() }
+        val tw = px(tailWidth); val tl = px(tailLength); val r = px(reach); val b = px(border)
+        val inset = if (r > 0f) (tw / 2f) * b / r else 0f
+        val p = androidx.compose.ui.graphics.Path().apply {
+            if (leading) { moveTo(r, 0f); lineTo(r, tw); lineTo(0f, tw / 2f) } else { moveTo(0f, 0f); lineTo(tw, 0f); lineTo(tw / 2f, r) }
+            close()
+        }
+        drawPath(p, fill)
+        if (b > 0f) {
+            val edge = androidx.compose.ui.graphics.Path().apply {
+                if (leading) { moveTo(tl, inset); lineTo(0f, tw / 2f); lineTo(tl, tw - inset) } else { moveTo(inset, b); lineTo(tw / 2f, r); lineTo(tw - inset, b) }
+            }
+            drawPath(
+                edge, stroke,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = b, join = androidx.compose.ui.graphics.StrokeJoin.Round),
+            )
         }
     }
 }
@@ -4430,51 +4714,21 @@ private fun MemoryMatchBlock(
     }
 }
 
-/** Per-month descriptor for the (possibly multi-month) calendar grid. */
-private data class CalMonthDesc(
-    val index: Int,
-    val label: String,
-    val daysInMonth: Int,
-    val startOffset: Int,
-    val year: Int,
-    val month: Int, // 1..12
-    val today: Int, // today's day for this month, -1 if none
-)
+private fun calIso(y: Int, m: Int, d: Int): String = "%04d-%02d-%02d".format(y, m, d)
 
-private val CAL_MONTH_NAMES = listOf(
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December",
-)
-
-private fun calDaysIn(year: Int, month: Int): Int {
-    val table = intArrayOf(31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
-    val m = month.coerceIn(1, 12)
-    if (m == 2 && ((year % 4 == 0 && year % 100 != 0) || year % 400 == 0)) return 29
-    return table[m - 1]
-}
-
-private fun calAddMonths(year: Int, month: Int, delta: Int): Pair<Int, Int> {
-    val total = (month - 1) + delta
-    return Pair(year + total / 12, total % 12 + 1)
-}
-
-/** Parse "June 2026" → (2026, 6). Falls back to (2026, 6) so all surfaces agree. */
-private fun calParseBaseMonth(label: String): Pair<Int, Int> {
-    var month = 6
-    var year = 2026
-    label.lowercase().split(" ").forEach { p ->
-        if (p.isBlank()) return@forEach
-        val idx = CAL_MONTH_NAMES.indexOfFirst { it.lowercase().startsWith(p) || p.startsWith(it.lowercase()) }
-        if (idx >= 0) {
-            month = idx + 1
-        } else {
-            p.toIntOrNull()?.let { if (it in 1901..2999) year = it }
+/** the month heading, and the › after it when `month_label_chevron` is on ([CalendarMonthLook]). */
+@Composable
+private fun CalendarMonthHeading(label: String, look: CalendarMonthLook, weight: FontWeight, ink: Color, accent: Color, modifier: Modifier) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, fontSize = look.monthLabelFontSize.sp, fontWeight = weight, color = ink)
+        if (look.monthLabelChevron) {
+            Text(
+                "\u203A", fontSize = (look.monthLabelFontSize * 1.1).sp, fontWeight = FontWeight.SemiBold, color = accent,
+                modifier = Modifier.testTag("calendar-month-chevron"),
+            )
         }
     }
-    return Pair(year, month)
 }
-
-private fun calIso(y: Int, m: Int, d: Int): String = "%04d-%02d-%02d".format(y, m, d)
 
 /** Month calendar. Renders `months_shown` (default 1) consecutive month grids stacked vertically.
  * SINGLE mode (`range_selectable` false): tapping an in-month day highlights it. For a single displayed month this
@@ -4492,67 +4746,71 @@ private fun CalendarMonthBlock(
 ) {
     val cfg = block.field_config
     val fieldId = block.field_id ?: block.id
-    val monthLabel = (cfg?.get("month_label") as? String) ?: "June 2026"
-    val daysInMonth = ((cfg?.get("days_in_month") as? Number)?.toInt() ?: 30).coerceIn(0, 31)
-    val startOffset = ((cfg?.get("start_offset") as? Number)?.toInt() ?: 0).coerceIn(0, 6)
     val selectedDays = (cfg?.get("selected_days") as? List<*>)?.mapNotNull { (it as? Number)?.toInt() } ?: emptyList()
-    val today = (cfg?.get("today") as? Number)?.toInt() ?: -1
-    val monthsShown = ((cfg?.get("months_shown") as? Number)?.toInt() ?: 1).coerceIn(1, 12)
     val rangeSelectable = (cfg?.get("range_selectable") as? Boolean) ?: false
     val accent = StyleEngine.parseColor(block.active_color ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"))
-    val weekdays = listOf("S", "M", "T", "W", "T", "F", "S")
+    // weekday letters / size, day numeral size, month heading size / weight and its › ([CalendarMonthLook]).
+    val look = remember(cfg) { CalendarMonthLook.resolve(cfg) }
+    val weekdays = look.weekdays
+    val headingWeight = FontWeight(look.monthLabelFontWeight)
 
-    // Build the month descriptors. Month 0 honors authored days/offset/today; later months continue the weekday
-    // flow ((prevOffset + prevDays) % 7) and use real day counts for the parsed base month.
-    val (baseYear, baseMonth) = calParseBaseMonth(monthLabel)
-    val months = remember(monthLabel, daysInMonth, startOffset, today, monthsShown) {
-        val list = mutableListOf<CalMonthDesc>()
-        var prevOffset = startOffset
-        var prevDays = daysInMonth
-        for (i in 0 until monthsShown) {
-            if (i == 0) {
-                list.add(CalMonthDesc(0, monthLabel, daysInMonth, startOffset, baseYear, baseMonth, today))
-            } else {
-                val (yi, mi) = calAddMonths(baseYear, baseMonth, i)
-                val di = calDaysIn(yi, mi)
-                val off = (prevOffset + prevDays) % 7
-                list.add(CalMonthDesc(i, "${CAL_MONTH_NAMES[mi - 1]} $yi", di, off, yi, mi, -1))
-                prevOffset = off
-                prevDays = di
-            }
-        }
-        list
-    }
+    // flows10 — months, arrows, greyed future days and ink from [CalendarMonthModel] (fixture
+    // `calendar_month_model`); every new key unset draws the calendar as it shipped.
+    var navOffset by remember(fieldId) { mutableStateOf(0) }
+    val model = remember(cfg, navOffset) { CalendarMonthModel.resolve(cfg, navOffset) }
+    val monthsShown = model.months.size
+    val dayInk = model.dayColor?.let { StyleEngine.parseColor(it) } ?: Color.White.copy(alpha = 0.9f)
+    val weekdayInk = model.weekdayColor?.let { StyleEngine.parseColor(it) } ?: Color.White.copy(alpha = 0.5f)
+    val labelInk = model.monthLabelColor?.let { StyleEngine.parseColor(it) } ?: Color.White
 
     // / Device QA — s16 — selection state.
     var selectedDay by remember(fieldId) { mutableStateOf<Int?>(null) }   // legacy single-month day number
-    var selectedIso by remember(fieldId) { mutableStateOf<String?>(null) } // multi-month single-select ISO
+    var selectedIso by remember(fieldId) { mutableStateOf<String?>(null) } // ISO single-select (several months / arrows)
     var rangeStart by remember(fieldId) { mutableStateOf<String?>(null) }
     var rangeEnd by remember(fieldId) { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        months.forEach { m ->
-            val rows = (m.startOffset + m.daysInMonth + 6) / 7
+        model.months.forEach { m ->
+            val rows = (m.offset + m.days + 6) / 7
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(m.label, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                if (model.showNav) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CalendarMonthHeading(m.label, look, headingWeight, labelInk, accent, Modifier.weight(1f))
+                        Box(
+                            modifier = Modifier.size(32.dp).clickable(enabled = model.canPrev) { navOffset -= 1 }
+                                .semantics { contentDescription = "Previous month" },
+                            contentAlignment = Alignment.Center,
+                        ) { Text("\u2039", fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = if (model.canPrev) accent else labelInk.copy(alpha = 0.3f)) }
+                        Box(
+                            modifier = Modifier.size(32.dp).clickable(enabled = model.canNext) { navOffset += 1 }
+                                .semantics { contentDescription = "Next month" },
+                            contentAlignment = Alignment.Center,
+                        ) { Text("\u203A", fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = if (model.canNext) accent else labelInk.copy(alpha = 0.3f)) }
+                    }
+                } else {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        CalendarMonthHeading(m.label, look, headingWeight, labelInk, accent, Modifier)
+                    }
+                }
                 Row(modifier = Modifier.fillMaxWidth()) {
                     weekdays.forEach { wd ->
-                        Text(wd, modifier = Modifier.weight(1f), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.5f), textAlign = TextAlign.Center)
+                        Text(wd, modifier = Modifier.weight(1f), fontSize = look.weekdayFontSize.sp, fontWeight = FontWeight.Medium, color = weekdayInk, textAlign = TextAlign.Center)
                     }
                 }
                 for (r in 0 until rows) {
                     Row(modifier = Modifier.fillMaxWidth()) {
                         for (c in 0 until 7) {
-                            val day = r * 7 + c - m.startOffset + 1
-                            val inMonth = day in 1..m.daysInMonth
+                            val day = r * 7 + c - m.offset + 1
+                            val inMonth = day in 1..m.days
+                            val disabled = inMonth && m.disabledFrom != null && day >= m.disabledFrom
                             val isoStr = if (inMonth) calIso(m.year, m.month, day) else ""
                             val isRangeStart = rangeSelectable && rangeStart != null && isoStr == rangeStart
                             val isRangeEnd = rangeSelectable && rangeEnd != null && isoStr == rangeEnd
                             val inRange = rangeSelectable && rangeStart != null && rangeEnd != null && isoStr > rangeStart!! && isoStr < rangeEnd!!
                             val singleSel = when {
-                                rangeSelectable || !inMonth -> false
-                                monthsShown <= 1 -> (m.index == 0 && day in selectedDays) || day == selectedDay
-                                else -> selectedIso == isoStr
+                                rangeSelectable || !inMonth || disabled -> false
+                                !model.useIso -> (m.index == 0 && day in selectedDays) || day == selectedDay
+                                else -> selectedIso == isoStr || (selectedIso == null && monthsShown <= 1 && m.index == 0 && day in selectedDays)
                             }
                             val isSelected = isRangeStart || isRangeEnd || singleSel
                             val isToday = inMonth && day == m.today
@@ -4561,7 +4819,7 @@ private fun CalendarMonthBlock(
                                     .weight(1f)
                                     .height(42.dp)
                                     .then(
-                                        if (inMonth) Modifier.clickable {
+                                        if (inMonth && !disabled) Modifier.clickable {
                                             if (rangeSelectable) {
                                                 if (rangeStart == null || rangeEnd != null) {
                                                     rangeStart = isoStr
@@ -4576,7 +4834,7 @@ private fun CalendarMonthBlock(
                                                     inputValues[fieldId] = mapOf("start" to s, "end" to e)
                                                     onInteract(block.id, "range_selected", "$s..$e")
                                                 }
-                                            } else if (monthsShown <= 1) {
+                                            } else if (!model.useIso) {
                                                 selectedDay = day
                                                 inputValues[fieldId] = day
                                                 onInteract(block.id, "day_selected", day.toString())
@@ -4608,9 +4866,9 @@ private fun CalendarMonthBlock(
                                     ) {
                                         Text(
                                             "$day",
-                                            fontSize = 15.sp,
+                                            fontSize = look.dayFontSize.sp,
                                             fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (isSelected) Color.White else Color.White.copy(alpha = 0.9f),
+                                            color = if (isSelected) Color.White else dayInk.copy(alpha = dayInk.alpha * if (disabled) 0.3f else 1f),
                                         )
                                     }
                                 }
@@ -4627,10 +4885,16 @@ private fun CalendarMonthBlock(
 private fun ListBlock(block: ContentBlock, loc: ((String, String) -> String)? = null) {
     // Unstyled items and markers take their ink from what is behind the list (light on a dark step or fill),
     // as text does; on a light surface they keep the theme's colours, as before.
-    val onDark = UnstyledInk.onDark()
-    val markerInk = if (onDark) UnstyledInk.DARK_TEXT.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-    val bulletInk = if (onDark) UnstyledInk.DARK_TEXT.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
     val itemInk = UnstyledInk.text()
+    // The marker takes the item's own ink, as on iOS (`ListMarkerInk`): the list's authored text colour, else the
+    // unstyled ink. It used the theme's on-surface colour at 0.6, which ignored the list's colour and put even a
+    // near-black ink below WCAG AA on a pale card. A number is now drawn at full strength; a bullet keeps 0.5.
+    fun markerColor(style: String?): Color {
+        val m = ListMarkerInk.resolve(style, block.style?.color, block.check_color)
+        return (m.color?.let { StyleEngine.parseColor(it) } ?: itemInk).copy(alpha = m.alpha.toFloat())
+    }
+    val markerInk = markerColor("numbered")
+    val bulletInk = markerColor("bullet")
     // A list with a width fills it, so the card `block_style` paints around it covers that width. The wrapper
     // that paints the card hugs its content, so a hugging Column drew a card only as wide as its longest row.
     Column(
@@ -4662,7 +4926,7 @@ private fun ListBlock(block: ContentBlock, loc: ((String, String) -> String)? = 
                     "check" -> Icon(
                         imageVector = Icons.Filled.CheckCircle,
                         contentDescription = null,
-                        tint = StyleEngine.parseColor(block.check_color ?: "#22C55E"),
+                        tint = markerColor("check"),
                         modifier = Modifier.size(16.dp),
                     )
                     // Theme-adaptive bullet (was Color.Gray).
@@ -4799,16 +5063,11 @@ private fun ToggleBlock(block: ContentBlock, toggleValues: MutableMap<String, Bo
             // override the same payload renders indigo on iOS and green on
             // Android. Track-thumb pair below mirrors iOS where the entire
             // track + thumb adopts the tint when checked.
-            Switch(
+            // A filled pill with a white knob, as iOS and the console draw it (not Material 3's ring).
+            // Presentational: the Row's toggleable owns the click + a11y semantics.
+            ai.appdna.sdk.core.PillSwitch(
                 checked = checked,
-                // Null handler so the Row's
-                // toggleable owns the click + a11y semantics; Switch is now
-                // a presentational visual.
-                onCheckedChange = null,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = settings.onColor?.let { StyleEngine.parseColor(it) } ?: ai.appdna.sdk.AppDNA.brandAccentColor(),
-                ),
+                onColor = settings.onColor?.let { StyleEngine.parseColor(it) } ?: ai.appdna.sdk.AppDNA.brandAccentColor(),
             )
         }
         block.toggle_description?.let {
@@ -4984,7 +5243,6 @@ private fun PageIndicatorBlock(block: ContentBlock, currentStepIndex: Int = 0, t
     val inactiveColor = StyleEngine.parseColor(block.inactive_color ?: "#D1D5DB")
     val dotSize = (block.dot_size ?: 8.0).dp
     val dotSpacing = (block.dot_spacing ?: 8.0).dp
-    val activeDotWidth = block.active_dot_width?.dp
     // SPEC — per-dot shape (default "circle" preserves the legacy pill/circle look).
     val dotShape = ((block.field_config?.get("dot_shape") as? String) ?: "circle").lowercase()
 
@@ -5014,15 +5272,15 @@ private fun PageIndicatorBlock(block: ContentBlock, currentStepIndex: Int = 0, t
             if (i > 0) Spacer(modifier = Modifier.width(dotSpacing))
             val isActive = i == activeIndex
             val color = if (isActive) activeColor else inactiveColor
-            val w = if (isActive && activeDotWidth != null) activeDotWidth else dotSize
+            val w = PageDotWidth.width(isActive, block.dot_size ?: 8.0, block.active_dot_width, block.inactive_dot_width).dp
             when (dotShape) {
                 "rectangle" -> Box(modifier = Modifier.size(width = w, height = dotSize).clip(RectangleShape).background(color))
                 "triangle" -> Box(modifier = Modifier.size(width = w, height = dotSize).clip(TriangleDotShape).background(color))
                 "star" -> Box(modifier = Modifier.size(width = w, height = dotSize).clip(StarDotShape).background(color))
                 else -> {
                     // "circle" — legacy behaviour: active pill when active_dot_width set, else circle.
-                    if (isActive && activeDotWidth != null) {
-                        Box(modifier = Modifier.size(width = activeDotWidth, height = dotSize).clip(RoundedCornerShape(50)).background(color))
+                    if (w != dotSize) {
+                        Box(modifier = Modifier.size(width = w, height = dotSize).clip(RoundedCornerShape(50)).background(color))
                     } else {
                         Box(modifier = Modifier.size(dotSize).clip(CircleShape).background(color))
                     }
@@ -5076,6 +5334,9 @@ private fun SocialLoginBlock(
         ?.takeIf { it.isNotEmpty() }?.let { StyleEngine.parseColor(it) }
     val dividerPosition = (block.field_config?.get("divider_position") as? String) ?: "bottom"
     val textAlign = (block.field_config?.get("button_text_align") as? String) ?: "center"
+    // `provider_layout: "icon_row"`: round icon-only buttons in one centred row (`SocialLayoutLook`). iOS + console parity.
+    val socialLayout = SocialLayoutLook.resolve(block.field_config)
+    val iconOnly = socialLayout.iconRow
 
     // Match iOS ContentBlockRendererView.swift:684-715
     // `email_login_placement: "below_inputs"`: pull the email provider
@@ -5189,6 +5450,13 @@ private fun SocialLoginBlock(
                 } else Color.Transparent  // iOS socialLoginBorderColor returns .clear for non-outlined (filled/minimal); stroke still drawn when border_width>0 so an authored border_color renders
             // OB-2 — per-provider corner_radius + border_width overrides.
             val providerCorner = (provider.corner_radius ?: block.button_corner_radius?.toFloat() ?: 12f).dp
+            // Icon-only: a circle `icon_button_size` across, named by its label. Else the full-width button as before.
+            val sizeMod: Modifier = if (iconOnly) {
+                Modifier.size(socialLayout.size.dp).testTag("social_login_icon_button_$index")
+                    .semantics { contentDescription = displayLabel }
+            } else Modifier.fillMaxWidth().height(buttonHeight)
+            val providerShape: androidx.compose.ui.graphics.Shape =
+                if (iconOnly) CircleShape else RoundedCornerShape(providerCorner)
             // Match iOS ContentBlockRendererView.swift:738-741
             // outlined-button default 1.5dp stroke; non-outlined defaults 0
             // (border invisible on filled/minimal anyway). Was hardcoded 1f.
@@ -5229,7 +5497,12 @@ private fun SocialLoginBlock(
             //    no monochrome icon_style override (was 18sp regular monochrome,
             //    losing brand identity in light buttons)
             //  * apple emoji / email envelope / github circle keep 18sp regular
-            val providerIconFontSize = when (provider.type) {
+            // the provider's own `icon_size` (dp / sp); null keeps each glyph's size.
+            val glyphSize: Double? = SocialIconSizeLook.resolve(provider.icon_size)
+            // The provider's own glyph-to-label space; null keeps 8 (the Facebook mark's 10). No label, no space.
+            val glyphGap: Double? = if (iconOnly) null else SocialIconSpacingLook.resolve(provider.icon_spacing)
+            val glyphGapDp = (glyphGap ?: 8.0).dp
+            val providerIconFontSize = glyphSize?.sp ?: when (provider.type) {
                 "facebook" -> 20.sp
                 else -> 18.sp
             }
@@ -5272,12 +5545,18 @@ private fun SocialLoginBlock(
                     // / preview `px-4` (Material's filled-button content padding is ~24dp).
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(if (textAlign == "leading") Modifier.padding(start = 16.dp) else Modifier),
-                    horizontalArrangement = if (textAlign == "leading") Arrangement.Start else Arrangement.Center,
+                        .then(if (textAlign == "leading" && !iconOnly) Modifier.padding(start = 16.dp) else Modifier)
+                        // Icon-only: the glyph's trailing 8dp gap balanced on its leading side, so it sits centred.
+                        .then(if (iconOnly) Modifier.padding(start = 8.dp) else Modifier),
+                    horizontalArrangement = if (textAlign == "leading" && !iconOnly) Arrangement.Start else Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val customIcon = provider.icon_url
-                    if (!customIcon.isNullOrBlank()) {
+                    // `show_icon` — false hides the glyph, true gives email its envelope. iOS + console parity.
+                    val glyph = SocialProviderGlyph.resolve(provider.type, provider.show_icon)
+                    if (provider.show_icon == false) {
+                        // No glyph, not even a custom icon_url.
+                    } else if (!customIcon.isNullOrBlank()) {
                         ai.appdna.sdk.core.NetworkImage(
                             url = customIcon,
                             // padding OUTSIDE the fixed size so the image is a true 20dp
@@ -5288,7 +5567,7 @@ private fun SocialLoginBlock(
                             // ContentScale.Fit (not default Crop) matches iOS .fit +
                             // preview object-contain so non-square provider logos aren't distorted.
                             contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                            modifier = Modifier.padding(end = 8.dp).size(20.dp),
+                            modifier = Modifier.padding(end = glyphGapDp).size((glyphSize ?: 20.0).dp),
                         )
                     } else if (provider.type == "facebook" &&
                         ai.appdna.sdk.core.FacebookMarkBitmap.load(
@@ -5313,10 +5592,10 @@ private fun SocialLoginBlock(
                             bitmap = mark,
                             contentDescription = null,
                             modifier = Modifier
-                                .size(ai.appdna.sdk.core.FacebookMark.SIZE_DP.dp)
+                                .size(glyphSize?.dp ?: ai.appdna.sdk.core.FacebookMark.SIZE_DP.dp)
                                 .testTag("social_login_facebook_mark_${variant.key}"),
                         )
-                        Spacer(Modifier.width(ai.appdna.sdk.core.FacebookMark.SPACING_DP.dp))
+                        Spacer(Modifier.width(glyphGap?.dp ?: ai.appdna.sdk.core.FacebookMark.SPACING_DP.dp))
                     } else if (provider.type == "google" && monoIconColor == null) {
                         /*
                          * THE OFFICIAL MARK, not a letter.
@@ -5349,7 +5628,7 @@ private fun SocialLoginBlock(
                         if (needsChip) {
                             Box(
                                 modifier = Modifier
-                                    .size(24.dp)
+                                    .size(((glyphSize ?: 18.0) + 6.0).dp)
                                     .clip(androidx.compose.foundation.shape.CircleShape)
                                     .background(Color.White),
                                 contentAlignment = Alignment.Center,
@@ -5357,17 +5636,17 @@ private fun SocialLoginBlock(
                                 androidx.compose.foundation.Image(
                                     painter = androidx.compose.ui.res.painterResource(R.drawable.appdna_google_g),
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
+                                    modifier = Modifier.size((glyphSize ?: 18.0).dp),
                                 )
                             }
                         } else {
                             androidx.compose.foundation.Image(
                                 painter = androidx.compose.ui.res.painterResource(R.drawable.appdna_google_g),
                                 contentDescription = null,
-                                modifier = Modifier.size(18.dp).padding(end = 0.dp),
+                                modifier = Modifier.size((glyphSize ?: 18.0).dp).padding(end = 0.dp).testTag("social_login_google_mark"),
                             )
                         }
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(glyphGapDp).testTag("social_login_glyph_gap"))
                     } else if (provider.type.trim().lowercase() == "apple") {
                         // The Apple logo in the title's colour (Sign in with Apple guidelines), not the
                         // red emoji this drew before — see [ai.appdna.sdk.core.AppleMark].
@@ -5379,9 +5658,16 @@ private fun SocialLoginBlock(
                                 .size(ai.appdna.sdk.core.AppleMark.SIZE_DP.dp)
                                 .testTag("social_login_apple_mark"),
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(glyphGapDp))
+                    } else if (glyph == "envelope") {
+                        androidx.compose.material3.Icon(
+                            imageVector = Icons.Outlined.Email,
+                            contentDescription = null,
+                            tint = providerIconColor,
+                            modifier = Modifier.padding(end = glyphGapDp).size((glyphSize ?: 20.0).dp).testTag("social_login_email_mark"),
+                        )
                     } else if (providerIcon.isNotBlank()) {
-                        Text(providerIcon, fontSize = providerIconFontSize, fontWeight = providerIconFontWeight, modifier = Modifier.padding(end = 8.dp), color = providerIconColor)
+                        Text(providerIcon, fontSize = providerIconFontSize, fontWeight = providerIconFontWeight, modifier = Modifier.padding(end = glyphGapDp).testTag("social_login_glyph_text"), color = providerIconColor)
                     }
                     // Explicit 17sp matches
                     // iOS .body.weight(.semibold) (ContentBlockRendererView.swift:759).
@@ -5389,12 +5675,15 @@ private fun SocialLoginBlock(
                     // Per-provider label size. 17sp is what this rendered at before the
                     // field existed, so an unset value is byte-identical to the previous behaviour
                     // rather than a silent restyle of every existing flow. Mirrors iOS.
-                    Text(
-                        displayLabel,
-                        fontSize = (provider.font_size ?: 17f).sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = textColor,
-                    )
+                    if (!iconOnly) {
+                        Text(
+                            displayLabel,
+                            fontSize = (provider.font_size ?: 17f).sp,
+                            // the provider's own `font_weight`, else the SemiBold it always was.
+                            fontWeight = FontWeight(SocialLabelWeightLook.resolve(provider.font_weight)),
+                            color = textColor,
+                        )
+                    }
                 }
             }
             // Parity — pressed style (scale/opacity) for social
@@ -5428,9 +5717,9 @@ private fun SocialLoginBlock(
                 "outlined" -> {
                     OutlinedButton(
                         onClick = socialClick,
-                        modifier = Modifier.fillMaxWidth().height(buttonHeight).then(pressedModifier),
+                        modifier = sizeMod.then(pressedModifier),
                         interactionSource = pressedInteractionSource,
-                        shape = RoundedCornerShape(providerCorner),
+                        shape = providerShape,
                         border = androidx.compose.foundation.BorderStroke(providerBorderWidth, borderColor),
                         colors = ButtonDefaults.outlinedButtonColors(
                             // Honor an authored provider.bg_color on
@@ -5456,11 +5745,11 @@ private fun SocialLoginBlock(
                         // stroke to minimal too (iOS + preview draw the stroke on ALL
                         // styles, not just outlined). Default minimal border_width is 0,
                         // so a plain minimal button stays borderless.
-                        modifier = Modifier.fillMaxWidth().height(buttonHeight)
-                            .then(if (providerBorderWidth > 0.dp) Modifier.border(providerBorderWidth, borderColor, RoundedCornerShape(providerCorner)) else Modifier)
+                        modifier = sizeMod
+                            .then(if (providerBorderWidth > 0.dp) Modifier.border(providerBorderWidth, borderColor, providerShape) else Modifier)
                             .then(pressedModifier),
                         interactionSource = pressedInteractionSource,
-                        shape = RoundedCornerShape(providerCorner),
+                        shape = providerShape,
                         colors = ButtonDefaults.textButtonColors(
                             // Same authored-bg_color honor as outlined
                             // (iOS applies bgColor to minimal too); TRANSPARENT default
@@ -5482,8 +5771,8 @@ private fun SocialLoginBlock(
                         // stroke to filled too (iOS + preview draw the stroke on ALL
                         // styles, not just outlined). Default filled border_width is 0,
                         // so a plain filled button stays borderless.
-                        modifier = Modifier.fillMaxWidth().height(buttonHeight)
-                            .then(if (providerBorderWidth > 0.dp) Modifier.border(providerBorderWidth, borderColor, RoundedCornerShape(providerCorner)) else Modifier)
+                        modifier = sizeMod
+                            .then(if (providerBorderWidth > 0.dp) Modifier.border(providerBorderWidth, borderColor, providerShape) else Modifier)
                             .then(pressedModifier),
                         interactionSource = pressedInteractionSource,
                         // Was
@@ -5492,7 +5781,7 @@ private fun SocialLoginBlock(
                         // the default style (block.button_style ?: "filled")
                         // so this affected every social_login block authored
                         // without explicit outlined/minimal opt-in.
-                        shape = RoundedCornerShape(providerCorner),
+                        shape = providerShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = bgColor,
                             contentColor = textColor,
@@ -5567,31 +5856,45 @@ private fun SocialLoginBlock(
             else -> topGroup.size
         }
 
-        if (showDivider && dividerSlot == 0) dividerRow()
+        if (iconOnly) {
+            if (showDivider && dividerPosition == "top") dividerRow()
+            Row(
+                modifier = Modifier.fillMaxWidth().testTag("social_login_icon_row"),
+                horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                providers.forEachIndexed { idx, provider -> renderProvider(idx, provider) }
+            }
+            if (showDivider && dividerPosition != "top") dividerRow()
+        } else {
+            // An `else`, not an early `return@Column`: returning out of the inline Column lambda corrupted the slot table
+            // when a social_login block moved between the two layouts in one composition (IndexOutOfBounds -1).
+            if (showDivider && dividerSlot == 0) dividerRow()
 
-        // Render top group (email-first when
-        // `below_inputs` placement, full author-order list otherwise),
-        // then optional spacer, then the remaining providers below.
-        topGroup.forEachIndexed { idx, provider ->
-            renderProvider(idx, provider)
-            if (showDivider && dividerSlot == idx + 1 && dividerSlot < topGroup.size) dividerRow()
-        }
-        if (placement == "below_inputs" && bottomGroup.isNotEmpty()) {
-            // Column already inserts `spacing` between adjacent items
-            // via verticalArrangement, so the additional gap to add is
-            // `email_cta_spacing_below - spacing` (matches iOS
-            // ContentBlockRendererView.swift:707).
-            Spacer(modifier = Modifier.height(maxOf(0.dp, emailSpacer - spacing)))
-        }
-        bottomGroup.forEachIndexed { idx, provider ->
-            renderProvider(topGroup.size + idx, provider)
-        }
+            // Render top group (email-first when
+            // `below_inputs` placement, full author-order list otherwise),
+            // then optional spacer, then the remaining providers below.
+            topGroup.forEachIndexed { idx, provider ->
+                renderProvider(idx, provider)
+                if (showDivider && dividerSlot == idx + 1 && dividerSlot < topGroup.size) dividerRow()
+            }
+            if (placement == "below_inputs" && bottomGroup.isNotEmpty()) {
+                // Column already inserts `spacing` between adjacent items
+                // via verticalArrangement, so the additional gap to add is
+                // `email_cta_spacing_below - spacing` (matches iOS
+                // ContentBlockRendererView.swift:707).
+                Spacer(modifier = Modifier.height(maxOf(0.dp, emailSpacer - spacing)))
+            }
+            bottomGroup.forEachIndexed { idx, provider ->
+                renderProvider(topGroup.size + idx, provider)
+            }
 
-        // The end slot. Guarded on the slot rather than "not top", so an interior slot does not
-        // also draw one down here — which is exactly what a `!= top` test would do.
-        // `topGroup.isNotEmpty()` closes the head/end overlap: with no providers "bottom" also
-        // resolves to slot 0, so the head slot above and this one both drew. Head owns the empty case.
-        if (showDivider && dividerSlot >= topGroup.size && topGroup.isNotEmpty()) dividerRow()
+            // The end slot. Guarded on the slot rather than "not top", so an interior slot does not
+            // also draw one down here — which is exactly what a `!= top` test would do.
+            // `topGroup.isNotEmpty()` closes the head/end overlap: with no providers "bottom" also
+            // resolves to slot 0, so the head slot above and this one both drew. Head owns the empty case.
+            if (showDivider && dividerSlot >= topGroup.size && topGroup.isNotEmpty()) dividerRow()
+        }
     }
 }
 
@@ -5928,9 +6231,11 @@ private fun RatingBlock(
     // Placement rules 2: the block hugs its stars, as iOS's VStack does, and the step column centres it; so a block
     // background is as wide as the stars on both. Rules 1 keeps the full-width column that shipped.
     val ratingHugs = PlacementRules.centres(LocalPlacementRules.current)
+    // the stars and label sit on the side `horizontal_align` names (`RatingAlignLook`), so they move even where
+    // this column is full width (rules 1), as iOS's hugging VStack does. Unset keeps them centred.
     Column(
-        modifier = if (ratingHugs) Modifier else Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = (if (ratingHugs) Modifier else Modifier.fillMaxWidth()).testTag("rating_block"),
+        horizontalAlignment = RatingAlignLook.horizontal(block.horizontal_align),
     ) {
         // Optional label — iOS reads `rating_label ?? label`.
         // Match iOS `Text(label).foregroundColor(.primary)`
@@ -6122,7 +6427,8 @@ private fun RichTextBlock(block: ContentBlock, loc: ((String, String) -> String)
         legalDefault
     }
 
-    val annotatedString = parseMarkdownToAnnotatedString(content, baseTextStyle, linkColor)
+    // field_config.link_underline: false draws the links with no underline (`++text++` still underlines).
+    val annotatedString = parseMarkdownToAnnotatedString(content, baseTextStyle, linkColor, linkUnderline = LinkUnderline.resolve(block.field_config))
 
     // TalkBack link semantics. iOS Text with
     // markdown AttributedString announces "[link text], link" via inherent
@@ -6156,6 +6462,7 @@ private fun RichTextBlock(block: ContentBlock, loc: ((String, String) -> String)
  * monospaced face, backslash escapes, an image's alt text, and every link form iOS's markdown parser
  * follows ([MarkdownLinks.find]) → SpanStyle(color = linkColor, underline) + URL annotation.
  * `++underline++` is drawn when [underlineMarkers] is set (rich text; an agreement's copy does not).
+ * [linkUnderline] false draws the links with no underline ([LinkUnderline]); `++text++` still underlines.
  *
  * `internal` so the shared-fixture runner reads what THIS draws.
  */
@@ -6164,13 +6471,14 @@ internal fun parseMarkdownToAnnotatedString(
     baseStyle: TextStyle,
     linkColor: Color,
     underlineMarkers: Boolean = true,
+    linkUnderline: Boolean = true,
 ): androidx.compose.ui.text.AnnotatedString {
     val runs = MarkdownInline.draw(markdown, underlineMarkers)
     fun spanStyle(run: MarkdownInline.Run): SpanStyle? {
         val runColor = run.url?.let { MarkdownColorRun.hex(it) }?.let { StyleEngine.parseColor("#$it") }
         val link = run.url != null && runColor == null
         val decorations = listOfNotNull(
-            androidx.compose.ui.text.style.TextDecoration.Underline.takeIf { link || run.underline },
+            androidx.compose.ui.text.style.TextDecoration.Underline.takeIf { (link && linkUnderline) || run.underline },
             androidx.compose.ui.text.style.TextDecoration.LineThrough.takeIf { run.strike },
         )
         if (runColor == null && !link && !run.bold && !run.italic && !run.code && decorations.isEmpty()) return null
@@ -6216,7 +6524,9 @@ private fun ProgressBarBlock(block: ContentBlock, loc: ((String, String) -> Stri
     // `active_segments` / `fill_color` / `height` so honour both.
     val variant = block.progress_variant ?: block.variant ?: "continuous"
     // Auto-bind to step index when no explicit values set
-    val segmentCount = block.total_segments ?: block.segment_count ?: totalSteps
+    // Unequal segments (`field_config.segment_weights`): one weight per segment, and the count follows the weights.
+    val segWeights = SegmentedBarLook.weights(block.field_config)
+    val segmentCount = segWeights?.size ?: block.total_segments ?: block.segment_count ?: totalSteps
     // Match iOS auto-bind exactly. iOS only checks
     // `filled_segments`; when null it always falls through to
     // `currentStepIndex+1`. Android previously also short-circuited to
@@ -6234,6 +6544,8 @@ private fun ProgressBarBlock(block: ContentBlock, loc: ((String, String) -> Stri
     val barHeight = minOf(block.bar_height ?: block.height ?: 8.0, 24.0).dp // Unset default 8 to match editor+preview (was 6)
     val cornerRadius = (block.corner_radius ?: 3.0).dp
     val segmentGap = (block.segment_gap ?: 4.0).dp
+    // the segmented variant's fill and track (`field_config.segment_fill` / `segment_track_shape`).
+    val segLook = SegmentedBarLook.resolve(block.field_config, block.progress_value, activeSegments, segmentCount)
     val showLabel = block.show_label ?: true // Unset default true to match editor+preview (was false)
     // Explicit continuous fill from `progress_value` (0–1
     // fraction OR 0–100 percent), clamped 0..1. When unset the bar keeps
@@ -6299,7 +6611,34 @@ private fun ProgressBarBlock(block: ContentBlock, loc: ((String, String) -> Stri
 
     val barContent: @Composable () -> Unit = {
         when (variant) {
-            "segmented" -> {
+            "segmented" -> if (segLook.proportional || segLook.capsule || segWeights != null) {
+                // a proportional fill (a segment can be part-filled) and/or a capsule track (only the two outer
+                // ends rounded; inner segment ends square). [SegmentedBarLook].
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(if (segLook.capsule) barHeight / 2 else 0.dp))
+                        .testTag("progress_segmented_look"),
+                    horizontalArrangement = Arrangement.spacedBy(segmentGap),
+                ) {
+                    for (i in 0 until segmentCount) {
+                        val amount = SegmentedBarLook.fill(segLook, i, segmentCount, activeSegments, segWeights).toFloat()
+                        Box(
+                            modifier = Modifier
+                                // weighted segments share the track (after the gaps) by their weights
+                                .weight(segWeights?.get(i)?.toFloat() ?: 1f)
+                                .testTag("progress_segment")
+                                .height(barHeight)
+                                .clip(RoundedCornerShape(if (segLook.capsule) 0.dp else cornerRadius))
+                                .background(trackColor),
+                        ) {
+                            if (amount > 0f) {
+                                Box(Modifier.fillMaxWidth(amount).fillMaxHeight().background(fillColor))
+                            }
+                        }
+                    }
+                }
+            } else {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(segmentGap),
@@ -6377,6 +6716,12 @@ private fun ProgressBarBlock(block: ContentBlock, loc: ((String, String) -> Stri
 @Composable
 private fun TimelineBlock(block: ContentBlock, loc: ((String, String) -> String)? = null) {
     val items = block.timeline_items ?: return
+    // `item_card_color` draws every item on its own card ([TimelineLook]); `line_width` is the connector's width.
+    val look = TimelineLook.resolve(block.field_config)
+    if (look.cards) {
+        TimelineCardsBlock(block, items, look, loc)
+        return
+    }
     val lineColor = StyleEngine.parseColor(block.line_color ?: "#E5E7EB")
     val completedColor = StyleEngine.parseColor(block.completed_color ?: "#22C55E")
     val currentColor = StyleEngine.parseColor(block.current_color ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"))
@@ -6443,7 +6788,7 @@ private fun TimelineBlock(block: ContentBlock, loc: ((String, String) -> String)
                     if (showLine && !isLast) {
                         Box(
                             modifier = Modifier
-                                .width(2.dp)
+                                .width(look.lineWidth.dp)
                                 .height(itemSpacing)
                                 .background(lineColor),
                         )
@@ -6507,6 +6852,92 @@ private fun TimelineBlock(block: ContentBlock, loc: ((String, String) -> String)
     }
 }
 
+/**
+ * the card layout of a `timeline` ([TimelineLook]): every item on its own card, the connector running between
+ * the cards under the discs (in the completed colour below a completed item), a not-completed item's `icon` in its disc.
+ * The same dimensions as iOS `timelineCardsBlock` and the console preview: 14 padding, 28 disc, 12 gap, 12 / 20 between.
+ */
+@Composable
+private fun TimelineCardsBlock(
+    block: ContentBlock,
+    items: List<TimelineItem>,
+    look: TimelineLook.Resolved,
+    loc: ((String, String) -> String)?,
+) {
+    val lineColor = StyleEngine.parseColor(block.line_color ?: "#E5E7EB")
+    val completedColor = StyleEngine.parseColor(block.completed_color ?: "#22C55E")
+    val currentColor = StyleEngine.parseColor(block.current_color ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"))
+    val upcomingColor = StyleEngine.parseColor(block.upcoming_color ?: "#D1D5DB")
+    val showLine = block.show_line ?: true
+    val gap = if (block.compact == true) 12.dp else 20.dp
+    val shape = RoundedCornerShape(look.cardRadius.dp)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        items.forEachIndexed { index, item ->
+            val statusColor = when (item.status) {
+                "completed" -> completedColor
+                "current" -> currentColor
+                else -> upcomingColor
+            }
+            val outline = if (item.status == "current") look.currentBorderColor else null
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("timeline_card_$index")
+                    .clip(shape)
+                    .background(StyleEngine.parseColor(look.cardColor ?: "#FFFFFF"))
+                    .then(if (outline != null) Modifier.border(2.dp, StyleEngine.parseColor(outline), shape) else Modifier)
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier.size(28.dp).clip(CircleShape).background(statusColor),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val icon = item.icon?.takeIf { it.isNotBlank() }
+                    if (item.status == "completed") {
+                        Icon(imageVector = Icons.Filled.Check, contentDescription = "Completed", tint = Color.White, modifier = Modifier.size(12.dp))
+                    } else if (icon != null) {
+                        Text(text = icon, fontSize = 14.sp)
+                    } else if (item.status == "current") {
+                        Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(Color.White))
+                    }
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val titleText = loc?.invoke("block.${block.id}.item.$index.title", item.title) ?: item.title
+                    val titleBase = TextStyle(
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (item.status == "upcoming") MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f) else Color.Unspecified,
+                    )
+                    val titleStyle = if (block.title_style != null) StyleEngine.applyTextStyle(titleBase, block.title_style) else titleBase
+                    Text(text = block.title_style.applyTransform(titleText), style = titleStyle)
+                    item.subtitle?.let { subtitle ->
+                        val subtitleText = loc?.invoke("block.${block.id}.item.$index.subtitle", subtitle) ?: subtitle
+                        val subBase = TextStyle(fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                        val subStyle = if (block.subtitle_style != null) StyleEngine.applyTextStyle(subBase, block.subtitle_style) else subBase
+                        Text(text = block.subtitle_style.applyTransform(subtitleText), style = subStyle)
+                    }
+                }
+            }
+            if (index < items.size - 1) {
+                Box(modifier = Modifier.fillMaxWidth().height(gap)) {
+                    if (showLine) {
+                        Box(
+                            modifier = Modifier
+                                .padding(start = (28.0 - look.lineWidth / 2).dp)
+                                .width(look.lineWidth.dp)
+                                .fillMaxHeight()
+                                .testTag("timeline_connector_$index")
+                                .background(if (item.status == "completed") completedColor else lineColor),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 // MARK: - Animated Loading Block
 
 /**
@@ -6545,6 +6976,9 @@ private fun AnimatedLoadingBlock(block: ContentBlock, onAction: (String) -> Unit
     // control before this was "message above/below the indicator", which cannot express
     // bar -> message -> items. Absent = today's arrangement, so existing flows are unchanged.
     val loadingOrder = (block.field_config?.get("loading_order") as? List<*>)?.mapNotNull { it as? String }
+    // flows10 — the message's weight (`field_config.loading_text_weight`, default 400), so the message can be the
+    // bold title under the big percentage headline (LoadingPercent).
+    val loadingMessageWeight = FontWeight(LoadingPercent.messageWeight(block.field_config))
     // Loading message color falls back loading_text_color → text_color → #9CA3AF
     // (matches iOS + preview; Android previously fell back to text_color→#000000).
     val loadingMessageColor = block.loading_text_color?.let { StyleEngine.parseColor(it) }
@@ -6632,12 +7066,18 @@ private fun AnimatedLoadingBlock(block: ContentBlock, onAction: (String) -> Unit
             Text(
                 text = loadingMessage,
                 fontSize = loadingTextSize,
+                // The theme's text style carries a FIXED 24sp line height, so a larger two-line message drew its
+                // lines on top of each other. A line height of 1.2× the size is the platform's natural spacing (iOS).
+                lineHeight = loadingTextSize * 1.2f,
+                fontWeight = loadingMessageWeight,
                 color = loadingMessageColor,
                 textAlign = loadingTextAlign,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
         when (variant) {
+            // labelled rows, each with its own % and bar, filling one after another (LoadingRows).
+            "progress_rows" -> LoadingRowsView(block, items, overallProgress, progressColor)
             "orbiting_icons" -> {
                 OrbitingIconsLoader(
                     block = block,
@@ -6813,9 +7253,24 @@ private fun AnimatedLoadingBlock(block: ContentBlock, onAction: (String) -> Unit
                             Text(
                                 text = loadingMessage,
                                 fontSize = loadingTextSize,
+                                lineHeight = loadingTextSize * 1.2f,
+                                fontWeight = loadingMessageWeight,
                                 color = loadingMessageColor,
+                                textAlign = loadingTextAlign,
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
+                        // flows10 — the big percentage headline ("18%"), bold, in its authored slot.
+                        "percent" -> Text(
+                            text = LoadingPercent.text(overallProgress.toDouble()),
+                            fontSize = LoadingPercent.fontSize(block.field_config).sp,
+                            lineHeight = (LoadingPercent.fontSize(block.field_config) * 1.2).sp,
+                            fontWeight = FontWeight.Bold,
+                            color = LoadingPercent.colorHex(block.field_config, block.text_color)?.let { StyleEngine.parseColor(it) }
+                                ?: MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().testTag("animated_loading.percent"),
+                        )
                         "items" -> items.getOrNull(minOf(1, items.size - 1))?.let { it ->
                             Text(
                                 text = it.label,
@@ -6824,6 +7279,23 @@ private fun AnimatedLoadingBlock(block: ContentBlock, onAction: (String) -> Unit
                             )
                         }
                         "bar" -> {
+                // flows10 — `field_config.loading_bar_gradient`: the FILLED part drawn with a gradient over its own
+                // width (TextGradient shape, default left → right), on the same neutral track. iOS the same.
+                val barGradient = ai.appdna.sdk.core.TextGradient.resolve(block.field_config?.get("loading_bar_gradient"))
+                if (barGradient != null) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(loadingBarHeight)
+                            .clip(RoundedCornerShape(loadingBarHeight / 2))
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)),
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(overallProgress.coerceIn(0f, 1f)).height(loadingBarHeight)
+                                .clip(RoundedCornerShape(loadingBarHeight / 2))
+                                .background(ai.appdna.sdk.core.TextGradient.brush(barGradient))
+                                .testTag("animated_loading.bar_gradient"),
+                        )
+                    }
+                } else
                 // Material3 1.2 lambda form (see
                 // OnboardingActivity.kt:1093 for the same pre-emptive switch).
                 LinearProgressIndicator(
@@ -6846,7 +7318,8 @@ private fun AnimatedLoadingBlock(block: ContentBlock, onAction: (String) -> Unit
                         else -> Unit
                     }
                 }
-                if (showPercentage) {
+                // The small caption, unless the authored order already draws the big percentage headline. iOS parity.
+                if (LoadingPercent.drawsSmallPercent(showPercentage, loadingOrder)) {
                     Text(
                         text = "${(overallProgress * 100).toInt()}%",
                         fontSize = 14.sp,
@@ -6871,7 +7344,7 @@ private fun AnimatedLoadingBlock(block: ContentBlock, onAction: (String) -> Unit
         // them was Android-only divergence. orbiting_icons consumes `items` as
         // the orbit icons, so it never renders a checklist either.
         val isChecklistVariant = variant !in
-            setOf("orbiting_icons", "circular", "ring", "cog", "splash_bottom", "linear")
+            setOf("orbiting_icons", "circular", "ring", "cog", "splash_bottom", "linear", "progress_rows")
         if (items.isNotEmpty() && isChecklistVariant) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -6949,7 +7422,10 @@ private fun AnimatedLoadingBlock(block: ContentBlock, onAction: (String) -> Unit
                                     if (block.text_color == null)
                                         MaterialTheme.colorScheme.onSurface
                                     else textColor
-                                else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                // Pending: the authored text_color, as iOS; unstyled, the AA secondary ink
+                                // (`UnstyledSecondaryInk`). It was on-surface at 0.6 and ignored text_color.
+                                block.text_color != null -> textColor
+                                else -> UnstyledSecondaryInk.color()
                             },
                             // Drop SemiBold-on-current
                             // weight switch; iOS .font(.subheadline) regular always.
@@ -6962,6 +7438,10 @@ private fun AnimatedLoadingBlock(block: ContentBlock, onAction: (String) -> Unit
             Text(
                 text = loadingMessage,
                 fontSize = loadingTextSize,
+                // The theme's text style carries a FIXED 24sp line height, so a larger two-line message drew its
+                // lines on top of each other. A line height of 1.2× the size is the platform's natural spacing (iOS).
+                lineHeight = loadingTextSize * 1.2f,
+                fontWeight = loadingMessageWeight,
                 color = loadingMessageColor,
                 textAlign = loadingTextAlign,
                 modifier = Modifier.fillMaxWidth(),
@@ -6991,7 +7471,9 @@ private fun OrbitingIconsLoader(
     val centralBgHex = cfg?.get("central_bg_color") as? String ?: "#FEE2E2"
     val ringColorHex = cfg?.get("ring_color") as? String ?: "#D1D5DB"
     val ringWidth = (cfgDouble("ring_width") ?: 1.0).dp
-    val ringOpacity = (cfgDouble("ring_opacity") ?: 0.5).toFloat()
+    // `progress_line_gap` (line to orbit) and `ring_opacity` (`OrbitSpacing`); the caption stays 20 below.
+    val orbitSpacing = OrbitSpacing.resolve(cfg)
+    val ringOpacity = orbitSpacing.ringOpacity.toFloat()
     val labelSize = (cfgDouble("label_font_size") ?: 17.0).sp
     val subtitleSize = (cfgDouble("subtitle_font_size") ?: 14.0).sp
     val labelColor = StyleEngine.parseColor(cfg?.get("label_color") as? String ?: "#0F172A")
@@ -7017,22 +7499,44 @@ private fun OrbitingIconsLoader(
         ),
         label = "bg_pulse",
     )
-    val rotation by orbitTransition.animateFloat(
+    // `orbit_duration_ms` 0: the icons stay at their authored angles (a zero-length infinite tween would spin
+    // without end). iOS + console parity.
+    val orbitLook = OrbitLook.resolve(cfg)
+    val spin by orbitTransition.animateFloat(
         initialValue = 0f,
-        targetValue = 360f,
+        targetValue = if (orbitLook.still) 0f else 360f,
         animationSpec = androidx.compose.animation.core.infiniteRepeatable(
             animation = androidx.compose.animation.core.tween(
-                durationMillis = ((cfgDouble("orbit_duration_ms") ?: 6000.0).toInt()),
+                durationMillis = if (orbitLook.still) 1000 else ((cfgDouble("orbit_duration_ms") ?: 6000.0).toInt()),
                 easing = androidx.compose.animation.core.LinearEasing,
             ),
         ),
         label = "orbit_angle",
     )
+    val rotation = if (orbitLook.still) 0f else spin
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(OrbitSpacing.STACK_SPACING.dp),
     ) {
+        // `show_progress_line`: a thin line above the orbit, filled as the loader runs. iOS + console parity.
+        if (orbitLook.progressLine) {
+            Box(
+                modifier = Modifier
+                    .padding(bottom = (orbitSpacing.lineGap - OrbitSpacing.STACK_SPACING).dp)
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .background(StyleEngine.parseColor(ringColorHex))
+                    .testTag("orbit_progress_line"),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(overallProgress.coerceIn(0f, 1f))
+                        .height(2.dp)
+                        .background(progressColor),
+                )
+            }
+        }
         if (showPercentage && pctLocation == "above") {
             Text(
                 text = "${(overallProgress * 100).toInt()}%",
@@ -7270,9 +7774,13 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                         .padding(strokeW.dp / 2),
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
+                        // Every width in here is authored in dp; a Canvas draws pixels, so convert (as the radial ring did for
+                        // the arc and radial variants). The bare numbers drew a ~2.6x thinner arc and needle on a 420dpi phone.
+                        val sw = strokeW.dp.toPx()
+                        val nw = needleW.dp.toPx()
                         val cx = this.size.width / 2f
-                        val radius = (this.size.width / 2f) - strokeW / 2f
-                        val cy = radius + strokeW / 2f
+                        val radius = (this.size.width / 2f) - sw / 2f
+                        val cy = radius + sw / 2f
                         // Speedometer angle math: SwiftUI Path arc uses iOS coordinate system;
                         // Compose drawArc startAngle is measured from 3 o'clock (right) clockwise.
                         // To replicate iOS sweep starting at 270° - sweep/2, we offset by -90.
@@ -7286,7 +7794,7 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                             startAngle = startAngle,
                             sweepAngle = sweepDeg.toFloat(),
                             useCenter = false,
-                            style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                            style = Stroke(width = sw, cap = StrokeCap.Round),
                             topLeft = arcOffset,
                             size = arcSize,
                         )
@@ -7298,7 +7806,7 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                                 startAngle = startAngle,
                                 sweepAngle = fillSweep,
                                 useCenter = false,
-                                style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                                style = Stroke(width = sw, cap = StrokeCap.Round),
                                 topLeft = arcOffset,
                                 size = arcSize,
                             )
@@ -7308,13 +7816,13 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                                 startAngle = startAngle,
                                 sweepAngle = fillSweep,
                                 useCenter = false,
-                                style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                                style = Stroke(width = sw, cap = StrokeCap.Round),
                                 topLeft = arcOffset,
                                 size = arcSize,
                             )
                         }
                         // Needle — rotated around (cx, cy).
-                        val needleLen = radius - strokeW / 2f - 12f
+                        val needleLen = radius - sw / 2f - 12.dp.toPx()
                         val needleAngleFromUp = -sweepDeg / 2.0 + sweepDeg * animatedProgress
                         // Convert "up = 0°" to Compose canvas: subtract 90° because Canvas
                         // rotation is from 3 o'clock; so needle_angle_canvas = needleAngleFromUp - 90°
@@ -7325,13 +7833,13 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                             color = needleCol,
                             start = androidx.compose.ui.geometry.Offset(cx, cy),
                             end = androidx.compose.ui.geometry.Offset(tipX, tipY),
-                            strokeWidth = needleW,
+                            strokeWidth = nw,
                             cap = StrokeCap.Round,
                         )
                         // Hub circle
                         drawCircle(
                             color = needleCol,
-                            radius = maxOf(6f, needleW * 1.75f),
+                            radius = maxOf(6.dp.toPx(), nw * 1.75f),
                             center = androidx.compose.ui.geometry.Offset(cx, cy),
                         )
                     }
@@ -7339,13 +7847,14 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                     val density = LocalDensity.current
                     val sizePxFloat = with(density) { size.toPx() }
                     val cxPx = sizePxFloat / 2f
-                    val radiusPx = sizePxFloat / 2f - strokeW / 2f
-                    val cyPx = radiusPx + strokeW / 2f
+                    val swPx = with(density) { strokeW.dp.toPx() }
+                    val radiusPx = sizePxFloat / 2f - swPx / 2f
+                    val cyPx = radiusPx + swPx / 2f
                     val endpointX = endpointSinX * radiusPx
                     val endpointY = endpointCosY * radiusPx
                     val labelOffsetXmin = with(density) { (cxPx - endpointX).toDp() }
                     val labelOffsetXmax = with(density) { (cxPx + endpointX).toDp() }
-                    val labelOffsetY = with(density) { (cyPx + endpointY + strokeW).toDp() }
+                    val labelOffsetY = with(density) { (cyPx + endpointY + swPx).toDp() }
                     Text(
                         text = minLabel,
                         fontSize = minMaxFontSz,
@@ -7466,13 +7975,16 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                     contentAlignment = Alignment.Center,
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
+                        // The stroke is in dp, as the padding above and the console's px (= dp) are. Passing the
+                        // number straight to `Stroke` drew it in PIXELS, a ring ~2.6x thinner on a 420dpi phone.
+                        val strokePx = effectiveStroke.dp.toPx()
                         // Track
                         drawArc(
                             color = trackColor,
                             startAngle = 0f,
                             sweepAngle = 360f,
                             useCenter = false,
-                            style = Stroke(width = effectiveStroke, cap = StrokeCap.Round),
+                            style = Stroke(width = strokePx, cap = StrokeCap.Round),
                         )
                         // Fill — start at 12 o'clock (-90°)
                         val fillSweep = animatedProgress * 360f
@@ -7482,7 +7994,7 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                                 startAngle = -90f,
                                 sweepAngle = fillSweep,
                                 useCenter = false,
-                                style = Stroke(width = effectiveStroke, cap = StrokeCap.Round),
+                                style = Stroke(width = strokePx, cap = StrokeCap.Round),
                             )
                         } else {
                             drawArc(
@@ -7490,7 +8002,7 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                                 startAngle = -90f,
                                 sweepAngle = fillSweep,
                                 useCenter = false,
-                                style = Stroke(width = effectiveStroke, cap = StrokeCap.Round),
+                                style = Stroke(width = strokePx, cap = StrokeCap.Round),
                             )
                         }
                     }
@@ -7572,6 +8084,9 @@ internal fun parseDateWheelSeed(
  * Date picker using Material3 DatePickerDialog or simplified column picker.
  * For simplicity, renders three side-by-side LazyColumns for day/month/year.
  */
+/** The height of one date-wheel row and of its highlight band, in dp (flows10). */
+internal const val DATE_WHEEL_ROW_DP = 40f
+
 @Composable
 internal fun DateWheelPickerBlock(
     block: ContentBlock,
@@ -7639,7 +8154,13 @@ internal fun DateWheelPickerBlock(
         ?: (block.field_config?.get("picker_border_width") as? Number)?.toDouble()
         ?: if (lineColor != null) 1.0 else 0.0).dp
     // Column inner padding centers the selected row under the highlight strip (40dp): (h-40)/2.
-    val colPad = (((wheelHeightDp.value - 40f) / 2f).coerceAtLeast(0f)).dp
+    // Every row is exactly DATE_WHEEL_ROW_DP tall (flows10): rows sized by their text (8dp padding around an 18sp bold
+    // centre row and 14sp neighbours) were 35-41dp, so a column's seeded row sat off the 40dp band by a few dp and
+    // columns drifted apart from each other as the centre row changed size.
+    // `wheel_row_height` (the row pitch; unset 40) and `wheel_row_angle` (the drum's curve; 0 flat), `WheelCurveLook`.
+    val rowDp = WheelCurveLook.rowHeight(block.field_config)?.toFloat() ?: DATE_WHEEL_ROW_DP
+    val rowAngle = WheelCurveLook.angle(block.field_config)
+    val colPad = (((wheelHeightDp.value - rowDp) / 2f).coerceAtLeast(0f)).dp
     // SPEC — honor authored inter-column spacing (was hardcoded 4dp).
     val colSpacing = (block.picker_spacing ?: 4.0).dp
 
@@ -7680,7 +8201,39 @@ internal fun DateWheelPickerBlock(
 
     // Simple day/month/year selectors
     val locale = java.util.Locale.getDefault()
-    val months = remember(locale) { java.text.DateFormatSymbols.getInstance(locale).shortMonths.take(12) }
+    // `wheel_column_order` fixes the date columns' order (unset: the locale's) and `wheel_month_format: "full"`
+    // names the months in full (unset: short), as iOS `ThemedDateWheel` (`DateWheelColumnsLook`).
+    val wheelLook = remember(block.field_config) { DateWheelColumnsLook.resolve(block.field_config) }
+    // `wheel_selected_font_weight`: the band's row weight (`DateWheelWeightLook`); unset keeps it bold.
+    val centreWeight = remember(block.field_config) { DateWheelWeightLook.resolve(block.field_config)?.let { FontWeight(it) } ?: FontWeight.Bold }
+    // an authored `font_size` draws every row at that size, as iOS `ThemedDateWheel` and the console do (the
+    // console's Font Size slider writes it). Unset keeps the 18 / 14 rows this wheel has always drawn.
+    // `wheel_selected_font_size` (the band row's size) and `wheel_row_scale: "vertical"` (the drum squashes rows only
+    // vertically), `WheelRowLook`; unset keeps the band row at `font_size` (else 18) and the uniform shrink.
+    val wheelRows = remember(block.field_config) { WheelRowLook.resolve(block.field_config) }
+    val centreSize = wheelRows.selectedFontSize?.sp ?: block.font_size?.sp ?: 18.sp
+    val rowSize = block.font_size?.sp ?: 14.sp
+    // `wheel_band_shape` (a capsule band) and `wheel_column_layout: "packed"` (each column its widest value wide,
+    // `wheel_column_gap` apart, the group centred), `WheelLayoutLook`; unset keeps the radius-8 band and even columns.
+    val wheelLayout = remember(block.field_config) { WheelLayoutLook.resolve(block.field_config) }
+    // `wheel_band_color` (`WheelBandColorLook`): the band in that colour as authored; unset keeps the highlight at 10%.
+    val wheelBandHex = remember(block.field_config) { WheelBandColorLook.resolve(block.field_config) }
+    val wheelMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val wheelDensity = LocalDensity.current
+    // A packed column's width: its widest value (`WheelLayoutLook.sizer`, else its own labels) at the band row's size and
+    // the heavier of its weight and regular, plus 4dp; null (even columns) when not packed.
+    val packedColumnWidth: (String, List<String>) -> androidx.compose.ui.unit.Dp? = { kind, labels ->
+        if (!wheelLayout.packed) null else {
+            val style = TextStyle(fontSize = if (centreSize.value >= rowSize.value) centreSize else rowSize, fontWeight = if (centreWeight.weight < 400) FontWeight.Normal else centreWeight)
+            val texts = WheelLayoutLook.sizer(kind)?.let { listOf(it) } ?: labels
+            val widest = texts.maxOfOrNull { wheelMeasurer.measure(it, style, maxLines = 1, softWrap = false).size.width } ?: 0
+            with(wheelDensity) { widest.toDp() } + 4.dp
+        }
+    }
+    val months = remember(locale, wheelLook.fullMonthNames) {
+        val symbols = java.text.DateFormatSymbols.getInstance(locale)
+        (if (wheelLook.fullMonthNames) symbols.months else symbols.shortMonths).take(12)
+    }
     // SPEC — seed initial selection from a prior saved answer or the authored
     // default_date_value ("today"/"-18y"/ISO) instead of always opening on
     // Jan / 01 / 2000. seedCal is null only when there is neither a saved
@@ -7786,8 +8339,18 @@ internal fun DateWheelPickerBlock(
     val dayListState = rememberLazyListState(initialFirstVisibleItemIndex = (seedDay - 1).coerceIn(0, 30))
     val monthListState = rememberLazyListState(initialFirstVisibleItemIndex = (seedMonth - 1).coerceIn(0, 11))
     val yearListState = rememberLazyListState(initialFirstVisibleItemIndex = years.indexOf(seedYear).coerceAtLeast(0))
+    // 12 or 24 hours: `time_format` "24h" / "12h", else the device's 24-hour setting, as iOS follows the locale.
+    // Android folds the top-level `time_format` into field_config (OnboardingConfig, ContentBlock arg budget).
+    val is24Hour = DateWheelModel.is24Hour(
+        block.field_config?.get("time_format") as? String,
+        android.text.format.DateFormat.is24HourFormat(LocalContext.current),
+    )
+    val hourLabels = remember(is24Hour) { DateWheelModel.hourLabels(is24Hour) }
+    val meridiemLabels = remember(locale) { java.text.DateFormatSymbols.getInstance(locale).amPmStrings.take(2) }
     // The hour and minute drums loop ([CyclicWheel]): they open on the middle copy of the seeded value.
-    val hourListState = rememberLazyListState(initialFirstVisibleItemIndex = CyclicWheel.middleRow(seedHour.coerceIn(0, 23), 24))
+    val hourCount = hourLabels.size
+    val hourListState = rememberLazyListState(initialFirstVisibleItemIndex = CyclicWheel.middleRow(DateWheelModel.hourIndex(seedHour, is24Hour), hourCount))
+    val meridiemListState = rememberLazyListState(initialFirstVisibleItemIndex = if (seedHour >= 12) 1 else 0)
     val minuteListState = rememberLazyListState(initialFirstVisibleItemIndex = CyclicWheel.middleRow(seedMinute.coerceIn(0, 59), 60))
 
     // Viewport-center math instead of
@@ -7807,11 +8370,12 @@ internal fun DateWheelPickerBlock(
     val monthCentered by remember { derivedStateOf { centeredIndexOf(monthListState) } }
     val dayCentered by remember { derivedStateOf { centeredIndexOf(dayListState) } }
     val yearCentered by remember { derivedStateOf { centeredIndexOf(yearListState) } }
-    // The ROW in the band of each looping drum, and the hour or minute that row shows.
+    // The ROW in the band of each looping drum, and the hour or minute index that row shows.
     val hourRowCentered by remember { derivedStateOf { centeredIndexOf(hourListState) } }
     val minuteRowCentered by remember { derivedStateOf { centeredIndexOf(minuteListState) } }
-    val hourCentered = CyclicWheel.valueIndex(hourRowCentered, 24)
+    val hourCentered = CyclicWheel.valueIndex(hourRowCentered, hourCount)
     val minuteCentered = CyclicWheel.valueIndex(minuteRowCentered, 60)
+    val meridiemCentered by remember { derivedStateOf { centeredIndexOf(meridiemListState) } }
 
     // SPEC — persist the centered value on SCROLL-settle, not just on tap. iOS's
     // native DatePicker(.wheel) and the sibling WheelPickerBlock both persist on
@@ -7847,11 +8411,14 @@ internal fun DateWheelPickerBlock(
     // the tapped row into the band, as iOS's `tapRow` does.
     LaunchedEffect(selectedYear, selectedMonth, selectedDay, selectedHour, selectedMinute, dayCount, clamps) {
         if (!hasUserInteracted || dayListState.isScrollInProgress || monthListState.isScrollInProgress || yearListState.isScrollInProgress ||
-            hourListState.isScrollInProgress || minuteListState.isScrollInProgress) return@LaunchedEffect
+            hourListState.isScrollInProgress || minuteListState.isScrollInProgress || meridiemListState.isScrollInProgress) return@LaunchedEffect
         if (dayCentered != selectedDay - 1) dayListState.animateScrollToItem(selectedDay - 1)
         if (monthCentered != selectedMonth - 1) monthListState.animateScrollToItem(selectedMonth - 1)
         years.indexOf(selectedYear).takeIf { it >= 0 && it != yearCentered }?.let { yearListState.animateScrollToItem(it) }
-        if (showTime && hourCentered != selectedHour) hourListState.animateScrollToItem(CyclicWheel.nearestRow(selectedHour.coerceIn(0, 23), hourRowCentered, 24))
+        val hourIdx = DateWheelModel.hourIndex(selectedHour, is24Hour)
+        if (showTime && hourCentered != hourIdx) hourListState.animateScrollToItem(CyclicWheel.nearestRow(hourIdx, hourRowCentered, hourCount))
+        val meridiemIdx = if (selectedHour >= 12) 1 else 0
+        if (showTime && !is24Hour && meridiemCentered != meridiemIdx) meridiemListState.animateScrollToItem(meridiemIdx)
         if (showTime && minuteCentered != selectedMinute) minuteListState.animateScrollToItem(CyclicWheel.nearestRow(selectedMinute.coerceIn(0, 59), minuteRowCentered, 60))
     }
     // At rest, a looping drum moves silently to the middle copy of the row in its band: the rows are identical, so
@@ -7862,10 +8429,16 @@ internal fun DateWheelPickerBlock(
     }
     LaunchedEffect(hourRowCentered, hourListState.isScrollInProgress) {
         if (hourListState.isScrollInProgress) { hasUserInteracted = true; return@LaunchedEffect }
-        if (hasUserInteracted && showTime && hourCentered != selectedHour) {
-            selectedHour = hourCentered; emit()
+        if (hasUserInteracted && showTime && DateWheelModel.hourAt(hourCentered, selectedHour, is24Hour) != selectedHour) {
+            selectedHour = DateWheelModel.hourAt(hourCentered, selectedHour, is24Hour); emit()
         }
-        if (showTime) recentre(hourListState, hourRowCentered, 24)
+        if (showTime) recentre(hourListState, hourRowCentered, hourCount)
+    }
+    LaunchedEffect(meridiemCentered, meridiemListState.isScrollInProgress) {
+        if (meridiemListState.isScrollInProgress) hasUserInteracted = true
+        else if (hasUserInteracted && showTime && !is24Hour && meridiemCentered in 0..1 && (meridiemCentered == 1) != (selectedHour >= 12)) {
+            selectedHour = DateWheelModel.withMeridiem(selectedHour, pm = meridiemCentered == 1); emit()
+        }
     }
     LaunchedEffect(minuteRowCentered, minuteListState.isScrollInProgress) {
         if (minuteListState.isScrollInProgress) { hasUserInteracted = true; return@LaunchedEffect }
@@ -7886,6 +8459,241 @@ internal fun DateWheelPickerBlock(
             modifier = Modifier.padding(bottom = 8.dp),
         )
     }
+    // The columns. A date-and-time wheel draws the date wheel ABOVE the time wheel, as iOS stacks them;
+    // the other modes draw their columns in one wheel.
+    val dateColumns: @Composable RowScope.() -> Unit = {
+        if (showDate) {
+        val monthColumn: @Composable RowScope.() -> Unit = {
+        Box(modifier = (packedColumnWidth("month", months)?.let { Modifier.width(it) } ?: Modifier.weight(1f)).testTag("date_wheel.month").semantics { stateDescription = months.getOrElse(monthCentered) { "" } }) {
+            LazyColumn(
+                state = monthListState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = colPad),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                flingBehavior = rememberSnapFlingBehavior(lazyListState = monthListState),
+            ) {
+                items(12) { index ->
+                    val isCenter = monthCentered == index
+                    Text(
+                        text = months[index],
+                        fontSize = if (isCenter) centreSize else rowSize,
+                        fontWeight = if (isCenter) centreWeight else FontWeight.Normal,
+                        // A full month name ("September") stays on its row.
+                        maxLines = 1,
+                        softWrap = false,
+                        // DateWheelPicker
+                        // non-center text uses theme onSurface.alpha(0.6)
+                        // matching iOS .secondary (was Color.Gray, illegible
+                        // in dark mode).
+                        color = if (isCenter) highlightColor else wheelTextColor,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(monthListState, index, rowAngle, wheelRows.verticalOnly)
+                            .clickable {
+                                hasUserInteracted = true
+                                selectedMonth = index + 1
+                                emit()
+                                // SELECTION haptic mirrors iOS
+                                // UIPickerView tick; gated by haptic_on_scroll.
+                                fireHaptic()
+                            },
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+        }
+        val dayColumn: @Composable RowScope.() -> Unit = {
+        Box(modifier = (packedColumnWidth("day", emptyList())?.let { Modifier.width(it) } ?: Modifier.weight(1f)).testTag("date_wheel.day").semantics { stateDescription = (dayCentered + 1).toString() }) {
+            LazyColumn(
+                state = dayListState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = colPad),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                flingBehavior = rememberSnapFlingBehavior(lazyListState = dayListState),
+            ) {
+                items(dayCount) { index ->
+                    val day = index + 1
+                    val isCenter = dayCentered == index
+                    Text(
+                        // Locale.US digits so the wheel doesn't show mixed-script digits (Persian / Arabic-Indic) on fa-IR / ar
+                        // locales. Unpadded, as iOS `ThemedDateWheel` numbers its days.
+                        text = DateWheelModel.dayLabel(day),
+                        fontSize = if (isCenter) centreSize else rowSize,
+                        fontWeight = if (isCenter) centreWeight else FontWeight.Normal,
+                        // DateWheelPicker
+                        // non-center text uses theme onSurface.alpha(0.6)
+                        // matching iOS .secondary (was Color.Gray, illegible
+                        // in dark mode).
+                        color = if (isCenter) highlightColor else wheelTextColor,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(dayListState, index, rowAngle, wheelRows.verticalOnly)
+                            .clickable {
+                                hasUserInteracted = true
+                                selectedDay = day
+                                emit()
+                                // SELECTION haptic mirrors iOS
+                                // UIPickerView tick; gated by haptic_on_scroll.
+                                fireHaptic()
+                            },
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+        }
+        val yearColumn: @Composable RowScope.() -> Unit = {
+        Box(modifier = (packedColumnWidth("year", emptyList())?.let { Modifier.width(it) } ?: Modifier.weight(1f)).testTag("date_wheel.year").semantics { stateDescription = years.getOrNull(yearCentered)?.toString().orEmpty() }) {
+            LazyColumn(
+                state = yearListState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = colPad),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                flingBehavior = rememberSnapFlingBehavior(lazyListState = yearListState),
+            ) {
+                items(years.size) { index ->
+                    val year = years[index]
+                    val isCenter = yearCentered == index
+                    Text(
+                        text = year.toString(),
+                        fontSize = if (isCenter) centreSize else rowSize,
+                        fontWeight = if (isCenter) centreWeight else FontWeight.Normal,
+                        // DateWheelPicker
+                        // non-center text uses theme onSurface.alpha(0.6)
+                        // matching iOS .secondary (was Color.Gray, illegible
+                        // in dark mode).
+                        color = if (isCenter) highlightColor else wheelTextColor,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(yearListState, index, rowAngle, wheelRows.verticalOnly)
+                            .clickable {
+                                hasUserInteracted = true
+                                selectedYear = year
+                                emit()
+                                // SELECTION haptic mirrors iOS
+                                // UIPickerView tick; gated by haptic_on_scroll.
+                                fireHaptic()
+                            },
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+        }
+        for (column in if (mode == "year") listOf("year") else (wheelLook.order ?: DateWheelModel.dateColumns(locale))) {
+            when (column) {
+                "month" -> monthColumn()
+                "day" -> dayColumn()
+                else -> yearColumn()
+            }
+        }
+        } // Close if (showDate)
+    }
+    val timeColumns: @Composable RowScope.() -> Unit = {
+
+        // Hour + minute columns for picker_mode datetime/time (was day/month/year only). Both loop ([CyclicWheel]).
+        if (showTime) {
+            // Hour column: 00–23 for a 24-hour wheel; 12, 1 … 11 of the current half for a 12-hour one, with an AM/PM drum
+            // after the minutes, as iOS `ThemedDateWheel` draws it. Tagged and described like the date columns, so
+            // TalkBack reads the value in the band.
+            Box(modifier = (packedColumnWidth("hour", hourLabels)?.let { Modifier.width(it) } ?: Modifier.weight(1f)).testTag("date_wheel.hour").semantics { stateDescription = hourLabels.getOrElse(hourCentered) { "" } }) {
+                LazyColumn(
+                    state = hourListState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = colPad),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    flingBehavior = rememberSnapFlingBehavior(lazyListState = hourListState),
+                ) {
+                    items(CyclicWheel.rowCount(hourCount)) { row ->
+                        val index = CyclicWheel.valueIndex(row, hourCount)
+                        val isCenter = hourRowCentered == row
+                        Text(
+                            text = hourLabels[index],
+                            fontSize = if (isCenter) centreSize else rowSize,
+                            fontWeight = if (isCenter) centreWeight else FontWeight.Normal,
+                            color = if (isCenter) highlightColor else wheelTextColor,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(hourListState, row, rowAngle, wheelRows.verticalOnly)
+                                .clickable {
+                                    hasUserInteracted = true
+                                    selectedHour = DateWheelModel.hourAt(index, selectedHour, is24Hour)
+                                    emit()
+                                    fireHaptic()  // gated by haptic_on_scroll
+                                },
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+            // Minute column (00–59). Both time columns loop ([CyclicWheel]); the AM/PM drum stays finite.
+            val minuteLabels = remember { CyclicWheel.timeLabels("minute") }
+            Box(modifier = (packedColumnWidth("minute", minuteLabels)?.let { Modifier.width(it) } ?: Modifier.weight(1f)).testTag("date_wheel.minute").semantics { stateDescription = String.format(java.util.Locale.US, "%02d", minuteCentered) }) {
+                LazyColumn(
+                    state = minuteListState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = colPad),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    flingBehavior = rememberSnapFlingBehavior(lazyListState = minuteListState),
+                ) {
+                    items(CyclicWheel.rowCount(60)) { row ->
+                        val index = CyclicWheel.valueIndex(row, 60)
+                        val isCenter = minuteRowCentered == row
+                        Text(
+                            text = minuteLabels[index],
+                            fontSize = if (isCenter) centreSize else rowSize,
+                            fontWeight = if (isCenter) centreWeight else FontWeight.Normal,
+                            color = if (isCenter) highlightColor else wheelTextColor,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(minuteListState, row, rowAngle, wheelRows.verticalOnly)
+                                .clickable {
+                                    hasUserInteracted = true
+                                    selectedMinute = index
+                                    emit()
+                                    fireHaptic()  // gated by haptic_on_scroll
+                                },
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+            // AM / PM (12-hour only): picking one keeps the hour on the clock face and moves it to that half.
+            if (!is24Hour) {
+                Box(modifier = (packedColumnWidth("meridiem", meridiemLabels)?.let { Modifier.width(it) } ?: Modifier.weight(1f)).testTag("date_wheel.meridiem").semantics { stateDescription = meridiemLabels.getOrElse(meridiemCentered) { "" } }) {
+                    LazyColumn(
+                        state = meridiemListState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = colPad),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        flingBehavior = rememberSnapFlingBehavior(lazyListState = meridiemListState),
+                    ) {
+                        items(2) { index ->
+                            val isCenter = meridiemCentered == index
+                            Text(
+                                text = meridiemLabels[index],
+                                fontSize = if (isCenter) centreSize else rowSize,
+                                fontWeight = if (isCenter) centreWeight else FontWeight.Normal,
+                                color = if (isCenter) highlightColor else wheelTextColor,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(meridiemListState, index, rowAngle, wheelRows.verticalOnly)
+                                    .clickable {
+                                        hasUserInteracted = true
+                                        selectedHour = DateWheelModel.withMeridiem(selectedHour, pm = index == 1)
+                                        emit()
+                                        fireHaptic()  // gated by haptic_on_scroll
+                                    },
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+    val wheelFrame: @Composable (@Composable RowScope.() -> Unit) -> Unit = { columns ->
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -7905,9 +8713,10 @@ internal fun DateWheelPickerBlock(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(40.dp)
+                .height(rowDp.dp)
                 .align(Alignment.Center)
-                .background(highlightColor.copy(alpha = 0.1f), RoundedCornerShape(8.dp))
+                // a capsule band rounds to half the pitch; unset keeps radius 8.
+                .background(wheelBandHex?.let { StyleEngine.parseColor(it) } ?: highlightColor.copy(alpha = WheelBand.OPACITY.toFloat()), RoundedCornerShape(WheelLayoutLook.bandRadius(wheelLayout, rowDp.toDouble()).dp))
                 // Authored selection-line top/bottom rules (parity with preview's
                 // borderTop/borderBottom + iOS). Only when a line color is set.
                 .then(
@@ -7942,204 +8751,23 @@ internal fun DateWheelPickerBlock(
                 drawContent()
                 drawRect(brush = rowFade, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             },
-        horizontalArrangement = Arrangement.spacedBy(colSpacing),
+        // packed columns sit `wheel_column_gap` apart, the group centred.
+        horizontalArrangement = if (wheelLayout.packed) Arrangement.spacedBy(wheelLayout.gap.dp, Alignment.CenterHorizontally)
+            else Arrangement.spacedBy(colSpacing),
     ) {
         // The columns in the order this locale writes a date; a year-only wheel has just the one.
-        if (showDate) {
-        val monthColumn: @Composable RowScope.() -> Unit = {
-        Box(modifier = Modifier.weight(1f).testTag("date_wheel.month").semantics { stateDescription = months.getOrElse(monthCentered) { "" } }) {
-            LazyColumn(
-                state = monthListState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = colPad),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                flingBehavior = rememberSnapFlingBehavior(lazyListState = monthListState),
-            ) {
-                items(12) { index ->
-                    val isCenter = monthCentered == index
-                    Text(
-                        text = months[index],
-                        fontSize = if (isCenter) 18.sp else 14.sp,
-                        fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Normal,
-                        // DateWheelPicker
-                        // non-center text uses theme onSurface.alpha(0.6)
-                        // matching iOS .secondary (was Color.Gray, illegible
-                        // in dark mode).
-                        color = if (isCenter) highlightColor else wheelTextColor,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp)
-                            .clickable {
-                                hasUserInteracted = true
-                                selectedMonth = index + 1
-                                emit()
-                                // SELECTION haptic mirrors iOS
-                                // UIPickerView tick; gated by haptic_on_scroll.
-                                fireHaptic()
-                            },
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-        }
-        }
-        val dayColumn: @Composable RowScope.() -> Unit = {
-        Box(modifier = Modifier.weight(1f).testTag("date_wheel.day").semantics { stateDescription = (dayCentered + 1).toString() }) {
-            LazyColumn(
-                state = dayListState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = colPad),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                flingBehavior = rememberSnapFlingBehavior(lazyListState = dayListState),
-            ) {
-                items(dayCount) { index ->
-                    val day = index + 1
-                    val isCenter = dayCentered == index
-                    Text(
-                        // Locale.US so the
-                        // wheel doesn't show mixed-script digits (Persian /
-                        // Arabic-Indic) on fa-IR / ar locales.
-                        text = String.format(java.util.Locale.US, "%02d", day),
-                        fontSize = if (isCenter) 18.sp else 14.sp,
-                        fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Normal,
-                        // DateWheelPicker
-                        // non-center text uses theme onSurface.alpha(0.6)
-                        // matching iOS .secondary (was Color.Gray, illegible
-                        // in dark mode).
-                        color = if (isCenter) highlightColor else wheelTextColor,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp)
-                            .clickable {
-                                hasUserInteracted = true
-                                selectedDay = day
-                                emit()
-                                // SELECTION haptic mirrors iOS
-                                // UIPickerView tick; gated by haptic_on_scroll.
-                                fireHaptic()
-                            },
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-        }
-        }
-        val yearColumn: @Composable RowScope.() -> Unit = {
-        Box(modifier = Modifier.weight(1f).testTag("date_wheel.year").semantics { stateDescription = years.getOrNull(yearCentered)?.toString().orEmpty() }) {
-            LazyColumn(
-                state = yearListState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = colPad),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                flingBehavior = rememberSnapFlingBehavior(lazyListState = yearListState),
-            ) {
-                items(years.size) { index ->
-                    val year = years[index]
-                    val isCenter = yearCentered == index
-                    Text(
-                        text = year.toString(),
-                        fontSize = if (isCenter) 18.sp else 14.sp,
-                        fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Normal,
-                        // DateWheelPicker
-                        // non-center text uses theme onSurface.alpha(0.6)
-                        // matching iOS .secondary (was Color.Gray, illegible
-                        // in dark mode).
-                        color = if (isCenter) highlightColor else wheelTextColor,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp)
-                            .clickable {
-                                hasUserInteracted = true
-                                selectedYear = year
-                                emit()
-                                // SELECTION haptic mirrors iOS
-                                // UIPickerView tick; gated by haptic_on_scroll.
-                                fireHaptic()
-                            },
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-        }
-        }
-        for (column in if (mode == "year") listOf("year") else DateWheelModel.dateColumns(locale)) {
-            when (column) {
-                "month" -> monthColumn()
-                "day" -> dayColumn()
-                else -> yearColumn()
-            }
-        }
-        } // Close if (showDate)
-
-        // Hour + minute columns for picker_mode datetime/time (was day/month/year only). Both loop ([CyclicWheel]).
-        if (showTime) {
-            val hourLabels = remember { CyclicWheel.timeLabels("hour") }
-            val minuteLabels = remember { CyclicWheel.timeLabels("minute") }
-            // Hour column (00–23). Tagged and described like the date columns, so TalkBack reads the value in the band.
-            Box(modifier = Modifier.weight(1f).testTag("date_wheel.hour").semantics { stateDescription = String.format(java.util.Locale.US, "%02d", hourCentered) }) {
-                LazyColumn(
-                    state = hourListState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = colPad),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    flingBehavior = rememberSnapFlingBehavior(lazyListState = hourListState),
-                ) {
-                    items(CyclicWheel.rowCount(24)) { row ->
-                        val index = CyclicWheel.valueIndex(row, 24)
-                        val isCenter = hourRowCentered == row
-                        Text(
-                            text = hourLabels[index],
-                            fontSize = if (isCenter) 18.sp else 14.sp,
-                            fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isCenter) highlightColor else wheelTextColor,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp)
-                                .clickable {
-                                    hasUserInteracted = true
-                                    selectedHour = index
-                                    emit()
-                                    fireHaptic()  // gated by haptic_on_scroll
-                                },
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
-            }
-            // Minute column (00–59)
-            Box(modifier = Modifier.weight(1f).testTag("date_wheel.minute").semantics { stateDescription = String.format(java.util.Locale.US, "%02d", minuteCentered) }) {
-                LazyColumn(
-                    state = minuteListState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = colPad),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    flingBehavior = rememberSnapFlingBehavior(lazyListState = minuteListState),
-                ) {
-                    items(CyclicWheel.rowCount(60)) { row ->
-                        val index = CyclicWheel.valueIndex(row, 60)
-                        val isCenter = minuteRowCentered == row
-                        Text(
-                            text = minuteLabels[index],
-                            fontSize = if (isCenter) 18.sp else 14.sp,
-                            fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isCenter) highlightColor else wheelTextColor,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp)
-                                .clickable {
-                                    hasUserInteracted = true
-                                    selectedMinute = index
-                                    emit()
-                                    fireHaptic()  // gated by haptic_on_scroll
-                                },
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
-            }
-        }
+        columns()
     }
     } // Close Box wrapper added for highlight strip
+    }
+    if (DateWheelModel.stacksTimeUnderDate(mode)) {
+        Column(verticalArrangement = Arrangement.spacedBy((block.picker_spacing ?: 8.0).dp)) {
+            wheelFrame(dateColumns)
+            wheelFrame(timeColumns)
+        }
+    } else {
+        wheelFrame { dateColumns(); timeColumns() }
+    }
     // Authored validation message below the wheel (mirrors iOS).
     if (!validationMsg.isNullOrBlank()) {
         Text(
@@ -8192,12 +8820,19 @@ private fun StackBlock(
         // as the console preview draws it. Rules 1 keeps the width ignored, as it always was.
         val sizesChildren = PlacementRules.centres(LocalPlacementRules.current)
         childBlocks.forEach { child ->
+            // a child's own `stack_align` wins over the stack's alignment for that child ([StackPlace]).
+            val place = StackPlace.resolve(child.field_config)
             Box(
                 modifier = Modifier.zIndex((child.z_index ?: 0.0).toFloat())
+                    .then(if (place != null) Modifier.align(StackPlace.alignment(place)) else Modifier)
+                    // a nudge from that place (`stack_offset_x` / `_y`), past the stack's edge if need be.
+                    .then(BlockTransform.resolve(child.field_config).let { t ->
+                        if (t.offsetX != 0.0 || t.offsetY != 0.0) Modifier.offset(t.offsetX.dp, t.offsetY.dp) else Modifier
+                    })
                     .then(if (sizesChildren) Modifier.applyRelativeSizing(child.element_width, null) else Modifier),
                 // Inside its authored width a child that hugs its content sits where the stack aligns it, as SwiftUI's
                 // `.frame(width:)` inside the ZStack places it.
-                contentAlignment = if (sizesChildren) stackAlignment else Alignment.TopStart,
+                contentAlignment = if (place != null) StackPlace.alignment(place) else if (sizesChildren) stackAlignment else Alignment.TopStart,
             ) {
                 RenderBlock(
                     block = child,
@@ -8468,7 +9103,8 @@ private fun RowBlock(
     val rowGap = (block.spacing ?: block.gap ?: 8.0).dp
     val direction = block.row_direction ?: "horizontal"
     val distribution = block.row_distribution ?: "start"
-    val childFill = block.row_child_fill ?: true
+    // unset, an icon / small mark + text row is content-sized (`RowChildFill`).
+    val childFill = RowChildFill.resolve(block)
 
     // Column ratios (e.g. "1:2") for proportional widths.
     // iOS prefers field_config["column_ratios"] then top-level
@@ -8617,9 +9253,14 @@ private fun RowBlock(
                     childBlocks.forEach { child ->
                         val cw = child.element_width
                         val cwFractional = cw != null && cw.endsWith("%")
+                        // An `auto` text / heading child hugs its content, as iOS's WrapLayout and the console size
+                        // it ([LocalHugContentWidth]); the line's width still bounds a long one, which wraps inside it.
+                        val hug = RowChildSizing.mode(cw, false) == "hug" && child.type in setOf("text", "heading")
                         val childSizeMod = Modifier.applyRelativeSizing(if (cwFractional) cw else null, if (child.type.startsWith("input_")) null else child.element_height)
                         Box(modifier = childSizeMod) {
+                            androidx.compose.runtime.CompositionLocalProvider(LocalHugContentWidth provides hug) {
                             RenderBlock(child, onAction, toggleValues, inputValues, loc, stepBlocks = stepBlocks)
+                            }
                         }
                     }
                 }
@@ -8665,6 +9306,7 @@ private fun RowBlock(
                         }
                     }
                 } else {
+                    val anyFillChild = childBlocks.any { parseSizeValue(it.element_width) == SizeValue.Fill }
                     childBlocks.forEach { child ->
                         // A fixed-px-width child (e.g. a leading icon image) WRAPS its own
                         // content so its layout box matches what it actually renders. weight(1f) gave
@@ -8679,22 +9321,40 @@ private fun RowBlock(
                         // A fixed-width child (leading icon) wraps content + gets a small
                         // start inset so it isn't flush against the card's left border (user: "inset
                         // from the left edge"); flexible children weight/fill.
-                        // A text / heading / rich text child that is not told to fill lays itself out full width,
-                        // so measured first it took the whole row and left a button beside it 0 wide: not drawn, no
-                        // accessibility node, a dead end. It now measures last, in what its siblings leave (never more).
-                        // One decision, RowChildWidth (the row_child_width shared fixture checks it). A px icon used to
-                        // get padding only, fill the whole row, and leave the text beside it 0 wide (empty info rows).
-                        val sizing = RowChildWidth.resolve(child.type, cw, childFill, block.block_style?.padding_left)
-                        val pxChild = cw != null && cw.trim().lowercase().endsWith("px")
-                        // The 12 dp start inset only in a row with no left padding.
+                        // flows10 — a bare number (`"44"`) is a px width, as iOS `SizeValue.parse` reads it. It fell
+                        // through to "content-sized", the image filled the row, and the text beside it got a zero-width
+                        // column (one letter per line, tall enough to push every block below off the screen). A `fill`
+                        // child takes the remaining width; beside one, a content-sized child may take at most an equal
+                        // share, so no child can starve it.
+                        val sized = parseSizeValue(cw)
+                        // An icon block is as wide as its glyph, as on iOS: it lays its glyph out in a full-width row
+                        // (for `icon_alignment`), so unsized it took the whole row and starved the text beside it.
+                        // `RowChildSizing` — an `auto` child hugs its content (it used to share the row equally under
+                        // `row_child_fill`, squeezing the text beside a small icon to half the width). iOS parity.
+                        val hugsContent = child.type in setOf("icon", "text", "heading", "rich_text")
+                        val mode = RowChildSizing.mode(cw, childFill)
+                        // A fixed-width child gets the 12 dp start inset only in a row with no left padding
+                        // (`RowChildWidth.startInset`; the `row_child_width` shared fixture and RowChildWidthTest check it).
+                        // A padded row places it at the padding, as iOS and the console do. A px icon is fixed at its
+                        // width (an icon + text info row no longer draws empty); a px image keeps its own legible size.
                         val inset = RowChildWidth.startInset(block.block_style?.padding_left).dp
-                        val childMod = when {
-                            sizing.startsWith("fixed:") -> Modifier.padding(start = inset).width(sizing.removePrefix("fixed:").substringBefore("@").toFloat().dp)
-                            pxChild -> Modifier.padding(start = inset) // an image: wraps its own legible size
-                            sizing.startsWith("fraction:") -> Modifier
-                            sizing == "yield" -> Modifier.weight(1f, fill = false)
-                            sizing == "fill" -> Modifier.weight(1f)
-                            else -> Modifier
+                        val childMod = if (RowChildSizing.yieldsWidth(child.type, mode)) {
+                            // Text lays itself out full width, so measured first it took the whole row and a button
+                            // beside it got 0 wide: not drawn, no accessibility node, a dead end. Text measures LAST,
+                            // in what its siblings leave (at most that, never forced to fill it).
+                            Modifier.weight(1f, fill = false)
+                        } else when (mode) {
+                            "fixed" -> if (child.type == "image") Modifier.padding(start = inset)
+                                else Modifier.padding(start = inset).width((sized as SizeValue.Px).value.dp)
+                            "percent" -> Modifier
+                            "fill" -> Modifier.weight(1f)
+                            // Other `auto` children (buttons, images) keep the layout they had: they size themselves.
+                            "hug" -> if (hugsContent) Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max)
+                                else if (anyFillChild) Modifier.weight(1f, fill = false)
+                                else if (childFill) Modifier.weight(1f) else Modifier
+                            else -> if (anyFillChild) Modifier.weight(1f, fill = false)
+                                else if (child.type == "icon") Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max)
+                                else Modifier
                         }
                         val overflowMod = if (child.overflow == "visible") childMod.zIndex(1f) else childMod
                         // Apply per-child element_height (px width handled above);
@@ -8724,7 +9384,10 @@ private fun RowBlock(
     // iOS `.if(rowBgCol != nil || rowBorderW > 0 || rowUseBlur) { … }`.
     if (hasContainerStyling) {
         val shape = RoundedCornerShape(rowCornerR)
-        var containerMod: Modifier = Modifier
+        // `row_padding` sets the inset (unset: 12 inside a border, else 0) and, authored, clips the children to
+        // the corner shape (the border draws over them), as iOS `RowContainerChrome`.
+        val rowInset = RowPaddingLook.resolve(cfg)
+        var containerMod: Modifier = if (rowInset.clip) Modifier.clip(shape) else Modifier
         if (rowBgCol != null) {
             // MULTIPLIED into the colour's own alpha, as iOS's `.opacity` does. `copy(alpha =)` replaced it,
             // so a `#RRGGBBAA` fill at 0.5 drew twice as opaque as on iOS.
@@ -8733,7 +9396,7 @@ private fun RowBlock(
         if (rowBorderW.value > 0f && rowBorderCol != null) {
             containerMod = containerMod.border(rowBorderW, rowBorderCol, shape)
         }
-        Box(modifier = containerMod.padding(if (rowBorderW.value > 0f) 12.dp else 0.dp)) {
+        Box(modifier = containerMod.padding(if (rowInset.clip) rowInset.padding.dp else if (rowBorderW.value > 0f) 12.dp else 0.dp)) {
             RowChildren()
         }
     } else {
@@ -9672,6 +10335,10 @@ private fun WheelPickerBlock(
     val unitStr = block.unit ?: ""
     val unitPos = block.unit_position ?: "after"
     val highlightColor = StyleEngine.parseColor(block.highlight_color ?: block.active_color ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"))
+    // flows10 — the authored text colour (`style.color`) draws the values; the highlight colour is the selection band. A
+    // wheel authored with a pale band colour drew every value in that pale colour, the neighbours at 45% of it: only
+    // the selected year was legible, barely. iOS draws the values in the text colour too (the system wheel's ink).
+    val wheelInk = block.style?.color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: highlightColor
     val fieldId = block.field_id ?: block.id
     // Horizontal mode per iOS modernHorizontalWheel
     // (ContentBlockStandaloneViews.swift:1445,1454-1473,1521-1612).
@@ -9742,14 +10409,12 @@ private fun WheelPickerBlock(
         }
     }
 
-    // SPEC — honor visible_items / wheel_height on the vertical drum (was
-    // hardcoded 150dp height / 55dp contentPadding). ~44dp per row; the
-    // contentPadding keeps boundary values reachable at viewport center.
-    // When neither is authored the exact legacy 150dp / 55dp is preserved.
-    val drumH: Float? = block.wheel_height?.toFloat()
-        ?: block.visible_items?.let { (it.coerceIn(1, 9) * 44).toFloat() }
-    val drumHeightDp = (drumH ?: 150f).dp
-    val drumPadDp = (drumH?.let { ((it - 44f) / 2f).coerceAtLeast(0f) } ?: 55f).dp
+    // The drum: height, the padding that keeps the boundary values reachable at the centre, and the row pitch, which
+    // is 34 when `visible_items` is authored, as on iOS ([NumberWheelRows]). Nothing authored keeps the legacy 150 / 55.
+    val drum = NumberWheelRows.resolve(block.wheel_height, block.visible_items)
+    val drumHeightDp = drum.height.dp
+    val drumPadDp = drum.padding.dp
+    val wheelRowDp = drum.row?.dp
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -9852,8 +10517,8 @@ private fun WheelPickerBlock(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(40.dp)
-                        .background(highlightColor.copy(alpha = 0.1f), RoundedCornerShape(8.dp)),
+                        .height(wheelRowDp ?: 40.dp)
+                        .background(highlightColor.copy(alpha = WheelBand.OPACITY.toFloat()), RoundedCornerShape(8.dp)),
                 )
 
                 // Vertical wheel needs
@@ -9897,12 +10562,13 @@ private fun WheelPickerBlock(
                             // bright in this context → neighbours washed out so only the centre value
                             // showed (iOS shows several faded numbers around the selection). 0.45α
                             // keeps them clearly visible-but-secondary like iOS .secondary.
-                            color = if (isCenter) highlightColor else highlightColor.copy(alpha = 0.45f),
+                            color = if (isCenter) wheelInk else wheelInk.copy(alpha = 0.45f),
                             // Vertical-wheel
                             // TalkBack live announce; mirrors horizontal branch.
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 8.dp)
+                                // A fixed pitch is one row of the drum, the value centred in it; legacy rows are their text.
+                                .then(if (wheelRowDp != null) Modifier.height(wheelRowDp).wrapContentHeight(Alignment.CenterVertically) else Modifier.padding(vertical = 8.dp))
                                 .then(
                                     if (isCenter) Modifier.semantics {
                                         liveRegion = LiveRegionMode.Polite
@@ -10380,7 +11046,9 @@ private fun FormFieldLabel(block: ContentBlock) {
                 // top-level label_font_size, then 15sp (was field_style-only, so a
                 // top-level label_font_size was honored on iOS but dropped here).
                 fontSize = (block.field_style?.label_font_size ?: block.label_font_size ?: 15.0).sp,
-                fontWeight = FontWeight.Medium,
+                // An authored `field_style.label_font_weight` (as the toggle label reads it); unset stays medium,
+                // the default all three surfaces draw (whether that default should be regular is parked for the owner).
+                fontWeight = formFontWeight(block.field_style?.label_font_weight) ?: FontWeight.Medium,
                 color = block.field_style?.label_color?.let { StyleEngine.parseColor(it) } ?: UnstyledInk.label(),
             )
         }
@@ -10410,8 +11078,13 @@ internal fun FormInputTextBlock(
     hasError: Boolean = false,
     /** The step's localiser, for the field's validation texts. */
     loc: ((String, String) -> String)? = null,
+    /** flows10 — the step's action sink, for a `field_config.trailing_button` whose action is "next". */
+    onAction: ((String) -> Unit)? = null,
 ) {
     val fieldId = block.field_id ?: block.id
+    // flows10 — a button inside the field at its trailing edge (InputTrailingButton).
+    val trailingButton = remember(block) { InputTrailingButton.resolve(block.field_config) }
+    val trailingFocus = androidx.compose.ui.platform.LocalFocusManager.current
     // Live validation — the step's live validation, read only for a block whose author turned it on.
     val remoteValidation = LocalRemoteValidation.current
     val validationConfig = remember(block, remoteValidation) {
@@ -10504,46 +11177,103 @@ internal fun FormInputTextBlock(
                     shape = RoundedCornerShape(cornerRadius),
                 ),
         ) {
-            androidx.compose.material3.OutlinedTextField(
+            // A BasicTextField in Material's outlined decoration, so an authored `field_height` is the field's height,
+            // as iOS draws it (a minimum, content-centred). `OutlinedTextField` adds Material's own 56dp minimum on top,
+            // so a 46 field drew 56 tall. Unset keeps that 56dp minimum and Material's padding, exactly as before.
+            val fieldColors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                focusedTextColor = textColor,
+                unfocusedTextColor = textColor,
+                focusedContainerColor = focusedBgColor,
+                unfocusedContainerColor = bgColor,
+                cursorColor = UnstyledInk.cursor(),
+                // Built-in border always zeroed: the authored width is drawn by the
+                // outer Box, or (when the block draws its own outline) the block_style
+                // capsule owns it — either way the field itself stays border-less.
+                focusedBorderColor = Color.Transparent,
+                unfocusedBorderColor = Color.Transparent,
+            )
+            val fieldShape = RoundedCornerShape(cornerRadius)
+            androidx.compose.foundation.text.BasicTextField(
                 value = text,
-                onValueChange = {
-                    text = it
-                    inputValues[fieldId] = it
-                    validationConfig?.let { c -> remoteValidation?.valueChanged(fieldId, it, c) }
+                onValueChange = { typed ->
+                    // `field_config.text_transform` (uppercase / lowercase) applies to what is shown and stored. iOS parity.
+                    val v = InputTextTransform.apply(typed, block.field_config?.get("text_transform"))
+                    text = v
+                    inputValues[fieldId] = v
+                    validationConfig?.let { c -> remoteValidation?.valueChanged(fieldId, v, c) }
                 },
-                trailingIcon = if (vstate == null) null else ({ RemoteValidationIndicator(vstate.phase, StyleEngine.parseColor(borderHex)) }),
+                modifier = Modifier.fieldName(fieldAccessibilityName(block.field_label, block.field_placeholder)).fillMaxWidth()
+                    .let { m -> if (fieldHeightDp != null) m.heightIn(min = fieldHeightDp.dp) else m.defaultMinSize(minHeight = androidx.compose.material3.OutlinedTextFieldDefaults.MinHeight) },
+                // Size AND weight from the authored field style.
+                textStyle = TextStyle(color = textColor, fontSize = inputFontSize, fontWeight = fieldInputFontWeight(block), textAlign = InputTextAlign.textAlign(block.field_config)),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(UnstyledInk.cursor()),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = {
                     validationConfig?.let { remoteValidation?.confirm(fieldId) }
                     defaultKeyboardAction(androidx.compose.ui.text.input.ImeAction.Done)
                 }),
-                placeholder = {
-                    Text(
-                        text = block.field_placeholder ?: "",
-                        color = block.field_style?.placeholder_color?.let { StyleEngine.parseColor(it) } ?: UnstyledInk.placeholder("#9CA3AF"),
-                    )
-                },
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                     keyboardType = kbType,
                     imeAction = androidx.compose.ui.text.input.ImeAction.Done,
                 ),
-                shape = RoundedCornerShape(cornerRadius),
-                // Size AND weight from the authored field style.
-                textStyle = TextStyle(fontSize = inputFontSize, fontWeight = fieldInputFontWeight(block)),
-                modifier = if (fieldHeightDp != null) Modifier.fieldName(fieldAccessibilityName(block.field_label, block.field_placeholder)).fillMaxWidth().heightIn(min = fieldHeightDp.dp) else Modifier.fieldName(fieldAccessibilityName(block.field_label, block.field_placeholder)).fillMaxWidth(),
                 singleLine = true,
                 interactionSource = interactionSource,
-                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = textColor,
-                    unfocusedTextColor = textColor,
-                    focusedContainerColor = focusedBgColor,
-                    unfocusedContainerColor = bgColor,
-                    cursorColor = UnstyledInk.cursor(),
-                    // Built-in border always zeroed: the authored width is drawn by the
-                    // outer Box, or (when the block draws its own outline) the block_style
-                    // capsule owns it — either way the field itself stays border-less.
-                    focusedBorderColor = Color.Transparent,
-                    unfocusedBorderColor = Color.Transparent,
-                ),
+                decorationBox = { innerTextField ->
+                    androidx.compose.material3.OutlinedTextFieldDefaults.DecorationBox(
+                        value = text,
+                        innerTextField = innerTextField,
+                        enabled = true,
+                        singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.VisualTransformation.None,
+                        interactionSource = interactionSource,
+                        placeholder = {
+                            Text(
+                                text = block.field_placeholder ?: "",
+                                color = block.field_style?.placeholder_color?.let { StyleEngine.parseColor(it) } ?: UnstyledInk.placeholder(UnstyledSecondaryInk.LIGHT_HEX),
+                                // the field's own text size, as iOS's prompt and the console's placeholder draw it. Unsized it
+                                // took Material's 16sp body style (a 11.5 field drew a 16 placeholder).
+                                fontSize = inputFontSize,
+                                // the font's own line height: the decoration's body style carries a fixed 24sp line, which
+                                // made the placeholder (and so the field) taller than an authored `field_height`.
+                                style = androidx.compose.material3.LocalTextStyle.current.copy(lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified),
+                                // `input_text_align` — the placeholder needs the field's width for an alignment to show.
+                                textAlign = InputTextAlign.textAlign(block.field_config),
+                                modifier = Modifier.fillMaxWidth().testTag("input.placeholder"),
+                            )
+                        },
+                        trailingIcon = if (vstate != null) ({ RemoteValidationIndicator(vstate.phase, StyleEngine.parseColor(borderHex)) })
+                            else if (trailingButton != null) ({
+                                val on = InputTrailingButton.enabled(text)
+                                Box(
+                                    modifier = Modifier
+                                        .padding(end = 6.dp)
+                                        .alpha(if (on) 1f else InputTrailingButton.DISABLED_OPACITY)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(StyleEngine.parseColor(trailingButton.bgHex))
+                                        .clickable(enabled = on) {
+                                            // "submit" confirms the field and stays; "next" also advances, as the step's CTA does.
+                                            trailingFocus.clearFocus()
+                                            if (trailingButton.action == "next") onAction?.invoke("next")
+                                        }
+                                        .semantics { role = androidx.compose.ui.semantics.Role.Button }
+                                        .testTag("input.trailing_button")
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                ) {
+                                    Text(trailingButton.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                                        color = StyleEngine.parseColor(trailingButton.textHex), maxLines = 1)
+                                }
+                            })
+                            else null,
+                        colors = fieldColors,
+                        // an authored height keeps 12 above and below the text (iOS's padding); unset, Material's 16.
+                        contentPadding = if (fieldHeightDp != null) androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                            else androidx.compose.material3.OutlinedTextFieldDefaults.contentPadding(),
+                        container = {
+                            androidx.compose.material3.OutlinedTextFieldDefaults.ContainerBox(
+                                enabled = true, isError = false, interactionSource = interactionSource, colors = fieldColors, shape = fieldShape,
+                            )
+                        },
+                    )
+                },
             )
         }
         val message = vstate?.message
@@ -10645,7 +11375,8 @@ private fun FormInputTextAreaBlock(
                 placeholder = {
                     Text(
                         text = block.field_placeholder ?: "",
-                        color = block.field_style?.placeholder_color?.let { StyleEngine.parseColor(it) } ?: UnstyledInk.placeholder("#9CA3AF"),
+                        color = block.field_style?.placeholder_color?.let { StyleEngine.parseColor(it) } ?: UnstyledInk.placeholder(UnstyledSecondaryInk.LIGHT_HEX),
+                        fontSize = fieldInputFontSize(block),
                     )
                 },
                 shape = RoundedCornerShape(cornerRadius),
@@ -10677,13 +11408,34 @@ private fun FormInputTextAreaBlock(
  * `#E5E7EB` for a label. Authored colours always win. The Swift twin is `UnstyledInk` in
  * `ContentBlockRendererView.swift`.
  */
+/**
+ * The secondary ink an onboarding step draws when nothing is authored: an input's placeholder, a loading checklist's
+ * pending row. A light step gets #636874 (5.58:1 on white, 4.51:1 on #E5E7EB); a dark, gradient or image step white at
+ * 0.6 (4.89:1 on #374151). Both clear WCAG AA, where the #9CA3AF and the system placeholder (#3C3C43 at 0.3) they replace
+ * did not. Same on iOS and in the console preview (shared fixture `dto_parsing/unstyled_secondary_ink`).
+ */
+internal object UnstyledSecondaryInk {
+    const val LIGHT_HEX = "#636874"
+    const val DARK_HEX = "#FFFFFF"
+    const val DARK_ALPHA = 0.6
+
+    data class Resolved(val hex: String, val alpha: Double)
+
+    fun resolve(onDark: Boolean): Resolved = if (onDark) Resolved(DARK_HEX, DARK_ALPHA) else Resolved(LIGHT_HEX, 1.0)
+    fun color(onDark: Boolean): Color = resolve(onDark).let { StyleEngine.parseColor(it.hex).copy(alpha = it.alpha.toFloat()) }
+
+    /** For what the step draws behind the reader, as [UnstyledInk.text] reads the primary ink. */
+    @Composable
+    fun color(): Color = color(UnstyledInk.onDark())
+}
+
 internal object UnstyledInk {
     val LIGHT_LABEL = Color(0xFF374151)
     val DARK_TEXT = Color.White
     val DARK_LABEL = Color(0xFFE5E7EB)
 
     /** An unstyled input's placeholder, and the step chrome (back, close, Skip), on a dark surface. */
-    val DARK_PLACEHOLDER = Color.White.copy(alpha = 0.5f)
+    val DARK_PLACEHOLDER = Color.White.copy(alpha = UnstyledSecondaryInk.DARK_ALPHA.toFloat())
     val DARK_CHROME = Color.White.copy(alpha = 0.7f)
 
     /** The step chrome on a light step, in any system theme: the light theme's onBackground, so it never follows the device. */
@@ -10745,7 +11497,8 @@ internal object UnstyledPasswordField {
         border = Color(0xFFD1D5DB),
         focusedBorder = Color(0xFFD1D5DB),
         text = Color(0xFF000000),
-        placeholder = Color(0x4D3C3C43),
+        // AA on a light step (`UnstyledSecondaryInk`); the system placeholder (#3C3C43 at 0.3) was about 1.7:1 on white.
+        placeholder = StyleEngine.parseColor(UnstyledSecondaryInk.LIGHT_HEX),
         icon = Color(0x993C3C43),
         cursor = Color(0xFF000000),
     )
@@ -10754,7 +11507,7 @@ internal object UnstyledPasswordField {
         border = Color.White.copy(alpha = 0.3f),
         focusedBorder = Color.White,
         text = Color.White,
-        placeholder = Color.White.copy(alpha = 0.5f),
+        placeholder = Color.White.copy(alpha = UnstyledSecondaryInk.DARK_ALPHA.toFloat()),
         icon = Color.White.copy(alpha = 0.7f),
         cursor = Color.White,
     )
@@ -10802,64 +11555,100 @@ private fun FormInputPasswordBlock(
         // Mirror FormInputTextBlock font_size + field_height onto the password sibling.
         val pwFontSize = fieldInputFontSize(block)
         val pwFieldHeightDp = (block.field_config?.get("field_height") as? Number)?.toFloat()
-        androidx.compose.material3.OutlinedTextField(
+        // A BasicTextField in Material's outlined decoration, as the text field: an authored `field_height` is the
+        // field's height (Material's 56dp minimum drew a 46 field 56 tall; the eye's 48dp slot is the floor now).
+        val pwColors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+            // Border-LESS when the block already draws a container border
+            // (block_style.border_width > 0), else the field + block outlines double up.
+            focusedBorderColor = if ((block.block_style?.border_width ?: 0.0) > 0.0) Color.Transparent else focusedBorder,
+            unfocusedBorderColor = if ((block.block_style?.border_width ?: 0.0) > 0.0) Color.Transparent else unfocusedBorder,
+            focusedTextColor = textCol,
+            unfocusedTextColor = textCol,
+            focusedPlaceholderColor = placeholderCol,
+            unfocusedPlaceholderColor = placeholderCol,
+            focusedLabelColor = focusedBorder,
+            unfocusedLabelColor = unfocusedBorder,
+            cursorColor = cursorCol,
+            // Honor field_style.background_color ("Field Fill") like the
+            // Text/TextArea siblings + iOS; defaults Transparent so M3's default surface fill
+            // doesn't draw inside the border (the "double border" vs the page bg).
+            // Differentiate focused_background_color on focus like the
+            // Text/TextArea siblings (focusedBgColor = focused_background_color ?? background_color).
+            focusedContainerColor = block.field_style?.focused_background_color?.let { StyleEngine.parseColor(it) }
+                ?: block.field_style?.background_color?.let { StyleEngine.parseColor(it) } ?: Color.Transparent,
+            unfocusedContainerColor = block.field_style?.background_color?.let { StyleEngine.parseColor(it) } ?: Color.Transparent,
+        )
+        val pwShape = RoundedCornerShape((block.field_style?.corner_radius ?: 8.0).dp)
+        val pwInteraction = remember { MutableInteractionSource() }
+        val pwTransformation = if (passwordVisible)
+                androidx.compose.ui.text.input.VisualTransformation.None
+            else
+                androidx.compose.ui.text.input.PasswordVisualTransformation()
+        androidx.compose.foundation.text.BasicTextField(
             value = text,
             onValueChange = {
                 text = it
                 inputValues[fieldId] = it
             },
-            placeholder = { Text(block.field_placeholder ?: "Password", color = placeholderCol) },
-            shape = RoundedCornerShape((block.field_style?.corner_radius ?: 8.0).dp),
             // Size AND weight from the authored field style.
-            textStyle = androidx.compose.ui.text.TextStyle(fontSize = pwFontSize, fontWeight = fieldInputFontWeight(block)),
+            textStyle = androidx.compose.ui.text.TextStyle(color = textCol, fontSize = pwFontSize, fontWeight = fieldInputFontWeight(block), textAlign = InputTextAlign.textAlign(block.field_config)),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(cursorCol),
             // \u2014 Password Autofill keyboard + Done return key.
-            modifier = Modifier.fieldName(fieldAccessibilityName(block.field_label, block.field_placeholder)).fillMaxWidth().let { if (pwFieldHeightDp != null) it.heightIn(min = pwFieldHeightDp.dp) else it },
+            modifier = Modifier.fieldName(fieldAccessibilityName(block.field_label, block.field_placeholder)).fillMaxWidth()
+                .let { if (pwFieldHeightDp != null) it.heightIn(min = pwFieldHeightDp.dp) else it.defaultMinSize(minHeight = androidx.compose.material3.OutlinedTextFieldDefaults.MinHeight) },
             singleLine = true,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                 keyboardType = androidx.compose.ui.text.input.KeyboardType.Password,
                 imeAction = androidx.compose.ui.text.input.ImeAction.Done,
             ),
-            visualTransformation = if (passwordVisible)
-                androidx.compose.ui.text.input.VisualTransformation.None
-            else
-                androidx.compose.ui.text.input.PasswordVisualTransformation(),
-            trailingIcon = {
-                // QA-R16 \u2014 replace literal `\uD83D\uDE48`/`\uD83D\uDC41` emoji with
-                // proper Material icons so the eye toggle scales correctly
-                // with system font size and renders consistently across
-                // OEM emoji fonts.
-                androidx.compose.material3.IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                    androidx.compose.material3.Icon(
-                        imageVector = if (passwordVisible)
-                            androidx.compose.material.icons.Icons.Filled.VisibilityOff
-                        else
-                            androidx.compose.material.icons.Icons.Filled.Visibility,
-                        contentDescription = if (passwordVisible) "Hide password" else "Show password",
-                        tint = iconCol,
-                    )
-                }
+            visualTransformation = pwTransformation,
+            interactionSource = pwInteraction,
+            decorationBox = { innerTextField ->
+                androidx.compose.material3.OutlinedTextFieldDefaults.DecorationBox(
+                    value = text,
+                    innerTextField = innerTextField,
+                    enabled = true,
+                    singleLine = true,
+                    visualTransformation = pwTransformation,
+                    interactionSource = pwInteraction,
+                    placeholder = {
+                        Text(
+                            block.field_placeholder ?: "Password", color = placeholderCol, fontSize = pwFontSize,
+                            style = androidx.compose.material3.LocalTextStyle.current.copy(lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified),
+                            textAlign = InputTextAlign.textAlign(block.field_config), modifier = Modifier.fillMaxWidth(),
+                        )
+                    },
+                    // `show_reveal_toggle: false` draws no eye ([PasswordRevealToggle]).
+                    trailingIcon = if (!PasswordRevealToggle.resolve(block.field_config)) null else ({
+                        // QA-R16 \u2014 replace literal `\uD83D\uDE48`/`\uD83D\uDC41` emoji with
+                        // proper Material icons so the eye toggle scales correctly
+                        // with system font size and renders consistently across
+                        // OEM emoji fonts.
+                        // `reveal_icon_color` / `reveal_icon_size` ([PasswordRevealIconLook]); unset as before.
+                        val eye = PasswordRevealIconLook.resolve(block.field_config)
+                        androidx.compose.material3.IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            androidx.compose.material3.Icon(
+                                // The outline eye, as iOS (`eye` / `eye.slash`) and the console draw it; Filled was a solid eye.
+                                imageVector = if (passwordVisible)
+                                    androidx.compose.material.icons.Icons.Outlined.VisibilityOff
+                                else
+                                    androidx.compose.material.icons.Icons.Outlined.Visibility,
+                                contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                                tint = eye.color?.let { StyleEngine.parseColor(it) } ?: iconCol,
+                                modifier = eye.size?.let { Modifier.size(it.dp) } ?: Modifier,
+                            )
+                        }
+                    }),
+                    colors = pwColors,
+                    contentPadding = if (pwFieldHeightDp != null) androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)
+                        else androidx.compose.material3.OutlinedTextFieldDefaults.contentPadding(),
+                    container = {
+                        androidx.compose.material3.OutlinedTextFieldDefaults.ContainerBox(
+                            enabled = true, isError = false, interactionSource = pwInteraction, colors = pwColors, shape = pwShape,
+                        )
+                    },
+                )
             },
-            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                // Border-LESS when the block already draws a container border
-                // (block_style.border_width > 0), else the field + block outlines double up.
-                focusedBorderColor = if ((block.block_style?.border_width ?: 0.0) > 0.0) Color.Transparent else focusedBorder,
-                unfocusedBorderColor = if ((block.block_style?.border_width ?: 0.0) > 0.0) Color.Transparent else unfocusedBorder,
-                focusedTextColor = textCol,
-                unfocusedTextColor = textCol,
-                focusedPlaceholderColor = placeholderCol,
-                unfocusedPlaceholderColor = placeholderCol,
-                focusedLabelColor = focusedBorder,
-                unfocusedLabelColor = unfocusedBorder,
-                cursorColor = cursorCol,
-                // Honor field_style.background_color ("Field Fill") like the
-                // Text/TextArea siblings + iOS; defaults Transparent so M3's default surface fill
-                // doesn't draw inside the border (the "double border" vs the page bg).
-                // Differentiate focused_background_color on focus like the
-                // Text/TextArea siblings (focusedBgColor = focused_background_color ?? background_color).
-                focusedContainerColor = block.field_style?.focused_background_color?.let { StyleEngine.parseColor(it) }
-                    ?: block.field_style?.background_color?.let { StyleEngine.parseColor(it) } ?: Color.Transparent,
-                unfocusedContainerColor = block.field_style?.background_color?.let { StyleEngine.parseColor(it) } ?: Color.Transparent,
-            ),
         )
     }
 }
@@ -11322,6 +12111,99 @@ internal fun OptionMarkdownTitle(markdown: String, modifier: Modifier, style: Te
 //   "checkmark" → filled check-circle when selected, empty circle when not
 //   <emoji>     → the glyph when selected, "○" when not (SF Symbol names are
 //                 iOS-only and fall back to the default circle on Android)
+/** The stacked option's indicator: a checkbox box when `radio_shape` asks for one, else the radio as it was. iOS parity. */
+@Composable
+internal fun SelectOptionIndicator(
+    isSelected: Boolean,
+    isMulti: Boolean,
+    fillCol: Color,
+    radioFill: String,
+    look: OptionIndicatorLook.Resolved,
+    ring: RadioRingLook.Resolved? = null,
+) {
+    // `radio_unselected_fill_color`: an unselected round indicator is a solid disc (no ring). iOS + console parity.
+    val unselectedFill = look.unselectedFill?.takeIf { !isSelected }?.let { StyleEngine.parseColor(it) }
+    if (!look.box) {
+        if (unselectedFill != null) {
+            // the authored ring's size (`radio_size`), so the disc matches the selected ring; else 22.
+            Box(modifier = Modifier.size((ring?.size ?: 22.0).dp).testTag("select_indicator_disc").background(unselectedFill, CircleShape))
+            return
+        }
+        // `radio_size` / `radio_stroke_width`: the authored ring (iOS `RadioRingView` + console parity). An emoji
+        // `radio_fill` keeps its glyph.
+        val emoji = radioFill.length <= 2 && radioFill.isNotEmpty() && radioFill.all { it.code > 127 }
+        if (ring != null && !emoji) {
+            RadioRing(ring, isSelected, check = isMulti || radioFill == "checkmark", fill = fillCol)
+            return
+        }
+        SelectRadioIndicator(isSelected, isMulti, fillCol, radioFill)
+        return
+    }
+    val shape = RoundedCornerShape(look.boxRadius.dp)
+    Box(
+        modifier = Modifier
+            .size(22.dp)
+            .testTag(if (isSelected) "select_indicator_box_checked" else "select_indicator_box")
+            .background(if (isSelected) fillCol else (unselectedFill ?: Color.Transparent), shape)
+            .border(2.dp, if (isSelected) fillCol else StyleEngine.parseColor(look.boxBorder), shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (isSelected) {
+            Icon(imageVector = Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+/**
+ * The ring `RadioRingLook` resolves: unselected, a ring in its colour; selected, a ring and a dot half its size in the
+ * option's fill (single), or a filled disc with a white check (multi-select / `radio_fill: "checkmark"`). iOS `RadioRingView`.
+ */
+@Composable
+internal fun RadioRing(look: RadioRingLook.Resolved, isSelected: Boolean, check: Boolean, fill: Color) {
+    val size = look.size.dp
+    if (isSelected && check) {
+        Box(
+            modifier = Modifier.size(size).testTag("select_indicator_authored_ring_selected").background(fill, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(imageVector = Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(size * 0.6f))
+        }
+        return
+    }
+    Box(
+        modifier = Modifier
+            .size(size)
+            .testTag(if (isSelected) "select_indicator_authored_ring_selected" else "select_indicator_authored_ring")
+            .border(look.stroke.dp, if (isSelected) fill else StyleEngine.parseColor(look.color), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (isSelected) Box(modifier = Modifier.size(size * 0.5f).background(fill, CircleShape))
+    }
+}
+
+/** An option's icon-library glyph (`OptionIconLook`), in its own colour or the title's, optionally in a tinted disc. */
+@Composable
+internal fun OptionLibraryIcon(look: OptionIconLook.Resolved, titleColor: Color, modifier: Modifier = Modifier) {
+    val ref = ai.appdna.sdk.core.IconReference(look.library, look.name, look.color ?: "#000000", look.size.toFloat())
+    val tint = look.color?.let { StyleEngine.parseColor(it) } ?: titleColor
+    val glyph: @Composable () -> Unit = {
+        val vector = ai.appdna.sdk.core.iconVector(ref, lucideOutlineRule = ai.appdna.sdk.core.LocalLucideConsoleOutline.current)
+        if (vector != null) {
+            Icon(imageVector = vector, contentDescription = null, tint = tint, modifier = Modifier.size(look.size.dp))
+        } else {
+            ai.appdna.sdk.core.IconView(ref = ref, defaultSize = look.size.toFloat())
+        }
+    }
+    if (look.disc != null) {
+        Box(
+            modifier = modifier.size((look.size + 16).dp).background(StyleEngine.parseColor(look.disc), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { glyph() }
+    } else {
+        Box(modifier = modifier) { glyph() }
+    }
+}
+
 @Composable
 internal fun SelectRadioIndicator(
     isSelected: Boolean,
@@ -11746,8 +12628,10 @@ private fun FormInputSelectBlock(
             defaultValue = block.field_config?.get("default_value"),
             multi = isMulti,
             maxSelections = (block.field_config?.get("max_selections") as? Number)?.toInt(),
-            required = block.field_required == true,
-            firstOptionRule = displayStyle == "bubble_scroll" && !isMulti,
+            // a wheel with no placeholder row always has an option in its band, so that option is the answer
+            // from the first frame, required or not ([SelectWheelLook.writesFirstRow]).
+            required = block.field_required == true && !SelectWheelLook.writesFirstRow(block),
+            firstOptionRule = (displayStyle == "bubble_scroll" && !isMulti) || SelectWheelLook.writesFirstRow(block),
         ) ?: return@LaunchedEffect
         when (written) {
             is String -> {
@@ -11876,6 +12760,24 @@ private fun FormInputSelectBlock(
             // The category row: the same pills in ONE horizontally scrolling line.
             "bubble_scroll" -> style.SelectBubbleOptions(options, isSelectedFn, pickFn, scrolls = true)
             "list" -> style.SelectListOptions(options, isSelectedFn, pickFn)
+            // one choice on a spinning wheel of the option labels ([SelectWheelLook]). A pick is a single answer
+            // whatever `multi_select` says: the placeholder row clears it, an option row records that option.
+            "wheel" -> {
+                val look = SelectWheelLook.resolve(block, options)
+                val row = if (selectedValue.isEmpty()) {
+                    if (look.hasPlaceholderRow) 0 else look.startRow(null, block.field_config?.get("default_value"))
+                } else look.startRow(selectedValue, null)
+                val ink = look.ink?.let { StyleEngine.parseColor(it) } ?: UnstyledInk.label()
+                SelectTextWheel(look, row, ink, block.field_label ?: block.field_placeholder ?: "Options") { picked ->
+                    val value = look.rows.getOrNull(picked)?.value ?: ""
+                    if (value != selectedValue) {
+                        selectedValue = value
+                        val sheet = SelectWheelLook.recordPick(block, allOptions, value, inputValues)
+                        sheet?.let { sheetOption = it }
+                        advanceAfterPick(emptyList(), listOf(value), sheet != null)
+                    }
+                }
+            }
             else -> style.SelectDropdownOptions(
                 options, fieldId, inputValues, selectedValueState, isMulti, isSelectedFn,
                 onPicked = { before, opensSheet ->
@@ -12099,6 +13001,16 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
                     Modifier
                 },
             )
+            // A chunky "3D" bottom edge under the card, in the card's own border colour unless authored. iOS parity.
+            .then(
+                ChunkyEdge.option(cfg, isSelected)?.let { e ->
+                    Modifier.chunkyBottomEdge(
+                        e.width.dp,
+                        e.color?.let { StyleEngine.parseColor(it) } ?: (if (isSelected) optSelBorder else optUnselBorder),
+                        RoundedCornerShape(optionCornerR),
+                    )
+                } ?: Modifier,
+            )
             .fillMaxWidth()
             .then(if (stackedMinHeight != null) Modifier.heightIn(min = stackedMinHeight.dp) else Modifier)
             .testTag("option.$oi.row.bg")
@@ -12136,21 +13048,30 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
             if (isSelected) optSelBorder else optUnselBorder,
         ),
     ) {
+        // A trailing image flush with the card, and a trailing chevron (`OptionRowLook`). Absent: the row as it was.
+        val rowLook = OptionRowLook.resolve(cfg)
+        // A checkbox box instead of a circle, and a trailing check on the selected row only (`OptionIndicatorLook`).
+        val indicatorLook = OptionIndicatorLook.resolve(cfg)
+        val flushUrl = if (rowLook.trailingFlushImage) option.resolvedImageURL(isSelected)?.takeIf { it.isNotEmpty() } else null
+        androidx.compose.foundation.layout.Box {
         Row(
             // The Card's `option_height` is a MIN height, and a Card lays its content out from the top: without the
             // same min height here the label and the radio sat at the top of a taller card (world-class proof,
             // api34: "Love" top-left with an empty band below it) while iOS and the console centre them.
             modifier = Modifier.fillMaxWidth()
                 .then(if (stackedMinHeight != null) Modifier.heightIn(min = stackedMinHeight.dp) else Modifier)
-                .padding(12.dp),
+                .padding(12.dp)
+                // Room for the flush trailing image drawn over the card below.
+                .padding(end = if (flushUrl != null) rowLook.flushImageWidth.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showRadio && radioOnLeft) {
-                SelectRadioIndicator(isSelected = isSelected, isMulti = isMulti, fillCol = checkmarkCol, radioFill = radioFill)
-                Spacer(Modifier.width(8.dp))
+                SelectOptionIndicator(isSelected = isSelected, isMulti = isMulti, fillCol = checkmarkCol, radioFill = radioFill, look = indicatorLook, ring = RadioRingLook.resolve(cfg))
+                // `option_indicator_gap`: the space after the indicator; unset keeps 8.
+                Spacer(Modifier.width((OptionIndicatorGapLook.resolve(cfg) ?: 8.0).dp).testTag("select_indicator_gap"))
             }
             // Per-option image (with optional selected/unselected variants).
-            option.resolvedImageURL(isSelected)?.takeIf { it.isNotEmpty() }?.let { url ->
+            option.resolvedImageURL(isSelected)?.takeIf { it.isNotEmpty() && !rowLook.trailingFlushImage }?.let { url ->
                 Box(modifier = Modifier.size((optImgSizeRaw ?: 32f).dp).clip(when (option.image_shape ?: gImageShape) { "rounded" -> RoundedCornerShape(12.dp); "square" -> RoundedCornerShape(0.dp); else -> CircleShape })) {
                     ai.appdna.sdk.core.NetworkImage(
                         url = url,
@@ -12168,7 +13089,12 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
                 }
                 Spacer(Modifier.width(8.dp))
             }
-            option.icon?.takeIf { it.isNotEmpty() }?.let { icon ->
+            // An icon-library glyph (`icon_ref`, `OptionIconLook`) wins over the `icon` emoji. iOS parity.
+            val iconLook = OptionIconLook.resolve(option.icon_ref, cfg)
+            if (iconLook != null) {
+                OptionLibraryIcon(iconLook, optTitleColor, Modifier.testTag("option.$oi.icon"))
+                Spacer(Modifier.width(8.dp))
+            } else option.icon?.takeIf { it.isNotEmpty() }?.let { icon ->
                 Text(text = icon)
                 Spacer(Modifier.width(8.dp))
             }
@@ -12258,9 +13184,38 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
                 )
             }
             if (showRadio && !radioOnLeft) {
-                Spacer(Modifier.width(8.dp))
-                SelectRadioIndicator(isSelected = isSelected, isMulti = isMulti, fillCol = checkmarkCol, radioFill = radioFill)
+                Spacer(Modifier.width((OptionIndicatorGapLook.resolve(cfg) ?: 8.0).dp).testTag("select_indicator_gap"))
+                SelectOptionIndicator(isSelected = isSelected, isMulti = isMulti, fillCol = checkmarkCol, radioFill = radioFill, look = indicatorLook, ring = RadioRingLook.resolve(cfg))
             }
+            if (indicatorLook.indicator == "check" && isSelected) {
+                Spacer(Modifier.width(8.dp))
+                androidx.compose.material3.Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = checkmarkCol,
+                    modifier = Modifier.size(22.dp).testTag("option.$oi.check"),
+                )
+            }
+            if (rowLook.chevron) {
+                Spacer(Modifier.width(8.dp))
+                androidx.compose.material3.Icon(
+                    imageVector = Icons.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = optTitleColor,
+                    modifier = Modifier.size(24.dp).testTag("option.$oi.chevron"),
+                )
+            }
+        }
+        // The flush trailing image: the row's full height, cropped; the Card clips it to its own shape.
+        flushUrl?.let { url ->
+            androidx.compose.foundation.layout.Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
+                ai.appdna.sdk.core.NetworkImage(
+                    url = url,
+                    modifier = Modifier.width(rowLook.flushImageWidth.dp).fillMaxHeight().testTag("option.$oi.image"),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+        }
         }
     }
     // Per-option badge straddling the card top border (BoxScope child,
@@ -12281,6 +13236,27 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
         val badgeOffsetX = when (badgePos) {
             "top_leading", "bottom_leading", "leading" -> 12.dp
             else -> (-12).dp
+        }
+        // A tab flush with the card's top-trailing corner: the card's radius on that corner. iOS parity.
+        if (option.badge?.position == "corner_tab") {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .testTag("option.$oi.badge")
+                    .background(
+                        option.badge?.bg_color?.let { StyleEngine.parseColor(it) } ?: Color(0xFF22C55E),
+                        RoundedCornerShape(topStart = 0.dp, topEnd = optionCornerR, bottomEnd = 0.dp, bottomStart = 8.dp),
+                    )
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = bt,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = option.badge?.text_color?.let { StyleEngine.parseColor(it) } ?: Color.White,
+                )
+            }
+            return@let
         }
         Box(
             modifier = Modifier
@@ -12385,6 +13361,7 @@ private fun SelectOptionStyle.SelectGridOptionCell(
     Card(
         modifier = modifier
             .then(if (gridMinHeight != null) Modifier.heightIn(min = gridMinHeight.dp) else Modifier)
+            .testTag("select-grid-cell")
             .clickable { pickOption(option.value) },
         shape = RoundedCornerShape(cornerR),
         colors = CardDefaults.cardColors(
@@ -12400,14 +13377,22 @@ private fun SelectOptionStyle.SelectGridOptionCell(
             if (isSelected) optSelBorder else optUnselBorder,
         ),
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
+        // the tile fills its row's height, and its content sits up and down it as authored
+        // (`GridCellVerticalAlignment`, centre unset, as iOS has always drawn it). It was pinned to the top.
+        val cellVArrangement = when (GridCellVerticalAlignment.resolve(cfg)) {
+            "top" -> Arrangement.Top
+            "bottom" -> Arrangement.Bottom
+            else -> Arrangement.Center
+        }
+        Box(modifier = Modifier.fillMaxSize()) {
             // Hoisted so both the inline option icon (below) and the
             // toggle badge overlay can share the block-level defaults.
             val defSelIcon = cfg?.get("selected_icon") as? String
             val defUnselIcon = cfg?.get("unselected_icon") as? String
             Column(
-                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                modifier = Modifier.fillMaxSize().padding(12.dp),
                 horizontalAlignment = cellHAlign,
+                verticalArrangement = cellVArrangement,
             ) {
                 option.resolvedImageURL(isSelected)?.takeIf { it.isNotEmpty() }?.let { url ->
                     Box(modifier = Modifier.size((optImgSizeRaw ?: 40f).dp).clip(when (option.image_shape ?: gImageShape) { "rounded" -> RoundedCornerShape(12.dp); "square" -> RoundedCornerShape(0.dp); else -> CircleShape })) {
@@ -12443,6 +13428,10 @@ private fun SelectOptionStyle.SelectGridOptionCell(
                     text = option.label,
                     // Grid honors block-level title default (0.85 factor, parity with iOS gridSelectView + preview).
                     fontSize = (option.title_font_size?.toFloat() ?: defaultTitleSize * 0.85f).sp,
+                    // A wrapped tile title at 1.3x its size, as the source and the console space it.
+                    // It inherited Material's fixed 24sp body line, ~1.9x a 12.75sp title. Scoped to the grid title: a
+                    // step-wide change to every size-only text tightened option subtitles and badges.
+                    lineHeight = androidx.compose.ui.unit.TextUnit(1.3f, androidx.compose.ui.unit.TextUnitType.Em),
                     color = optTitleColor,
                     fontWeight = (option.title_font_weight ?: gTitleWeight)?.let { wStr ->
                         ai.appdna.sdk.core.FontResolver.fontWeight(wStr.toIntOrNull() ?: when (wStr.lowercase()) {
@@ -12986,6 +13975,7 @@ private fun SelectGridTooltip(block: ContentBlock, displayStyle: String) {
 }
 
 /** Slider input for single numeric value. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FormInputSliderBlock(
     block: ContentBlock,
@@ -13043,10 +14033,85 @@ private fun FormInputSliderBlock(
     // ["show_value"]?.value as? Bool ?? true`). Was always rendered on Android.
     val showValue = (block.field_config?.get("show_value") as? Boolean) ?: true
 
+    // `field_config.slider_style: "ruler"`: a large value over a sliding tick ruler (RulerSlider.kt).
+    if (RulerSlider.isRuler(block)) {
+        val rulerHapticView = androidx.compose.ui.platform.LocalView.current
+        RulerSliderBody(
+            value = value.toDouble(),
+            onValue = { v ->
+                value = v.toFloat()
+                inputValues[fieldId] = v
+                ai.appdna.sdk.core.HapticEngine.trigger(rulerHapticView, ai.appdna.sdk.core.HapticType.SELECTION)
+            },
+            min = minVal.toDouble(), max = maxVal.toDouble(), step = (if (stepVal > 0f) stepVal else 1f).toDouble(), unit = unitStr,
+            accent = fillCol,
+            tickColor = StyleEngine.parseColor(block.field_style?.track_color ?: block.track_color ?: "#9CA3AF"),
+            label = { FormFieldLabel(block) },
+        )
+        LaunchedEffect(Unit) { inputValues[fieldId] = value.toDouble() }
+        return
+    }
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        if (SliderHeadline.isHeadline(block.field_config)) {
+            // flows10 — `slider_style: "headline"`: the label and the value large and centred above the track, then up
+            // to three stop icons, the one nearest the value highlighted (SliderHeadline; iOS FormInputSliderBlock).
+            val fc = block.field_config
+            val stops = SliderHeadline.stopIcons(fc)
+            val active = SliderHeadline.activeStop(value.toDouble(), minVal.toDouble(), maxVal.toDouble(), stops.size)
+            val activeHex = (fc?.get("stop_icon_active_color") as? String) ?: block.field_style?.fill_color ?: block.active_color
+                ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1")
+            val ink = MaterialTheme.colorScheme.onSurface
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                FormFieldLabel(block)
+                Text(
+                    text = SliderHeadline.valueText(value.toDouble(), (if (stepVal > 0f) stepVal else 1f).toDouble(), unitStr),
+                    fontSize = SliderHeadline.valueFontSize(fc).sp,
+                    lineHeight = (SliderHeadline.valueFontSize(fc) * 1.2).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = (fc?.get("value_color") as? String)?.let { StyleEngine.parseColor(it) } ?: ink,
+                    modifier = Modifier.testTag("slider.headline_value"),
+                )
+                if (stops.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = if (stops.size == 1) Arrangement.Center else Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        stops.forEachIndexed { i, ref ->
+                            val on = i == active
+                            Box(
+                                modifier = Modifier.size((SliderHeadline.stopSize(fc) + 8).dp)
+                                    .alpha(if (on) 1f else SliderHeadline.inactiveOpacity(fc))
+                                    .testTag(if (on) "slider.stop_active" else "slider.stop"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (ref.library == "image") {
+                                    // an image stop, at the stop size, as authored (never tinted).
+                                    ai.appdna.sdk.core.NetworkImage(
+                                        url = ref.name,
+                                        modifier = Modifier.size(SliderHeadline.stopSize(fc).dp).testTag("slider.stop_image"),
+                                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                        placeholderColor = androidx.compose.ui.graphics.Color.Transparent,
+                                    )
+                                } else {
+                                // the inactive stops in the screen's ink (an unset tint would draw the vector's own black).
+                                val inkHex = String.format("#%06X", ink.toArgb() and 0xFFFFFF)
+                                ai.appdna.sdk.core.IconView(ref.copy(color = if (on) activeHex else inkHex), defaultSize = SliderHeadline.stopSize(fc))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -13073,7 +14138,41 @@ private fun FormInputSliderBlock(
         val sliderLastBucket = remember(fieldId) {
             mutableStateOf(if (stepVal > 0f) ((value - minVal) / stepVal).toInt() else 0)
         }
+        // A headline slider's own thumb size and drop shadow (`slider_thumb_size`, `slider_thumb_shadow_*`). Unset keeps the
+        // Material thumb; either key draws a round thumb in the thumb colour (24dp and the iOS faint shadow by default).
+        val headlineFc = if (SliderHeadline.isHeadline(block.field_config)) block.field_config else null
+        val customThumbSize = SliderHeadline.thumbSize(headlineFc)
+        val customThumbShadow = SliderHeadline.thumbShadow(headlineFc)
+        val sliderThumbColor = block.field_style?.thumb_color?.let { StyleEngine.parseColor(it) } ?: StyleEngine.parseColor("#FFFFFF")
+        val sliderColors = SliderDefaults.colors(
+            // Device QA: honor authored thumb_color; else default to a WHITE thumb
+            // to match iOS FormInputSliderBlock + the console preview (previously
+            // fell back to the accent fillCol, diverging from both).
+            thumbColor = sliderThumbColor,
+            activeTrackColor = fillCol,
+            inactiveTrackColor = trackCol,
+            // A stepped Material slider dots its track at every step, which read as a DASHED track; iOS and the
+            // console draw a plain one.
+            activeTickColor = Color.Transparent,
+            inactiveTickColor = Color.Transparent,
+        )
+        val sliderInteraction = remember { MutableInteractionSource() }
         Slider(
+            interactionSource = sliderInteraction,
+            thumb = {
+                if (customThumbSize != null || customThumbShadow != null) {
+                    Box(
+                        Modifier
+                            .size((customThumbSize ?: 24f).dp)
+                            .buttonDropShadow(customThumbShadow ?: SliderHeadline.DEFAULT_THUMB_SHADOW, CircleShape)
+                            .clip(CircleShape)
+                            .background(sliderThumbColor)
+                            .testTag("slider.thumb"),
+                    )
+                } else {
+                    SliderDefaults.Thumb(interactionSource = sliderInteraction, colors = sliderColors)
+                }
+            },
             value = value,
             onValueChange = { v ->
                 value = v
@@ -13088,15 +14187,14 @@ private fun FormInputSliderBlock(
             },
             valueRange = minVal..maxVal,
             steps = stepCount,
-            colors = SliderDefaults.colors(
-                // Device QA: honor authored thumb_color; else default to a WHITE thumb
-                // to match iOS FormInputSliderBlock + the console preview (previously
-                // fell back to the accent fillCol, diverging from both).
-                thumbColor = block.field_style?.thumb_color?.let { StyleEngine.parseColor(it) } ?: StyleEngine.parseColor("#FFFFFF"),
-                activeTrackColor = fillCol,
-                inactiveTrackColor = trackCol,
-            ),
-            modifier = Modifier.fillMaxWidth(),
+            colors = sliderColors,
+            // a headline slider's track (and thumb) inset from each side; the stop row keeps the full width.
+            modifier = Modifier.fillMaxWidth()
+                // A headline slider is iOS's 31pt tall, as the console spaces it. Material's 48dp
+                // touch minimum set the stop icons ~60dp above the track and the stop labels ~40dp below (iOS ~40 / ~28).
+                .let { m -> if (SliderHeadline.isHeadline(block.field_config)) m.height(maxOf(SliderHeadline.TRACK_ROW_HEIGHT, customThumbSize ?: 0f).dp) else m }
+                .padding(horizontal = (if (SliderHeadline.isHeadline(block.field_config)) SliderHeadline.trackInset(block.field_config) else 0f).dp)
+                .testTag("slider.track"),
         )
     }
 
@@ -13106,6 +14204,36 @@ private fun FormInputSliderBlock(
 }
 
 /** Toggle (switch) input. */
+/**
+ * flows10 — the input_toggle's inline label: `field_style.label_font_size` (15), `label_font_weight` and
+ * `label_color`. Unset draws the label as it shipped. Twin of iOS `ToggleLabelStyle` and the console's
+ * `toggleLabelStyle`; shared fixture `dto_parsing/toggle_label_style`.
+ */
+internal data class ToggleLabelStyle(val size: Double, val weight: String?, val color: String?) {
+    val summary: String
+        get() = "${if (size == kotlin.math.floor(size)) size.toLong().toString() else size.toString()}|${weight ?: "-"}|${color ?: "-"}"
+
+    companion object {
+        const val DEFAULT_SIZE = 15.0
+        fun canonical(w: androidx.compose.ui.text.font.FontWeight?): String? = when (w) {
+            androidx.compose.ui.text.font.FontWeight.Thin -> "thin"
+            androidx.compose.ui.text.font.FontWeight.Light -> "light"
+            androidx.compose.ui.text.font.FontWeight.Normal -> "regular"
+            androidx.compose.ui.text.font.FontWeight.Medium -> "medium"
+            androidx.compose.ui.text.font.FontWeight.SemiBold -> "semibold"
+            androidx.compose.ui.text.font.FontWeight.Bold -> "bold"
+            androidx.compose.ui.text.font.FontWeight.ExtraBold -> "heavy"
+            androidx.compose.ui.text.font.FontWeight.Black -> "black"
+            else -> null
+        }
+        fun from(style: FormFieldBlockStyle?): ToggleLabelStyle = ToggleLabelStyle(
+            size = style?.label_font_size?.takeIf { it.isFinite() && it > 0 } ?: DEFAULT_SIZE,
+            weight = canonical(formFontWeight(style?.label_font_weight)),
+            color = style?.label_color?.takeIf { it.isNotBlank() },
+        )
+    }
+}
+
 @Composable
 private fun FormInputToggleBlock(
     block: ContentBlock,
@@ -13115,7 +14243,7 @@ private fun FormInputToggleBlock(
     val onColor = StyleEngine.parseColor(block.field_style?.toggle_on_color ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"))
     // Device QA (2026-08-03): toggle_off_color + thumb_color were decoded but only on-color applied.
     // Honor all four Switch colors (parity with iOS custom toggle).
-    val offColor = StyleEngine.parseColor(block.field_style?.toggle_off_color ?: "#E5E5EA")
+    val offColor = block.field_style?.toggle_off_color?.let { StyleEngine.parseColor(it) } ?: ai.appdna.sdk.core.PillSwitchMetrics.DEFAULT_OFF
     val thumbColor = StyleEngine.parseColor(block.field_style?.thumb_color ?: "#FFFFFF")
     val label = block.field_label ?: block.toggle_label ?: ""
     // Restore saved value on back nav.
@@ -13152,21 +14280,18 @@ private fun FormInputToggleBlock(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // 15sp matches iOS .subheadline
-        // (FormInputBlockViews.swift:999). Was 14sp.
-        Text(text = label, modifier = Modifier.weight(1f), fontSize = 15.sp)
-        Switch(
-            checked = checked,
-            // Null handler so the Row's
-            // toggleable owns the click + a11y semantics; Switch is a
-            // presentational visual.
-            onCheckedChange = null,
-            colors = SwitchDefaults.colors(
-                checkedTrackColor = onColor,
-                uncheckedTrackColor = offColor,
-                checkedThumbColor = thumbColor,
-                uncheckedThumbColor = thumbColor,
-            ),
+        // (FormInputBlockViews.swift:999). Was 14sp. flows10 — the label's authored size / weight / colour
+        // ([ToggleLabelStyle]); unset draws exactly what shipped.
+        val labelStyle = remember(block.field_style) { ToggleLabelStyle.from(block.field_style) }
+        Text(
+            text = label,
+            modifier = Modifier.weight(1f),
+            fontSize = labelStyle.size.sp,
+            fontWeight = labelStyle.weight?.let { formFontWeight(it) },
+            color = labelStyle.color?.let { StyleEngine.parseColor(it) } ?: Color.Unspecified,
         )
+        // The authored on / off / thumb colours on a filled pill, as iOS and the console draw it.
+        ai.appdna.sdk.core.PillSwitch(checked = checked, onColor = onColor, offColor = offColor, thumbColor = thumbColor)
     }
 
     LaunchedEffect(Unit) {
@@ -13221,8 +14346,11 @@ private fun ConsentRow(
     val context = LocalContext.current
     var checked by remember(key) { mutableStateOf((inputValues[key] as? Boolean) ?: consent.defaultChecked) }
     androidx.compose.runtime.LaunchedEffect(key) { if (inputValues[key] !is Boolean) inputValues[key] = checked }
-    val baseTextStyle = TextStyle(fontSize = 13.sp, color = textColor)
-    val annotated = parseMarkdownToAnnotatedString(consent.text, baseTextStyle, linkColor, underlineMarkers = false)
+    // the authored checkbox corner and copy size (`AgreementLook`); unset keeps 6 and 13.
+    val look = AgreementLook.resolve(block.field_config)
+    val boxShape = RoundedCornerShape(look.checkboxRadius.dp)
+    val baseTextStyle = TextStyle(fontSize = (look.fontSize ?: 13.0).sp, color = textColor)
+    val annotated = parseMarkdownToAnnotatedString(consent.text, baseTextStyle, linkColor, underlineMarkers = false, linkUnderline = LinkUnderline.resolve(block.field_config))
     // The box AND the words toggle (users tap the words first); a link inside the words opens the link instead
     // (the label's onClick below).
     val toggle: () -> Unit = { checked = !checked; inputValues[key] = checked }
@@ -13234,9 +14362,9 @@ private fun ConsentRow(
             modifier = Modifier
                 .padding(top = 1.dp, end = 10.dp)
                 .size(22.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .clip(boxShape)
                 .background(if (checked) checkboxColor else Color.Transparent)
-                .border(1.5.dp, if (checked) checkboxColor else borderColor, RoundedCornerShape(6.dp))
+                .border(1.5.dp, if (checked) checkboxColor else borderColor, boxShape)
                 .testTag("agreement.consent.${consent.id}")
                 .toggleable(value = checked, role = androidx.compose.ui.semantics.Role.Checkbox, onValueChange = { toggle() }),
             contentAlignment = Alignment.Center,
@@ -13278,9 +14406,12 @@ private fun SingleConsentAgreement(
         mutableStateOf((inputValues[fieldId] as? Boolean) ?: ((block.field_config?.get("default_checked") as? Boolean) ?: false))
     }
 
-    val baseTextStyle = TextStyle(fontSize = 13.sp, color = textColor)
+    // the authored checkbox corner and copy size (`AgreementLook`); unset keeps 6 and 13.
+    val look = AgreementLook.resolve(block.field_config)
+    val boxShape = RoundedCornerShape(look.checkboxRadius.dp)
+    val baseTextStyle = TextStyle(fontSize = (look.fontSize ?: 13.0).sp, color = textColor)
     // An agreement's copy draws no `++underline++`, as on iOS.
-    val annotatedString = parseMarkdownToAnnotatedString(agreementText, baseTextStyle, linkColor, underlineMarkers = false)
+    val annotatedString = parseMarkdownToAnnotatedString(agreementText, baseTextStyle, linkColor, underlineMarkers = false, linkUnderline = LinkUnderline.resolve(block.field_config))
 
     // The box and the words toggle; a link inside the words opens the link instead.
     val toggle: () -> Unit = { checked = !checked; inputValues[fieldId] = checked }
@@ -13292,9 +14423,10 @@ private fun SingleConsentAgreement(
             modifier = Modifier
                 .padding(top = 1.dp, end = 10.dp)
                 .size(22.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .clip(boxShape)
                 .background(if (checked) checkboxColor else Color.Transparent)
-                .border(1.5.dp, if (checked) checkboxColor else borderColor, RoundedCornerShape(6.dp))
+                .border(1.5.dp, if (checked) checkboxColor else borderColor, boxShape)
+                .testTag("agreement.checkbox")
                 .toggleable(value = checked, role = androidx.compose.ui.semantics.Role.Checkbox, onValueChange = { toggle() }),
             contentAlignment = Alignment.Center,
         ) {
@@ -14175,10 +15307,24 @@ private fun FormInputLocationPlaceholder(
                 // Drop hardcoded Color.Gray placeholder color so
                 // Material3 OutlinedTextFieldDefaults adaptive placeholder color
                 // applies (theme-aware in dark mode).
-                placeholder = { Text(block.field_placeholder ?: "Search location...") },
+                // The authored placeholder colour and size, as the console preview and the text siblings draw them,
+                // and `input_text_align`.
+                placeholder = {
+                    Text(
+                        block.field_placeholder ?: "Search location...",
+                        color = block.field_style?.placeholder_color?.let { StyleEngine.parseColor(it) } ?: Color.Unspecified,
+                        fontSize = fieldInputFontSize(block),
+                        textAlign = InputTextAlign.textAlign(block.field_config),
+                        modifier = Modifier.fillMaxWidth().testTag("input.placeholder"),
+                    )
+                },
+                textStyle = TextStyle(fontSize = fieldInputFontSize(block), textAlign = InputTextAlign.textAlign(block.field_config)),
                 // \u2014 honor show_prefix_icon (default true).
                 leadingIcon = if (showPrefixIcon) {
                     { Text("\uD83D\uDCCD", fontSize = 16.sp) }
+                } else if (InputTextAlign.resolve(cfg) == "center") {
+                    // An empty slot the trailing (spinner) slot's size, so a centred placeholder sits in the field's middle.
+                    { }
                 } else null,
                 trailingIcon = {
                     // A search, or a tap's resolve, is in flight.

@@ -24,7 +24,7 @@ object SegmentedPresentation {
      *  carrying one of these was authored by someone who wanted that presentation. */
     @JvmField
     val SELECT_STYLES: Set<String> = setOf(
-        "dropdown", "stacked", "grid", "image_tiles", "bubble", "bubble_scroll", "list",
+        "dropdown", "stacked", "grid", "image_tiles", "bubble", "bubble_scroll", "list", "wheel",
     )
 
     /** `true` → draw the segmented control: the default, and what every Segmented block drew before. */
