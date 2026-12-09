@@ -5,38 +5,45 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 
 /**
- * An onboarding image block whose picture has not arrived, RENDERED through the real block renderer on a red page:
- * while it loads it is a subtle grey tint of the page across the block's whole size (the shimmer's base), with no
- * spinner; once the load has failed it is the page itself (nothing drawn), still the block's height. RED before: a
- * flat 20% grey box with a white spinner while loading, and the same box kept for good after a failure. CONTROL: the
- * harness reads the red page around the block.
+ * An onboarding image block whose picture has not arrived, through the real block renderer: it draws the image-loading
+ * stand-in (the shimmer's fill while loading, or nothing once the load has failed) at the block's authored height, and
+ * never a spinner. RED before: a flat tinted box with a CircularProgressIndicator while loading, the box kept after a
+ * failure, and no stand-in at all. Read from the semantics tree, not pixels: an indeterminate spinner (the old look)
+ * never lets a capture settle. Animations are removed here so the stand-in is the static fill (its pixels are asserted
+ * in ImageLoadingLookRenderTest). CONTROL: the step's text under the image is laid out below the block.
  */
 @RunWith(RobolectricTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h852dp-xhdpi")
 class ImageLoadingBlockRenderTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun anUnloadedImageBlockIsATintOrNothingAtItsOwnSizeNeverABox() {
+    @Before fun removeAnimations() {
+        val cr = ApplicationProvider.getApplicationContext<android.content.Context>().contentResolver
+        android.provider.Settings.Global.putFloat(cr, android.provider.Settings.Global.TRANSITION_ANIMATION_SCALE, 0f)
+    }
+
+    @Test fun anUnloadedImageBlockIsTheStandInAtItsOwnSizeNeverASpinner() {
         val step = OnboardingConfigParser.parseStepForTest(
             mapOf("id" to "s", "type" to "custom", "content_blocks" to listOf(
                 mapOf("id" to "img", "type" to "image", "image_url" to "http://127.0.0.1:9/never.png", "height" to 140),
+                mapOf("id" to "t", "type" to "text", "text" to "Under the picture"),
             )),
         )!!
         val blocks = step.config!!.content_blocks!!
@@ -46,26 +53,24 @@ class ImageLoadingBlockRenderTest {
             }
         }
         compose.waitForIdle()
-        val h = compose.onRoot().getUnclippedBoundsInRoot().let { (it.bottom - it.top).value }
-        val px = compose.onRoot().captureToImage().toPixelMap()
-        var base = 0; var band = 0; var red = 0; var spinner = 0; var oldBox = 0
-        for (y in 0 until px.height) for (x in 0 until px.width) {
-            val c = px[x, y]; val r = (c.red * 255).toInt(); val g = (c.green * 255).toInt(); val b = (c.blue * 255).toInt()
-            when {
-                r > 250 && g < 3 && b < 3 -> red++
-                g > 60 -> spinner++
-                r in 238..252 && g in 5..16 && b in 5..16 -> base++
-                r in 218..238 && g in 22..32 && b in 22..32 -> oldBox++
-                r in 218..245 && g in 16..45 && b in 16..45 -> band++
-            }
+        val standIn = SemanticsMatcher("an image-loading stand-in") {
+            val tag = it.config.getOrElse(SemanticsProperties.TestTag) { "" }
+            tag == "image_loading.static" || tag == "image_loading.shimmer" || tag == "image_loading.clear"
         }
-        val total = px.width * px.height
-        println("[image-loading] h=$h total=$total base=$base band=$band red=$red spinner=$spinner oldBox=$oldBox")
-        assertEquals("the block keeps its authored height", 140f, h, 1.5f)
-        assertEquals("no spinner is drawn", 0, spinner)
-        val shimmer = (base + band).toFloat() / total
-        val clear = red.toFloat() / total
-        assertTrue("loading: a tint across the block (was $shimmer), or failed: the page itself (was $clear)",
-            (shimmer > 0.9f && base > band) || clear > 0.98f)
+        val nodes = compose.onAllNodes(standIn, useUnmergedTree = true).fetchSemanticsNodes()
+        val spinners = compose.onAllNodes(
+            SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate),
+            useUnmergedTree = true,
+        ).fetchSemanticsNodes()
+        val text = compose.onNode(androidx.compose.ui.test.hasText("Under the picture"), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        println("[image-loading] standIns=${nodes.map { it.config.getOrElse(SemanticsProperties.TestTag) { "" } + " " + it.size }} spinners=${spinners.size} textTop=${text.top}")
+        assertEquals("no spinner is drawn", 0, spinners.size)
+        assertEquals("exactly one stand-in is drawn", 1, nodes.size)
+        val tag = nodes[0].config[SemanticsProperties.TestTag]
+        assertTrue("loading with animations removed is the static fill, a failed load is clear (was $tag)",
+            tag == "image_loading.static" || tag == "image_loading.clear")
+        val b = compose.onNode(standIn, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals("the stand-in is the block's authored height", 140f, (b.bottom - b.top).value, 1.5f)
+        assertTrue("control: the text is laid out below the block (${text.top})", text.top.value >= 139f)
     }
 }
