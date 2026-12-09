@@ -4,11 +4,6 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -40,7 +35,7 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w412dp-h915dp-mdpi")
 class TransparentMessageHeroRenderTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = androidx.compose.ui.test.junit4.createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     private val marker = 0xFFFF00FF.toInt()
     private val card = "#123456"
@@ -100,17 +95,26 @@ class TransparentMessageHeroRenderTest {
 
     private var lastLook = "no capture"
 
+    /**
+     * The window drawn into a bitmap directly. A message (and a flow) never reaches compose idle in this harness, so
+     * `captureToImage()`, which waits for idle, timed out on every look; drawing the decor view does not wait.
+     */
+    private fun snapshot(): Bitmap {
+        val v = compose.activity.window.decorView
+        val bmp = Bitmap.createBitmap(v.width.coerceAtLeast(1), v.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        v.draw(android.graphics.Canvas(bmp))
+        return bmp
+    }
+
     private fun renderContent(content: @androidx.compose.runtime.Composable () -> Unit): Read {
-        // The clock advances on its own (a capture waits for idle, which a paused clock never reaches); the image
-        // loader's IO is let finish between looks.
+        compose.mainClock.autoAdvance = false
         compose.setContent { Box(Modifier.size(412.dp, 915.dp)) { content() } }
-        for (i in 0 until 25) {
-            compose.mainClock.advanceTimeBy(200)
+        for (i in 0 until 40) {
+            compose.mainClock.advanceTimeBy(100)
             org.robolectric.shadows.ShadowLooper.idleMainLooper()
-            Thread.sleep(100)
-            // While the picture loads, a spinner animates and a capture can time out waiting for idle: look again.
-            val px = try { compose.onRoot().captureToImage().asAndroidBitmapCompat() } catch (e: androidx.compose.ui.test.ComposeTimeoutException) { lastLook = "capture timed out"; continue }
-            lastLook = "captured ${px.width}x${px.height}, centre ${show(px.getPixel(px.width / 2, px.height / 2))}, top ${show(px.getPixel(px.width / 2, px.height / 3))}"
+            Thread.sleep(50)
+            val px = snapshot()
+            lastLook = "drawn ${px.width}x${px.height}, centre ${show(px.getPixel(px.width / 2, px.height / 2))}"
             var minX = Int.MAX_VALUE; var minY = Int.MAX_VALUE; var maxY = -1
             for (y in 0 until px.height step 2) for (x in 0 until px.width step 2) {
                 if (close(px.getPixel(x, y), marker)) { if (x < minX) minX = x; if (y < minY) minY = y; if (y > maxY) maxY = y }
@@ -118,20 +122,14 @@ class TransparentMessageHeroRenderTest {
             if (maxY >= 0) {
                 // Let the crossfade finish before reading.
                 compose.mainClock.advanceTimeBy(1_000)
-                val settled = compose.onRoot().captureToImage().asAndroidBitmapCompat()
+                org.robolectric.shadows.ShadowLooper.idleMainLooper()
+                val settled = snapshot()
                 val y = (minY + maxY) / 2
                 return Read(minX, minY, maxY, settled.getPixel(minX - 30, y))
             }
         }
         fail("the picture never drew: the marker colour was not found (last look: $lastLook)")
         error("unreachable")
-    }
-
-    private fun androidx.compose.ui.graphics.ImageBitmap.asAndroidBitmapCompat(): Bitmap {
-        val map = toPixelMap()
-        val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        for (y in 0 until height) for (x in 0 until width) bmp.setPixel(x, y, map[x, y].toArgb())
-        return bmp
     }
 
     private fun close(a: Int, b: Int, tol: Int = 10): Boolean =
