@@ -1834,10 +1834,11 @@ fun PaywallScreen(
                 "text_link" -> {
                     // Drawn as the last row of the pinned bottom group (see there), not floated over the CTA zone.
                 }
-                "swipe_down" -> {
+                "swipe_down" -> if (PaywallPurchaseElements.showsGrabHandle(dismissType, config.dismiss?.show_grab_handle)) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
+                            .testTag(PaywallPurchaseElements.TAG_GRAB_HANDLE)
                             .statusBarsPadding()
                             .padding(top = 8.dp)
                             .width(36.dp)

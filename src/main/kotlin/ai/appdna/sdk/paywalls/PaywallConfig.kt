@@ -1147,6 +1147,8 @@ data class PaywallDismiss(
      */
     val glyph_corner_radius: Float? = null,
     val glyph_bg_color: String? = null,
+    /** A `swipe_down` paywall's grab handle at the top centre: drawn unless authored `false` ([PaywallPurchaseElements.showsGrabHandle]). */
+    val show_grab_handle: Boolean? = null,
 )
 
 /** The second dismissal affordance. iOS parity: `PaywallBackButton`. */
@@ -1525,6 +1527,7 @@ internal object PaywallConfigParser {
                 glyph = it.str(SURFACE, "dismiss", "glyph"),
                 glyph_corner_radius = (it.num(SURFACE, "dismiss", "glyph_corner_radius"))?.toFloat(),
                 glyph_bg_color = it.str(SURFACE, "dismiss", "glyph_bg_color"),
+                show_grab_handle = it.bool(SURFACE, "dismiss", "show_grab_handle"),
                 // The Back button's own config.
                 back = (it.objMap(SURFACE, docPath, "back"))?.let { b ->
                     PaywallBackButton(

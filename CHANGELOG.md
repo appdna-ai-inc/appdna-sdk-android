@@ -19,6 +19,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A `rating` block's stars fill their `star_size` box, drawn as the console draws them; the Material star was about 83% of it. No new key.
 - In a horizontal row, a content-sized text block is as wide as its own line, so a centred row of a line of text and a text button is centred as one group. No new key.
 - A stacked select option authored `text_alignment: center` centres every line of a title or subtitle that wraps; only a one-line title was centred. No new key.
+- A `swipe_down` paywall's grab handle can be turned off with `dismiss.show_grab_handle: false`; unset keeps it, as before.
 - A vertical-stack plan card with `price_layout: trailing_stacked` tops its price column out with the plan's name instead of centring it against a two-line name, as the console draws it.
 - A paywall `image` section honours `image_fit`: `contain` draws the whole picture inside the section's height, centred, and the section takes the picture's own height at the column width up to the authored `height` (as the console sizes it); `fill` stretches it to the box; `none` draws it at its own size, centred. Unset or unknown stays `cover`, as before.
 - A negative margin no longer pulls a paywall section's text onto the text above it: any section that carries text, not only a header, is lowered just enough that the two do not touch. A negative margin still pulls content over an image, video, Lottie, Rive, spacer or divider, so a title over a hero image keeps its overlap. No new key.

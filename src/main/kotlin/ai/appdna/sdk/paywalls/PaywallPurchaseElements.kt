@@ -390,6 +390,16 @@ internal object PaywallPurchaseElements {
      * with the plan's name, as the console's `items-start` row draws it), else `center`. Fixture
      * `dto_parsing/paywall_plan_price_alignment`.
      */
+    /**
+     * Whether a paywall draws the grab handle at its top centre: only for the `swipe_down` dismiss, and unless the author
+     * turned it off (`dismiss.show_grab_handle: false`; unset = on, today's look). Console `showsGrabHandle`; fixture
+     * `dto_parsing/paywall_grab_handle`.
+     */
+    fun showsGrabHandle(style: String?, showGrabHandle: Boolean?): Boolean =
+        style?.trim()?.lowercase() == "swipe_down" && showGrabHandle != false
+
+    const val TAG_GRAB_HANDLE = "paywall.grab_handle"
+
     fun planRowAlignment(priceLayout: String?): String = if (isTrailingStackedPrice(priceLayout)) "top" else "center"
 
     /**
