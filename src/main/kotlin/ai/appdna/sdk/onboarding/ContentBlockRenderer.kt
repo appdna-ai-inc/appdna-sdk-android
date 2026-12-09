@@ -2236,6 +2236,13 @@ internal fun needsOuterAlignmentBox(elementWidth: String?, horizontalAlign: Stri
     // A bare number is dp (`parseSizeValue`), so it constrains the width as `px` does.
     return w.endsWith("%") || w.endsWith("px") || w.trim().toDoubleOrNull() != null
 }
+ * At rest, a looping drum ([CyclicWheel]) moves silently to the middle copy of the row in its band: the rows are
+ * identical, so nothing on screen changes, and there is a full set of rows either side again.
+ */
+internal suspend fun recentreDrum(state: androidx.compose.foundation.lazy.LazyListState, row: Int, count: Int) {
+    val middle = CyclicWheel.recentred(row, count)
+    if (middle != row) state.scrollToItem(state.firstVisibleItemIndex + (middle - row), state.firstVisibleItemScrollOffset)
+}
 
 /** Sizing wrapper that keeps `horizontal_align` meaningful for a width-constrained block. */
 @Composable
@@ -2414,6 +2421,8 @@ internal val LocalBlockBleed = androidx.compose.runtime.compositionLocalOf { Blo
  * (Intrinsic sizing cannot do this: the block wrapper reports no intrinsic width, so `IntrinsicSize.Max` gave ~0.)
  */
 internal val LocalHugContentWidth = androidx.compose.runtime.compositionLocalOf { false }
+
+/** The id of the block a stacked row is drawing as its direct child (null outside a row): a divider there keeps no top margin. */
 
 @Composable
 private fun RenderBlockContent(
@@ -8252,22 +8261,35 @@ internal fun DateWheelPickerBlock(
         if (c != wanted) clamps++
         selectedYear = c.year; selectedMonth = c.month; selectedDay = c.day
         inputValues[fieldId] = DateWheelModel.answer(mode, c, selectedHour, selectedMinute, wheelZone)
+        inputValues.remove(DateWheelModel.untouchedKey(fieldId))
     }
 
     // SPEC — persist the seed once so a restored answer or an authored default
     // is the submitted value without requiring a spin (parity with iOS, where
     // restoreDate() → onChange → persistDate()). Skipped when seedCal is null
     // so a required field with no default still gates on interaction.
+    // The authored default is stored as the answer but marked untouched (`<field_id>_untouched`), so a CTA gated on this
+    // wheel stays inactive until the user moves a drum (owner decision); ungated and required-only flows still submit it.
+    // A restored answer (the user came back to the step) gets no new marker, and keeps one it already had: a default the
+    // user left untouched before is still untouched.
+    val restoredAnswer = remember { inputValues[fieldId] != null }
     LaunchedEffect(Unit) {
-        if (seedCal != null) emit()
+        if (seedCal != null) {
+            val mark = DateWheelModel.untouchedKey(fieldId)
+            val hadMark = inputValues[mark]
+            emit()
+            if (!restoredAnswer) inputValues[mark] = true else if (hadMark != null) inputValues[mark] = hadMark
+        }
     }
 
     // Each column opens centered on the seeded value — contentPadding=colPad
     // pushes the first visible item to the viewport midpoint. Previously all
     // columns opened at index 0 while selectedYear=2000, so the highlighted
     // year (min-year) disagreed with the stored value.
-    val dayListState = rememberLazyListState(initialFirstVisibleItemIndex = (seedDay - 1).coerceIn(0, 30))
-    val monthListState = rememberLazyListState(initialFirstVisibleItemIndex = (seedMonth - 1).coerceIn(0, 11))
+    // The day and month drums loop too ([CyclicWheel]), as the console and the system date wheel draw them: at 1 January
+    // the rows above the band are 29-31 and October-December, not empty. They open on the middle copy of the seed.
+    val dayListState = rememberLazyListState(initialFirstVisibleItemIndex = CyclicWheel.middleRow((seedDay - 1).coerceIn(0, 30), DateWheelModel.daysInMonth(seedYear, seedMonth)))
+    val monthListState = rememberLazyListState(initialFirstVisibleItemIndex = CyclicWheel.middleRow((seedMonth - 1).coerceIn(0, 11), 12))
     val yearListState = rememberLazyListState(initialFirstVisibleItemIndex = years.indexOf(seedYear).coerceAtLeast(0))
     // 12 or 24 hours: `time_format` "24h" / "12h", else the device's 24-hour setting, as iOS follows the locale.
     // Android folds the top-level `time_format` into field_config (OnboardingConfig, ContentBlock arg budget).
@@ -8297,8 +8319,10 @@ internal fun DateWheelPickerBlock(
             kotlin.math.abs((it.offset + it.size / 2) - viewportCenter)
         }?.index ?: state.firstVisibleItemIndex
     }
-    val monthCentered by remember { derivedStateOf { centeredIndexOf(monthListState) } }
-    val dayCentered by remember { derivedStateOf { centeredIndexOf(dayListState) } }
+    val monthRowCentered by remember { derivedStateOf { centeredIndexOf(monthListState) } }
+    val dayRowCentered by remember { derivedStateOf { centeredIndexOf(dayListState) } }
+    val monthCentered = CyclicWheel.valueIndex(monthRowCentered, 12)
+    val dayCentered = CyclicWheel.valueIndex(dayRowCentered, dayCount)
     val yearCentered by remember { derivedStateOf { centeredIndexOf(yearListState) } }
     // The ROW in the band of each looping drum, and the hour or minute index that row shows.
     val hourRowCentered by remember { derivedStateOf { centeredIndexOf(hourListState) } }
@@ -8317,16 +8341,26 @@ internal fun DateWheelPickerBlock(
     // selected* before the user actually scrolls. Keyed on isScrollInProgress so
     // we only commit once the drum snaps.
     var hasUserInteracted by remember { mutableStateOf(false) }
-    LaunchedEffect(monthCentered, monthListState.isScrollInProgress) {
-        if (monthListState.isScrollInProgress) hasUserInteracted = true
-        else if (hasUserInteracted && showDate && monthCentered in 0..11 && monthCentered + 1 != selectedMonth) {
+    LaunchedEffect(monthRowCentered, monthListState.isScrollInProgress) {
+        if (monthListState.isScrollInProgress) { hasUserInteracted = true; return@LaunchedEffect }
+        if (hasUserInteracted && showDate && monthCentered in 0..11 && monthCentered + 1 != selectedMonth) {
             selectedMonth = monthCentered + 1; emit()
         }
+        if (showDate) recentreDrum(monthListState, monthRowCentered, 12)
     }
-    LaunchedEffect(dayCentered, dayListState.isScrollInProgress) {
-        if (dayListState.isScrollInProgress) hasUserInteracted = true
-        else if (hasUserInteracted && showDate && dayCentered in 0..30 && dayCentered + 1 != selectedDay) {
+    LaunchedEffect(dayRowCentered, dayListState.isScrollInProgress) {
+        if (dayListState.isScrollInProgress) { hasUserInteracted = true; return@LaunchedEffect }
+        if (hasUserInteracted && showDate && dayCentered in 0 until dayCount && dayCentered + 1 != selectedDay) {
             selectedDay = dayCentered + 1; emit()
+        }
+        if (showDate) recentreDrum(dayListState, dayRowCentered, dayCount)
+    }
+    // A month of another length re-numbers the looping day drum: it re-aims at the middle copy of the selected day.
+    var lastDayCount by remember { mutableIntStateOf(dayCount) }
+    LaunchedEffect(dayCount) {
+        if (dayCount != lastDayCount) {
+            lastDayCount = dayCount
+            dayListState.scrollToItem(CyclicWheel.middleRow((selectedDay - 1).coerceIn(0, dayCount - 1), dayCount))
         }
     }
     LaunchedEffect(yearCentered, yearListState.isScrollInProgress) {
@@ -8342,8 +8376,8 @@ internal fun DateWheelPickerBlock(
     LaunchedEffect(selectedYear, selectedMonth, selectedDay, selectedHour, selectedMinute, dayCount, clamps) {
         if (!hasUserInteracted || dayListState.isScrollInProgress || monthListState.isScrollInProgress || yearListState.isScrollInProgress ||
             hourListState.isScrollInProgress || minuteListState.isScrollInProgress || meridiemListState.isScrollInProgress) return@LaunchedEffect
-        if (dayCentered != selectedDay - 1) dayListState.animateScrollToItem(selectedDay - 1)
-        if (monthCentered != selectedMonth - 1) monthListState.animateScrollToItem(selectedMonth - 1)
+        if (dayCentered != selectedDay - 1) dayListState.animateScrollToItem(CyclicWheel.nearestRow(selectedDay - 1, dayRowCentered, dayCount))
+        if (monthCentered != selectedMonth - 1) monthListState.animateScrollToItem(CyclicWheel.nearestRow(selectedMonth - 1, monthRowCentered, 12))
         years.indexOf(selectedYear).takeIf { it >= 0 && it != yearCentered }?.let { yearListState.animateScrollToItem(it) }
         val hourIdx = DateWheelModel.hourIndex(selectedHour, is24Hour)
         if (showTime && hourCentered != hourIdx) hourListState.animateScrollToItem(CyclicWheel.nearestRow(hourIdx, hourRowCentered, hourCount))
@@ -8353,10 +8387,7 @@ internal fun DateWheelPickerBlock(
     }
     // At rest, a looping drum moves silently to the middle copy of the row in its band: the rows are identical, so
     // nothing on screen changes, and there is a full set of rows either side again.
-    suspend fun recentre(state: androidx.compose.foundation.lazy.LazyListState, row: Int, count: Int) {
-        val middle = CyclicWheel.recentred(row, count)
-        if (middle != row) state.scrollToItem(state.firstVisibleItemIndex + (middle - row), state.firstVisibleItemScrollOffset)
-    }
+    suspend fun recentre(state: androidx.compose.foundation.lazy.LazyListState, row: Int, count: Int) = recentreDrum(state, row, count)
     LaunchedEffect(hourRowCentered, hourListState.isScrollInProgress) {
         if (hourListState.isScrollInProgress) { hasUserInteracted = true; return@LaunchedEffect }
         if (hasUserInteracted && showTime && DateWheelModel.hourAt(hourCentered, selectedHour, is24Hour) != selectedHour) {
@@ -8402,8 +8433,9 @@ internal fun DateWheelPickerBlock(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 flingBehavior = rememberSnapFlingBehavior(lazyListState = monthListState),
             ) {
-                items(12) { index ->
-                    val isCenter = monthCentered == index
+                items(CyclicWheel.rowCount(12)) { row ->
+                    val index = CyclicWheel.valueIndex(row, 12)
+                    val isCenter = monthRowCentered == row
                     Text(
                         text = months[index],
                         fontSize = if (isCenter) centreSize else rowSize,
@@ -8418,7 +8450,7 @@ internal fun DateWheelPickerBlock(
                         color = if (isCenter) highlightColor else wheelTextColor,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(monthListState, index, rowAngle, wheelRows.verticalOnly)
+                            .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(monthListState, row, rowAngle, wheelRows.verticalOnly)
                             .clickable {
                                 hasUserInteracted = true
                                 selectedMonth = index + 1
@@ -8442,9 +8474,10 @@ internal fun DateWheelPickerBlock(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 flingBehavior = rememberSnapFlingBehavior(lazyListState = dayListState),
             ) {
-                items(dayCount) { index ->
+                items(CyclicWheel.rowCount(dayCount)) { row ->
+                    val index = CyclicWheel.valueIndex(row, dayCount)
                     val day = index + 1
-                    val isCenter = dayCentered == index
+                    val isCenter = dayRowCentered == row
                     Text(
                         // Locale.US digits so the wheel doesn't show mixed-script digits (Persian / Arabic-Indic) on fa-IR / ar
                         // locales. Unpadded, as iOS `ThemedDateWheel` numbers its days.
@@ -8458,7 +8491,7 @@ internal fun DateWheelPickerBlock(
                         color = if (isCenter) highlightColor else wheelTextColor,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(dayListState, index, rowAngle, wheelRows.verticalOnly)
+                            .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(dayListState, row, rowAngle, wheelRows.verticalOnly)
                             .clickable {
                                 hasUserInteracted = true
                                 selectedDay = day

@@ -7145,8 +7145,19 @@ class SharedFixtureTest(
                         }
                     }
                 }
+                "cyclic_column" -> ai.appdna.sdk.onboarding.CyclicWheel.isCyclic(c.getString("column"))
+                "cyclic_date_rows" -> {
+                    val cw = ai.appdna.sdk.onboarding.CyclicWheel
+                    val y = c.getInt("year"); val mo = c.getInt("month"); val d = c.getInt("day"); val radius = c.optInt("radius", 3)
+                    when (c.getString("column")) {
+                        "day" -> cw.rowsAround((1..m.daysInMonth(y, mo)).map { m.dayLabel(it) }, d - 1, radius)
+                        "month" -> cw.rowsAround(java.text.DateFormatSymbols.getInstance(java.util.Locale.US).shortMonths.take(12), mo - 1, radius)
+                        else -> unsupported("cyclic_date_rows column")
+                    }
+                }
                 else -> unsupported("resolve_date_wheel op")
             }
+
         }
     }
 

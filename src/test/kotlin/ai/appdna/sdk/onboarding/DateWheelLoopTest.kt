@@ -25,8 +25,9 @@ import org.robolectric.annotation.Config
 /**
  * The real time wheel's hour and minute drums loop, as the system time wheel's do: at 00:00 and at 12:00 there are rows
  * ABOVE the band (23 above 00, 59 above 00), and a drag past the first row wraps round to the last.
- * THE CONTROL: the month drum, which stays finite, shows nothing above January through the same reader, so a pass is
- * not a reader that finds rows above every band.
+ * The day and month drums loop too (owner decision): at 1 January 31 and December sit above the band.
+ * THE CONTROL: the year drum, which stays finite, shows nothing above its first year through the same reader, so a pass
+ * is not a reader that finds rows above every band.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
@@ -115,9 +116,35 @@ class DateWheelLoopTest {
         assertEquals("58", above("minute").lastOrNull())
     }
 
-    @Test fun theControlTheMonthDrumStaysFinite() {
-        show("date", "2000-01-15")
+    /** The day and month drums loop as well (as the console and the system date wheel draw them): 31 sits above 1, December above January. */
+    @Test fun atTheFirstOfJanuaryTheDayAndMonthHaveRowsAboveTheBand() {
+        show("date", "2000-01-01")
         assertEquals("Jan", band("month"))
-        assertTrue("nothing above January: ${above("month")}", above("month").isEmpty())
+        assertEquals("1", band("day"))
+        assertEquals("December sits above January: ${above("month")}", "Dec", above("month").lastOrNull())
+        assertEquals("31 sits above 1: ${above("day")}", "31", above("day").lastOrNull())
+    }
+
+    /** A tap on the 31 above the 1 stores the 31st, and the drum glides it in with rows still above it. */
+    @Test fun aTappedDayAboveTheFirstIsStored() {
+        show("date", "2000-01-01")
+        compose.onNode(hasText("31") and hasAnyAncestor(hasTestTag("date_wheel.day"))).performClick()
+        compose.mainClock.advanceTimeBy(3000)
+        compose.waitForIdle()
+        assertEquals("31", band("day"))
+        assertEquals("2000-01-31", inputs["born"])
+        assertEquals("30", above("day").lastOrNull())
+    }
+
+    /** THE CONTROL: the year drum stays finite, so at its first year the same reader finds nothing above the band. */
+    @Test fun theControlTheYearDrumStaysFinite() {
+        val block = ContentBlock(id = "wheel", type = "date_wheel_picker", field_id = "born", picker_mode = "date",
+            default_date_value = "2000-01-15", min_date = "2000-01-01", max_date = "2010-12-31", wheel_height = 200.0,
+            field_config = mapOf("picker_variant" to "wheel"))
+        compose.setContent { DateWheelPickerBlock(block, inputs) }
+        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
+        assertEquals("2000", band("year"))
+        assertTrue("nothing above the first year: ${above("year")}", above("year").isEmpty())
     }
 }
