@@ -6,6 +6,9 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- A `segmented_toggle` plans section can set `segment_contents: "full"`. Each segment is then a card holding the plan's name, its struck-through original price, its price, its trial and its savings (with `show_savings`) and its subtitle (with `show_plan_subtitles`), as the console preview draws it, and no price line is drawn under the control. Unset keeps the plan names with the selected price under them. See [Paywalls](https://docs.appdna.ai/sdks/android/paywall).
+
 ### Changed
 - `onMessageAction` and `onOnboardingCompleted` are called once the SDK's screen is gone: a message's CTA closes the message dialog first, then calls `onMessageAction` (then `onMessageDismissed`); a finished flow's activity stops first, then `onOnboardingCompleted` is called (then its `link_on_complete` opens). An activity the app starts from either callback starts over its own screen. The completion event and the saved answers are unchanged and still come first. See [Onboarding](https://docs.appdna.ai/sdks/android/onboarding) and [In-app messages](https://docs.appdna.ai/sdks/android/in-app-messages).
 - An unstyled paywall plan card is drawn as iOS draws it: the selected card is your brand accent at 10% over the page (it was the page's ink at 16%, a grey card on a white page), and an unselected card is white at 10% over the page with a 1pt grey edge (it was the ink at 10%, and the shared card of `grid`, `mini_cards`, `horizontal_scroll`, `carousel_cards` and `single_hero` had no edge). Authored `selected_bg_color`, `unselected_bg_color` and `unselected_border_color` are unchanged.
