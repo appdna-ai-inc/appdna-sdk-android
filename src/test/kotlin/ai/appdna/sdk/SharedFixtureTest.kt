@@ -401,6 +401,7 @@ class SharedFixtureTest(
             "resolve_header_inset" -> runHeaderCloseInset(action, spy)
             "resolve_paywall_section_key_fallbacks" -> runPaywallSectionKeyFallbacks(action, spy)
             "resolve_paywall_cta_button_element" -> runPaywallCtaButtonElement(action, spy)
+            "resolve_paywall_container_radius" -> runPaywallContainerRadius(action, spy)
             "resolve_close_first_section" -> runCloseFirstSection(action, spy)
             "resolve_paywall_rebuild_looks" -> runPaywallRebuildLooks(action, spy)
             "resolve_page_gradient" -> runPageGradient(action, spy)
@@ -5542,6 +5543,29 @@ class SharedFixtureTest(
                 block.text_color, block.bg_color,
                 ai.appdna.sdk.onboarding.GoogleMapsAttribution.Backdrop.Plain(backdrop), c.optBoolean("dark_appearance"),
             )
+        }
+    }
+
+    /**
+     * A paywall section container's uniform clip radius under the document's `render_revision`, through the REAL
+     * `PaywallConfigParser.parseSinglePaywall` (what RemoteConfigManager parses with, `PaywallRenderRevision` applied
+     * inside it), the dark variant where asked, and `ElementStyleConfig.uniformCornerRadius` (what `applyContainerStyle` clips to).
+     */
+    @Suppress("UNCHECKED_CAST")
+    private fun runPaywallContainerRadius(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_container_radius without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val name = c.optString("name")
+            val config = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("p", c.getJSONObject("doc").asMap().filterValues { it != null } as Map<String, Any>)
+                ?: throw AssertionError("[resolve_paywall_container_radius] $name: the paywall did not parse")
+            val drawn = if (c.optBoolean("dark")) config.darkVariant
+                ?: throw AssertionError("[resolve_paywall_container_radius] $name: no dark variant was parsed") else config
+            val style = drawn.sections.firstOrNull()?.style
+                ?: throw AssertionError("[resolve_paywall_container_radius] $name: the first section has no style")
+            val container = if (c.optString("target") == "element") style.elements?.get(c.optString("element"))?.elementContainer
+            else style.container
+            (container ?: throw AssertionError("[resolve_paywall_container_radius] $name: no container parsed")).uniformCornerRadius
         }
     }
 

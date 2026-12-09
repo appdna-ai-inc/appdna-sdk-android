@@ -1446,9 +1446,10 @@ internal object PaywallConfigParser {
      * is dropped rather than the paywall: it then draws its light colours in dark appearance, as before.
      */
     internal fun parseWithDarkVariant(id: String, map: Map<String, Any>): PaywallConfig {
-        val light = parsePaywallConfig(id, map)
+        // Both are parsed with the rules of the document's `render_revision` applied ([PaywallRenderRevision]).
+        val light = parsePaywallConfig(id, PaywallRenderRevision.applied(map))
         val darkDoc = PaywallDarkVariant.overlaid(map) ?: return light
-        val dark = try { parsePaywallConfig(id, darkDoc) } catch (e: Exception) {
+        val dark = try { parsePaywallConfig(id, PaywallRenderRevision.applied(darkDoc)) } catch (e: Exception) {
             ai.appdna.sdk.Log.error { "Paywall dark variant parse failed, drawing the light colours in dark appearance: ${e.message}" }
             null
         }
