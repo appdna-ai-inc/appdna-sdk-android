@@ -56,6 +56,16 @@ class PaywallSegmentContentsRenderTest {
     }
 
     private fun segments() = compose.onAllNodesWithTag(SEGMENTED_FULL_SEGMENT_TAG, useUnmergedTree = true).fetchSemanticsNodes()
+    /**
+     * A frame of [tag], captured with the clock PAUSED: capture waits for the composition to go idle, and an endless
+     * animation anywhere on the screen (an image's loading shimmer, a pulsing control) never lets it, so the capture
+     * timed out after 2000 ms. The clock is resumed afterwards.
+     */
+    private fun capture(tag: String): androidx.compose.ui.graphics.PixelMap {
+        compose.mainClock.autoAdvance = false
+        try { return compose.onNodeWithTag(tag, useUnmergedTree = true).captureToImage().toPixelMap() }
+        finally { compose.mainClock.autoAdvance = true }
+    }
     private fun has(text: String) = compose.onAllNodesWithText(text, substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
     @Test fun fullSegmentsHoldPriceTrialAndSavingsAndSelect() {
@@ -63,7 +73,7 @@ class PaywallSegmentContentsRenderTest {
         assertEquals("a card per plan", 2, segments().size)
         for (t in listOf("Monthly", "\$9.99", "7-day free trial", "Annual", "\$119.88", "\$59.99", "Save 50%")) assertTrue("draws $t", has(t))
         assertTrue("no price line under the control", !has("/ year"))
-        val px = compose.onNodeWithTag(SEGMENTED_FULL_TAG, useUnmergedTree = true).captureToImage().toPixelMap()
+        val px = capture(SEGMENTED_FULL_TAG)
         var green = 0
         for (x in 0 until px.width) for (y in 0 until px.height) {
             val c = px[x, y]
@@ -87,7 +97,7 @@ class PaywallSegmentContentsRenderTest {
         assertTrue("no trial or savings in the names-only control", !has("Save 50%") && !has("7-day free trial"))
         assertTrue("the selected price line stays", has("\$59.99 / year"))
         // ...and it is VISIBLE on the white page: its ink is dark, not the white priceStyle starts from.
-        val px = compose.onNodeWithTag(SEGMENTED_PRICE_LINE_TAG, useUnmergedTree = true).captureToImage().toPixelMap()
+        val px = capture(SEGMENTED_PRICE_LINE_TAG)
         var dark = 0
         for (x in 0 until px.width) for (y in 0 until px.height) { val c = px[x, y]; if (c.red < 0.4f && c.green < 0.4f && c.blue < 0.4f) dark++ }
         println("[segment-contents] android names-only price-line dark px=$dark")
