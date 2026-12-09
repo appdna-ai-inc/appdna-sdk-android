@@ -174,6 +174,13 @@ data class ElementStyleConfig(
      * clips, and doing that to a view that asked for nothing moves layout. Mirrors iOS
      * `ElementStyleConfig.withoutBackground`.
      */
+    /**
+     * The uniform radius `applyContainerStyle` clips to (and per-corner keys fall back to): `corner_radius`, else 0.
+     * A paywall published under render revision 1 has `border.radius` filled in here before parsing
+     * (`PaywallRenderRevision`); onboarding and surveys are unchanged. Shared fixture `paywall_container_border_radius`.
+     */
+    val uniformCornerRadius: Double get() = corner_radius ?: 0.0
+
     val withoutBackground: ElementStyleConfig?
         get() = elementContainer?.let { c ->
             if (c.border == null && c.shadow == null && c.padding == null
@@ -431,13 +438,13 @@ object StyleEngine {
 
         return if (hasPerCorner) {
             RoundedCornerShape(
-                topStart = (border?.radius_top_left ?: style.corner_radius ?: 0.0).dp,
-                topEnd = (border?.radius_top_right ?: style.corner_radius ?: 0.0).dp,
-                bottomStart = (border?.radius_bottom_left ?: style.corner_radius ?: 0.0).dp,
-                bottomEnd = (border?.radius_bottom_right ?: style.corner_radius ?: 0.0).dp,
+                topStart = (border?.radius_top_left ?: style.uniformCornerRadius).dp,
+                topEnd = (border?.radius_top_right ?: style.uniformCornerRadius).dp,
+                bottomStart = (border?.radius_bottom_left ?: style.uniformCornerRadius).dp,
+                bottomEnd = (border?.radius_bottom_right ?: style.uniformCornerRadius).dp,
             )
         } else {
-            RoundedCornerShape((style.corner_radius ?: 0.0).dp)
+            RoundedCornerShape(style.uniformCornerRadius.dp)
         }
     }
 
