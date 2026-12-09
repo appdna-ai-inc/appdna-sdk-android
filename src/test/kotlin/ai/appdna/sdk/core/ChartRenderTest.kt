@@ -20,6 +20,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.semantics.getOrNull
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,6 +61,7 @@ class ChartRenderTest {
     private var shot = 0
     // setContent may run once per test: later renders swap the block through state.
     private var shown: androidx.compose.runtime.MutableState<Pair<ContentBlock, Boolean>?>? = null
+    private var themed = false
     private fun render(b: ContentBlock, throughRenderer: Boolean = false): Bitmap {
         val st = shown
         if (st == null) {
@@ -63,6 +69,17 @@ class ChartRenderTest {
             shown = state
             compose.setContent {
                 val cur = state.value
+                // a test may draw inside a MaterialTheme, as a host app does (Material's body style is what Text inherits)
+                if (themed) androidx.compose.material3.MaterialTheme { ChartBox(cur) } else ChartBox(cur)
+            }
+        } else {
+            st.value = b to throughRenderer
+        }
+        return capture()
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun ChartBox(cur: Pair<ContentBlock, Boolean>?) {
                 Box(Modifier.size(200.dp, 100.dp).background(Color.White)) {
                     if (cur != null) {
                         androidx.compose.runtime.key(cur) {
@@ -74,10 +91,9 @@ class ChartRenderTest {
                         }
                     }
                 }
-            }
-        } else {
-            st.value = b to throughRenderer
-        }
+    }
+
+    private fun capture(): Bitmap {
         compose.waitForIdle()
         val path = "build/chart-render/${System.nanoTime()}-${shot++}.png"
         java.io.File(path).parentFile?.mkdirs()
@@ -239,6 +255,23 @@ class ChartRenderTest {
     private fun isDark(c: Triple<Int, Int, Int>) = c.first < 90 && c.second < 90 && c.third < 90
     private fun isYellow(c: Triple<Int, Int, Int>) = c.first > 220 && c.second > 200 && c.third < 120
     private fun inPill(b: Bitmap, pred: (Triple<Int, Int, Int>) -> Boolean) = (4..80).sumOf { x -> (74..90).count { y -> pred(rgb(b, x, y)) } }
+
+    // #2997: the pill holds its whole word: a 16dp pill (2 + 12 + 2, the console's) with blue under the lowest ink row,
+    // descender included. Red before: the Material 24sp line made the pill 28dp tall in the 18dp row, so the row cut it
+    // through the text and the word's bottom was missing. CONTROL: ink is found at all (the white "Wg" on the blue pill).
+    @Test
+    fun theBadgePillHoldsItsWholeWord() {
+        themed = true
+        val f = render(block(twoLines(0, 10, mapOf("series_badge_text" to "Wg"))))
+        assertTrue("control: the blue pill is drawn", (8..60).count { isBlue(rgb(f, it, 82)) } > 10)
+        // the word's own layout: with Material's 24sp body line in the 18dp badge row its text box is cut, and the
+        // layout says so (didOverflowHeight); with the 12sp line it fits whole.
+        val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        compose.onNodeWithText("Wg", useUnmergedTree = true).fetchSemanticsNode().config
+            .getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
+        val r = results.first()
+        assertFalse("the word is laid out whole, not cut by its row (line ${r.layoutInput.style.lineHeight}, height ${r.size.height}px)", r.didOverflowHeight)
+    }
 
     // The pill's text is read off the pill's fill (the series colour): dark ink on a light fill, white on a dark one.
     @Test

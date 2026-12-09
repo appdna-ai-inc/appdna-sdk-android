@@ -9,6 +9,19 @@ the project uses [Semantic Versioning](https://semver.org/).
 ### Changed
 - A negative margin no longer pulls a paywall section's text onto the text above it: any section that carries text, not only a header, is lowered just enough that the two do not touch. A negative margin still pulls content over an image, video, Lottie, Rive, spacer or divider, so a title over a hero image keeps its overlap. No new key.
 - A paywall header drawn right under another header is lowered just enough that its title never draws on the one above: a `-60` bottom margin over a `0` top margin put the second title over the first. Shapes that already clear (a `-40` top margin cancelling the 40) are unchanged. A header in the pinned bottom zone or a split's leading pane now honours its `top_inset`, as on iOS (it always drew 40 there). No new key.
+- An onboarding step whose background is an image draws it once, full-bleed under the status bar, as iOS does. It was drawn a second time inside the content area, so the picture showed twice with a seam below the status bar and sat lower than authored. While the picture loads the step is the theme's background, never see-through.
+- Onboarding `lucide` icons draw as outlines, as the console previews them, except the names the console fills (`star`, `heart`, `bell`, …); `toggle-left` / `toggle-right` draw a switch instead of a sliders glyph.
+- Onboarding `lucide` outlines are Lucide's own glyphs (generated from the lucide-react package the console draws with, `scripts/gen-android-lucide-glyphs.mjs`), not Material stand-ins: the eye has a ring pupil, the pencil, lock and switch are Lucide's, and `bar-chart-2` is three thin bars. `bar-chart` keeps its solid bars.
+- Onboarding switches (`toggle` and `input_toggle`) draw as a filled pill with a white knob, 51 x 31, as iOS does, instead of Material 3's outlined off state.
+- A radial `circular_gauge` ring is `stroke_width x 2` dp thick, and a speedometer's arc and needle are in dp; they were drawn in pixels.
+- A wrapping row's `element_width: auto` text, heading, rich text or icon child hugs its content, so a row of chips stays on one line.
+- The measurement ruler is as tall as its tallest part (at least 56), its ticks stand on the band's foot, the needle runs from the band's top, and the selected tick sits under the needle.
+- A line chart's series badge pill holds its whole word; the row cut off its bottom.
+- A text, multi-line or password field's placeholder takes the field's text size (`field_style.font_size`, default 14).
+- A form field's label takes an authored `field_style.label_font_weight`; unset stays medium.
+- A text or password field with an authored `field_config.field_height` is that tall, as on iOS (a password field's reveal eye keeps a 48dp floor); Material's own 56dp minimum made a 46 field 56. The password reveal eye is the outline eye, as iOS and the console draw it.
+- A grid option tile's wrapped title is spaced at 1.3x its size, as the console and the source draw it; it inherited Material's fixed 24sp body line (~1.9x for a 12.75sp title).
+- A headline slider (`slider_style: headline`) is iOS's 31 tall, so its stop icons and the labels under it sit as close to the track as on iOS; Material's 48dp touch minimum spaced them apart.
 - Lucide icons `pencil` and `arrow-up-right` draw their glyph; they drew a "?".
 - The named icon `fire` (a paywall badge, feature or timeline icon) draws an outline flame, as the console does, instead of the colour emoji. An icon given as `{ library: "emoji", name: "fire" }`, or a literal 🔥, still draws the emoji.
 - A paywall features section drawn as chips (`layout_type: chips`) draws each chip one text line tall (1.2 x `item_font_size`) with 8 above and below, as iOS draws it: it inherited the body line height and drew each row about 7dp taller. No new key.

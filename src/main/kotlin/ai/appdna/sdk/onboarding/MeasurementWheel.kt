@@ -780,8 +780,10 @@ private fun MeasurementRuler(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            // a needle longer than the ruler grows it, so a long needle spans the whole band.
-            .height(maxOf(84.0, needle.height ?: 0.0).dp)
+            // #3111: the band is as tall as its tallest part, as the console draws it (`MRuler`): the ticks (and the
+            // numbers over the majors) or the needle, at least 56. It was a fixed 84 with the tape CENTRED in it, so the
+            // ticks floated ~10dp above the band's foot and a 70dp needle started 7dp below its top.
+            .height(maxOf(56.0, look.majorHeight + (if (showLabels) 14.0 else 0.0), needle.height ?: 0.0).dp)
             .clipToBounds()
             .pointerInput(values) {
                 var acc = 0f
@@ -812,7 +814,13 @@ private fun MeasurementRuler(
             )
         }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Row(verticalAlignment = Alignment.Bottom) {
+            // #3111: on the band's foot, and centred on the needle. The row of 2 x radius + 1 columns is wider than the
+            // band; measured inside its width it was laid out from the LEFT edge, so the selected column (and every
+            // major) sat off the needle. Unbounded, it is centred and clipped at both edges.
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                modifier = Modifier.align(Alignment.BottomCenter).wrapContentWidth(unbounded = true),
+            ) {
                 for (off in -radius..radius) {
                     val idx = sel + off
                     Column(
@@ -834,7 +842,9 @@ private fun MeasurementRuler(
                                     softWrap = false,
                                     modifier = Modifier.wrapContentWidth(unbounded = true).testTag("measurement.ruler_label"),
                                 )
-                            } else {
+                            } else if (showLabels) {
+                                // the numbers' row over a minor tick; with `ruler_labels: false` there is no such row, so
+                                // the band is the ticks' own height and a tall major is not cut at the top (#3111).
                                 Spacer(Modifier.height(14.dp))
                             }
                             Box(
@@ -847,7 +857,7 @@ private fun MeasurementRuler(
                             )
                         } else {
                             // Out-of-range placeholder keeps the current tick centered.
-                            Spacer(Modifier.height(14.dp))
+                            if (showLabels) Spacer(Modifier.height(14.dp))
                             Spacer(Modifier.width(look.width.dp).height(look.height.dp))
                         }
                     }
@@ -857,6 +867,8 @@ private fun MeasurementRuler(
         // Fixed center caret over the middle (current-value) tick (`needle_width` / `needle_height`, else 2 x 46).
         Box(
             modifier = Modifier
+                // #3111: from the band's top, as the console draws it (a needle as tall as the band spans it).
+                .align(Alignment.TopCenter)
                 .width((needle.width ?: 2.0).dp)
                 .height((needle.height ?: 46.0).dp)
                 .background(accentColor)

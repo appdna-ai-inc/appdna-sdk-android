@@ -94,8 +94,8 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 // QA-R16 — Material icons for password show/hide toggle (replaces literal emoji).
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.selection.selectable
@@ -2407,6 +2407,14 @@ internal fun RenderBlock(
  */
 internal val LocalBlockBleed = androidx.compose.runtime.compositionLocalOf { BlockFullBleed.Insets.ZERO }
 
+/**
+ * #2974: true while a text or heading is a content-sized child of a WRAPPING row (`wrap: true`, `element_width: auto`):
+ * it lays out at its own width (bounded by the line) instead of filling the row, as iOS's WrapLayout sizes it. Those
+ * blocks fill their row everywhere else; filling, each chip took a whole line and a row of chips drew as a column.
+ * (Intrinsic sizing cannot do this: the block wrapper reports no intrinsic width, so `IntrinsicSize.Max` gave ~0.)
+ */
+internal val LocalHugContentWidth = androidx.compose.runtime.compositionLocalOf { false }
+
 @Composable
 private fun RenderBlockContent(
     block: ContentBlock,
@@ -2627,8 +2635,7 @@ private fun HeadingBlock(block: ContentBlock, loc: ((String, String) -> String)?
         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         // Heading content blocks announce as a heading
         // to screen readers, matching iOS `accessibilityAddTraits(.isHeader)`.
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = (if (LocalHugContentWidth.current) Modifier else Modifier.fillMaxWidth())
             .semantics { heading() },
     )
 }
@@ -2695,7 +2702,7 @@ private fun TextBlock(block: ContentBlock, loc: ((String, String) -> String)? = 
             // limit (unchanged). Ellipsis is a no-op when unbounded.
             maxLines = maxLines,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = if (LocalHugContentWidth.current) Modifier else Modifier.fillMaxWidth(),
         )
     }
 }
@@ -4986,16 +4993,11 @@ private fun ToggleBlock(block: ContentBlock, toggleValues: MutableMap<String, Bo
             // override the same payload renders indigo on iOS and green on
             // Android. Track-thumb pair below mirrors iOS where the entire
             // track + thumb adopts the tint when checked.
-            Switch(
+            // #2986: a filled pill with a white knob, as iOS and the console draw it (not Material 3's ring).
+            // Presentational: the Row's toggleable owns the click + a11y semantics.
+            ai.appdna.sdk.core.PillSwitch(
                 checked = checked,
-                // Null handler so the Row's
-                // toggleable owns the click + a11y semantics; Switch is now
-                // a presentational visual.
-                onCheckedChange = null,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = settings.onColor?.let { StyleEngine.parseColor(it) } ?: ai.appdna.sdk.AppDNA.brandAccentColor(),
-                ),
+                onColor = settings.onColor?.let { StyleEngine.parseColor(it) } ?: ai.appdna.sdk.AppDNA.brandAccentColor(),
             )
         }
         block.toggle_description?.let {
@@ -7702,9 +7704,13 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                         .padding(strokeW.dp / 2),
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
+                        // #3121: every width in here is authored in dp; a Canvas draws pixels, so convert (as #3109 did for
+                        // the arc and radial variants). The bare numbers drew a ~2.6x thinner arc and needle on a 420dpi phone.
+                        val sw = strokeW.dp.toPx()
+                        val nw = needleW.dp.toPx()
                         val cx = this.size.width / 2f
-                        val radius = (this.size.width / 2f) - strokeW / 2f
-                        val cy = radius + strokeW / 2f
+                        val radius = (this.size.width / 2f) - sw / 2f
+                        val cy = radius + sw / 2f
                         // Speedometer angle math: SwiftUI Path arc uses iOS coordinate system;
                         // Compose drawArc startAngle is measured from 3 o'clock (right) clockwise.
                         // To replicate iOS sweep starting at 270° - sweep/2, we offset by -90.
@@ -7718,7 +7724,7 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                             startAngle = startAngle,
                             sweepAngle = sweepDeg.toFloat(),
                             useCenter = false,
-                            style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                            style = Stroke(width = sw, cap = StrokeCap.Round),
                             topLeft = arcOffset,
                             size = arcSize,
                         )
@@ -7730,7 +7736,7 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                                 startAngle = startAngle,
                                 sweepAngle = fillSweep,
                                 useCenter = false,
-                                style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                                style = Stroke(width = sw, cap = StrokeCap.Round),
                                 topLeft = arcOffset,
                                 size = arcSize,
                             )
@@ -7740,13 +7746,13 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                                 startAngle = startAngle,
                                 sweepAngle = fillSweep,
                                 useCenter = false,
-                                style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                                style = Stroke(width = sw, cap = StrokeCap.Round),
                                 topLeft = arcOffset,
                                 size = arcSize,
                             )
                         }
                         // Needle — rotated around (cx, cy).
-                        val needleLen = radius - strokeW / 2f - 12f
+                        val needleLen = radius - sw / 2f - 12.dp.toPx()
                         val needleAngleFromUp = -sweepDeg / 2.0 + sweepDeg * animatedProgress
                         // Convert "up = 0°" to Compose canvas: subtract 90° because Canvas
                         // rotation is from 3 o'clock; so needle_angle_canvas = needleAngleFromUp - 90°
@@ -7757,13 +7763,13 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                             color = needleCol,
                             start = androidx.compose.ui.geometry.Offset(cx, cy),
                             end = androidx.compose.ui.geometry.Offset(tipX, tipY),
-                            strokeWidth = needleW,
+                            strokeWidth = nw,
                             cap = StrokeCap.Round,
                         )
                         // Hub circle
                         drawCircle(
                             color = needleCol,
-                            radius = maxOf(6f, needleW * 1.75f),
+                            radius = maxOf(6.dp.toPx(), nw * 1.75f),
                             center = androidx.compose.ui.geometry.Offset(cx, cy),
                         )
                     }
@@ -7771,13 +7777,14 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                     val density = LocalDensity.current
                     val sizePxFloat = with(density) { size.toPx() }
                     val cxPx = sizePxFloat / 2f
-                    val radiusPx = sizePxFloat / 2f - strokeW / 2f
-                    val cyPx = radiusPx + strokeW / 2f
+                    val swPx = with(density) { strokeW.dp.toPx() }
+                    val radiusPx = sizePxFloat / 2f - swPx / 2f
+                    val cyPx = radiusPx + swPx / 2f
                     val endpointX = endpointSinX * radiusPx
                     val endpointY = endpointCosY * radiusPx
                     val labelOffsetXmin = with(density) { (cxPx - endpointX).toDp() }
                     val labelOffsetXmax = with(density) { (cxPx + endpointX).toDp() }
-                    val labelOffsetY = with(density) { (cyPx + endpointY + strokeW).toDp() }
+                    val labelOffsetY = with(density) { (cyPx + endpointY + swPx).toDp() }
                     Text(
                         text = minLabel,
                         fontSize = minMaxFontSz,
@@ -7898,13 +7905,16 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                     contentAlignment = Alignment.Center,
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
+                        // #3109: the stroke is in dp, as the padding above and the console's px (= dp) are. Passing the
+                        // number straight to `Stroke` drew it in PIXELS, a ring ~2.6x thinner on a 420dpi phone.
+                        val strokePx = effectiveStroke.dp.toPx()
                         // Track
                         drawArc(
                             color = trackColor,
                             startAngle = 0f,
                             sweepAngle = 360f,
                             useCenter = false,
-                            style = Stroke(width = effectiveStroke, cap = StrokeCap.Round),
+                            style = Stroke(width = strokePx, cap = StrokeCap.Round),
                         )
                         // Fill — start at 12 o'clock (-90°)
                         val fillSweep = animatedProgress * 360f
@@ -7914,7 +7924,7 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                                 startAngle = -90f,
                                 sweepAngle = fillSweep,
                                 useCenter = false,
-                                style = Stroke(width = effectiveStroke, cap = StrokeCap.Round),
+                                style = Stroke(width = strokePx, cap = StrokeCap.Round),
                             )
                         } else {
                             drawArc(
@@ -7922,7 +7932,7 @@ private fun CircularGaugeBlock(block: ContentBlock) {
                                 startAngle = -90f,
                                 sweepAngle = fillSweep,
                                 useCenter = false,
-                                style = Stroke(width = effectiveStroke, cap = StrokeCap.Round),
+                                style = Stroke(width = strokePx, cap = StrokeCap.Round),
                             )
                         }
                     }
@@ -9173,9 +9183,14 @@ private fun RowBlock(
                     childBlocks.forEach { child ->
                         val cw = child.element_width
                         val cwFractional = cw != null && cw.endsWith("%")
+                        // #2974: an `auto` text / heading child hugs its content, as iOS's WrapLayout and the console size
+                        // it ([LocalHugContentWidth]); the line's width still bounds a long one, which wraps inside it.
+                        val hug = RowChildSizing.mode(cw, false) == "hug" && child.type in setOf("text", "heading")
                         val childSizeMod = Modifier.applyRelativeSizing(if (cwFractional) cw else null, if (child.type.startsWith("input_")) null else child.element_height)
                         Box(modifier = childSizeMod) {
+                            androidx.compose.runtime.CompositionLocalProvider(LocalHugContentWidth provides hug) {
                             RenderBlock(child, onAction, toggleValues, inputValues, loc, stepBlocks = stepBlocks)
+                            }
                         }
                     }
                 }
@@ -10961,7 +10976,9 @@ private fun FormFieldLabel(block: ContentBlock) {
                 // top-level label_font_size, then 15sp (was field_style-only, so a
                 // top-level label_font_size was honored on iOS but dropped here).
                 fontSize = (block.field_style?.label_font_size ?: block.label_font_size ?: 15.0).sp,
-                fontWeight = FontWeight.Medium,
+                // #3110: an authored `field_style.label_font_weight` (as the toggle label reads it); unset stays medium,
+                // the default all three surfaces draw (whether that default should be regular is parked for the owner).
+                fontWeight = formFontWeight(block.field_style?.label_font_weight) ?: FontWeight.Medium,
                 color = block.field_style?.label_color?.let { StyleEngine.parseColor(it) } ?: UnstyledInk.label(),
             )
         }
@@ -11090,7 +11107,23 @@ internal fun FormInputTextBlock(
                     shape = RoundedCornerShape(cornerRadius),
                 ),
         ) {
-            androidx.compose.material3.OutlinedTextField(
+            // #3110: a BasicTextField in Material's outlined decoration, so an authored `field_height` is the field's height,
+            // as iOS draws it (a minimum, content-centred). `OutlinedTextField` adds Material's own 56dp minimum on top,
+            // so a 46 field drew 56 tall. Unset keeps that 56dp minimum and Material's padding, exactly as before.
+            val fieldColors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                focusedTextColor = textColor,
+                unfocusedTextColor = textColor,
+                focusedContainerColor = focusedBgColor,
+                unfocusedContainerColor = bgColor,
+                cursorColor = UnstyledInk.cursor(),
+                // Built-in border always zeroed: the authored width is drawn by the
+                // outer Box, or (when the block draws its own outline) the block_style
+                // capsule owns it — either way the field itself stays border-less.
+                focusedBorderColor = Color.Transparent,
+                unfocusedBorderColor = Color.Transparent,
+            )
+            val fieldShape = RoundedCornerShape(cornerRadius)
+            androidx.compose.foundation.text.BasicTextField(
                 value = text,
                 onValueChange = { typed ->
                     // `field_config.text_transform` (uppercase / lowercase) applies to what is shown and stored. iOS parity.
@@ -11099,64 +11132,78 @@ internal fun FormInputTextBlock(
                     inputValues[fieldId] = v
                     validationConfig?.let { c -> remoteValidation?.valueChanged(fieldId, v, c) }
                 },
-                trailingIcon = if (vstate != null) ({ RemoteValidationIndicator(vstate.phase, StyleEngine.parseColor(borderHex)) })
-                    else if (trailingButton != null) ({
-                        val on = InputTrailingButton.enabled(text)
-                        Box(
-                            modifier = Modifier
-                                .padding(end = 6.dp)
-                                .alpha(if (on) 1f else InputTrailingButton.DISABLED_OPACITY)
-                                .clip(RoundedCornerShape(50))
-                                .background(StyleEngine.parseColor(trailingButton.bgHex))
-                                .clickable(enabled = on) {
-                                    // "submit" confirms the field and stays; "next" also advances, as the step's CTA does.
-                                    trailingFocus.clearFocus()
-                                    if (trailingButton.action == "next") onAction?.invoke("next")
-                                }
-                                .semantics { role = androidx.compose.ui.semantics.Role.Button }
-                                .testTag("input.trailing_button")
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                        ) {
-                            Text(trailingButton.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                                color = StyleEngine.parseColor(trailingButton.textHex), maxLines = 1)
-                        }
-                    })
-                    else null,
+                modifier = Modifier.fieldName(fieldAccessibilityName(block.field_label, block.field_placeholder)).fillMaxWidth()
+                    .let { m -> if (fieldHeightDp != null) m.heightIn(min = fieldHeightDp.dp) else m.defaultMinSize(minHeight = androidx.compose.material3.OutlinedTextFieldDefaults.MinHeight) },
+                // Size AND weight from the authored field style.
+                textStyle = TextStyle(color = textColor, fontSize = inputFontSize, fontWeight = fieldInputFontWeight(block), textAlign = InputTextAlign.textAlign(block.field_config)),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(UnstyledInk.cursor()),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = {
                     validationConfig?.let { remoteValidation?.confirm(fieldId) }
                     defaultKeyboardAction(androidx.compose.ui.text.input.ImeAction.Done)
                 }),
-                placeholder = {
-                    Text(
-                        text = block.field_placeholder ?: "",
-                        color = block.field_style?.placeholder_color?.let { StyleEngine.parseColor(it) } ?: UnstyledInk.placeholder(UnstyledSecondaryInk.LIGHT_HEX),
-                        // `input_text_align` — the placeholder needs the field's width for an alignment to show.
-                        textAlign = InputTextAlign.textAlign(block.field_config),
-                        modifier = Modifier.fillMaxWidth().testTag("input.placeholder"),
-                    )
-                },
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                     keyboardType = kbType,
                     imeAction = androidx.compose.ui.text.input.ImeAction.Done,
                 ),
-                shape = RoundedCornerShape(cornerRadius),
-                // Size AND weight from the authored field style.
-                textStyle = TextStyle(fontSize = inputFontSize, fontWeight = fieldInputFontWeight(block), textAlign = InputTextAlign.textAlign(block.field_config)),
-                modifier = if (fieldHeightDp != null) Modifier.fieldName(fieldAccessibilityName(block.field_label, block.field_placeholder)).fillMaxWidth().heightIn(min = fieldHeightDp.dp) else Modifier.fieldName(fieldAccessibilityName(block.field_label, block.field_placeholder)).fillMaxWidth(),
                 singleLine = true,
                 interactionSource = interactionSource,
-                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = textColor,
-                    unfocusedTextColor = textColor,
-                    focusedContainerColor = focusedBgColor,
-                    unfocusedContainerColor = bgColor,
-                    cursorColor = UnstyledInk.cursor(),
-                    // Built-in border always zeroed: the authored width is drawn by the
-                    // outer Box, or (when the block draws its own outline) the block_style
-                    // capsule owns it — either way the field itself stays border-less.
-                    focusedBorderColor = Color.Transparent,
-                    unfocusedBorderColor = Color.Transparent,
-                ),
+                decorationBox = { innerTextField ->
+                    androidx.compose.material3.OutlinedTextFieldDefaults.DecorationBox(
+                        value = text,
+                        innerTextField = innerTextField,
+                        enabled = true,
+                        singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.VisualTransformation.None,
+                        interactionSource = interactionSource,
+                        placeholder = {
+                            Text(
+                                text = block.field_placeholder ?: "",
+                                color = block.field_style?.placeholder_color?.let { StyleEngine.parseColor(it) } ?: UnstyledInk.placeholder(UnstyledSecondaryInk.LIGHT_HEX),
+                                // the field's own text size, as iOS's prompt and the console's placeholder draw it. Unsized it
+                                // took Material's 16sp body style (a 11.5 field drew a 16 placeholder).
+                                fontSize = inputFontSize,
+                                // the font's own line height: the decoration's body style carries a fixed 24sp line, which
+                                // made the placeholder (and so the field) taller than an authored `field_height`.
+                                style = androidx.compose.material3.LocalTextStyle.current.copy(lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified),
+                                // `input_text_align` — the placeholder needs the field's width for an alignment to show.
+                                textAlign = InputTextAlign.textAlign(block.field_config),
+                                modifier = Modifier.fillMaxWidth().testTag("input.placeholder"),
+                            )
+                        },
+                        trailingIcon = if (vstate != null) ({ RemoteValidationIndicator(vstate.phase, StyleEngine.parseColor(borderHex)) })
+                            else if (trailingButton != null) ({
+                                val on = InputTrailingButton.enabled(text)
+                                Box(
+                                    modifier = Modifier
+                                        .padding(end = 6.dp)
+                                        .alpha(if (on) 1f else InputTrailingButton.DISABLED_OPACITY)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(StyleEngine.parseColor(trailingButton.bgHex))
+                                        .clickable(enabled = on) {
+                                            // "submit" confirms the field and stays; "next" also advances, as the step's CTA does.
+                                            trailingFocus.clearFocus()
+                                            if (trailingButton.action == "next") onAction?.invoke("next")
+                                        }
+                                        .semantics { role = androidx.compose.ui.semantics.Role.Button }
+                                        .testTag("input.trailing_button")
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                ) {
+                                    Text(trailingButton.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                                        color = StyleEngine.parseColor(trailingButton.textHex), maxLines = 1)
+                                }
+                            })
+                            else null,
+                        colors = fieldColors,
+                        // an authored height keeps 12 above and below the text (iOS's padding); unset, Material's 16.
+                        contentPadding = if (fieldHeightDp != null) androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                            else androidx.compose.material3.OutlinedTextFieldDefaults.contentPadding(),
+                        container = {
+                            androidx.compose.material3.OutlinedTextFieldDefaults.ContainerBox(
+                                enabled = true, isError = false, interactionSource = interactionSource, colors = fieldColors, shape = fieldShape,
+                            )
+                        },
+                    )
+                },
             )
         }
         val message = vstate?.message
@@ -11259,6 +11306,7 @@ private fun FormInputTextAreaBlock(
                     Text(
                         text = block.field_placeholder ?: "",
                         color = block.field_style?.placeholder_color?.let { StyleEngine.parseColor(it) } ?: UnstyledInk.placeholder(UnstyledSecondaryInk.LIGHT_HEX),
+                        fontSize = fieldInputFontSize(block),
                     )
                 },
                 shape = RoundedCornerShape(cornerRadius),
@@ -11437,73 +11485,100 @@ private fun FormInputPasswordBlock(
         // Mirror FormInputTextBlock font_size + field_height onto the password sibling.
         val pwFontSize = fieldInputFontSize(block)
         val pwFieldHeightDp = (block.field_config?.get("field_height") as? Number)?.toFloat()
-        androidx.compose.material3.OutlinedTextField(
+        // #3110: a BasicTextField in Material's outlined decoration, as the text field: an authored `field_height` is the
+        // field's height (Material's 56dp minimum drew a 46 field 56 tall; the eye's 48dp slot is the floor now).
+        val pwColors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+            // Border-LESS when the block already draws a container border
+            // (block_style.border_width > 0), else the field + block outlines double up.
+            focusedBorderColor = if ((block.block_style?.border_width ?: 0.0) > 0.0) Color.Transparent else focusedBorder,
+            unfocusedBorderColor = if ((block.block_style?.border_width ?: 0.0) > 0.0) Color.Transparent else unfocusedBorder,
+            focusedTextColor = textCol,
+            unfocusedTextColor = textCol,
+            focusedPlaceholderColor = placeholderCol,
+            unfocusedPlaceholderColor = placeholderCol,
+            focusedLabelColor = focusedBorder,
+            unfocusedLabelColor = unfocusedBorder,
+            cursorColor = cursorCol,
+            // Honor field_style.background_color ("Field Fill") like the
+            // Text/TextArea siblings + iOS; defaults Transparent so M3's default surface fill
+            // doesn't draw inside the border (the "double border" vs the page bg).
+            // Differentiate focused_background_color on focus like the
+            // Text/TextArea siblings (focusedBgColor = focused_background_color ?? background_color).
+            focusedContainerColor = block.field_style?.focused_background_color?.let { StyleEngine.parseColor(it) }
+                ?: block.field_style?.background_color?.let { StyleEngine.parseColor(it) } ?: Color.Transparent,
+            unfocusedContainerColor = block.field_style?.background_color?.let { StyleEngine.parseColor(it) } ?: Color.Transparent,
+        )
+        val pwShape = RoundedCornerShape((block.field_style?.corner_radius ?: 8.0).dp)
+        val pwInteraction = remember { MutableInteractionSource() }
+        val pwTransformation = if (passwordVisible)
+                androidx.compose.ui.text.input.VisualTransformation.None
+            else
+                androidx.compose.ui.text.input.PasswordVisualTransformation()
+        androidx.compose.foundation.text.BasicTextField(
             value = text,
             onValueChange = {
                 text = it
                 inputValues[fieldId] = it
             },
-            placeholder = {
-                Text(
-                    block.field_placeholder ?: "Password", color = placeholderCol,
-                    textAlign = InputTextAlign.textAlign(block.field_config), modifier = Modifier.fillMaxWidth(),
-                )
-            },
-            shape = RoundedCornerShape((block.field_style?.corner_radius ?: 8.0).dp),
             // Size AND weight from the authored field style.
-            textStyle = androidx.compose.ui.text.TextStyle(fontSize = pwFontSize, fontWeight = fieldInputFontWeight(block), textAlign = InputTextAlign.textAlign(block.field_config)),
+            textStyle = androidx.compose.ui.text.TextStyle(color = textCol, fontSize = pwFontSize, fontWeight = fieldInputFontWeight(block), textAlign = InputTextAlign.textAlign(block.field_config)),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(cursorCol),
             // \u2014 Password Autofill keyboard + Done return key.
-            modifier = Modifier.fieldName(fieldAccessibilityName(block.field_label, block.field_placeholder)).fillMaxWidth().let { if (pwFieldHeightDp != null) it.heightIn(min = pwFieldHeightDp.dp) else it },
+            modifier = Modifier.fieldName(fieldAccessibilityName(block.field_label, block.field_placeholder)).fillMaxWidth()
+                .let { if (pwFieldHeightDp != null) it.heightIn(min = pwFieldHeightDp.dp) else it.defaultMinSize(minHeight = androidx.compose.material3.OutlinedTextFieldDefaults.MinHeight) },
             singleLine = true,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                 keyboardType = androidx.compose.ui.text.input.KeyboardType.Password,
                 imeAction = androidx.compose.ui.text.input.ImeAction.Done,
             ),
-            visualTransformation = if (passwordVisible)
-                androidx.compose.ui.text.input.VisualTransformation.None
-            else
-                androidx.compose.ui.text.input.PasswordVisualTransformation(),
-            // `show_reveal_toggle: false` draws no eye ([PasswordRevealToggle]).
-            trailingIcon = if (!PasswordRevealToggle.resolve(block.field_config)) null else ({
-                // QA-R16 \u2014 replace literal `\uD83D\uDE48`/`\uD83D\uDC41` emoji with
-                // proper Material icons so the eye toggle scales correctly
-                // with system font size and renders consistently across
-                // OEM emoji fonts.
-                // `reveal_icon_color` / `reveal_icon_size` ([PasswordRevealIconLook]); unset as before.
-                val eye = PasswordRevealIconLook.resolve(block.field_config)
-                androidx.compose.material3.IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                    androidx.compose.material3.Icon(
-                        imageVector = if (passwordVisible)
-                            androidx.compose.material.icons.Icons.Filled.VisibilityOff
-                        else
-                            androidx.compose.material.icons.Icons.Filled.Visibility,
-                        contentDescription = if (passwordVisible) "Hide password" else "Show password",
-                        tint = eye.color?.let { StyleEngine.parseColor(it) } ?: iconCol,
-                        modifier = eye.size?.let { Modifier.size(it.dp) } ?: Modifier,
-                    )
-                }
-            }),
-            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                // Border-LESS when the block already draws a container border
-                // (block_style.border_width > 0), else the field + block outlines double up.
-                focusedBorderColor = if ((block.block_style?.border_width ?: 0.0) > 0.0) Color.Transparent else focusedBorder,
-                unfocusedBorderColor = if ((block.block_style?.border_width ?: 0.0) > 0.0) Color.Transparent else unfocusedBorder,
-                focusedTextColor = textCol,
-                unfocusedTextColor = textCol,
-                focusedPlaceholderColor = placeholderCol,
-                unfocusedPlaceholderColor = placeholderCol,
-                focusedLabelColor = focusedBorder,
-                unfocusedLabelColor = unfocusedBorder,
-                cursorColor = cursorCol,
-                // Honor field_style.background_color ("Field Fill") like the
-                // Text/TextArea siblings + iOS; defaults Transparent so M3's default surface fill
-                // doesn't draw inside the border (the "double border" vs the page bg).
-                // Differentiate focused_background_color on focus like the
-                // Text/TextArea siblings (focusedBgColor = focused_background_color ?? background_color).
-                focusedContainerColor = block.field_style?.focused_background_color?.let { StyleEngine.parseColor(it) }
-                    ?: block.field_style?.background_color?.let { StyleEngine.parseColor(it) } ?: Color.Transparent,
-                unfocusedContainerColor = block.field_style?.background_color?.let { StyleEngine.parseColor(it) } ?: Color.Transparent,
-            ),
+            visualTransformation = pwTransformation,
+            interactionSource = pwInteraction,
+            decorationBox = { innerTextField ->
+                androidx.compose.material3.OutlinedTextFieldDefaults.DecorationBox(
+                    value = text,
+                    innerTextField = innerTextField,
+                    enabled = true,
+                    singleLine = true,
+                    visualTransformation = pwTransformation,
+                    interactionSource = pwInteraction,
+                    placeholder = {
+                        Text(
+                            block.field_placeholder ?: "Password", color = placeholderCol, fontSize = pwFontSize,
+                            style = androidx.compose.material3.LocalTextStyle.current.copy(lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified),
+                            textAlign = InputTextAlign.textAlign(block.field_config), modifier = Modifier.fillMaxWidth(),
+                        )
+                    },
+                    // `show_reveal_toggle: false` draws no eye ([PasswordRevealToggle]).
+                    trailingIcon = if (!PasswordRevealToggle.resolve(block.field_config)) null else ({
+                        // QA-R16 \u2014 replace literal `\uD83D\uDE48`/`\uD83D\uDC41` emoji with
+                        // proper Material icons so the eye toggle scales correctly
+                        // with system font size and renders consistently across
+                        // OEM emoji fonts.
+                        // `reveal_icon_color` / `reveal_icon_size` ([PasswordRevealIconLook]); unset as before.
+                        val eye = PasswordRevealIconLook.resolve(block.field_config)
+                        androidx.compose.material3.IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            androidx.compose.material3.Icon(
+                                // #2983: the outline eye, as iOS (`eye` / `eye.slash`) and the console draw it; Filled was a solid eye.
+                                imageVector = if (passwordVisible)
+                                    androidx.compose.material.icons.Icons.Outlined.VisibilityOff
+                                else
+                                    androidx.compose.material.icons.Icons.Outlined.Visibility,
+                                contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                                tint = eye.color?.let { StyleEngine.parseColor(it) } ?: iconCol,
+                                modifier = eye.size?.let { Modifier.size(it.dp) } ?: Modifier,
+                            )
+                        }
+                    }),
+                    colors = pwColors,
+                    contentPadding = if (pwFieldHeightDp != null) androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)
+                        else androidx.compose.material3.OutlinedTextFieldDefaults.contentPadding(),
+                    container = {
+                        androidx.compose.material3.OutlinedTextFieldDefaults.ContainerBox(
+                            enabled = true, isError = false, interactionSource = pwInteraction, colors = pwColors, shape = pwShape,
+                        )
+                    },
+                )
+            },
         )
     }
 }
@@ -12042,7 +12117,7 @@ internal fun OptionLibraryIcon(look: OptionIconLook.Resolved, titleColor: Color,
     val ref = ai.appdna.sdk.core.IconReference(look.library, look.name, look.color ?: "#000000", look.size.toFloat())
     val tint = look.color?.let { StyleEngine.parseColor(it) } ?: titleColor
     val glyph: @Composable () -> Unit = {
-        val vector = ai.appdna.sdk.core.iconVector(ref)
+        val vector = ai.appdna.sdk.core.iconVector(ref, lucideOutlineRule = ai.appdna.sdk.core.LocalLucideConsoleOutline.current)
         if (vector != null) {
             Icon(imageVector = vector, contentDescription = null, tint = tint, modifier = Modifier.size(look.size.dp))
         } else {
@@ -13283,6 +13358,10 @@ private fun SelectOptionStyle.SelectGridOptionCell(
                     text = option.label,
                     // Grid honors block-level title default (0.85 factor, parity with iOS gridSelectView + preview).
                     fontSize = (option.title_font_size?.toFloat() ?: defaultTitleSize * 0.85f).sp,
+                    // #3112 (clue-09): a wrapped tile title at 1.3x its size, as the source and the console space it.
+                    // It inherited Material's fixed 24sp body line, ~1.9x a 12.75sp title. Scoped to the grid title: a
+                    // step-wide change to every size-only text tightened option subtitles and badges (duolingo-14/15).
+                    lineHeight = androidx.compose.ui.unit.TextUnit(1.3f, androidx.compose.ui.unit.TextUnitType.Em),
                     color = optTitleColor,
                     fontWeight = (option.title_font_weight ?: gTitleWeight)?.let { wStr ->
                         ai.appdna.sdk.core.FontResolver.fontWeight(wStr.toIntOrNull() ?: when (wStr.lowercase()) {
@@ -14041,6 +14120,9 @@ private fun FormInputSliderBlock(
             colors = sliderColors,
             // a headline slider's track (and thumb) inset from each side; the stop row keeps the full width.
             modifier = Modifier.fillMaxWidth()
+                // #3112 (calai-10): a headline slider is iOS's 31pt tall, as the console spaces it. Material's 48dp
+                // touch minimum set the stop icons ~60dp above the track and the stop labels ~40dp below (iOS ~40 / ~28).
+                .let { m -> if (SliderHeadline.isHeadline(block.field_config)) m.height(maxOf(SliderHeadline.TRACK_ROW_HEIGHT, customThumbSize ?: 0f).dp) else m }
                 .padding(horizontal = (if (SliderHeadline.isHeadline(block.field_config)) SliderHeadline.trackInset(block.field_config) else 0f).dp)
                 .testTag("slider.track"),
         )
@@ -14091,7 +14173,7 @@ private fun FormInputToggleBlock(
     val onColor = StyleEngine.parseColor(block.field_style?.toggle_on_color ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"))
     // Device QA (2026-08-03): toggle_off_color + thumb_color were decoded but only on-color applied.
     // Honor all four Switch colors (parity with iOS custom toggle).
-    val offColor = StyleEngine.parseColor(block.field_style?.toggle_off_color ?: "#E5E5EA")
+    val offColor = block.field_style?.toggle_off_color?.let { StyleEngine.parseColor(it) } ?: ai.appdna.sdk.core.PillSwitchMetrics.DEFAULT_OFF
     val thumbColor = StyleEngine.parseColor(block.field_style?.thumb_color ?: "#FFFFFF")
     val label = block.field_label ?: block.toggle_label ?: ""
     // Restore saved value on back nav.
@@ -14138,19 +14220,8 @@ private fun FormInputToggleBlock(
             fontWeight = labelStyle.weight?.let { formFontWeight(it) },
             color = labelStyle.color?.let { StyleEngine.parseColor(it) } ?: Color.Unspecified,
         )
-        Switch(
-            checked = checked,
-            // Null handler so the Row's
-            // toggleable owns the click + a11y semantics; Switch is a
-            // presentational visual.
-            onCheckedChange = null,
-            colors = SwitchDefaults.colors(
-                checkedTrackColor = onColor,
-                uncheckedTrackColor = offColor,
-                checkedThumbColor = thumbColor,
-                uncheckedThumbColor = thumbColor,
-            ),
-        )
+        // #2986: the authored on / off / thumb colours on a filled pill, as iOS and the console draw it.
+        ai.appdna.sdk.core.PillSwitch(checked = checked, onColor = onColor, offColor = offColor, thumbColor = thumbColor)
     }
 
     LaunchedEffect(Unit) {

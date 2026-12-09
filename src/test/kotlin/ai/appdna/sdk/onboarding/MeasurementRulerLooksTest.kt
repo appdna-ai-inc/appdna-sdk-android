@@ -78,7 +78,28 @@ class MeasurementRulerLooksTest {
         val mid = (root.left + root.right).value / 2
         assertTrue("from the leading edge: ${f.left}", kotlin.math.abs((f.left - root.left).value) < 1f)
         assertTrue("to the needle (centre $mid): ${f.right}", kotlin.math.abs(f.right.value - mid) < 1.5f)
-        assertTrue("the ruler band's height (84dp): ${f.bottom - f.top}", kotlin.math.abs((f.bottom - f.top).value - 84f) < 1f)
+        // #3111: as tall as its tallest part, at least 56 (32dp majors + 14dp of numbers here), as the console draws it.
+        assertTrue("the ruler band's height (56dp): ${f.bottom - f.top}", kotlin.math.abs((f.bottom - f.top).value - 56f) < 1f)
+    }
+
+    // #3111: a tape authored as the source screen draws it (ticks 30 / 50, a 70dp needle, a shaded band, no numbers): the
+    // ticks stand on the band's foot, the needle runs from its top, and the selected tick sits under the needle. Red
+    // before: the tape was centred in a fixed 84dp band (feet ~10dp above the foot, needle 7dp below the top) and the
+    // row of columns was laid out from the band's left edge, so no tick sat under the needle. CONTROL: the band is the
+    // needle's 70dp, so "on the foot" is measured against a band of known height.
+    @Test fun ticksStandOnTheFootAndTheNeedleSpansTheBand() {
+        render(mapOf("ruler_labels" to false, "tick_height" to 30, "major_tick_height" to 50, "needle_height" to 70, "ruler_fill_color" to "#E4E4E8"))
+        val d = compose.density.density
+        val band = compose.onNodeWithTag("measurement.ruler_fill", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("the band is the needle's height: ${band.bottom - band.top}", kotlin.math.abs((band.bottom - band.top).value - 70f) < 1f)
+        val n = needle()
+        assertTrue("the needle starts at the band's top (${n.top} vs ${band.top})", kotlin.math.abs((n.top - band.top).value) < 1f)
+        val ticks = tickBounds("measurement.ruler_tick") + tickBounds("measurement.ruler_tick_major")
+        assertTrue("ticks drawn", ticks.size > 10)
+        for (t in ticks) assertTrue("a tick's foot is the band's foot (${t.bottom / d} vs ${band.bottom.value})", kotlin.math.abs(t.bottom / d - band.bottom.value) < 1f)
+        val needleX = (n.left + n.right).value / 2
+        val nearest = ticks.minOf { kotlin.math.abs((it.left + it.right) / 2 / d - needleX) }
+        assertTrue("a tick sits under the needle (nearest ${nearest}dp off)", nearest < 1f)
     }
 
     @Test fun controlNoShadeWhenUnsetOrBlank() {
@@ -140,7 +161,7 @@ class MeasurementRulerLooksTest {
     }
 
     // the centre needle: 2dp x 70dp when authored (red before: fixed 2 x 46), and the ruler grows to a 100dp
-    // needle. Control: unset keeps today's 2 x 46 in an 84dp ruler.
+    // needle. Control: unset keeps today's 2 x 46.
     private fun needle() = compose.onNodeWithTag("measurement.ruler_needle", useUnmergedTree = true).getUnclippedBoundsInRoot()
 
     @Test fun authoredNeedleIsDrawn() {
