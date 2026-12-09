@@ -746,6 +746,9 @@ data class PaywallImageLook(
     val image_frame_width: Double? = null,
     /** the bezel's colour (default #111111). */
     val image_frame_color: String? = null,
+    /** how the picture fills the section's box: `cover` (default, cropped), `contain` (whole, letterboxed), `fill`
+     *  (stretched), `none` (its own size, centred), as the console's Image fit draws it ([PaywallImageFit]). */
+    val image_fit: String? = null,
 )
 
 /** Timeline `icon_disc`: icons in filled discs joined by a solid or gradient connector. Unset `marker_style` = dots. */
@@ -2224,6 +2227,7 @@ internal object PaywallConfigParser {
                     image_frame = d.str(SURFACE, path, "image_frame"),
                     image_frame_width = d.num(SURFACE, path, "image_frame_width")?.toDouble(),
                     image_frame_color = d.str(SURFACE, path, "image_frame_color"),
+                    image_fit = d.str(SURFACE, path, "image_fit"),
                 ),
                 timeline_look = PaywallTimelineLook(
                     marker_style = d.str(SURFACE, path, "marker_style"),
@@ -2668,4 +2672,25 @@ object PaywallSpacerHeight {
 object PaywallTestimonialStyle {
     fun quote(elementStyle: ai.appdna.sdk.core.TextStyleConfig?, data: PaywallSectionData?) = elementStyle ?: data?.quote_style
     fun author(elementStyle: ai.appdna.sdk.core.TextStyleConfig?, data: PaywallSectionData?) = elementStyle ?: data?.author_style
+}
+
+/**
+ * A paywall image section's `image_fit`, as the console previews it (`objectFit`): `contain` draws the whole picture
+ * inside the box, `fill` stretches it to the box, `none` draws it at its own size, centred, and `cover` (and anything
+ * else, or unset) fills the box and crops, as the section always drew. A short strip authored `contain` (a row of rating
+ * stars 28 high) was cropped to the full width, so each star was drawn ~3x too large.
+ */
+object PaywallImageFit {
+    /** The token a section draws with: `cover`, `contain`, `fill` or `none`; unset, unknown or not a string is `cover`. */
+    fun resolve(raw: Any?): String = when (val t = (raw as? String)?.trim()?.lowercase()) {
+        "contain", "fill", "none" -> t
+        else -> "cover"
+    }
+
+    fun scale(fit: Any?): androidx.compose.ui.layout.ContentScale = when (resolve(fit)) {
+        "contain" -> androidx.compose.ui.layout.ContentScale.Fit
+        "fill" -> androidx.compose.ui.layout.ContentScale.FillBounds
+        "none" -> androidx.compose.ui.layout.ContentScale.None
+        else -> androidx.compose.ui.layout.ContentScale.Crop
+    }
 }

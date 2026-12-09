@@ -349,6 +349,13 @@ class SharedFixtureTest(
             "resolve_option_label_markdown" -> runOptionLabelMarkdown(action, spy)
             "resolve_date_wheel" -> runDateWheel(action, spy)
             "resolve_step_block_gap" -> runStepBlockGap(action, spy)
+            "resolve_paywall_image_fit" -> {
+                val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_image_fit without cases")
+                spy.state["results"] = (0 until cases.length()).map { i ->
+                    val c = cases.getJSONObject(i)
+                    ai.appdna.sdk.paywalls.PaywallImageFit.resolve(if (c.has("image_fit")) c.get("image_fit") else null)
+                }
+            }
             "resolve_container_children" -> runContainerChildren(action, spy)
             "resolve_rating_answer" -> runRatingAnswer(action, spy)
             "resolve_loading_variant" -> runLoadingVariant(action, spy)
@@ -7146,6 +7153,7 @@ class SharedFixtureTest(
                         }
                     }
                 }
+                // Which columns loop, and the rows a looping day or month drum draws round a date.
                 "cyclic_column" -> ai.appdna.sdk.onboarding.CyclicWheel.isCyclic(c.getString("column"))
                 "cyclic_date_rows" -> {
                     val cw = ai.appdna.sdk.onboarding.CyclicWheel

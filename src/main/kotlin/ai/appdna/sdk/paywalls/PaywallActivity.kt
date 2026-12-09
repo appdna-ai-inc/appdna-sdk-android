@@ -5878,7 +5878,7 @@ internal fun PaywallSectionView(
                         .clip(RoundedCornerShape(bleed.cornerRadius.dp))
                         .then(Modifier.authoredImageSemantics(PaywallImageAccessibility.label(section.data)))
                         .run { with(StyleEngine) { applyContainerStyle(section.style?.container) } },
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    contentScale = PaywallImageFit.scale(section.data?.image_look?.image_fit),
                 )
                 if (bleed.fade) {
                     val page = StyleEngine.parseColor(config.pageBackgroundHex() ?: "#FFFFFF")
