@@ -29,6 +29,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +49,8 @@ import ai.appdna.sdk.core.sectionStagger
 import ai.appdna.sdk.core.ctaAnimation
 import ai.appdna.sdk.core.planSelectionAnimation
 import ai.appdna.sdk.core.StyleEngine
+import ai.appdna.sdk.onboarding.chunkyBottomEdge
+import ai.appdna.sdk.onboarding.buttonDropShadow
 import ai.appdna.sdk.core.StyleEngine.applyContainerStyle
 import ai.appdna.sdk.core.LocalizationEngine
 import ai.appdna.sdk.core.dismissAnimation
@@ -62,6 +67,7 @@ import ai.appdna.sdk.core.IconView
 import ai.appdna.sdk.core.IconReference
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExpandMore
@@ -69,6 +75,7 @@ import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material.icons.automirrored.filled.StarHalf
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -92,6 +99,12 @@ import ai.appdna.sdk.R
 
 /** The plan card's selection circle, for tests that check where it sits. */
 internal const val PLAN_SELECTION_CIRCLE_TAG = "paywall.plan.selection_circle"
+internal const val PLAN_SELECTION_CIRCLE_LEADING_TAG = "paywall.plan.selection_circle.leading"
+internal const val PLAN_BADGE_TRAILING_TAG = "paywall.plan.badge_trailing"
+/** the spacer that keeps a first non-header section clear of the close control. */
+internal const val PAYWALL_CLOSE_RESERVE_TAG = "paywall.close_reserve"
+/** the column of a `layout_type: centered` features list. */
+internal const val FEATURES_CENTERED_TAG = "paywall.features.centered"
 
 /**
  * Activity to render paywall UI using Jetpack Compose.
@@ -929,12 +942,25 @@ fun PaywallScreen(
     }
 
     // Localization helper: Template variable interpolation
+    val consentState = remember { mutableStateOf(false) }
+    /** True while the CTA section carries a consent line that is not yet ticked: every purchase path waits. */
+    val consentPending = PaywallPurchaseElements.consentText(config.sections.firstOrNull { it.type == "cta" }?.data) != null &&
+        !consentState.value
     val templateContext = ai.appdna.sdk.core.TemplateEngine.buildContext(ai.appdna.sdk.core.TemplateSurface.OTHER)
     fun loc(key: String, fallback: String): String {
         val localized = LocalizationEngine.resolve(key, config.localizations, config.default_locale, fallback)
-        return ai.appdna.sdk.core.TemplateEngine.interpolate(localized, templateContext)
+        // `{{plan.*}}` from the SELECTED plan first: the template engine reads an unknown namespace as remote
+        // config. Resolved like `effectivePlans()` below (the plans section, else the root list) — iOS `selectedPlan`.
+        val planText = if (PaywallPlanTokens.hasToken(localized)) {
+            val plans = config.sections.firstOrNull { it.type == "plans" }?.data?.plans?.takeIf { it.isNotEmpty() }
+                ?: config.plans.orEmpty()
+            PaywallPlanTokens.fill(localized, plans.firstOrNull { it.id == selectedPlanId })
+        } else localized
+        return ai.appdna.sdk.core.TemplateEngine.interpolate(planText, templateContext)
     }
 
+    // The CTA section's consent checkbox, one state for every place the CTA is drawn (iOS `consentGiven`).
+    CompositionLocalProvider(LocalPaywallConsent provides consentState) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -997,6 +1023,8 @@ fun PaywallScreen(
         fun purchaseSelectedPlan() {
             // The tap, reported before the guard decides whether it can become a purchase.
             onAction(PaywallAction.CTA_TAPPED)
+            // A consent line on the CTA section gates EVERY purchase path (sticky footer, an extra "purchase" button).
+            if (consentPending) return
             val plan = effectivePlans().firstOrNull { p -> p.id == selectedPlanId } ?: return
             isPurchasing = true
             HapticEngine.triggerIfEnabled(currentView, config.haptic?.triggers?.on_button_tap, config.haptic)
@@ -1019,6 +1047,10 @@ fun PaywallScreen(
         val fullscreenPresentation = ai.appdna.sdk.core.ResolvedSurfacePresentation.resolve(
             config.layout.presentation, dismissible = config.dismiss?.allowed ?: true,
         ).isFullscreen
+        // the first body section is a `bleed_top` hero: the body starts at the top edge, under the status bar.
+        val heroBleedsTop = PaywallImageTopBleed.applies(
+            config.sections.firstOrNull { it.type != "cta" && it.type != "sticky_footer" && it.zone != "bottom" },
+        )
         var viewportHeightPx by remember { mutableStateOf(0) }
         // How far the pinned group has degraded ([PaywallBottomZone.nextLevel]); latched upwards.
         var bottomZoneLevel by remember { mutableStateOf(0) }
@@ -1062,10 +1094,11 @@ fun PaywallScreen(
                     top = if (paywallSplit && PaywallHeaderInset.closeControlBottom(config.dismiss) > 0) {
                         WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
                             PaywallHeaderInset.closeControlBottom(config.dismiss).dp + 8.dp
-                    } else if (fullscreenPresentation) {
+                    } else if (fullscreenPresentation && !(heroBleedsTop && !paywallSplit)) {
                         // Full screen, the content starts BELOW the status bar, as iOS's safe area
                         // does. The window is edge to edge so the BACKGROUND paints under the bar; the
                         // sections did too, so a hero image or a header drew under the clock.
+                        // unless the first section is a `bleed_top` hero, which reaches up under it.
                         WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
                     } else 0.dp,
                 )
@@ -1233,7 +1266,24 @@ fun PaywallScreen(
                 }
             }
             // The page colour the body fades into above the pinned group (null for an image or a gradient page).
-            val bodyFadeColor = config.pageBackgroundHex()?.let { runCatching { parseHexColor(it) }.getOrNull() }
+            // An authored panel behind the pinned group (`pinned_panel_color` on the cta section); it replaces the fade.
+            val pinnedPanel = PaywallPurchaseElements.pinnedPanel(ctaSection?.data)
+            // an authored fade into the pinned group (its colour behind the group, a fade above it).
+            val pinnedFade = PaywallPurchaseElements.pinnedFade(ctaSection?.data, ctaSection?.looks)
+            val bodyFadeColor = if (pinnedPanel != null || pinnedFade != null) null
+                else config.pageBackgroundHex()?.let { runCatching { parseHexColor(it) }.getOrNull() }
+            // `pinned_overlays_body`: the body runs on under the pinned group instead of ending at its top edge (the
+            // default here, on iOS and in the console). The list is laid out the group's height taller, down under it,
+            // with that much room after its last row so the row can still scroll clear; the group (drawn after it) sits
+            // on top, on its backdrop (`pinnedOverlayBackdrop`).
+            val overlaysBody = PaywallPurchaseElements.pinnedOverlaysBody(ctaSection?.looks)
+            val overlayBackdrop = PaywallPurchaseElements.pinnedOverlayBackdrop(ctaSection?.data, ctaSection?.looks, config.pageBackgroundHex())
+            // `pinnedHeightPx` is measured inside the group's own padding: the footer gap and an authored panel's top inset
+            // are part of the group too.
+            val underPinnedPx = if (overlaysBody && pinnedHeightPx > 0) pinnedHeightPx + with(androidx.compose.ui.platform.LocalDensity.current) {
+                ((config.layout.footer_padding ?: 8f) + (if (pinnedPanel != null) PaywallPurchaseElements.pinnedPanelTopInset(ctaSection?.data) else 0f)).dp.roundToPx()
+            } else 0
+            val underPinnedDp = with(androidx.compose.ui.platform.LocalDensity.current) { underPinnedPx.toDp() }
             // How much body (dp) is still below the visible area, for the overflow scroll cue (`PaywallScrollCue`).
             val cueDensity = androidx.compose.ui.platform.LocalDensity.current
             val showsScrollCue by remember {
@@ -1245,16 +1295,40 @@ fun PaywallScreen(
                         last.index < info.totalItemsCount - 1 -> Float.POSITIVE_INFINITY
                         else -> (last.offset + last.size - info.viewportEndOffset).toFloat()
                     }
-                    PaywallScrollCue.visible((remainingPx / cueDensity.density).toDouble())
+                    PaywallScrollCue.enabled(config.layout.scroll_cue) && PaywallScrollCue.visible((remainingPx / cueDensity.density).toDouble())
                 }
             }
             Box(modifier = Modifier.weight(1f)) {
             LazyColumn(
                 state = lazyListState,
                 modifier = Modifier
+                    // `pinned_overlays_body`: laid out down under the pinned group (the box keeps its own height).
+                    .then(if (underPinnedPx > 0) Modifier.layout { measurable, constraints ->
+                        val h = if (constraints.hasBoundedHeight) constraints.maxHeight + underPinnedPx else constraints.maxHeight
+                        val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
+                        layout(placeable.width, constraints.maxHeight) { placeable.placeRelative(0, 0) }
+                    }.testTag(PaywallPurchaseElements.TAG_BODY_UNDER_PINNED) else Modifier)
                     .fillMaxSize()
-                    .padding((config.layout.padding ?: 20f).dp),
+                    // a `bleed_top` hero first takes the top padding (the list clips above its own top).
+                    .padding(
+                        start = (config.layout.padding ?: 20f).dp, end = (config.layout.padding ?: 20f).dp,
+                        bottom = if (overlaysBody) 0.dp else (config.layout.padding ?: 20f).dp,
+                        top = if (heroBleedsTop && !paywallSplit) 0.dp else (config.layout.padding ?: 20f).dp,
+                    ),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    bottom = if (overlaysBody) underPinnedDp + (config.layout.padding ?: 20f).dp else 0.dp,
+                ),
             ) {
+                // the close control floats over the top corner; when the first section does not own the top
+                // (a plan card first, on a sheet), the body starts below the control instead of under it.
+                if (!paywallSplit && PaywallHeaderInset.reservesTopForFirstSection(config.dismiss, scrollableSections.firstOrNull()?.type)) {
+                    item(key = "close_reserve") {
+                        val reserve = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
+                            PaywallHeaderInset.closeControlBottom(config.dismiss).dp + 8.dp -
+                            (config.layout.padding ?: 20f).dp
+                        Spacer(Modifier.height(reserve.coerceAtLeast(0.dp)).testTag(PAYWALL_CLOSE_RESERVE_TAG))
+                    }
+                }
                 itemsIndexed(
                     items = scrollableSections,
                     key = { idx, section -> "${section.type}_${section.id ?: idx}" },
@@ -1262,6 +1336,9 @@ fun PaywallScreen(
                     val collapseRatio = if (section.collapse_on_scroll == true) globalCollapseRatio else 0f
                     val collapseAlpha = 1f - collapseRatio
                     val collapseHeight = if (collapseRatio >= 1f) 0.dp else androidx.compose.ui.unit.Dp.Unspecified
+                    // A text section right under another is lowered so its text never draws on the text above (iOS / console same).
+                    val outerLift = PaywallHeaderInset.outerLift(section, scrollableSections.getOrNull(index - 1), (config.layout.spacing ?: 16f).toDouble())
+                    if (outerLift > 0.0) Spacer(modifier = Modifier.height(outerLift.dp))
                     Box(
                         modifier = Modifier
                             .then(if (collapseHeight == 0.dp) Modifier.height(0.dp) else Modifier)
@@ -1276,6 +1353,12 @@ fun PaywallScreen(
                             config = config,
                             // Only the first body section sits beside the close control (iOS the same).
                             headerCloseInset = if (index == 0) headerCloseInset else 0.dp,
+                            // Lowered under another header so the two titles never draw on each other.
+                            headerTopInset = PaywallHeaderInset.stackedTopInset(section, scrollableSections.getOrNull(index - 1), (config.layout.spacing ?: 16f).toDouble()).dp,
+                            imageTopOutdent = if (heroBleedsTop && !paywallSplit) PaywallImageTopBleed.resolve(
+                                section.data?.image_look?.bleed_top, isFirstBodySection = index == 0, layoutPadding = pagePaddingOf(config),
+                                statusInset = if (fullscreenPresentation) WindowInsets.statusBars.asPaddingValues().calculateTopPadding().value.toDouble() else 0.0,
+                            ).dp else 0.dp,
                             selectedPlanId = selectedPlanId,
                             isPurchasing = isPurchasing,
                             onPlanSelect = { planId ->
@@ -1320,10 +1403,16 @@ fun PaywallScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(20.dp)
+                        .height(PaywallScrollCue.BAND_HEIGHT.dp)
+                        // Fade, then solid page colour under the chevron (`PaywallScrollCue.SOLID_HEIGHT`): the
+                        // chevron drew straight onto a half-faded body line cut by the pinned group.
                         .then(
                             if (bodyFadeColor != null) Modifier.background(
-                                androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bodyFadeColor.copy(alpha = 0f), bodyFadeColor)),
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    0f to bodyFadeColor.copy(alpha = 0f),
+                                    (PaywallScrollCue.FADE_HEIGHT / PaywallScrollCue.BAND_HEIGHT) to bodyFadeColor,
+                                    1f to bodyFadeColor,
+                                ),
                             ) else Modifier,
                         )
                         .testTag("paywall-scroll-cue"),
@@ -1347,6 +1436,32 @@ fun PaywallScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    // An authored panel: opaque, rounded at the top, under the footer gap and the navigation bar too
+                    // (iOS the same). The group starts a little below its top edge.
+                    .then(
+                        pinnedPanel?.let { (hex, radius) ->
+                            Modifier
+                                .background(parseHexColor(hex), RoundedCornerShape(topStart = radius.dp, topEnd = radius.dp))
+                                .padding(top = PaywallPurchaseElements.pinnedPanelTopInset(ctaSection?.data).dp)
+                        } ?: (if (overlaysBody && pinnedFade == null) overlayBackdrop?.let { hex ->
+                            // the body runs on under the group: the group on the page's solid colour, as iOS draws it.
+                            Modifier.background(parseHexColor(hex))
+                        } else null) ?: pinnedFade?.let { (hex, h) ->
+                            val c = parseHexColor(hex)
+                            Modifier
+                                .testTag(PaywallPurchaseElements.TAG_PINNED_FADE)
+                                // Drawn behind the group and ABOVE it (outside its bounds, over the body's last rows).
+                                .drawBehind {
+                                    val fadePx = h.dp.toPx()
+                                    drawRect(
+                                        brush = Brush.verticalGradient(listOf(c.copy(alpha = 0f), c), startY = -fadePx, endY = 0f),
+                                        topLeft = Offset(0f, -fadePx),
+                                        size = androidx.compose.ui.geometry.Size(size.width, fadePx),
+                                    )
+                                }
+                                .background(c)
+                        } ?: Modifier,
+                    )
                     .padding(bottom = (config.layout.footer_padding ?: 8f).dp)
                     // The pinned group's own height, which is what the cap is measured on.
                     .onSizeChanged { pinnedHeightPx = it.height },
@@ -1356,11 +1471,13 @@ fun PaywallScreen(
             // horizontal inset as the scrolled content. Mirrors iOS
             // safeAreaInset(.bottom) ordering (PaywallRenderer.swift:141-230).
             // The authored bottom-zone sections, above the CTA, in authored order.
-            bottomZoneSections.forEach { pinned ->
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = (config.layout.padding ?: 20f).dp)) {
+            bottomZoneSections.forEachIndexed { n, pinned ->
+                val pinnedLift = PaywallHeaderInset.outerLift(pinned, bottomZoneSections.getOrNull(n - 1), (config.layout.spacing ?: 16f).toDouble())
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = (config.layout.padding ?: 20f).dp).padding(top = pinnedLift.dp)) {
                     PaywallSectionView(
                         section = pinned,
                         config = config,
+                        headerTopInset = PaywallHeaderInset.stackedTopInset(pinned, bottomZoneSections.getOrNull(n - 1), (config.layout.spacing ?: 16f).toDouble()).dp,
                         selectedPlanId = selectedPlanId,
                         isPurchasing = isPurchasing,
                         onPlanSelect = { planId ->
@@ -1466,6 +1583,34 @@ fun PaywallScreen(
                     onRestore = onRestore,
                     loc = ::loc,
                 )
+            }
+            // The `text_link` dismiss ("No thanks"), the LAST row of the pinned group: it was a floating overlay at
+            // the screen's bottom, drawn over the CTA zone; and a CTA section that already offers a dismiss button
+            // gets no second one (iOS + the console draw the same).
+            if (showDismiss && PaywallPurchaseElements.drawsTextLinkDismiss(config.dismiss?.style ?: config.dismiss?.type, config)) {
+                val dismissCd = stringResource(R.string.appdna_a11y_paywall_dismiss)
+                TextButton(
+                    onClick = { triggerDismiss() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(PaywallPurchaseElements.TAG_TEXT_LINK_DISMISS)
+                        .semantics { contentDescription = dismissCd },
+                ) {
+                    Text(
+                        text = loc("dismiss.text", PaywallPurchaseElements.textLinkDismissText(config.dismiss?.text)),
+                        // The authored dismiss colour; else read off the pinned panel it sits on; else off the page.
+                        color = PaywallPurchaseElements.textLinkDismissInk(config.dismiss?.color, ctaSection?.data).let { (kind, hex) ->
+                            when (kind) {
+                                "authored" -> StyleEngine.parseColor(hex!!)
+                                "panel" -> PaywallTextDefaults.readable(hex).copy(alpha = 0.6f)
+                                else -> PaywallTextDefaults.readable(config.pageBackgroundHex()).copy(alpha = 0.6f)
+                            }
+                        },
+                        fontSize = 14.sp,
+                        // the authored weight (a bold "NO THANKS"); unset normal, as before.
+                        fontWeight = FontWeight(PaywallPurchaseElements.fontWeightValue(config.dismiss?.font_weight, PaywallPurchaseElements.TEXT_LINK_DISMISS_WEIGHT)),
+                    )
+                }
             }
             } // end pinned bottom group (footer_padding wrapper)
         }
@@ -1651,6 +1796,33 @@ fun PaywallScreen(
             }
         }
 
+        // Restore as a small text link in the top corner (`restore_position: top_right`), beside a top-right close.
+        config.sections.firstOrNull { it.type == "cta" }?.data?.let { ctaData ->
+            if (PaywallPurchaseElements.restorePlacement(ctaData) == "top_right" && ctaData.show_restore == true) {
+                val dismissType = config.dismiss?.style ?: config.dismiss?.type ?: "x_button"
+                val glyph = config.dismiss?.size ?: 16f
+                val closeOnRight = showDismiss && (dismissType == "x_button" || dismissType == "back_button") &&
+                    (config.dismiss?.position ?: "top_right") != "top_left"
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .statusBarsPadding()
+                        .padding(top = 16.dp, end = PaywallPurchaseElements.topRestoreTrailingInset(closeOnRight, glyph).dp)
+                        .height((glyph * 2).dp)
+                        .testTag(PaywallPurchaseElements.TAG_RESTORE_TOP)
+                        .clickable { if (ctaData.restore_action == "dismiss") triggerDismiss() else onRestore() },
+                ) {
+                    Text(
+                        text = loc("cta.restore_text", ctaData.restore_text ?: "Restore"),
+                        color = ctaData.restore_text_color?.takeIf { it.isNotBlank() }?.let { parseHexColor(it) }
+                            ?: PaywallTextDefaults.readable(config.pageBackgroundHex()).copy(alpha = 0.6f),
+                        fontSize = (ctaData.restore_font_size ?: 15f).sp,
+                    )
+                }
+            }
+        }
+
         // Dismiss control
         if (showDismiss) {
             // Prefer `dismiss.style`
@@ -1660,24 +1832,7 @@ fun PaywallScreen(
             val dismissType = config.dismiss?.style ?: config.dismiss?.type ?: "x_button"
             when (dismissType) {
                 "text_link" -> {
-                    val dismissCd = stringResource(R.string.appdna_a11y_paywall_dismiss)
-                    TextButton(
-                        onClick = { triggerDismiss() },
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 24.dp)
-                            // Text-link dismiss has no icon
-                            // semantic so we attach an explicit a11y label.
-                            .semantics { contentDescription = dismissCd },
-                    ) {
-                        Text(
-                            text = loc("dismiss.text", config.dismiss?.text ?: "No thanks"),
-                            // "No thanks" is drawn on the page, not on a control.
-                            color = PaywallTextDefaults.readable(config.pageBackgroundHex())
-                                .copy(alpha = 0.6f),
-                            fontSize = 14.sp,
-                        )
-                    }
+                    // Drawn as the last row of the pinned bottom group (see there), not floated over the CTA zone.
                 }
                 "swipe_down" -> {
                     Box(
@@ -1708,6 +1863,7 @@ fun PaywallScreen(
                     val glyphColor = config.dismiss?.color?.let { parseHexColor(it) }
                         ?: PaywallTextDefaults.readable(config.pageBackgroundHex())
                     val onLeft = (config.dismiss?.position ?: "top_right") == "top_left"
+                    val closeBacking = PaywallPurchaseElements.dismissGlyphBackground(config.dismiss?.glyph_background)
                     IconButton(
                         onClick = { triggerDismiss() },
                         modifier = Modifier
@@ -1718,6 +1874,15 @@ fun PaywallScreen(
                             .statusBarsPadding()
                             .padding(16.dp)
                             .size((glyphSize * 2).dp)
+                            // a `rounded_square` backing is drawn HERE, on the button's own node: Material's
+                            // IconButton clips its content to a circle, so a square drawn inside came out a disc.
+                            .then(
+                                if (closeBacking == "rounded_square") Modifier
+                                    .clip(RoundedCornerShape(PaywallPurchaseElements.dismissCornerRadius(config.dismiss?.glyph_corner_radius).dp))
+                                    .background(PaywallPurchaseElements.dismissFill(config.dismiss?.glyph_bg_color)?.let { StyleEngine.parseColor(it) }
+                                        ?: Color.Black.copy(alpha = 0.3f))
+                                else Modifier,
+                            )
                             // \u2014 close X has no semantic icon
                             // (it's a Text composable with the unicode glyph),
                             // so attach an a11y label that TalkBack reads.
@@ -1726,10 +1891,16 @@ fun PaywallScreen(
                         // Drawn at 2 × glyph inside the button, as iOS draws it and as the header's
                         // side reserve (PaywallHeaderInset.resolve) assumes. Clipped on the button
                         // itself, the circle took the button's 48dp minimum touch target as its size.
-                        PaywallTopControlCircle(sizeDp = glyphSize * 2) {
+                        // the authored backing (disc / ring / none) and, for close, the glyph (✕ or ⋯).
+                        PaywallTopControlCircle(sizeDp = glyphSize * 2,
+                            // the square's fill is on the IconButton above; inside, the glyph sits bare.
+                            backing = if (closeBacking == "rounded_square") "none" else closeBacking, ink = glyphColor,
+                            cornerRadius = PaywallPurchaseElements.dismissCornerRadius(config.dismiss?.glyph_corner_radius),
+                            fill = PaywallPurchaseElements.dismissFill(config.dismiss?.glyph_bg_color)) {
                             Text(
                                 // ✕ for close, ‹ for back — the glyph is the only visual difference.
-                                text = if (dismissType == "back_button") "\u2039" else "\u2715",
+                                text = if (dismissType == "back_button") "\u2039"
+                                    else if (PaywallPurchaseElements.dismissGlyph(config.dismiss?.glyph) == "ellipsis") "\u22EF" else "\u2715",
                                 color = glyphColor,
                                 fontSize = glyphSize.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -1740,6 +1911,7 @@ fun PaywallScreen(
             }
         }
     }
+    } // LocalPaywallConsent
 }
 
 /**
@@ -1767,13 +1939,18 @@ private fun appendPlanName(
     selectedPlanId: String?,
     loc: (String, String) -> String,
 ): String {
-    // The author can switch naming off for the whole paywall (it defaults on).
-    if (config.cta?.name_plan == false) return localised
     // Resolved here rather than passed in, because the caller's list is built inside a `run {}`
     // block whose scope the argument list cannot see. Same resolution as iOS `resolvedPlans` and
     // Android's own `effectivePlans()`: the "plans"-type section first, then top-level config.plans.
     val plans = (config.sections.firstOrNull { it.type == "plans" }?.data?.plans ?: config.plans)
         .orEmpty()
+    // a label carrying `{price}` takes the selected plan's drawn price, and already says what it buys, so it
+    // is not also suffixed with the plan's name (iOS `CTAButton.displayText` parity).
+    if (PlanPack.hasToken(localised)) {
+        return PlanPack.fillCtaPrice(localised, plans.firstOrNull { it.id == selectedPlanId }?.displayPrice)
+    }
+    // The author can switch naming off for the whole paywall (it defaults on).
+    if (config.cta?.name_plan == false) return localised
     if (plans.size < 2) return localised
     val idx = plans.indexOfFirst { it.id == selectedPlanId }
     if (idx < 0) return localised
@@ -1793,12 +1970,26 @@ private fun appendPlanName(
  */
 /** The translucent circle a paywall's top-corner control (✕ or Back) is drawn in, [sizeDp] wide. */
 @Composable
-private fun PaywallTopControlCircle(sizeDp: Float, content: @Composable () -> Unit) {
+private fun PaywallTopControlCircle(
+    sizeDp: Float, backing: String = "disc", ink: Color = Color.Unspecified,
+    cornerRadius: Float = 10f, fill: String? = null, content: @Composable () -> Unit,
+) {
+    // an authored fill for the disc / rounded square; unset = today's black at 0.3.
+    val fillColor = fill?.let { StyleEngine.parseColor(it) } ?: Color.Black.copy(alpha = 0.3f)
     Box(
         modifier = Modifier
             .size(sizeDp.dp)
-            .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.3f)),
+            .testTag(PaywallPurchaseElements.TAG_DISMISS_GLYPH)
+            .then(
+                // `disc` (today's translucent circle), `ring` (an outline in the glyph's ink), `none` (bare);
+                // `rounded_square` (the fill in a rounded square of `cornerRadius`).
+                when (backing) {
+                    "none" -> Modifier
+                    "ring" -> Modifier.border(PaywallPurchaseElements.DISMISS_RING_WIDTH.dp, ink, CircleShape)
+                    "rounded_square" -> Modifier.clip(RoundedCornerShape(cornerRadius.dp)).background(fillColor)
+                    else -> Modifier.clip(CircleShape).background(fillColor)
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
@@ -1823,11 +2014,14 @@ private fun PaywallPitchPane(
         itemsIndexed(
             items = sections,
             key = { idx, section -> "${section.type}_${section.id ?: idx}" },
-        ) { _, section ->
+        ) { idx, section ->
+            val pitchLift = PaywallHeaderInset.outerLift(section, sections.getOrNull(idx - 1), (config.layout.spacing ?: 16f).toDouble())
+            if (pitchLift > 0.0) Spacer(modifier = Modifier.height(pitchLift.dp))
             PaywallSectionView(
                 section = section,
                 config = config,
                 headerCloseInset = headerCloseInset,
+                headerTopInset = PaywallHeaderInset.stackedTopInset(section, sections.getOrNull(idx - 1), (config.layout.spacing ?: 16f).toDouble()).dp,
                 selectedPlanId = null,
                 isPurchasing = false,
                 onPlanSelect = {},
@@ -2102,7 +2296,7 @@ private fun PaywallExtraButtons(
             Text(
                 text = label,
                 fontSize = size,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight(PaywallPurchaseElements.fontWeightValue(button.font_weight, 500)),
                 color = button.text_color?.let { parseHexColor(it) }
                     ?: MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -2123,7 +2317,7 @@ private fun PaywallExtraButtons(
                 Text(
                     text = label,
                     fontSize = size,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight(PaywallPurchaseElements.fontWeightValue(button.font_weight, 600)),
                     color = button.text_color?.let { parseHexColor(it) } ?: Color.White,
                 )
             }
@@ -2171,6 +2365,10 @@ internal fun PaywallSectionView(
      * paywall-level config that is not its own section's.
      */
     headerCloseInset: Dp = 0.dp,
+    /** The space above a header's title: 40, or its `top_inset` (`PaywallHeaderInset.topInset`). */
+    headerTopInset: Dp = 40.dp,
+    /** how far a `bleed_top` hero reaches up past its slot (the page's top padding + the status bar); 0 = none. */
+    imageTopOutdent: Dp = 0.dp,
 ) {
     val onAction = LocalPaywallAction.current   // the host's onPaywallAction
     /*
@@ -2188,14 +2386,14 @@ internal fun PaywallSectionView(
     CompositionLocalProvider(LocalPaywallPageHex provides config.pageBackgroundHex()) {
     when (section.type) {
         "header" -> {
-            // Mirror iOS HeaderSection.swift:54 — `.padding(.top, 40)` gives
-            // the title breathing room from the safe-area / nav bar.
+            // 40dp above the title (breathing room under the close control and the top of the page), or its `top_inset`
+            // (iOS / console same).
             // applyContainerStyle runs after so author overrides still win.
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 40.dp)
+                    .padding(top = headerTopInset)
                     // The dismiss control's footprint, reserved on BOTH sides. Computed by
                     // the caller (`headerCloseInset`), the way iOS does it, so this branch names no
                     // paywall-level config of its own.
@@ -2220,42 +2418,41 @@ internal fun PaywallSectionView(
                     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = imgAlignment) {
                         ai.appdna.sdk.core.NetworkImage(
                             url = url,
-                            modifier = Modifier.heightIn(max = imgMaxHeight),
+                            // the header image's Alt Text (`alt`), the same rule as an image section's
+                            // ([PaywallImageAccessibility]): TalkBack reads it as the image's description, on the
+                            // image's own node; blank makes it decorative and skipped.
+                            modifier = Modifier
+                                .heightIn(max = imgMaxHeight)
+                                .then(Modifier.authoredImageSemantics(PaywallImageAccessibility.label(section.data))),
                             contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                         )
                     }
                     Spacer(Modifier.height(8.dp))
                 }
-                section.data?.title?.let {
-                    // Prefer data-level
-                    // `title_style` over section-level
-                    // `style.elements["title"].text_style` matching iOS
-                    // HeaderSection.swift:10-15 precedence.
-                    val titleStyle = StyleEngine.applyTextStyle(
-                        // Read off the PAGE, not off the theme. `onSurface` is the device's
-                        // night-mode answer and iOS's `.primary` was the same mistake in the other
-                        // direction: a paywall with a dark authored background drew a dark title on
-                        // a light-appearance phone, and the words were gone. The author cannot see
-                        // the setting that decided it, so the background decides instead.
-                        TextStyle(color = PaywallTextDefaults.readable(config.pageBackgroundHex()), fontWeight = FontWeight.Bold, fontSize = 28.sp, textAlign = TextAlign.Center),
-                        section.data.title_style ?: section.style?.elements?.get("title")?.text_style
-                    )
-                    ai.appdna.sdk.core.RichText(
-                        text = loc("section-header.title", it),
-                        style = titleStyle,
-                        // Paywall hero/header title is the
-                        // accessibility heading for the screen, mirroring iOS
-                        // `accessibilityAddTraits(.isHeader)`.
-                        // And its authored container style, which the console has always
-                        // offered and this platform ignored until the key was made to decode.
-                        modifier = Modifier
-                            .semantics { heading() }
-                            .run {
-                                with(StyleEngine) {
-                                    applyContainerStyle(section.style?.elements?.get("title")?.elementContainer)
-                                }
-                            },
-                    )
+                // a tier badge on its own row above the title (left / centre / right), or after it (`inline`).
+                val headerBadge = PaywallHeaderBadge.resolve(section.data)
+                if (headerBadge != null && headerBadge.position != "inline") {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = when (headerBadge.position) {
+                            "top_left" -> Alignment.CenterStart
+                            "top_right" -> Alignment.CenterEnd
+                            else -> Alignment.Center
+                        },
+                    ) { PaywallHeaderBadgeChip(headerBadge, loc("section-header.badge_text", headerBadge.text)) }
+                    Spacer(Modifier.height(headerBadge.gap.dp))
+                }
+                if (headerBadge?.position == "inline") {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(headerBadge.gap.dp, Alignment.CenterHorizontally),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Box(Modifier.weight(1f, fill = false)) { PaywallHeaderTitle(section, config, loc) }
+                        PaywallHeaderBadgeChip(headerBadge, loc("section-header.badge_text", headerBadge.text))
+                    }
+                } else {
+                    PaywallHeaderTitle(section, config, loc)
                 }
                 section.data?.subtitle?.let {
                     Spacer(Modifier.height(8.dp))
@@ -2264,12 +2461,14 @@ internal fun PaywallSectionView(
                         // legible on both light and dark backgrounds.
                         TextStyle(color = Color(0xFF6B7280), fontSize = 16.sp, textAlign = TextAlign.Center),
                         section.data.subtitle_style ?: section.style?.elements?.get("subtitle")?.text_style
-                    )
+                    ).merge(PaywallHeaderInset.wrapStyle(section.data.text_wrap))
                     ai.appdna.sdk.core.RichText(
                         text = loc("section-header.subtitle", it),
                         style = subtitleStyle,
                         // The subtitle's authored container, as the title has.
-                        modifier = Modifier.run {
+                        modifier = Modifier
+                            .then(if (PaywallPurchaseElements.blockEdge((section.data.subtitle_style ?: section.style?.elements?.get("subtitle")?.text_style)?.alignment) != null) Modifier.fillMaxWidth() else Modifier)
+                            .run {
                             with(StyleEngine) {
                                 applyContainerStyle(section.style?.elements?.get("subtitle")?.elementContainer)
                             }
@@ -2305,10 +2504,11 @@ internal fun PaywallSectionView(
                         ?: ai.appdna.sdk.AppDNA.brandAccentHex?.takeIf { it.isNotBlank() }
                         ?: "#6366F1"
                 }
+            val featuresCentered = PaywallPurchaseElements.featuresListLayout(section.data) == "centered"
             val featureItemStyle = StyleEngine.applyTextStyle(
                 TextStyle(color = PaywallTextDefaults.readable(LocalPaywallPageHex.current), fontSize = 16.sp),
                 section.style?.elements?.get("item")?.text_style
-            )
+            ).let { if (featuresCentered) it.copy(textAlign = TextAlign.Center) else it }
             // The item's authored container, from `item_text` or its `item` alias, resolved
             // ONCE and applied at BOTH text sites below.
             //
@@ -2345,8 +2545,34 @@ internal fun PaywallSectionView(
                 modifier = Modifier.fillMaxWidth().run { with(StyleEngine) { applyContainerStyle(section.style?.container) } },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Column(modifier = Modifier.wrapContentWidth(Alignment.CenterHorizontally)) {
-                    section.data?.features?.forEachIndexed { index, feature ->
+                // `plan_filter`: the rows the SELECTED plan includes (or lacks), switching with the selection.
+                val planBound = PaywallPurchaseElements.planFeatureRows(
+                    features = section.data?.features.orEmpty(),
+                    items = section.data?.items,
+                    filter = section.data?.plan_filter,
+                    planFeatures = PaywallPurchaseElements.selectedPlanFeatures(config, selectedPlanId),
+                )
+                // A plan-bound list the selected plan leaves empty draws nothing at all, its heading included (iOS same).
+                val boundEmpty = section.data?.plan_filter != null && planBound.first.isEmpty() && planBound.second.isNullOrEmpty()
+                // A features section may carry a `title` above its rows; `layout_type: chips` draws the rows as pills.
+                if (!boundEmpty) PaywallPurchaseElements.featuresTitle(section.data)?.let { t ->
+                    PaywallFeaturesTitle(loc("features.title", t), section.data?.title_style, LocalPaywallPageHex.current)
+                }
+                if (PaywallPurchaseElements.isChipsLayout(section.data)) {
+                    PaywallFeatureChips(
+                        chips = (planBound.first + planBound.second.orEmpty().mapNotNull { it.text ?: it.title ?: it.label })
+                            .mapIndexed { idx, f -> loc("feature.$idx", f) },
+                        cfg = section.data,
+                        pageHex = LocalPaywallPageHex.current,
+                    )
+                } else
+                // `layout_type: centered`: the column spans the section and centres every row, text centre-aligned.
+                Column(
+                    modifier = if (featuresCentered) Modifier.fillMaxWidth().testTag(FEATURES_CENTERED_TAG)
+                    else Modifier.wrapContentWidth(Alignment.CenterHorizontally),
+                    horizontalAlignment = if (featuresCentered) Alignment.CenterHorizontally else Alignment.Start,
+                ) {
+                    planBound.first.forEachIndexed { index, feature ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             /*
@@ -2366,7 +2592,7 @@ internal fun PaywallSectionView(
                                     interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                                     indication = null,
                                 ) { onAction(PaywallAction.FEATURE_SELECTED) }
-                                .padding(vertical = 6.dp)
+                                .padding(vertical = (PaywallPurchaseElements.featureLayout(section.data).second.coerceAtLeast(0f) / 2f).dp)
                         ) {
                             Text(
                                 text = "\u2713",
@@ -2396,7 +2622,7 @@ internal fun PaywallSectionView(
                     // The legacy `features` loop above is KEPT rather than replaced. Both keys can
                     // be present on an older document, and rendering only one of them would trade
                     // this bug for its mirror image.
-                    val richItems = section.data?.items.orEmpty()
+                    val richItems = planBound.second.orEmpty()
                     // The subtitle takes the same readable ink as the line above it,
                     // at the 70% iOS uses, rather than a white that vanishes on a light page.
                     val subtitleColor = section.data?.item_subtitle_color?.takeIf { it.isNotBlank() }
@@ -2410,23 +2636,34 @@ internal fun PaywallSectionView(
                         "square" -> RoundedCornerShape(0.dp)
                         else -> RoundedCornerShape(4.dp)
                     }
-                    richItems.forEachIndexed { index, item ->
+                    /*
+                     * `feature_columns` lays the rich items out in a grid and `feature_gap` is the gap
+                     * between rows (and columns), as iOS `FeatureList` draws them; the console's `columns` / `gap`
+                     * reach here under these names at publish. Half the gap pads each side of a row, so the default
+                     * 12 is the 6dp the rows always had.
+                     */
+                    val (featureColumns, featureGapRaw) = PaywallPurchaseElements.featureLayout(section.data)
+                    val featureGapDp = featureGapRaw.coerceAtLeast(0f)
+                    val featureHalfGap = (featureGapDp / 2f).dp
+                    @Composable
+                    fun FeatureRichItem(index: Int, item: PaywallGenericItem, cellModifier: Modifier) {
                         val included = item.included ?: true
                         Row(
                             // `Top`, not `CenterVertically`: with a subtitle the row is two lines,
-                            // and centring floats the icon against the gap between them.
-                            verticalAlignment = Alignment.Top,
+                            // and centring floats the icon against the gap between them. A centred
+                            // list centres the icon on its line, as iOS's HStack does.
+                            verticalAlignment = if (featuresCentered) Alignment.CenterVertically else Alignment.Top,
                             // A RICH item row is tappable too, and this is the branch a
                             // real paywall uses: the console writes `config.items`, so the device
                             // walk found `clickable="false"` on the only rows anybody actually
                             // renders while the plain-string branch beside it was already wired.
                             // Same no-indication click as there, so the scroll still wins the drag.
-                            modifier = Modifier
+                            modifier = cellModifier
                                 .clickable(
                                     interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                                     indication = null,
                                 ) { onAction(PaywallAction.FEATURE_SELECTED) }
-                                .padding(vertical = 6.dp)
+                                .padding(vertical = featureHalfGap)
                                 .alpha(if (included) 1f else 0.4f),
                         ) {
                             when {
@@ -2474,7 +2711,7 @@ internal fun PaywallSectionView(
                                 )
                             }
                             Spacer(Modifier.width(12.dp))
-                            Column {
+                            Column(horizontalAlignment = if (featuresCentered) Alignment.CenterHorizontally else Alignment.Start) {
                                 ai.appdna.sdk.core.RichText(
                                     text = loc("${'$'}{section.id}.items.$index", item.text ?: item.title ?: item.label ?: ""),
                                     style = featureItemStyle,
@@ -2486,10 +2723,25 @@ internal fun PaywallSectionView(
                                         text = loc("${'$'}{section.id}.items.$index.subtitle", sub),
                                         fontSize = subtitleSize,
                                         color = subtitleColor,
+                                        textAlign = if (featuresCentered) TextAlign.Center else null,
                                     )
                                 }
                             }
                         }
+                    }
+                    if (featureColumns > 1) {
+                        richItems.withIndex().chunked(featureColumns).forEach { chunk ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().testTag("paywall.features.grid_row"),
+                                horizontalArrangement = Arrangement.spacedBy(featureGapDp.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                chunk.forEach { (i, item) -> FeatureRichItem(i, item, Modifier.weight(1f)) }
+                                repeat(featureColumns - chunk.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    } else {
+                        richItems.forEachIndexed { index, item -> FeatureRichItem(index, item, Modifier) }
                     }
                 }
             }
@@ -2630,8 +2882,15 @@ internal fun PaywallSectionView(
             // Base color = brand accent so an authored trial_label color wins when present
             // (applyTextStyle overrides base color only when the element style sets one),
             // matching iOS PlanCard + the console preview (getElementStyle spread after accent).
+            // The trial and savings lines' colours (`PlanOfferColours`): the section's trial_text_color /
+            // savings_text_color, else the paywall accent and green. A Style-tab trial_label colour still wins.
+            val offerColours = PlanOfferColours.resolve(
+                section.data?.trial_text_color,
+                section.data?.savings_text_color,
+                PaywallAccent.ctaHex(config) ?: ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1",
+            )
             val trialStyle = StyleEngine.applyTextStyle(
-                TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = paywallAccent(config)),
+                TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = parseHexColor(offerColours.trial)),
                 section.style?.elements?.get("trial_label")?.text_style
             )
 
@@ -2658,6 +2917,18 @@ internal fun PaywallSectionView(
             val badgeBorderWidth = section.data?.badge_border_width ?: 0f
             val badgeIcon = section.data?.badge_icon
             val badgeIconColorHex = section.data?.badge_text_color ?: "#FFFFFF"
+            /** the `bottom_banner` strip: a hairline, then the badge icon and text across the card's bottom. iOS `PlanCard.bottomBanner`. */
+            @Composable
+            fun BottomBadgeBanner(badgeText: String, ink: Color, hairline: Color) {
+                PaywallBottomBadgeBanner(
+                    text = badgeText,
+                    icon = badgeIcon,
+                    fontSize = section.data?.badge_font_size ?: 13f,
+                    textColor = section.data?.badge_text_color?.takeIf { it.isNotBlank() }?.let { parseHexColor(it) } ?: ink,
+                    fill = if (section.data?.badge_bg_color != null || (section.data?.badge_gradient?.stops?.size ?: 0) >= 2) badgeFill else null,
+                    hairline = hairline,
+                )
+            }
             val badgeShapeStr = section.data?.badge_shape ?: "pill"
             // Mirror iOS PlanCard.swift:314-323 — console emits "rectangle"
             // as the iOS-native naming; keep "square" alias for back-compat.
@@ -2691,7 +2962,27 @@ internal fun PaywallSectionView(
             // blocks below match UNDERSCORED constants, so an authored value hit the `else` (top-right)
             // while iOS's default hit top-LEFT — opposite corners. Normalize hyphen→underscore so
             // "top-left"/"top-center"/"top-right" route correctly and match iOS.
-            val badgePosition = (section.data?.badge_position ?: "top_right").replace("-", "_").lowercase()
+            val badgePosition = PaywallPlanBadge.cardPosition(section.data?.badge_position)
+            // the badge as a full-width strip across the card's top: no straddle, no reserve above the card.
+            val badgeIsBanner = badgePosition == "top_banner" || badgePosition == "bottom_banner"
+            /** `bottom_banner`: the badge as a strip across the card's bottom, under a hairline (iOS `PlanCard.bottomBanner`). */
+            val badgeIsBottomBanner = badgePosition == "bottom_banner"
+
+            /** the `top_banner` badge: a strip the card's full width, in the badge's own fill and ink. The Card clips
+             *  it to its shape, so it takes the card's top radius and keeps square bottom corners. iOS `PlanCard.topBanner`. */
+            @Composable
+            fun BadgeBanner(badgeText: String) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(PaywallPlanBadge.BANNER_TAG)
+                        .then(PaywallBadgeFill.modifier(badgeFill, androidx.compose.ui.graphics.RectangleShape))
+                        .padding(vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(text = badgeText, style = badgeTextStyle, maxLines = 1)
+                }
+            }
 
             @Composable
             fun BadgeView(badgeText: String) {
@@ -2900,7 +3191,7 @@ internal fun PaywallSectionView(
                     PaywallTextDefaults.readable(unselectedTileHex)
                 }
                 // Room for the straddling badge, above the card rather than inside it (iOS `PlanCard`'s top padding).
-                val badgeReservedTop = if (plan.badge != null && badgePosition != "inline") {
+                val badgeReservedTop = if (plan.badge != null && badgePosition != "inline" && !badgeIsBanner) {
                     maxOf(12f, ((section.data?.badge_font_size ?: 11f) + 8f) / 2f + 2f).dp
                 } else 0.dp
                 Box(modifier = modifier.padding(top = badgeReservedTop)) {
@@ -2931,6 +3222,7 @@ internal fun PaywallSectionView(
                         containerColor = if (isSelected) selectedBg else unselectedBg,
                     ),
                 ) {
+                    if (badgeIsBanner && !badgeIsBottomBanner) PaywallPlanBadge.text(plan.badge)?.let { BadgeBanner(loc("plan.$planIdx.badge", it)) }
                     // The content and, in its own trailing column, the selection circle: the name wraps
                     // before it reaches the circle, as on iOS and the vertical stack.
                     Row(
@@ -2966,14 +3258,36 @@ internal fun PaywallSectionView(
 
                             // PW-12 — `plan.displayName` mirrors iOS' computed
                             // `label ?? name` accessor; respect resolvedTextColor.
-                            Text(
-                                text = loc("plan.$planIdx.name", plan.displayName),
-                                style = planNameStyle,
-                                // The selected colour (when selected and set), else the Style tab's
-                                // plan-name colour, else the tile ink. `resolvedTextColor` alone beat the style.
-                                color = PlanTextInk.resolve(isSelected, selectedTextColor, planNameStyleColor, resolvedTextColor),
-                                modifier = planNameElementModifier,
-                            )
+                            // a PACK leads with its count, large, and its unit.
+                            val packQty = plan.packQuantity
+                            if (packQty != null) {
+                                PlanPackHeader(
+                                    quantity = packQty,
+                                    unit = loc("plan.$planIdx.unit_label", plan.unit_label?.takeIf { it.isNotBlank() } ?: plan.displayName),
+                                    color = PlanTextInk.resolve(isSelected, selectedTextColor, planNameStyleColor, resolvedTextColor),
+                                )
+                            } else {
+                              // An `inline` badge sits BESIDE the name, as iOS `PlanCard` draws it (`HStack(name, badge)`).
+                              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                // this plan's own name type merged over the section style; its colour wins.
+                                val planLabel = PaywallPurchaseElements.planLabelLook(plan)
+                                Text(
+                                    text = loc("plan.$planIdx.name", plan.displayName),
+                                    style = planLabel?.let { lk ->
+                                        planNameStyle.merge(TextStyle(
+                                            fontSize = lk.size?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
+                                            fontWeight = lk.weight?.let { FontWeight(it) },
+                                        ))
+                                    } ?: planNameStyle,
+                                    // The selected colour (when selected and set), else the Style tab's
+                                    // plan-name colour, else the tile ink. `resolvedTextColor` alone beat the style.
+                                    color = planLabel?.color?.let { parseHexColor(it) }
+                                        ?: PlanTextInk.resolve(isSelected, selectedTextColor, planNameStyleColor, resolvedTextColor),
+                                    modifier = planNameElementModifier.weight(1f, fill = false).testTag(PaywallPurchaseElements.TAG_PLAN_NAME),
+                                )
+                                if (badgePosition == "inline") plan.badge?.let { BadgeView(loc("plan.$planIdx.badge", it)) }
+                              }
+                            }
 
                             // PW-9: subtitle above price if `subtitle_position == "above_price"`.
                             if (showPlanSubtitles && subtitlePosition == "above_price" && !plan.description.isNullOrBlank()) {
@@ -3041,12 +3355,14 @@ internal fun PaywallSectionView(
                                 ?.let { StyleEngine.parseColor(it) }
                                 ?: PlanTextInk.resolve(isSelected, selectedTextColor, priceStyleColor, resolvedTextColor)
 
-                            if ((section.data?.price_layout ?: "inline") == "headline_stacked") {
+                            if (PaywallPurchaseElements.isTrailingStackedPrice(section.data?.price_layout)) {
+                                // `trailing_stacked`: drawn at the row's trailing edge, before the circle.
+                            } else if ((section.data?.price_layout ?: "inline") == "headline_stacked") {
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Row(verticalAlignment = Alignment.Bottom) {
                                         Text(
                                             text = loc("plan.$planIdx.price", plan.displayPrice),
-                                            style = priceStyle,
+                                            style = PaywallPurchaseElements.planPriceStyle(priceStyle, plan),
                                             color = planPriceColor,
                                             modifier = priceElementModifier,
                                         )
@@ -3111,7 +3427,7 @@ internal fun PaywallSectionView(
                                     }
                                     Text(
                                         text = loc("plan.$planIdx.price", plan.displayPrice),
-                                        style = priceStyle,
+                                        style = PaywallPurchaseElements.planPriceStyle(priceStyle, plan),
                                         modifier = priceElementModifier,
                                         color = planPriceColor,
                                     )
@@ -3136,6 +3452,10 @@ internal fun PaywallSectionView(
                                         )
                                     }
                                 }
+                            }
+                            // the per-unit price, in the drawn price's own currency ("$0.67 each").
+                            PlanPack.perUnitLine(plan.perUnitPrice, loc("plan.$planIdx.per_unit_format", plan.per_unit_format ?: PlanPack.DEFAULT_PER_UNIT_FORMAT))?.let {
+                                PlanPerUnitLine(it, resolvedTextColor)
                             }
                             /*
                              * 🔴 The standalone `plan.period` line is BACK, because all
@@ -3244,7 +3564,7 @@ internal fun PaywallSectionView(
                                 val savingsColor = if (isSelected && selectedTextColor != null) {
                                     selectedTextColor
                                 } else {
-                                    Color(0xFF22C55E)
+                                    parseHexColor(offerColours.savings)
                                 }
                                 Text(
                                     text = loc("plan.$planIdx.savings", plan.savings_text),
@@ -3286,26 +3606,39 @@ internal fun PaywallSectionView(
                                 }
                             }
 
-                            plan.badge?.let {
-                                if (badgePosition == "inline") {
-                                    Spacer(Modifier.height(8.dp))
-                                    BadgeView(loc("plan.$planIdx.badge", it))
-                                }
-                            }
                         }
-                        Icon(
-                            imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
-                            contentDescription = null,
-                            tint = if (isSelected) (selectedTextColor ?: selectedBorderColor) else (unselectedBorder ?: Color.Gray.copy(alpha = 0.5f)),
-                            modifier = Modifier.padding(start = 12.dp).size(24.dp).testTag(PLAN_SELECTION_CIRCLE_TAG),
-                        )
+                        if (PaywallPurchaseElements.isTrailingStackedPrice(section.data?.price_layout)) {
+                            PaywallTrailingStackedPrice(
+                                price = loc("plan.$planIdx.price", plan.displayPrice),
+                                period = plan.displayPeriod?.takeIf { it.isNotBlank() }?.let { loc("plan.$planIdx.period", it) },
+                                struck = plan.original_price_display?.takeIf { it.isNotBlank() },
+                                struckColor = section.data?.strikethrough_color?.let { parseHexColor(it) } ?: parseHexColor("#9CA3AF"),
+                                priceStyle = PaywallPurchaseElements.planPriceStyle(priceStyle, plan),
+                                priceColor = plan.price_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) }
+                                    ?: PlanTextInk.resolve(isSelected, selectedTextColor, priceStyleColor, resolvedTextColor),
+                                periodColor = if (resolvedTextColor != Color.Unspecified) resolvedTextColor.copy(alpha = 0.7f) else Color.Unspecified,
+                            )
+                        }
+                        // a pack card shows its selection by its border and tint alone (iOS parity).
+                        if (plan.packQuantity == null) {
+                            Icon(
+                                imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                                contentDescription = null,
+                                tint = if (isSelected) (selectedTextColor ?: selectedBorderColor) else (unselectedBorder ?: Color.Gray.copy(alpha = 0.5f)),
+                                modifier = Modifier.padding(start = 12.dp).size(24.dp).testTag(PLAN_SELECTION_CIRCLE_TAG),
+                            )
+                        }
+                    }
+                    if (badgeIsBottomBanner) PaywallPlanBadge.text(plan.badge)?.let {
+                        BottomBadgeBanner(loc("plan.$planIdx.badge", it), resolvedTextColor,
+                            (if (isSelected) selectedBorderColor else (unselectedBorder ?: Color.Gray.copy(alpha = 0.3f))).copy(alpha = 0.6f))
                     }
                 }
                         // The badge straddles the card's top edge, half above and half on it. A sibling of
                         // the Card, because the Card clips its content to its shape. iOS `PlanCard` overlays
                         // it and offsets it by half its height, as here.
                         plan.badge?.let { badge ->
-                            if (badgePosition != "inline") {
+                            if (badgePosition != "inline" && !badgeIsBanner) {
                                 val alignment = when (badgePosition) {
                                     "top_left" -> Alignment.TopStart
                                     "top_center" -> Alignment.TopCenter
@@ -3375,7 +3708,19 @@ internal fun PaywallSectionView(
                             state = pagerState,
                             pageSpacing = cardGap,
                         ) { planIdx ->
+                            if (PaywallPurchaseElements.carouselCardLayout(section.data) == "name_row") {
+                                val p = plans[planIdx]
+                                PaywallNameRowPlanCard(
+                                    name = loc("plan.$planIdx.name", p.displayName),
+                                    description = p.description?.takeIf { it.isNotBlank() }?.let { loc("plan.$planIdx.description", it) },
+                                    imageUrl = p.image_url, icon = p.icon, selected = p.id == selectedPlanId,
+                                    cfg = section.data, pageHex = config.pageBackgroundHex(),
+                                    nameSize = section.style?.elements?.get("label")?.text_style?.font_size?.toFloat(),
+                                    onClick = { onPlanSelect(p.id) },
+                                )
+                            } else {
                             PlanCard(plan = plans[planIdx], planIdx = planIdx, modifier = Modifier.fillMaxWidth())
+                            }
                         }
                         if (plans.size > 1) {
                             Spacer(Modifier.height(10.dp))
@@ -3454,8 +3799,30 @@ internal fun PaywallSectionView(
                                 }
                             }
                         }
+                        /*
+                         * The section's colour keys draw the custom capsule control iOS draws for them (a sliding pill on
+                         * a track, no check mark); with none set, the Material segmented row as before, without its check
+                         * mark (iOS's native picker draws none). `segmented_width: hug` sizes either to its names, centred.
+                         */
+                        val segLook = PaywallSegmentedLook.resolve(section.data, ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1")
+                        val segHug = PaywallPurchaseElements.segmentedWidth(section.data) == "hug"
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        if (segLook.custom) {
+                            PaywallSegmentedCapsule(
+                                names = plans.mapIndexed { planIdx, plan -> loc("plan.$planIdx.name", plan.displayName) },
+                                selectedIndex = selectedIdx,
+                                onSelect = { onPlanSelect(plans[it].id) },
+                                look = segLook,
+                                pageBackgroundHex = config.pageBackgroundHex(),
+                                hug = segHug,
+                                height = PaywallPurchaseElements.segmentedSize(section.data).first,
+                                fontSize = PaywallPurchaseElements.segmentedSize(section.data).second,
+                                segmentPadding = PaywallPurchaseElements.segmentedPadding(PaywallSectionLooks.of(section)),
+                                nameWeight = PaywallPurchaseElements.segmentedFontWeight(PaywallSectionLooks.of(section)),
+                            )
+                        } else {
                         SingleChoiceSegmentedButtonRow(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = if (segHug) Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max) else Modifier.fillMaxWidth(),
                         ) {
                             plans.forEachIndexed { planIdx, plan ->
                                 SegmentedButton(
@@ -3489,7 +3856,10 @@ internal fun PaywallSectionView(
                                 }
                             }
                         }
-                        selectedPlan?.let { sp ->
+                        }
+                        }
+                        // `show_selected_price: false` leaves the price to the page's own text (iOS same).
+                        selectedPlan?.takeIf { section.data?.segmented?.show_selected_price != false }?.let { sp ->
                             Spacer(Modifier.height(12.dp))
                             Text(
                                 text = loc("plan.$selectedIdx.price", sp.displayPrice) +
@@ -3587,67 +3957,82 @@ internal fun PaywallSectionView(
                         }
                     }
                     "radio_list" -> {
-                        // Column with radio buttons
+                        /*
+                         * One row per plan, the same on iOS and in the console preview: the selected row on a
+                         * `selected_bg_color` tint with a 2dp `selected_border_color` border (it was the brand accent
+                         * whatever was authored), the others with a 1dp subtle border; the name with its badge, the
+                         * trial line in `trial_text_color`, the price large and bold with its second price
+                         * (`PlanPriceLines`) or its billing period under it, and the savings line in
+                         * `savings_text_color` (`PlanOfferColours`).
+                         */
+                        val rlAccent = customSelectedBorder ?: paywallAccent(config)
                         plans.forEachIndexed { planIdx, plan ->
                             val isSelected = selectedPlanId == plan.id
+                            val rowTileHex = if (isSelected) (section.data?.selected_bg_color ?: config.pageBackgroundHex())
+                                else (section.data?.unselected_bg_color ?: config.pageBackgroundHex())
+                            val rowInk = if (isSelected) (selectedTextColor ?: PaywallTextDefaults.readable(rowTileHex))
+                                else PaywallTextDefaults.readable(rowTileHex)
+                            val flipped = isSelected && selectedTextColor != null
+                            val lines = PlanPriceLines.split(loc("plan.$planIdx.price", plan.displayPrice))
+                            val secondary = lines.secondary ?: plan.displayPeriod?.let { "/ $it" }
+                            val rowFill = if (isSelected) (customSelectedBg ?: rlAccent.copy(alpha = 0.1f))
+                                else (section.data?.unselected_bg_color?.let { parseHexColor(it) } ?: Color.Transparent)
+                            val rowBorder = if (isSelected) rlAccent
+                                else (section.data?.unselected_border_color?.let { parseHexColor(it) } ?: planInk.copy(alpha = 0.15f))
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = cardGap / 2)
                                     .clip(cardShape)
-                                    .background(
-                                        if (isSelected) ai.appdna.sdk.AppDNA.brandAccentColor().copy(alpha = 0.1f) else Color.Transparent,
-                                        cardShape,
-                                    )
-                                    .border(
-                                        if (isSelected) 2.dp else 1.dp,
-                                        // The unselected row's only edge. White at 20%
-                                        // over a white page is a plan the author cannot see.
-                                        if (isSelected) ai.appdna.sdk.AppDNA.brandAccentColor()
-                                        else planSubtleInk.copy(alpha = 0.2f),
-                                        cardShape,
-                                    )
+                                    .background(rowFill, cardShape)
+                                    .border(if (isSelected) 2.dp else 1.dp, rowBorder, cardShape)
                                     .clickable { onPlanSelect(plan.id) }
                                     .padding(cardPad),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                androidx.compose.material3.RadioButton(
-                                    selected = isSelected,
-                                    onClick = { onPlanSelect(plan.id) },
-                                    colors = androidx.compose.material3.RadioButtonDefaults.colors(
-                                        selectedColor = ai.appdna.sdk.AppDNA.brandAccentColor(),
-                                        // The unselected radio ring, read off the page.
-                                        unselectedColor = planInk.copy(alpha = 0.5f),
-                                    ),
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                /*
-                                 * This row's text, read off the PAGE.
-                                 *
-                                 * Both rows draw onto the page: the unselected one is transparent
-                                 * and the selected one is the brand accent at 10%, which over a
-                                 * light page is still a light surface. `planNameStyle` and
-                                 * `priceStyle` default to white, so the measured capture showed
-                                 * the selected plan's name and price legible only by their
-                                 * antialiasing and the unselected plan's not at all. An authored
-                                 * `selected_text_color` still wins on the selected row.
-                                 */
-                                val rowInk = if (isSelected) (selectedTextColor ?: planInk) else planInk
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .border(2.dp, if (isSelected) rlAccent else rowInk.copy(alpha = 0.35f), CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (isSelected) Box(Modifier.size(12.dp).clip(CircleShape).background(rlAccent))
+                                }
+                                Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = loc("plan.$planIdx.name", plan.displayName), style = planNameStyle.copy(color = rowInk), modifier = planNameElementModifier)
-                                    plan.displayPeriod?.let {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
-                                            text = loc("plan.$planIdx.period", it),
-                                            style = periodStyle.copy(color = rowInk.copy(alpha = 0.7f)),
-                                            modifier = periodElementModifier,
+                                            text = loc("plan.$planIdx.name", plan.displayName),
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = rowInk,
+                                            modifier = planNameElementModifier,
+                                        )
+                                        plan.badge?.let {
+                                            Spacer(Modifier.width(6.dp))
+                                            BadgeView(loc("plan.$planIdx.badge", it))
+                                        }
+                                    }
+                                    plan.trialLabel?.let { trialText ->
+                                        Text(
+                                            text = loc("plan.$planIdx.trial", trialText),
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = if (flipped) rowInk else parseHexColor(offerColours.trial),
                                         )
                                     }
                                 }
+                                Spacer(Modifier.width(8.dp))
                                 Column(horizontalAlignment = Alignment.End) {
-                                    Text(text = loc("plan.$planIdx.price", plan.displayPrice), style = priceStyle.copy(color = rowInk), modifier = priceElementModifier)
-                                    plan.badge?.let {
-                                        Spacer(Modifier.height(4.dp))
-                                        BadgeView(loc("plan.$planIdx.badge", it))
+                                    Text(text = lines.primary, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = rowInk, modifier = priceElementModifier)
+                                    secondary?.let { Text(text = it, fontSize = 13.sp, color = rowInk.copy(alpha = 0.7f)) }
+                                    if (showSavings && !plan.savings_text.isNullOrBlank()) {
+                                        Text(
+                                            text = loc("plan.$planIdx.savings", plan.savings_text),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (flipped) rowInk else parseHexColor(offerColours.savings),
+                                        )
                                     }
                                 }
                             }
@@ -3769,6 +4154,41 @@ internal fun PaywallSectionView(
                                 }
                             }
                         }
+                    }
+                    "grouped_list" -> {
+                        // every plan a row inside ONE card (iOS `GroupedPlanListView`).
+                        val pageHex = config.pageBackgroundHex()
+                        // A white card on a light page; white at 10% on a dark one. An authored unselected_bg_color wins.
+                        val fillHex = section.data?.unselected_bg_color
+                            ?: if (PaywallTextDefaults.readableHex(pageHex) == PaywallTextDefaults.DARK) PaywallTextDefaults.LIGHT
+                            else (PaywallTextDefaults.composite(PaywallTextDefaults.LIGHT, pageHex, 0.1) ?: "#1F2937")
+                        GroupedPlanList(
+                            plans = plans,
+                            selectedPlanId = selectedPlanId,
+                            onSelect = { onPlanSelect(it) },
+                            loc = loc,
+                            cardFill = StyleEngine.parseColor(fillHex),
+                            ink = PaywallTextDefaults.readable(fillHex),
+                            // A border authored as the card's own fill would hide the check: see `groupedCheckHex` (iOS same).
+                            accent = section.data?.selected_border_color?.takeIf { it.isNotBlank() }?.let {
+                                parseHexColor(groupedCheckHex(it, section.data.selected_text_color, fillHex, PaywallTextDefaults.readableHex(fillHex)))
+                            } ?: ai.appdna.sdk.AppDNA.brandAccentColor(),
+                            hairline = section.data?.unselected_border_color?.let { parseHexColor(it) } ?: Color.Black.copy(alpha = 0.1f),
+                            radius = cardRadius,
+                            pad = cardPad,
+                            badge = { BadgeView(it) },
+                            trailingStacked = PaywallPurchaseElements.isTrailingStackedPrice(section.data?.price_layout),
+                            radioPosition = PaywallPurchaseElements.radioPosition(section.data),
+                            radioSelected = PaywallPurchaseElements.radioColors(section.data).first?.let { parseHexColor(it) },
+                            radioUnselected = PaywallPurchaseElements.radioColors(section.data).second?.let { parseHexColor(it) },
+                            indicator = PaywallPlanIndicator.resolve(section.data),
+                            // The drawn check reads on the selected colour (iOS / console same).
+                            indicatorCheckInk = PaywallTextDefaults.readable(
+                                PaywallPurchaseElements.radioColors(section.data).first
+                                    ?: section.data?.selected_border_color?.takeIf { it.isNotBlank() }?.let {
+                                        groupedCheckHex(it, section.data.selected_text_color, fillHex, PaywallTextDefaults.readableHex(fillHex))
+                                    } ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1")),
+                        )
                     }
                     "grid" -> {
                         // 2-column grid
@@ -4105,7 +4525,16 @@ internal fun PaywallSectionView(
                              * bare text with no card at all. Gray at 30% reads on both.
                              */
                             val unselBorder = unselectedBorderColor ?: Color.Gray.copy(alpha = 0.3f)
-                            val radioColor = if (isSelected) (selectedTextColor ?: selBorder) else unselBorder
+                            // `radio_color` / `radio_unselected_color` when authored (iOS / console same).
+                            val radioTint = PaywallPurchaseElements.radioColors(section.data)
+                            val radioColor = if (isSelected) (radioTint.first?.let { parseHexColor(it) } ?: selectedTextColor ?: selBorder)
+                                else (radioTint.second?.let { parseHexColor(it) } ?: unselBorder)
+                            // an authored indicator look draws the indicator in these colours; its check reads on the selected one.
+                            val indicatorLook = PaywallPlanIndicator.resolve(section.data)
+                            val indicatorSel = radioTint.first?.let { parseHexColor(it) } ?: selectedTextColor ?: selBorder
+                            val indicatorUnsel = radioTint.second?.let { parseHexColor(it) } ?: unselBorder
+                            val indicatorCheckInk = PaywallTextDefaults.readable(radioTint.first ?: section.data?.selected_text_color?.takeIf { it.isNotBlank() }
+                                ?: section.data?.selected_border_color?.takeIf { it.isNotBlank() } ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"))
                             /*
                              * THE TILE AND ITS TEXT MOVE TOGETHER, or one of them is wrong.
                              *
@@ -4138,7 +4567,7 @@ internal fun PaywallSectionView(
                                 ?: PlanTextInk.resolve(isSelected, selectedTextColor, priceStyleColor, planTextColor)
                             // iOS PlanCard.swift:245-247 — reserve overhang so the
                             // straddling badge isn't clipped and doesn't cover content.
-                            val badgeTopReserve = if (!plan.badge.isNullOrBlank() && badgePosition != "inline")
+                            val badgeTopReserve = if (!plan.badge.isNullOrBlank() && badgePosition != "inline" && badgePosition != "trailing" && !badgeIsBanner)
                                 maxOf(12f, ((section.data?.badge_font_size ?: 11f) + 8f) / 2f + 2f).dp else 0.dp
                             val badgeOverhang = ((section.data?.badge_font_size ?: 11f) + 8f) / 2f
 
@@ -4181,6 +4610,7 @@ internal fun PaywallSectionView(
                                     )
                                 ) {
                                     Column(modifier = Modifier.fillMaxWidth()) {
+                                    if (badgeIsBanner && !badgeIsBottomBanner) PaywallPlanBadge.text(plan.badge)?.let { BadgeBanner(loc("plan.$planIdx.badge", it)) }
                                     // Plan image, full-width at the card top (iOS
                                     // PlanCard.swift:75). Dropped on the DEFAULT layout like
                                     // trial/savings/features were; Android's own fun PlanCard (:1618)
@@ -4192,10 +4622,30 @@ internal fun PaywallSectionView(
                                             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                                         )
                                     }
+                                    val radioPos = PaywallPurchaseElements.radioPosition(section.data)
+                                    val radioLeading = radioPos == "leading"
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(cardPad),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        // `radio_position: leading`: the selection circle before the plan's text (iOS / console same).
+                                        if (radioLeading && plan.packQuantity == null && indicatorLook != null) {
+                                            PlanIndicator(indicatorLook, isSelected, indicatorSel, indicatorUnsel, indicatorCheckInk,
+                                                Modifier.padding(end = 12.dp).testTag(PLAN_SELECTION_CIRCLE_LEADING_TAG))
+                                        } else if (radioLeading && plan.packQuantity == null) {
+                                            Icon(
+                                                imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                                                contentDescription = null,
+                                                tint = radioColor,
+                                                modifier = Modifier.padding(end = 12.dp).size(24.dp).testTag(PLAN_SELECTION_CIRCLE_LEADING_TAG),
+                                            )
+                                        }
+                                        // `strikethrough_position: before_subtitle`: the struck original price leads the
+                                        // subtitle line (drawn as text) instead of sitting with the price. iOS / console same.
+                                        val vsStruckInline = if (PaywallPurchaseElements.strikethroughPosition(section.data, PaywallSectionLooks.of(section)) == "before_subtitle" &&
+                                            showPlanSubtitles && !plan.description.isNullOrBlank() && plan.description_badge?.enabled != true
+                                        ) plan.original_price_display?.takeIf { it.isNotBlank() } else null
+                                        val vsInlineStrikeColor = section.data?.strikethrough_color?.let { parseHexColor(it) } ?: parseHexColor("#9CA3AF")
                                         // iOS leading VStack — full width, no truncation.
                                         Column(modifier = Modifier.weight(1f)) {
                                             // subtitle/description text color falls back to a
@@ -4205,12 +4655,40 @@ internal fun PaywallSectionView(
                                             // PlanCard's rule. The unselected tile ink is always set (the tile is composited
                                             // over the page), so falling back to the accent after it never reached the accent.
                                             val trialColor = if (isSelected) (planTextColor.takeIf { it != Color.Unspecified } ?: paywallAccent(config)) else paywallAccent(config)
-                                            Text(
-                                                text = loc("plan.$planIdx.name", plan.displayName),
-                                                style = planNameStyle,
-                                                color = PlanTextInk.resolve(isSelected, selectedTextColor, planNameStyleColor, planTextColor),
-                                                modifier = planNameElementModifier,
-                                            )
+                                            // a PACK leads with its count, large, and its unit (iOS PlanCard parity).
+                                            val packQty = plan.packQuantity
+                                            if (packQty != null) {
+                                                PlanPackHeader(
+                                                    quantity = packQty,
+                                                    unit = loc("plan.$planIdx.unit_label", plan.unit_label?.takeIf { it.isNotBlank() } ?: plan.displayName),
+                                                    color = PlanTextInk.resolve(isSelected, selectedTextColor, planNameStyleColor, planTextColor),
+                                                )
+                                            } else {
+                                              // An `inline` badge sits BESIDE the name, as iOS `PlanCard` draws it (`HStack(name, badge)`).
+                                              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                // this plan's own name type merged over the section style; its colour wins. The
+                                                // same as `fun PlanCard`: this default arm is a separate implementation and drew neither.
+                                                val planLabel = PaywallPurchaseElements.planLabelLook(plan)
+                                                Text(
+                                                    text = loc("plan.$planIdx.name", plan.displayName),
+                                                    style = planLabel?.let { lk ->
+                                                        planNameStyle.merge(TextStyle(
+                                                            fontSize = lk.size?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
+                                                            fontWeight = lk.weight?.let { FontWeight(it) },
+                                                        ))
+                                                    } ?: planNameStyle,
+                                                    color = planLabel?.color?.let { parseHexColor(it) }
+                                                        ?: PlanTextInk.resolve(isSelected, selectedTextColor, planNameStyleColor, planTextColor),
+                                                    modifier = planNameElementModifier.weight(1f, fill = false).testTag(PaywallPurchaseElements.TAG_PLAN_NAME),
+                                                )
+                                                if (badgePosition == "inline") plan.badge?.takeIf { it.isNotBlank() }?.let { BadgeView(loc("plan.$planIdx.badge", it)) }
+                                                // `trailing`: the badge at the name row's trailing edge, inside the card (iOS / console same).
+                                                if (badgePosition == "trailing") plan.badge?.takeIf { it.isNotBlank() }?.let {
+                                                    Spacer(Modifier.weight(1f))
+                                                    Box(Modifier.testTag(PLAN_BADGE_TRAILING_TAG)) { BadgeView(loc("plan.$planIdx.badge", it)) }
+                                                }
+                                              }
+                                            }
                                             Spacer(Modifier.height(2.dp))
                                             // Subtitle ABOVE price (iOS PlanCard.swift:105).
                                             if (showPlanSubtitles && subtitlePosition == "above_price" && !plan.description.isNullOrBlank()) {
@@ -4232,7 +4710,7 @@ internal fun PaywallSectionView(
                                                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                                                         )
                                                     } else {
-                                                        Text(text = loc("plan.$planIdx.description", plan.description), fontSize = 12.sp, color = subtitleColor)
+                                                        PlanSubtitleText(loc("plan.$planIdx.description", plan.description), vsStruckInline, vsInlineStrikeColor, subtitleColor)
                                                     }
                                                 }
                                                 Spacer(Modifier.height(2.dp))
@@ -4249,14 +4727,16 @@ internal fun PaywallSectionView(
                                                 ?: parseHexColor("#9CA3AF")
                                             val vsStrikeSize = (section.data?.strikethrough_font_size ?: 12f).sp
                                             val vsStrikeGap = (section.data?.strikethrough_gap ?: 4f).dp
-                                            val vsStruck = plan.original_price_display?.takeIf { it.isNotBlank() }
+                                            val vsStruck = plan.original_price_display?.takeIf { it.isNotBlank() && vsStruckInline == null }
                                             val vsTotal = plan.price_total_display?.takeIf { it.isNotBlank() }
-                                            if ((section.data?.price_layout ?: "inline") == "headline_stacked") {
+                                            if (PaywallPurchaseElements.isTrailingStackedPrice(section.data?.price_layout)) {
+                                                // `trailing_stacked`: drawn at the row's trailing edge, before the circle.
+                                            } else if ((section.data?.price_layout ?: "inline") == "headline_stacked") {
                                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                     Row(verticalAlignment = Alignment.Bottom) {
                                                         Text(
                                                             text = loc("plan.$planIdx.price", plan.displayPrice),
-                                                            style = priceStyle,
+                                                            style = PaywallPurchaseElements.planPriceStyle(priceStyle, plan),
                                                             color = vsPriceColor,
                                                             modifier = priceElementModifier,
                                                         )
@@ -4320,7 +4800,7 @@ internal fun PaywallSectionView(
                                                     }
                                                     Text(
                                                         text = loc("plan.$planIdx.price", plan.displayPrice),
-                                                        style = priceStyle,
+                                                        style = PaywallPurchaseElements.planPriceStyle(priceStyle, plan),
                                                         color = vsPriceColor,
                                                         modifier = priceElementModifier,
                                                     )
@@ -4349,6 +4829,10 @@ internal fun PaywallSectionView(
                                                         )
                                                     }
                                                 }
+                                            }
+                                            // the per-unit price, in the drawn price's own currency ("$0.67 each").
+                                            PlanPack.perUnitLine(plan.perUnitPrice, loc("plan.$planIdx.per_unit_format", plan.per_unit_format ?: PlanPack.DEFAULT_PER_UNIT_FORMAT))?.let {
+                                                PlanPerUnitLine(it, planTextColor)
                                             }
                                             // PARITY FIX: the default vertical_stack path
                                             // silently dropped trial/subtitle/savings/features that iOS
@@ -4379,7 +4863,7 @@ internal fun PaywallSectionView(
                                                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                                                         )
                                                     } else {
-                                                        Text(text = loc("plan.$planIdx.description", plan.description), fontSize = 12.sp, color = subtitleColor)
+                                                        PlanSubtitleText(loc("plan.$planIdx.description", plan.description), vsStruckInline, vsInlineStrikeColor, subtitleColor)
                                                     }
                                                 }
                                             }
@@ -4415,12 +4899,6 @@ internal fun PaywallSectionView(
                                                     Spacer(Modifier.height(2.dp))
                                                 }
                                             }
-                                            plan.badge?.takeIf { it.isNotBlank() }?.let {
-                                                if (badgePosition == "inline") {
-                                                    Spacer(Modifier.height(8.dp))
-                                                    BadgeView(loc("plan.$planIdx.badge", it))
-                                                }
-                                            }
                                         }
                                         // Plan icon, trailing before the radio (iOS
                                         // PlanCard.swift:178). Dropped on the DEFAULT layout; Android's
@@ -4435,19 +4913,40 @@ internal fun PaywallSectionView(
                                             )
                                             Spacer(Modifier.width(8.dp))
                                         }
+                                        if (PaywallPurchaseElements.isTrailingStackedPrice(section.data?.price_layout)) {
+                                            PaywallTrailingStackedPrice(
+                                                price = loc("plan.$planIdx.price", plan.displayPrice),
+                                                period = plan.displayPeriod?.takeIf { it.isNotBlank() }?.let { loc("plan.$planIdx.period", it) },
+                                                struck = plan.original_price_display?.takeIf { it.isNotBlank() && vsStruckInline == null },
+                                                struckColor = section.data?.strikethrough_color?.let { parseHexColor(it) } ?: parseHexColor("#9CA3AF"),
+                                                priceStyle = PaywallPurchaseElements.planPriceStyle(priceStyle, plan),
+                                                priceColor = vsPriceColor,
+                                                periodColor = if (planTextColor != Color.Unspecified) planTextColor.copy(alpha = 0.7f) else Color.Unspecified,
+                                            )
+                                        }
                                         // iOS PlanCard.swift:182-184 — trailing radio indicator.
-                                        Icon(
-                                            imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
-                                            contentDescription = null,
-                                            tint = radioColor,
-                                            modifier = Modifier.padding(start = 12.dp).size(24.dp).testTag(PLAN_SELECTION_CIRCLE_TAG),
-                                        )
+                                        // a pack card shows its selection by its border and tint alone.
+                                        if (radioPos == "trailing" && plan.packQuantity == null && indicatorLook != null) {
+                                            PlanIndicator(indicatorLook, isSelected, indicatorSel, indicatorUnsel, indicatorCheckInk,
+                                                Modifier.padding(start = 12.dp).testTag(PLAN_SELECTION_CIRCLE_TAG))
+                                        } else if (radioPos == "trailing" && plan.packQuantity == null) {
+                                            Icon(
+                                                imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                                                contentDescription = null,
+                                                tint = radioColor,
+                                                modifier = Modifier.padding(start = 12.dp).size(24.dp).testTag(PLAN_SELECTION_CIRCLE_TAG),
+                                            )
+                                        }
+                                    }
+                                    if (badgeIsBottomBanner) PaywallPlanBadge.text(plan.badge)?.let {
+                                        BottomBadgeBanner(loc("plan.$planIdx.badge", it), planTextColor,
+                                            (if (isSelected) selBorder else unselBorder).copy(alpha = 0.6f))
                                     }
                                     }
                                 }
                                 // iOS PlanCard.swift:225-238 — badge straddles the top edge.
                                 plan.badge?.takeIf { it.isNotBlank() }?.let { badge ->
-                                    if (badgePosition != "inline") {
+                                    if (badgePosition != "inline" && badgePosition != "trailing" && !badgeIsBanner) {
                                         val alignment = when (badgePosition) {
                                             "top_left" -> Alignment.TopStart
                                             "top_center" -> Alignment.TopCenter
@@ -4517,7 +5016,7 @@ internal fun PaywallSectionView(
             // paints the intended white button.
             val explicitCtaBg: Color? = ctaColor(ctaStyleMap?.get("bg_color") as? String)
                 ?: ctaColor(sectionCtaStyleMap?.get("bg_color") as? String)
-                ?: ctaColor(section.style?.elements?.get("button")?.background?.color)
+                ?: ctaColor(section.style?.ctaButton?.background?.color)
                 ?: ctaColor(config.cta?.bg_color)
                 ?: ctaColor(section.data?.cta?.bg_color)
                 ?: ctaColor(section.data?.cta_bg_color)
@@ -4527,22 +5026,22 @@ internal fun PaywallSectionView(
             // (= `styleObj?.text_color ?? text_color ?? "#FFFFFF"`).
             val buttonTextColor = ctaColor(ctaStyleMap?.get("text_color") as? String)
                 ?: ctaColor(sectionCtaStyleMap?.get("text_color") as? String)
-                ?: ctaColor(section.style?.elements?.get("button")?.text_style?.color)
+                ?: ctaColor(section.style?.ctaButton?.text_style?.color)
                 ?: ctaColor(config.cta?.text_color)
                 ?: ctaColor(section.data?.cta?.text_color)
                 ?: ctaColor(section.data?.cta_text_color)
                 ?: Color.White
             // PW-10: prefer authored cta_font_size over the 17.sp baseline.
-            val ctaFontSize = (section.data?.cta_font_size ?: section.data?.cta?.font_size?.toFloat() ?: 17f).sp
-            val ctaHeight = (section.data?.cta_height ?: section.data?.cta?.height?.toFloat() ?: 56f).dp
+            val ctaFontSize = (section.data?.cta_look?.cta_font_size ?: section.data?.cta?.font_size?.toFloat() ?: 17f).sp
+            val ctaHeight = (PaywallPurchaseElements.ctaHeight(section.data) ?: section.data?.cta?.height?.toFloat() ?: 56f).dp // clamped 36-80
             val buttonTextStyle = StyleEngine.applyTextStyle(
-                TextStyle(fontWeight = resolveCtaWeight(section.data?.cta_font_weight), fontSize = ctaFontSize),
-                section.style?.elements?.get("button")?.text_style,
+                TextStyle(fontWeight = resolveCtaWeight(section.data?.cta_look?.cta_font_weight), fontSize = ctaFontSize),
+                section.style?.ctaButton?.text_style,
             )
             // PW-10 / iOS PaywallRenderer.swift:1052+ — CTA gradient brush
             // built from gradient.stops + angle. Falls back to solid color
             // when no gradient is authored.
-            val ctaGradient = section.data?.cta_gradient
+            val ctaGradient = section.data?.cta_look?.cta_gradient
             val ctaBrush: Brush? = ctaGradient?.takeIf { (it.stops?.size ?: 0) >= 2 }?.let { g ->
                 val stops = g.stops!!.mapNotNull { s ->
                     val c = s.color ?: return@mapNotNull null
@@ -4572,8 +5071,10 @@ internal fun PaywallSectionView(
             }
 
             // PW-10 — restore link rendering helper.
-            val showRestoreLink = section.data?.show_restore == true
-            val restorePosition = section.data?.restore_position ?: "below"
+            // `top_right` and `footer_row` draw Restore elsewhere (the top corner, the footer row).
+            val restorePlacement = PaywallPurchaseElements.restorePlacement(section.data)
+            val showRestoreLink = section.data?.show_restore == true && (restorePlacement == "above" || restorePlacement == "below")
+            val restorePosition = restorePlacement
             val restoreText = section.data?.restore_text ?: "Restore Purchases"
             // The restore link's DEFAULT colour was `Color.White.copy(alpha = 0.6f)`, a
             // colour that assumes a dark paywall. On the light one this walk published it drew
@@ -4664,10 +5165,27 @@ internal fun PaywallSectionView(
                 )
             }
 
+            // The consent checkbox (`consent_text`): the screen's one state when PaywallScreen provides it.
+            val consentLine = PaywallPurchaseElements.consentText(section.data)
+            val ownConsent = remember { mutableStateOf(false) }
+            val consentState = LocalPaywallConsent.current ?: ownConsent
             Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
                 if (showRestoreLink && restorePosition == "above") {
                     RestoreLink()
                     Spacer(Modifier.height(restoreGap))
+                }
+                consentLine?.let { line ->
+                    PaywallConsentRow(
+                        text = loc("cta.consent_text", line),
+                        checked = consentState.value,
+                        onCheckedChange = { consentState.value = it },
+                        cfg = section.data,
+                        accentHex = PaywallAccent.ctaHex(config) ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"),
+                        pageHex = config.pageBackgroundHex(),
+                        looks = section.looks,
+                    )
+                    // An authored `consent_gap` (0-40), else 8 dp (iOS / console same).
+                    Spacer(Modifier.height((PaywallPurchaseElements.consentGap(section.looks) ?: 8f).dp))
                 }
                 // CTA Button — paints gradient if present, else solid color.
                 // Gate enabled state by both
@@ -4677,7 +5195,17 @@ internal fun PaywallSectionView(
                 // mirrors SwiftUI's auto-dim on `.disabled`. Was firing
                 // onCTATap() with no plan selected — purchase no-op'd or
                 // bought a default-fallback plan.
-                val ctaEnabled = !isPurchasing && selectedPlanId != null
+                val ctaEnabled = PaywallPurchaseElements.ctaEnabled(
+                    isPurchasing = isPurchasing,
+                    hasPlan = selectedPlanId != null,
+                    consentRequired = consentLine != null,
+                    consentGiven = consentState.value,
+                )
+                // the authored gated colours, while the unticked consent is what gates the button. iOS parity.
+                val ctaGatedLook = if (consentLine != null && !consentState.value && !isPurchasing && selectedPlanId != null)
+                    PaywallPurchaseElements.ctaDisabledLook(section.looks) else null
+                val ctaFaceColor = ctaGatedLook?.bg?.let { StyleEngine.parseColor(it) } ?: buttonBgColor
+                val ctaLabelColor = ctaGatedLook?.text?.let { StyleEngine.parseColor(it) } ?: buttonTextColor
                 // QA-R9 — disable Compose's default M3 ripple so the CTA
                 // doesn't flash `colorScheme.primary` (purple on the default
                 // M3 dark scheme) on tap. iOS `Button` has no ripple equivalent
@@ -4686,12 +5214,51 @@ internal fun PaywallSectionView(
                 // to override with a tinted ripple matching the authored CTA
                 // colour, which is more bookkeeping than this UX warrants.
                 val ctaInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                // CTA corner_radius default 12 matches iOS
+                // PaywallCTA.resolvedCornerRadius at PaywallConfig.swift:515
+                // `styleObj?.corner_radius ?? corner_radius ?? 12.0`. Was 14.
+                // The CTA-section `data.cta.corner_radius` is
+                // near-always null; the console authors the main CTA radius via
+                // `cta.style.corner_radius`, parsed into `config.cta.corner_radius`
+                // (PaywallConfig.kt:885) + surfaced through ctaStyleMap. Resolve the
+                // shape from the same source used for bg/text (iOS CTAButton.swift:47
+                // resolvedCornerRadius, PaywallPreview.tsx:1363), else a non-default
+                // slider value rendered on iOS/preview but always 12 on Android.
+                // `cta_shape: pointed` is the hexagon outline instead.
+                val ctaShape: androidx.compose.ui.graphics.Shape = if (PaywallPurchaseElements.ctaShape(section.data) == "pointed") PointedCtaShape
+                else RoundedCornerShape((
+                    section.data?.cta?.corner_radius?.toFloat()
+                        ?: (ctaStyleMap?.get("corner_radius") as? Number)?.toFloat()
+                        ?: (sectionCtaStyleMap?.get("corner_radius") as? Number)?.toFloat()
+                        ?: config.cta?.corner_radius?.toFloat()
+                        ?: 12f
+                ).dp)
+                // the chunky bottom edge (the onboarding button's `ChunkyEdge`): drawn by the outermost node, so
+                // the clip a section or element style applies further in cannot cut it; flat, in the fill, when disabled.
+                val ctaFillHex = String.format(java.util.Locale.ROOT, "#%06X", 0xFFFFFF and ctaFaceColor.toArgb())
+                val ctaChunky = PaywallPurchaseElements.ctaChunkyEdge(section.data, ctaFillHex, disabled = !ctaEnabled)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(ctaHeight)
+                        // a soft shadow / glow under the button's shape (and its chunky edge), drawn first, behind
+                        // everything: the onboarding button's own modifier, outside the face only.
+                        .buttonDropShadow(PaywallPurchaseElements.ctaShadow(section.looks), ctaShape)
+                        .then(ctaChunky?.let {
+                            Modifier.chunkyBottomEdge(it.width.dp, StyleEngine.parseColor(it.color ?: ctaFillHex), ctaShape)
+                        } ?: Modifier)
+                        // A second line grows the button instead of squeezing two lines into one line's height.
+                        .then(
+                            if (PaywallPurchaseElements.ctaSubtitle(section.data) != null) Modifier.heightIn(min = ctaHeight)
+                            else Modifier.height(ctaHeight),
+                        )
                         .ctaAnimation(config.animation?.cta_animation)
                         .run { with(StyleEngine) { applyContainerStyle(section.style?.container) } }
+                        // unfaded when the unticked consent is the one thing gating it and the author said so.
+                        // BEFORE `.background(…)`: `alpha` is a layer over what is drawn after it in the chain,
+                        // so placed after the fill it faded the label and left the face solid (iOS fades the whole
+                        // button, `CTAButton` `.opacity(0.5)`).
+                        .alpha(if (ctaEnabled || ctaGatedLook != null || (consentLine != null && !consentState.value && !isPurchasing && selectedPlanId != null &&
+                            !PaywallPurchaseElements.consentDimsCta(section.looks))) 1f else 0.5f)
                         // CTA corner_radius default 12 matches iOS
                         // PaywallCTA.resolvedCornerRadius at PaywallConfig.swift:515
                         // `styleObj?.corner_radius ?? corner_radius ?? 12.0`. Was 14.
@@ -4699,24 +5266,11 @@ internal fun PaywallSectionView(
                         // which rendered transparent on-device despite buttonBgColor=white per logcat).
                         // explicit solid bg_color (#ffffff) WINS over a cta_gradient.
                         .background(
-                            brush = if (explicitCtaBg == null && ctaBrush != null) ctaBrush
-                                else androidx.compose.ui.graphics.SolidColor(buttonBgColor),
-                            // The CTA-section `data.cta.corner_radius` is
-                            // near-always null; the console authors the main CTA radius via
-                            // `cta.style.corner_radius`, parsed into `config.cta.corner_radius`
-                            // (PaywallConfig.kt:885) + surfaced through ctaStyleMap. Resolve the
-                            // shape from the same source used for bg/text (iOS CTAButton.swift:47
-                            // resolvedCornerRadius, PaywallPreview.tsx:1363), else a non-default
-                            // slider value rendered on iOS/preview but always 12 on Android.
-                            shape = RoundedCornerShape((
-                                section.data?.cta?.corner_radius?.toFloat()
-                                    ?: (ctaStyleMap?.get("corner_radius") as? Number)?.toFloat()
-                                    ?: (sectionCtaStyleMap?.get("corner_radius") as? Number)?.toFloat()
-                                    ?: config.cta?.corner_radius?.toFloat()
-                                    ?: 12f
-                            ).dp),
+                            brush = if (ctaGatedLook?.bg == null && explicitCtaBg == null && ctaBrush != null) ctaBrush
+                                else androidx.compose.ui.graphics.SolidColor(ctaFaceColor),
+                            // The one shape resolved above (`ctaShape`), shared with the chunky edge.
+                            shape = ctaShape,
                         )
-                        .alpha(if (ctaEnabled) 1f else 0.5f)
                         // The `button` ELEMENT's own container, which is a different thing
                         // from the section's.
                         //
@@ -4734,7 +5288,7 @@ internal fun PaywallSectionView(
                         // different radius.
                         .run {
                             with(StyleEngine) {
-                                applyContainerStyle(section.style?.elements?.get("button")?.withoutBackground)
+                                applyContainerStyle(section.style?.ctaButton?.withoutBackground)
                             }
                         }
                         .clickable(
@@ -4767,6 +5321,7 @@ internal fun PaywallSectionView(
                             )
                         }
                     } else {
+                      Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             // iOS resolution chain.
                             // The CTA-SECTION path (this one, the common case) routes through
@@ -4829,8 +5384,36 @@ internal fun PaywallSectionView(
                             // (was hardcoded Color.White). An authored white-bg
                             // CTA with black text now actually renders the
                             // authored black instead of white-on-white.
-                            style = buttonTextStyle.copy(color = buttonTextColor),
+                            style = buttonTextStyle.copy(color = ctaLabelColor),
                         )
+                        // The CTA's second line (`cta_subtitle`), as iOS `CTAButton`'s `PaywallCTALabel`; under the
+                        // button instead with `cta_subtitle_position: below`.
+                        PaywallPurchaseElements.ctaSubtitle(section.data)?.takeIf { PaywallPurchaseElements.ctaSubtitlePosition(section.data) == "inside" }?.let { sub ->
+                            loc("cta.subtitle", sub).trim().takeIf { it.isNotEmpty() }?.let { line ->
+                                PaywallCtaSubtitle(
+                                    text = line,
+                                    color = section.data?.cta_look?.cta_subtitle_color?.takeIf { it.isNotBlank() }?.let { parseHexColor(it) }
+                                        ?: ctaLabelColor.copy(alpha = 0.85f),
+                                    fontSize = PaywallPurchaseElements.ctaSubtitleFontSize(section.data),
+                                )
+                            }
+                        }
+                      }
+                    }
+                }
+                // the second line UNDER the button, outside it, at the Restore link's default ink unless authored.
+                if (!isPurchasing && PaywallPurchaseElements.ctaSubtitlePosition(section.data) == "below") {
+                    PaywallPurchaseElements.ctaSubtitle(section.data)?.let { sub ->
+                        loc("cta.subtitle", sub).trim().takeIf { it.isNotEmpty() }?.let { line ->
+                            Spacer(Modifier.height(PaywallPurchaseElements.CTA_SUBTITLE_BELOW_GAP.dp))
+                            PaywallCtaSubtitle(
+                                text = line,
+                                color = section.data?.cta_look?.cta_subtitle_color?.takeIf { it.isNotBlank() }?.let { parseHexColor(it) }
+                                    ?: PaywallTextDefaults.readable(config.pageBackgroundHex()).copy(alpha = 0.6f),
+                                fontSize = PaywallPurchaseElements.ctaSubtitleFontSize(section.data),
+                                below = true,
+                            )
+                        }
                     }
                 }
                 // Extra buttons sit between the CTA and the restore link,
@@ -4857,6 +5440,50 @@ internal fun PaywallSectionView(
                     Spacer(Modifier.height(restoreGap))
                     RestoreLink()
                 }
+                // The row under the CTA: a note chip on the left, and Restore on the right with `footer_row`.
+                if (PaywallPurchaseElements.hasFooterRow(section.data)) {
+                    Spacer(Modifier.height(restoreGap))
+                    // Restore keeps its one line at its own width; the note chip takes what is left and ellipsizes
+                    // (a Row measures its unweighted children first, so the chip used to take its full width and
+                    // squeeze Restore to "Restore purchas"). iOS / console same.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    ) {
+                        PaywallPurchaseElements.footerNoteText(section.data)?.let { note ->
+                            // The chip and its help glyph are ONE child of the SpaceBetween row, so the glyph sits
+                            // FOOTER_NOTE_HELP_GAP after the chip rather than taking a share of the free space.
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f, fill = false)) {
+                                PaywallFooterNoteChip(loc("cta.footer_note", note), section.data, config.pageBackgroundHex(),
+                                    modifier = Modifier.weight(1f, fill = false))
+                                // The help glyph after the chip; with a URL a tap opens it as a `link` action (iOS / console same).
+                                PaywallPurchaseElements.footerNoteHelp(section.data)?.let { help ->
+                                    Spacer(Modifier.width(PaywallPurchaseElements.FOOTER_NOTE_HELP_GAP.dp))
+                                    PaywallFooterHelpGlyph(help, section.data, config.pageBackgroundHex()) { url ->
+                                        performButtonAction("link", url, "link")
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        if (restorePlacement == "footer_row" && section.data?.show_restore == true) {
+                            Text(
+                                text = loc("cta.restore_text", section.data.restore_text ?: "Restore"),
+                                maxLines = 1,
+                                softWrap = false,
+                                style = StyleEngine.applyTextStyle(
+                                    TextStyle(color = restoreColor, fontSize = restoreFontSize),
+                                    section.style?.elements?.get("restore_text")?.text_style,
+                                ),
+                                modifier = Modifier
+                                    .testTag(PaywallPurchaseElements.TAG_RESTORE_FOOTER)
+                                    .clickable { performButtonAction(section.data.restore_action, null, "restore") }
+                                    .padding(vertical = 8.dp),
+                            )
+                        }
+                    }
+                }
             }
         }
         "social_proof" -> {
@@ -4879,6 +5506,19 @@ internal fun PaywallSectionView(
                             expiredText = section.data?.expired_text?.let { loc("countdown.expired_text", it) },
                             onExpire = onDismiss,
                         )
+                    }
+                    "award", "stats", "logos", "avatars" -> {
+                        // award laurels / big-number stats / press logos, ink off the page (iOS socialProofSection).
+                        ai.appdna.sdk.core.SocialProofVariants.resolve(subType, section.data?.proof_items)?.let { resolved ->
+                            ai.appdna.sdk.core.SocialProofVariantRow(
+                                resolved = resolved,
+                                caption = section.data?.text?.let { loc("social_proof.text", it) },
+                                ink = PaywallTextDefaults.readable(LocalPaywallPageHex.current),
+                                accentHex = section.data?.accent_color,
+                                textHex = section.data?.text_color,
+                                surfaceHex = LocalPaywallPageHex.current,
+                            )
+                        }
                     }
                     "trial_badge" -> {
                         // The authored badge colour, else the paywall's accent. iOS `trial_badge` is the same chain.
@@ -5056,7 +5696,32 @@ internal fun PaywallSectionView(
                 || section.data?.title != null
                 || section.data?.text != null
                 || section.data?.description != null
-            if (hasContent) {
+            val look = PaywallPurchaseElements.guaranteeLook(section.data, section.looks)
+            val inlineLine = section.data?.guarantee_text ?: section.data?.text
+            if (hasContent && look.inline && inlineLine != null) {
+                // `guarantee_layout: inline` — ONE centred row: the icon, then the text, no capsule (iOS / console same).
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .testTag(PaywallPurchaseElements.TAG_GUARANTEE_INLINE)
+                        .run { with(StyleEngine) { applyContainerStyle(section.style?.container) } },
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconView(
+                        ref = IconReference(library = "sf-symbols", name = look.symbol, color = look.iconHex, size = look.iconSize),
+                        defaultSize = look.iconSize,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = loc("guarantee.badge", inlineLine),
+                        fontSize = look.fontSize.sp,
+                        color = look.textHex?.let { StyleEngine.parseColor(it) } ?: PaywallTextDefaults.readable(config.pageBackgroundHex()),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            } else if (hasContent) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -5138,23 +5803,98 @@ internal fun PaywallSectionView(
             }
         }
         // Missing sections
-        "image" -> {
-            ai.appdna.sdk.core.NetworkImage(
-                url = section.data?.image_url,
-                // The console's "Alt Text": TalkBack reads it as the image's description — set on the
-                // section's own node (one node, an image), so it is there while the image loads or fails
-                // as well as once it has drawn. A blank Alt Text makes the image decorative: skipped.
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height((section.data?.height ?: 240f).dp)
-                    .clip(RoundedCornerShape((section.data?.corner_radius ?: 12f).dp))
-                    .then(Modifier.authoredImageSemantics(PaywallImageAccessibility.label(section.data)))
+        "image" -> if (PaywallPhoneFrame.isPhone(section.data?.image_look?.image_frame) && !section.data?.image_url.isNullOrBlank()) {
+            // the image as a phone's screen in a device frame, the device cut at the section's foot.
+            val sectionHeight = (section.data?.height ?: 240f).dp
+            androidx.compose.foundation.layout.BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth().height(sectionHeight).clipToBounds()
                     .run { with(StyleEngine) { applyContainerStyle(section.style?.container) } },
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                val f = PaywallPhoneFrame.resolve(section.data?.image_look?.image_frame, section.data?.image_look?.image_frame_width,
+                    section.data?.image_look?.image_frame_color, maxWidth.value.toDouble())
+                if (f != null) {
+                    val ink = StyleEngine.parseColor(f.color)
+                    Box(
+                        modifier = Modifier
+                            .wrapContentHeight(Alignment.Top, unbounded = true)
+                            .width(f.width.dp)
+                            .height(sectionHeight + f.outerRadius.dp)
+                            .testTag(PaywallPhoneFrame.DEVICE_TAG)
+                            .background(ink, RoundedCornerShape(f.outerRadius.dp))
+                            .padding(start = f.bezel.dp, end = f.bezel.dp, top = f.bezel.dp),
+                    ) {
+                        ai.appdna.sdk.core.NetworkImage(
+                            url = section.data?.image_url,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(f.screenRadius.dp))
+                                .background(Color.White)
+                                .then(Modifier.authoredImageSemantics(PaywallImageAccessibility.label(section.data))),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            alignment = Alignment.TopCenter,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .width(f.pillWidth.dp)
+                                .height(f.pillHeight.dp)
+                                .testTag(PaywallPhoneFrame.PILL_TAG)
+                                .background(ink, RoundedCornerShape(bottomStart = f.pillHeight.dp, bottomEnd = f.pillHeight.dp)),
+                        )
+                    }
+                }
+            }
+        } else {
+            // `bleed`: edge to edge (the page's side padding cancelled, no radius), optionally fading into the page.
+            val bleed = PaywallImageBleed.resolve(
+                section.data?.image_look?.bleed, section.data?.image_look?.fade_bottom, section.data?.corner_radius?.toDouble(),
+                pagePaddingOf(config),
             )
+            // a `bleed_top` hero grows by how far it reaches up (its slot already starts at the top edge).
+            val imageHeight = (section.data?.height ?: 240f).dp + imageTopOutdent
+            Box(
+                modifier = Modifier
+                    .then(
+                        if (bleed.outdent > 0) Modifier.layout { measurable, constraints ->
+                            val extra = (bleed.outdent.dp.roundToPx()) * 2
+                            val w = if (constraints.hasBoundedWidth) constraints.maxWidth + extra else constraints.maxWidth
+                            val placeable = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
+                            layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
+                        } else Modifier,
+                    )
+                    .fillMaxWidth()
+                    .height(imageHeight)
+                    .testTag(PaywallImageTopBleed.HERO_TAG),
+            ) {
+                ai.appdna.sdk.core.NetworkImage(
+                    url = section.data?.image_url,
+                    // The console's "Alt Text": TalkBack reads it as the image's description — set on the
+                    // section's own node (one node, an image), so it is there while the image loads or fails
+                    // as well as once it has drawn. A blank Alt Text makes the image decorative: skipped.
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(imageHeight)
+                        .clip(RoundedCornerShape(bleed.cornerRadius.dp))
+                        .then(Modifier.authoredImageSemantics(PaywallImageAccessibility.label(section.data)))
+                        .run { with(StyleEngine) { applyContainerStyle(section.style?.container) } },
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                )
+                if (bleed.fade) {
+                    val page = StyleEngine.parseColor(config.pageBackgroundHex() ?: "#FFFFFF")
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height((section.data?.height ?: 240f).dp * 0.4f)
+                            .testTag(PaywallImageBleed.FADE_TAG)
+                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(page.copy(alpha = 0f), page))),
+                    )
+                }
+            }
         }
         "spacer" -> {
-            Spacer(modifier = Modifier.height((section.data?.spacer_height ?: 24f).dp).run { with(StyleEngine) { applyContainerStyle(section.style?.container) } })
+            Spacer(modifier = Modifier.height(PaywallSpacerHeight.resolve(section.data).dp).run { with(StyleEngine) { applyContainerStyle(section.style?.container) } })
         }
         // Lottie section
         "lottie" -> {
@@ -5209,11 +5949,11 @@ internal fun PaywallSectionView(
                     fontSize = if (testimonialLayout == "minimal") 12.sp else 14.sp,
                     textAlign = TextAlign.Center,
                 ),
-                section.style?.elements?.get("quote")?.text_style
+                PaywallTestimonialStyle.quote(section.style?.elements?.get("quote")?.text_style, section.data)
             )
             val authorNameStyle = StyleEngine.applyTextStyle(
                 TextStyle(fontWeight = FontWeight.SemiBold, color = testimonialInk, fontSize = 14.sp),
-                section.style?.elements?.get("author_name")?.text_style
+                PaywallTestimonialStyle.author(section.style?.elements?.get("author_name")?.text_style, section.data)
             )
             val authorRoleStyle = StyleEngine.applyTextStyle(
                 TextStyle(color = testimonialInk.copy(alpha = 0.7f), fontSize = 12.sp),
@@ -5267,7 +6007,23 @@ internal fun PaywallSectionView(
                         style = quoteStyle,
                         modifier = quoteElementModifier,
                     )
-                    section.data?.author_name?.takeIf { it.isNotBlank() }?.let { name ->
+                    val authorPill = PaywallPurchaseElements.testimonialAuthorPill(section.data)
+                    if (authorPill != null) section.data?.author_name?.takeIf { it.isNotBlank() }?.let { name ->
+                        // `author_bg_color`: the name on a capsule of that colour, no dash (iOS / console same).
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = loc("testimonial.author_name", name),
+                            style = StyleEngine.applyTextStyle(
+                                TextStyle(color = PaywallTextDefaults.readable(authorPill).copy(alpha = 0.8f), fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
+                                section.style?.elements?.get("author_name")?.text_style,
+                            ),
+                            modifier = Modifier
+                                .background(StyleEngine.parseColor(authorPill), RoundedCornerShape(50))
+                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                                .testTag(TESTIMONIAL_AUTHOR_PILL_TAG),
+                        )
+                    }
+                    if (authorPill == null) section.data?.author_name?.takeIf { it.isNotBlank() }?.let { name ->
                         Spacer(Modifier.height(12.dp))
                         Text(
                             text = "\u2014 " + loc("testimonial.author_name", name),
@@ -5375,6 +6131,21 @@ internal fun PaywallSectionView(
         }
         "toggle" -> {
             PaywallToggleSection(section = section, loc = loc, toggleStates = toggleStates)
+        }
+        "faq" -> {
+            // question rows that expand to their answer.
+            PaywallFaqSection(section = section, loc = loc)
+        }
+        "chart" -> {
+            // a line or bar graph, or the before/after pair; nothing to draw draws nothing.
+            val pair = ai.appdna.sdk.core.StackedPairModel.from(section.config)
+            if (pair != null) {
+                ai.appdna.sdk.core.StackedPairView(pair, Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+            } else {
+                ai.appdna.sdk.core.ChartModel.from(section.config)?.let {
+                    ai.appdna.sdk.core.ChartView(it, Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+                }
+            }
         }
         "reviews_carousel" -> {
             PaywallReviewsCarouselSection(
@@ -5490,7 +6261,9 @@ private fun PaywallLegalSection(
             // Pass the authored link colour through (accent_color, which the
             // console's Link Color now maps onto at the sync boundary).
             val legalLinkColor = section.data?.accent_color?.let { parseHexColor(it) }
-            val annotated = buildAnnotatedStringWithLinks(text, legalLinkColor)
+            val annotated = buildAnnotatedStringWithLinks(
+                text, legalLinkColor, ai.appdna.sdk.onboarding.LinkUnderline.resolveValue(section.link_underline),
+            )
             // The `text` element, which the console's Style tab offers for this section and
             // NEITHER half of which was read on either platform: not the text style, not the
             // container. An author styling the legal paragraph got nothing at all.
@@ -5562,10 +6335,23 @@ private fun PaywallLegalSection(
  * second copy — a duplicate is how the split happened in the first place. iOS had the mirror of
  * exactly this split and is fixed the same way.
  */
+/** Whether legal text carries inline emphasis beyond plain links (which the legal parser has always drawn). */
+internal fun legalHasEmphasis(text: String): Boolean = ai.appdna.sdk.core.InlineRichText.has(
+    text.replace(Regex("""\[([^\]\n]+)\]\((?:https?://|mailto:|tel:)[^)\s]+\)""", RegexOption.IGNORE_CASE), "$1"),
+)
+
 internal fun buildAnnotatedStringWithLinks(
     text: String,
     linkColor: Color? = null,
+    // a legal section's `link_underline: false` draws its links with no underline.
+    linkUnderline: Boolean = true,
 ): androidx.compose.ui.text.AnnotatedString {
+    // Emphasis (`**bold**`, `*italic*`, `++underline++`, `~~strike~~`, a colour run) goes through the inline rich text
+    // every other paywall string uses, links included (same "URL" annotations); a line with links alone keeps the
+    // parser below, which also takes a link target that is not http(s). Mirrors iOS `legalMarkdownLinks`.
+    if (legalHasEmphasis(text)) {
+        return ai.appdna.sdk.core.InlineRichText.annotated(text, linkColor ?: ai.appdna.sdk.core.InlineRichText.defaultLinkColor, linkUnderline)
+    }
     val builder = androidx.compose.ui.text.AnnotatedString.Builder()
     val pattern = Regex("\\[([^]]+)]\\(([^)]+)\\)")
     var lastIndex = 0
@@ -5582,7 +6368,7 @@ internal fun buildAnnotatedStringWithLinks(
                 // unconditionally the brand accent, so the console's "Link Color" was ignored even
                 // once its value finally reached the device. iOS honours it via `.tint(linkColor)`.
                 color = linkColor ?: ai.appdna.sdk.AppDNA.brandAccentColor(),
-                textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                textDecoration = if (linkUnderline) androidx.compose.ui.text.style.TextDecoration.Underline else null,
             )
         )
         builder.append(label)
@@ -5689,9 +6475,12 @@ private fun PaywallCardSection(
 ) {
     // The readable colour FOR THIS PAGE. Every use below keeps the alpha it had, so a
     // dark paywall draws exactly the pixels it drew before and a light one becomes legible.
-    val ink = PaywallTextDefaults.readable(LocalPaywallPageHex.current)
-    val radius = section.data?.corner_radius ?: 16f
-    val bgColor = section.data?.background_color?.let { parseHexColor(it) } ?: ink.copy(alpha = 0.08f)
+    // The console's keys first (`card_text_color`, `card_bg_color`, `card_border_radius`, `card_padding`, `body`), which
+    // its controls wrote and no renderer read (iOS same).
+    val ink = section.data?.card_text_color?.takeIf { it.isNotBlank() }?.let { parseHexColor(it) }
+        ?: PaywallTextDefaults.readable(LocalPaywallPageHex.current)
+    val radius = section.data?.card_border_radius ?: section.data?.corner_radius ?: 16f
+    val bgColor = (section.data?.card_bg_color ?: section.data?.background_color)?.let { parseHexColor(it) } ?: ink.copy(alpha = 0.08f)
     val borderClr = section.data?.border_color?.let { parseHexColor(it) } ?: ink.copy(alpha = 0.15f)
 
     Card(
@@ -5702,7 +6491,7 @@ private fun PaywallCardSection(
             .border(1.dp, borderClr, RoundedCornerShape(radius.dp))
             .run { with(StyleEngine) { applyContainerStyle(section.style?.container) } },
     ) {
-        Column(modifier = Modifier.padding((section.data?.padding ?: 16f).dp)) {
+        Column(modifier = Modifier.padding((section.data?.card_padding ?: section.data?.padding ?: 16f).dp)) {
             section.data?.title?.let {
                 Text(
                     text = loc("card.title", it),
@@ -5720,7 +6509,7 @@ private fun PaywallCardSection(
                 )
                 Spacer(Modifier.height(8.dp))
             }
-            section.data?.text?.let {
+            (section.data?.text ?: section.data?.body)?.let {
                 Text(
                     text = loc("card.body", it),
                     fontSize = 14.sp,
@@ -5836,6 +6625,18 @@ private fun PaywallTimelineSection(
     // dark paywall draws exactly the pixels it drew before and a light one becomes legible.
     val ink = PaywallTextDefaults.readable(LocalPaywallPageHex.current)
     val items = section.data?.items ?: return
+    // The icon-disc look (`marker_style: icon_disc`); absent keeps the dots below exactly.
+    if (PaywallPurchaseElements.isIconDisc(section.data)) {
+        PaywallIconDiscTimeline(
+            items = items,
+            cfg = section.data,
+            pageHex = LocalPaywallPageHex.current,
+            loc = loc,
+            modifier = Modifier.run { with(StyleEngine) { applyContainerStyle(section.style?.container) } },
+            looks = PaywallSectionLooks.of(section),
+        )
+        return
+    }
     val isCompact = section.data.compact ?: false
     val showLine = section.data.show_line ?: true
 
@@ -5969,9 +6770,17 @@ private fun PaywallIconGridSection(
                         modifier = Modifier.weight(1f),
                     ) {
                         item.icon?.let { icon ->
-                            // Check if emoji (non-ASCII) or icon name
-                            if (icon.any { it.code > 127 }) {
-                                Text(text = icon, fontSize = iconSz.sp)
+                            // An emoji or a shared name draws through `NamedIcon`, as the features list does
+                            // (`IconGridIcon`); anything else keeps the SF Symbol path below.
+                            val gridKind = ai.appdna.sdk.core.IconGridIcon.kind(icon)
+                            val gridHex = section.data.icon_color ?: ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"
+                            if (gridKind == "emoji" || gridKind == "named") {
+                                val ref = ai.appdna.sdk.core.NamedIcon.reference(icon.trim())!!
+                                IconView(
+                                    ref = if (ref.color.isNullOrBlank()) ref.copy(color = gridHex) else ref,
+                                    modifier = Modifier.size(iconSz.dp),
+                                    defaultSize = iconSz,
+                                )
                             } else {
                                 // An SF Symbol name, as iOS draws it (`Image(systemName:)`); a Material name still draws,
                                 // because the SF Symbol path tries the name as a Material name too.
@@ -6016,7 +6825,7 @@ private fun PaywallIconGridSection(
 // MARK: - Comparison table section
 
 @Composable
-private fun PaywallComparisonTableSection(
+internal fun PaywallComparisonTableSection(
     section: PaywallSection,
     loc: (String, String) -> String,
 ) {
@@ -6232,6 +7041,57 @@ internal fun PaywallPromoInputSection(
 }
 
 // MARK: - Toggle section
+
+/** Test tags the FAQ render tests read. */
+internal object PaywallFaqTags {
+    const val QUESTION = "appdna_paywall_faq_question"
+    const val ANSWER = "appdna_paywall_faq_answer"
+}
+
+/**
+ * the paywall `faq` section: an optional title over question rows that expand to their answer. A tap toggles a
+ * row; several can be open; `expand_first` opens the first. Questions in `question_color` (default: the page's readable
+ * ink), answers in `answer_color` (default: that ink at 70%), hairlines in `divider_color` (default: ink at 12%). iOS:
+ * PaywallFaqSection.swift; console: PaywallPreview `case 'faq'`; fixture `dto_parsing/paywall_faq_section`.
+ */
+@Composable
+private fun PaywallFaqSection(section: PaywallSection, loc: (String, String) -> String) {
+    val ink = PaywallTextDefaults.readable(LocalPaywallPageHex.current)
+    val q = section.data?.question_color?.let { parseHexColor(it) } ?: ink
+    val a = section.data?.answer_color?.let { parseHexColor(it) } ?: q.copy(alpha = 0.7f)
+    val div = section.data?.divider_color?.let { parseHexColor(it) } ?: q.copy(alpha = 0.12f)
+    val items = section.data?.faq_items.orEmpty()
+    val open = remember(items.size) { androidx.compose.runtime.mutableStateListOf<Int>().apply { if (section.data?.expand_first == true && items.isNotEmpty()) add(0) } }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        section.data?.title?.takeIf { it.isNotBlank() }?.let {
+            Text(loc("faq.title", it), color = q, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+        }
+        items.forEachIndexed { i, item ->
+            val isOpen = i in open
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(PaywallFaqTags.QUESTION)
+                    .clickable(onClickLabel = if (isOpen) "Collapse" else "Expand") { if (isOpen) open.remove(i) else open.add(i) }
+                    .padding(vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(loc("faq.$i.question", item.question), color = q, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                androidx.compose.material3.Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = q.copy(alpha = 0.6f),
+                    modifier = Modifier.size(20.dp).rotate(if (isOpen) 180f else 0f),
+                )
+            }
+            androidx.compose.animation.AnimatedVisibility(visible = isOpen && item.answer.isNotBlank()) {
+                Text(loc("faq.$i.answer", item.answer), color = a, fontSize = 15.sp,
+                    modifier = Modifier.padding(bottom = 14.dp).testTag(PaywallFaqTags.ANSWER))
+            }
+            if (i < items.size - 1) Box(Modifier.fillMaxWidth().height(1.dp).background(div))
+        }
+    }
+}
 
 @Composable
 private fun PaywallToggleSection(
@@ -6776,13 +7636,16 @@ private fun PaywallStickyFooter(
             .run { with(StyleEngine) { applyContainerStyle(section.style?.container) } },
     ) {
         // CTA button — selected plan's per-plan cta_text overrides the footer's configured label.
+        // The CTA section's consent line gates this button too (iOS `consentPending`).
+        val consentPending = PaywallPurchaseElements.consentText(config?.sections?.firstOrNull { it.type == "cta" }?.data) != null &&
+            LocalPaywallConsent.current?.value != true
         (selectedPlanCtaText ?: section.data?.cta_text)?.let { ctaText ->
             Button(
                 onClick = onCTATap,
-                enabled = !isPurchasing,
+                enabled = !isPurchasing && !consentPending,
                 // Honor cta_height + cta_font_size
                 // matching iOS PaywallRenderer.swift:1067,1072. Was hardcoded.
-                modifier = Modifier.fillMaxWidth().height((section.data?.cta_height ?: 52f).dp),
+                modifier = Modifier.fillMaxWidth().height((section.data?.cta_look?.cta_height ?: 52f).dp),
                 shape = RoundedCornerShape((section.data?.cta_corner_radius ?: 14f).dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = section.data?.cta_bg_color?.let { parseHexColor(it) } ?: ai.appdna.sdk.AppDNA.brandAccentColor(),
@@ -6791,13 +7654,44 @@ private fun PaywallStickyFooter(
                 if (isPurchasing) {
                     CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
                 } else {
+                  val stickyTextColor = section.data?.cta_text_color?.let { parseHexColor(it) } ?: Color.White
+                  Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = loc("sticky_footer.cta", ctaText).let { label ->
                             config?.let { appendPlanName(label, it, selectedPlanId, loc) } ?: label
                         },
-                        fontWeight = resolveCtaWeight(section.data?.cta_font_weight),
-                        fontSize = (section.data?.cta_font_size ?: 17f).sp,
-                        color = section.data?.cta_text_color?.let { parseHexColor(it) } ?: Color.White,
+                        fontWeight = resolveCtaWeight(section.data?.cta_look?.cta_font_weight),
+                        fontSize = (section.data?.cta_look?.cta_font_size ?: 17f).sp,
+                        color = stickyTextColor,
+                    )
+                    // The CTA's second line (`cta_subtitle`), as iOS `PaywallCTALabel`; under the button with `below`.
+                    PaywallPurchaseElements.ctaSubtitle(section.data)?.takeIf { PaywallPurchaseElements.ctaSubtitlePosition(section.data) == "inside" }?.let { sub ->
+                        loc("sticky_footer.cta_subtitle", sub).trim().takeIf { it.isNotEmpty() }?.let { line ->
+                            PaywallCtaSubtitle(
+                                text = line,
+                                color = section.data?.cta_look?.cta_subtitle_color?.takeIf { it.isNotBlank() }?.let { parseHexColor(it) }
+                                    ?: stickyTextColor.copy(alpha = 0.85f),
+                                fontSize = PaywallPurchaseElements.ctaSubtitleFontSize(section.data),
+                            )
+                        }
+                    }
+                  }
+                }
+            }
+        }
+
+        // the second line under the footer's button, outside it, inked off the footer's fill.
+        if (!isPurchasing && (selectedPlanCtaText ?: section.data?.cta_text) != null &&
+            PaywallPurchaseElements.ctaSubtitlePosition(section.data) == "below") {
+            PaywallPurchaseElements.ctaSubtitle(section.data)?.let { sub ->
+                loc("sticky_footer.cta_subtitle", sub).trim().takeIf { it.isNotEmpty() }?.let { line ->
+                    Spacer(Modifier.height(PaywallPurchaseElements.CTA_SUBTITLE_BELOW_GAP.dp))
+                    PaywallCtaSubtitle(
+                        text = line,
+                        color = section.data?.cta_look?.cta_subtitle_color?.takeIf { it.isNotBlank() }?.let { parseHexColor(it) }
+                            ?: PaywallTextDefaults.readable(section.data?.background_color ?: "#FFFFFF").copy(alpha = 0.6f),
+                        fontSize = PaywallPurchaseElements.ctaSubtitleFontSize(section.data),
+                        below = true,
                     )
                 }
             }
@@ -6983,5 +7877,84 @@ internal fun selectedPlanTileFill(customSelectedBg: Color?, selectedTileHex: Str
         ?: selectedTileHex?.let { StyleEngine.parseColor(it) }
         ?: ai.appdna.sdk.AppDNA.brandAccentColor().copy(alpha = 0.1f)
 
+/** the page's side padding (`layout.padding`, default 20), which a bleeding image section cancels. */
+internal fun pagePaddingOf(config: PaywallConfig): Double = (config.layout.padding ?: 20f).toDouble()
+
 /** Test tag on the `minimal` testimonial's attribution line ("— name"), drawn on its own line under the quote. */
+/** A paywall header's title, as the header arm has always drawn it (lifted out so the header's `inline` badge can sit beside it). */
+@Composable
+private fun PaywallHeaderTitle(section: PaywallSection, config: PaywallConfig, loc: (String, String) -> String) {
+    section.data?.title?.let {
+        // Prefer data-level
+        // `title_style` over section-level
+        // `style.elements["title"].text_style` matching iOS
+        // HeaderSection.swift:10-15 precedence.
+        val titleStyle = StyleEngine.applyTextStyle(
+            // Read off the PAGE, not off the theme. `onSurface` is the device's
+            // night-mode answer and iOS's `.primary` was the same mistake in the other
+            // direction: a paywall with a dark authored background drew a dark title on
+            // a light-appearance phone, and the words were gone. The author cannot see
+            // the setting that decided it, so the background decides instead.
+            TextStyle(color = PaywallTextDefaults.readable(config.pageBackgroundHex()), fontWeight = FontWeight.Bold, fontSize = 28.sp, textAlign = TextAlign.Center),
+            section.data.title_style ?: section.style?.elements?.get("title")?.text_style
+        ).merge(PaywallHeaderInset.wrapStyle(section.data.text_wrap))
+        ai.appdna.sdk.core.RichText(
+            text = loc("section-header.title", it),
+            style = titleStyle,
+            // Paywall hero/header title is the
+            // accessibility heading for the screen, mirroring iOS
+            // `accessibilityAddTraits(.isHeader)`.
+            // And its authored container style, which the console has always
+            // offered and this platform ignored until the key was made to decode.
+            // A left / right title is a block at that edge, not a centred block of left-aligned lines.
+            modifier = Modifier
+                .then(if (PaywallPurchaseElements.blockEdge((section.data.title_style ?: section.style?.elements?.get("title")?.text_style)?.alignment) != null) Modifier.fillMaxWidth() else Modifier)
+                .semantics { heading() }
+                .run {
+                    with(StyleEngine) {
+                        applyContainerStyle(section.style?.elements?.get("title")?.elementContainer)
+                    }
+                },
+        )
+    }
+}
+
+/** a header's tier badge: the words, heavy, on the badge's fill, fully rounded. */
+@Composable
+private fun PaywallHeaderBadgeChip(badge: PaywallHeaderBadge.Resolved, text: String) {
+    Text(
+        text = text,
+        color = StyleEngine.parseColor(badge.textColor),
+        fontSize = badge.fontSize.sp,
+        fontWeight = FontWeight.ExtraBold,
+        fontStyle = if (badge.italic) androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal,
+        maxLines = 1,
+        softWrap = false,
+        modifier = Modifier
+            .testTag(PaywallHeaderBadge.TAG)
+            .then(PaywallBadgeFill.modifier(badge.fill, RoundedCornerShape(50)))
+            .padding(horizontal = badge.padH.dp, vertical = badge.padV.dp),
+    )
+}
+
 internal const val TESTIMONIAL_MINIMAL_AUTHOR_TAG = "paywall.testimonial.minimal_author"
+internal const val TESTIMONIAL_AUTHOR_PILL_TAG = "paywall.testimonial.author_pill"
+
+/**
+ * A stacked card's plain-text subtitle; with [struck] (`strikethrough_position: before_subtitle`) the struck original
+ * price leads the line in [struckColor], then the subtitle. iOS `PlanCard.planSubtitleView` / console same.
+ */
+@Composable
+internal fun PlanSubtitleText(text: String, struck: String?, struckColor: Color, color: Color) {
+    if (struck == null) {
+        Text(text = text, fontSize = 12.sp, color = color)
+        return
+    }
+    val line = androidx.compose.ui.text.buildAnnotatedString {
+        pushStyle(androidx.compose.ui.text.SpanStyle(color = struckColor, textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough))
+        append(struck); pop()
+        append(" ")
+        append(text)
+    }
+    Text(text = line, fontSize = 12.sp, color = color, modifier = Modifier.testTag(PaywallPurchaseElements.TAG_STRUCK_INLINE))
+}

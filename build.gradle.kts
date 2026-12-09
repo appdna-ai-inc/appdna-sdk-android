@@ -13,6 +13,18 @@ plugins {
     alias(libs.plugins.roborazzi)
 }
 
+// Opt-in, for the JVM render walks only: `-PwalkEmojiFont=/path/to/NotoColorEmoji.ttf`.
+// Robolectric's native graphics draws text with the fonts it ships in nativeruntime-dist-compat, and its
+// NotoColorEmoji.ttf is v2.018 (2019, Emoji 12). Anything newer is not in it: U+1FAB4 (potted plant, Emoji 13.0) draws
+// as tofu, and a ZWJ sequence such as face exhaling (U+1F62E U+200D U+1F4A8, Emoji 13.1) draws as its two parts.
+// Android 14 ships Emoji 15, so a device draws both. That made walk frames show an emoji defect no phone has.
+// With the property set, the test classpath gets a copy of Robolectric's whole font set with that one file replaced.
+// It has to be the WHOLE set: Robolectric walks the first `fonts/` directory on the classpath (test resources come
+// first), so a folder with only the emoji font in it would drop every other font.
+val walkEmojiFont: File? = (project.findProperty("walkEmojiFont") as String?)?.let { file(it) }?.also {
+    require(it.isFile) { "walkEmojiFont: no font at ${it.path}" }
+}
+
 android {
     namespace = "ai.appdna.sdk"
     // compileSdk/targetSdk 34 → 35 to align with
@@ -158,6 +170,8 @@ android {
                 if (System.getenv("APPDNA_SDK_FIXTURES_DIR").isNullOrBlank()) {
                     it.environment("APPDNA_SDK_FIXTURES_DIR", fixtures.absolutePath)
                 }
+                // Tells WalkEmojiFontRenderTest that the walk font set is on the classpath (see walkEmojiFont below).
+                walkEmojiFont?.let { f -> it.systemProperty("appdna.walkEmojiFont", f.path) }
             }
         }
     }
@@ -169,6 +183,34 @@ android {
             withJavadocJar()
         }
     }
+}
+
+walkEmojiFont?.let { emoji ->
+    val walkFontsDir = layout.buildDirectory.dir("walk-fonts")
+    val prepareWalkFonts = tasks.register<Copy>("prepareWalkFonts") {
+        // Robolectric's own font set, out of the nativeruntime-dist-compat jar the test runtime already resolves.
+        from({
+            // Through a jar-typed artifact view: resolving the classpath's plain files asks for the root project's own
+            // runtime elements too, and Gradle cannot pick one of its android-* variants for that request.
+            configurations.getByName("debugUnitTestRuntimeClasspath").incoming
+                .artifactView {
+                    lenient(true)
+                    attributes { attribute(Attribute.of("artifactType", String::class.java), "jar") }
+                }.files
+                .filter { it.name.startsWith("nativeruntime-dist-compat") }
+                .map { zipTree(it) }
+        }) {
+            include("fonts/**")
+            exclude("fonts/NotoColorEmoji.ttf")
+        }
+        from(emoji) {
+            into("fonts")
+            rename { "NotoColorEmoji.ttf" }
+        }
+        into(walkFontsDir)
+    }
+    android.sourceSets.getByName("test").resources.srcDir(walkFontsDir)
+    tasks.matching { it.name.endsWith("UnitTestJavaRes") }.configureEach { dependsOn(prepareWalkFonts) }
 }
 
 // Read version from gradle.properties
