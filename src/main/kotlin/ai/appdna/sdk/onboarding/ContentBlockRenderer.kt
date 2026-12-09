@@ -284,8 +284,10 @@ fun Modifier.applyBlockStyle(style: BlockStyle?, clipContent: Boolean = true): M
     // Clip shape. `pulsing_avatar` / `star_background` draw pulse rings / stars that intentionally
     // overflow the block box (iOS renders them in an unclipped ZStack); clipping here cut the pulse
     // ring at peak animation scale. `clipContent = false` from those blocks preserves the overflow.
+    // Only a rounded box clips: with no radius there is no corner to cut, and clipping to the bare box cut off a badge
+    // authored to overhang its block (a chip on a tile's edge), which iOS and the console draw whole.
     val shape = RoundedCornerShape((style.border_radius ?: 0.0).dp)
-    if (clipContent) mod = mod.then(Modifier.clip(shape))
+    if (clipContent && (style.border_radius ?: 0.0) > 0.0) mod = mod.then(Modifier.clip(shape))
 
     // Background (gradient takes precedence over solid color)
     if (style.background_gradient != null) {
