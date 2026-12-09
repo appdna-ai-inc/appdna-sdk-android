@@ -1099,7 +1099,6 @@ internal fun fieldInputFontSize(block: ContentBlock): androidx.compose.ui.unit.T
 internal fun fieldInputFontWeight(block: ContentBlock): androidx.compose.ui.text.font.FontWeight? =
     formFontWeight(block.field_style?.font_weight)
 
-/** A form weight name or number (`semibold`, `600`) as a font weight; null when unset or unknown. */
 /**
  * A form field label's weight: the authored `field_style.label_font_weight` (a name or 400…900), else medium. iOS
  * `FormFieldLabelWeight`, the console preview's field label; shared fixture `dto_parsing/form_field_label_weight.fixture.json`.
@@ -1109,6 +1108,7 @@ internal object FormFieldLabelWeight {
         formFontWeight(raw) ?: androidx.compose.ui.text.font.FontWeight.Medium
 }
 
+/** A form weight name or number (`semibold`, `600`) as a font weight; null when unset or unknown. */
 internal fun formFontWeight(raw: String?): androidx.compose.ui.text.font.FontWeight? =
     when (raw?.lowercase()) {
         "thin" -> androidx.compose.ui.text.font.FontWeight.Thin
@@ -3310,7 +3310,6 @@ private fun ImageBlock(block: ContentBlock) {
 internal val ContentBlock.shareText: String? get() = field_config?.get("share_text") as? String
 internal val ContentBlock.shareUrl: String? get() = field_config?.get("share_url") as? String
 
-@Composable
 /**
  * A button label's typography before its own `text_color` / `font_size`: 17sp semibold, merged with the block's
  * Typography `style`. A style that names no `font_weight` keeps semibold (iOS `ButtonLabelFont`: `style.font_weight
@@ -3323,6 +3322,7 @@ internal object ButtonLabelTypography {
     }
 }
 
+@Composable
 private fun ButtonBlock(
     block: ContentBlock,
     onAction: (String) -> Unit,
