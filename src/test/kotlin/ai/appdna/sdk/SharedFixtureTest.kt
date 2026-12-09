@@ -450,6 +450,7 @@ class SharedFixtureTest(
             "resolve_survey_question_image_position" -> runSurveyQuestionImagePosition(action, spy)
             "resolve_ruler_slider" -> runRulerSlider(action, spy)
             "resolve_paywall_faq_section" -> runPaywallFaqSection(action, spy)
+            "decode_paywall_wrong_types" -> runPaywallWrongTypes(action, spy)
             "resolve_paywall_plan_text" -> runPaywallPlanText(action, spy)
             "resolve_paywall_purchase_elements" -> runPaywallPurchaseElements(action, spy)
             "resolve_comparison_table_block" -> runComparisonTableBlock(action, spy)
@@ -3293,6 +3294,21 @@ class SharedFixtureTest(
                 val items = d?.items.orEmpty().joinToString(",") { "${e.discFillHex(it, d)}:${e.discIconHex(it)}" }
                 "${e.isIconDisc(d)}|${n(e.discSize(d))}|${n(e.connectorWidth(d))}|$stops|${e.connectorHex(d) ?: ""}|$items"
             }
+        }
+    }
+
+    /** a paywall document through the REAL `PaywallConfigParser.parseSinglePaywall` a paywall is presented from. */
+    private fun runPaywallWrongTypes(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("decode_paywall_wrong_types without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            @Suppress("UNCHECKED_CAST")
+            val doc = cases.getJSONObject(i).getJSONObject("paywall").asMap().filterValues { it != null } as Map<String, Any>
+            val config = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("p", doc) ?: return@map "no"
+            val cue = config.layout.scroll_cue?.toString() ?: "-"
+            val consent = config.sections.firstOrNull()?.data?.consent_font_size?.let { v ->
+                if (v % 1f == 0f) v.toInt().toString() else v.toDouble().toString()
+            } ?: "-"
+            "yes|sections=${config.sections.size}|scroll_cue=$cue|glyph=${config.dismiss?.glyph ?: "-"}|consent=$consent"
         }
     }
 
