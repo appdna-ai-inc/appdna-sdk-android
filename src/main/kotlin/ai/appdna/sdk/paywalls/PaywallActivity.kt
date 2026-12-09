@@ -3227,7 +3227,8 @@ internal fun PaywallSectionView(
                     // before it reaches the circle, as on iOS and the vertical stack.
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(cardPad),
-                        verticalAlignment = Alignment.CenterVertically,
+                        // `trailing_stacked`: the price column tops out with the plan's name, as the console's `items-start` row draws it.
+                        verticalAlignment = if (PaywallPurchaseElements.planRowAlignment(section.data?.price_layout) == "top") Alignment.Top else Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             // PW-9: optional plan icon (top of card; iOS SF

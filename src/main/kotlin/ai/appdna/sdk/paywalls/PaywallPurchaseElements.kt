@@ -386,6 +386,13 @@ internal object PaywallPurchaseElements {
     fun isTrailingStackedPrice(layout: String?): Boolean = layout?.trim()?.lowercase()?.replace("-", "_") == "trailing_stacked"
 
     /**
+     * How a plan card's row lines its columns up: `top` when the price is `trailing_stacked` (the price column tops out
+     * with the plan's name, as the console's `items-start` row draws it), else `center`. Fixture
+     * `dto_parsing/paywall_plan_price_alignment`.
+     */
+    fun planRowAlignment(priceLayout: String?): String = if (isTrailingStackedPrice(priceLayout)) "top" else "center"
+
+    /**
      * A features section's rows for the selected plan. `plan_filter: included` keeps the rows whose text the plan's
      * `features` names (trimmed, any case); `excluded` keeps the others and marks them excluded. No filter, or a plan
      * with no `features` list, returns the rows as authored. Plain strings become excluded rich rows when excluded.

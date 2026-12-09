@@ -367,6 +367,13 @@ class SharedFixtureTest(
                     ai.appdna.sdk.paywalls.PaywallImageFit.resolve(if (c.has("image_fit")) c.get("image_fit") else null)
                 }
             }
+            "resolve_paywall_plan_row_alignment" -> {
+                val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_plan_row_alignment without cases")
+                spy.state["results"] = (0 until cases.length()).map { i ->
+                    val c = cases.getJSONObject(i)
+                    ai.appdna.sdk.paywalls.PaywallPurchaseElements.planRowAlignment(c.optString("price_layout").takeIf { c.has("price_layout") })
+                }
+            }
             "resolve_container_children" -> runContainerChildren(action, spy)
             "resolve_rating_answer" -> runRatingAnswer(action, spy)
             "resolve_loading_variant" -> runLoadingVariant(action, spy)
