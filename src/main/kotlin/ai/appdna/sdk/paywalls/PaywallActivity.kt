@@ -1389,7 +1389,8 @@ fun PaywallScreen(
                             onPromoStateChange = { promoState = it },
                         )
                     }
-                    Spacer(modifier = Modifier.height((config.layout.spacing ?: 16f).dp))
+                    Spacer(modifier = Modifier.height(PaywallSectionSpacing.below(section.type,
+                        scrollableSections.getOrNull(index + 1)?.type, (config.layout.spacing ?: 16f).toDouble()).dp))
                 }
             }
 
@@ -1503,7 +1504,8 @@ fun PaywallScreen(
                         onPromoStateChange = { promoState = it },
                     )
                 }
-                Spacer(modifier = Modifier.height((config.layout.spacing ?: 16f).dp))
+                Spacer(modifier = Modifier.height(PaywallSectionSpacing.below(pinned.type,
+                    bottomZoneSections.getOrNull(n + 1)?.type, (config.layout.spacing ?: 16f).toDouble()).dp))
             }
             ctaSection?.let { cta ->
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = (config.layout.padding ?: 20f).dp)) {
@@ -2040,7 +2042,8 @@ private fun PaywallPitchPane(
                 onPromoCodeChange = {},
                 onPromoStateChange = {},
             )
-            Spacer(modifier = Modifier.height((config.layout.spacing ?: 16f).dp))
+            Spacer(modifier = Modifier.height(PaywallSectionSpacing.below(section.type,
+                sections.getOrNull(idx + 1)?.type, (config.layout.spacing ?: 16f).toDouble()).dp))
         }
     }
 }

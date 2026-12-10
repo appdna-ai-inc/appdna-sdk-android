@@ -166,3 +166,18 @@ internal fun PaywallConfig.withSystemPage(systemHex: String): PaywallConfig {
     if (background != null || layout.background != null) return this
     return copy(layout = layout.copy(background = PaywallBackground(type = "color", value = systemHex)))
 }
+
+/**
+ * The `layout.spacing` a paywall stack draws below a section, before the next one: none below a `spacer` (it IS the
+ * gap), and none below the section right above a spacer unless that is a `header` (the console pads a header's own
+ * spacing below it). Otherwise `layout.spacing`. The console draws a spacer alone; Android drew 16 + its height.
+ * Shared fixture `dto_parsing/paywall_spacer_spacing` (iOS `PaywallSectionSpacing.defaultBottom`).
+ */
+object PaywallSectionSpacing {
+    fun below(type: String?, nextType: String?, spacing: Double): Double = when {
+        type == "spacer" -> 0.0
+        nextType == "spacer" && type != "header" -> 0.0
+        else -> spacing
+    }
+}
+

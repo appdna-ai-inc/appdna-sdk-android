@@ -418,6 +418,17 @@ class SharedFixtureTest(
                     Math.round((l.lastBaseline - l.firstBaseline).toDouble()) / 10.0
                 }
             }
+            "resolve_paywall_spacer_spacing" -> {
+                val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_spacer_spacing without cases")
+                spy.state["results"] = (0 until cases.length()).map { i ->
+                    val c = cases.getJSONObject(i)
+                    val types = c.getJSONArray("types").let { a -> (0 until a.length()).map { a.getString(it) } }
+                    val sp = c.getDouble("spacing"); val at = types.indexOf("spacer")
+                    fun n(v: Double): Any = if (v % 1.0 == 0.0) v.toInt() else v
+                    listOf(if (at == 0) null else n(ai.appdna.sdk.paywalls.PaywallSectionSpacing.below(types[at - 1], "spacer", sp)),
+                        n(ai.appdna.sdk.paywalls.PaywallSectionSpacing.below("spacer", types.getOrNull(at + 1), sp)))
+                }
+            }
             "resolve_container_children" -> runContainerChildren(action, spy)
             "resolve_rating_answer" -> runRatingAnswer(action, spy)
             "resolve_loading_variant" -> runLoadingVariant(action, spy)
