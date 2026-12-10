@@ -2525,7 +2525,11 @@ internal fun PaywallSectionView(
             val featuresCentered = PaywallPurchaseElements.featuresListLayout(section.data) == "centered"
             val featureItemStyle = StyleEngine.applyTextStyle(
                 TextStyle(color = PaywallTextDefaults.readable(LocalPaywallPageHex.current), fontSize = 16.sp),
-                section.style?.elements?.get("item")?.text_style
+                // The section's `item_text_color` wins over the element's colour, as on iOS and in the console.
+                section.style?.elements?.get("item")?.text_style.let { ts ->
+                    section.data?.item_text_color?.takeIf { it.isNotBlank() }
+                        ?.let { (ts ?: ai.appdna.sdk.core.TextStyleConfig()).copy(color = it) } ?: ts
+                }
             ).let { if (featuresCentered) it.copy(textAlign = TextAlign.Center) else it }
             // The item's authored container, from `item_text` or its `item` alias, resolved
             // ONCE and applied at BOTH text sites below.
