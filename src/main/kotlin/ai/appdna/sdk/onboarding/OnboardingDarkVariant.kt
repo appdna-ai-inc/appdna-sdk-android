@@ -22,7 +22,8 @@ internal object OnboardingDarkVariant {
     @Suppress("UNCHECKED_CAST")
     fun overlaid(doc: Map<String, Any>): Map<String, Any>? {
         val merged = Merge()
-        val out = merged.walk(doc) as Map<String, Any>
+        // A step drawn on the system page first takes a dark entry beside each colour that fails on it (SystemPageDark).
+        val out = merged.walk(ai.appdna.sdk.core.SystemPageDark.flow(doc)) as Map<String, Any>
         return if (merged.changed) out else null
     }
 

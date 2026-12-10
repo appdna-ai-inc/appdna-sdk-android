@@ -27,9 +27,11 @@ internal object PaywallDarkVariant {
     /** The document with every `dark` map inside its drawn parts merged over its owner, or null when it has none. */
     fun overlaid(doc: Map<String, Any>): Map<String, Any>? {
         val merged = OnboardingDarkVariant.Merge()
-        val out = doc.toMutableMap()
+        // A paywall drawn on the system page first takes a dark entry beside each colour that fails on it (SystemPageDark).
+        val base = ai.appdna.sdk.core.SystemPageDark.paywall(doc)
+        val out = base.toMutableMap()
         for (key in DRAWN_KEYS) {
-            val value = doc[key] ?: continue
+            val value = base[key] ?: continue
             merged.walk(value)?.let { out[key] = it }
         }
         return if (merged.changed) out else null

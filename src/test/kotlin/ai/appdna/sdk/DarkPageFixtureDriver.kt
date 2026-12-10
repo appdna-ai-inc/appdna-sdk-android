@@ -59,6 +59,11 @@ internal object DarkPageFixtureDriver {
         }
         val (owner, k) = key.split(".", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
         fun styled(style: Any?, key: String) = ((style as? Map<*, *>)?.get(key) as? String)?.takeIf { it.isNotEmpty() }
+        // #3206 — the first root plan's own colour.
+        if (owner == "plan0") return when (k) {
+            "price_color" -> p.plans?.firstOrNull()?.price_color
+            else -> throw AssertionError("[resolve_dark_page] case $name: the driver cannot read $key")
+        }
         if (owner == "root") return when (k) {
             "bg_color" -> styled(p.cta?.style, "bg_color") ?: p.cta?.bg_color
             "text_color" -> styled(p.cta?.style, "text_color") ?: p.cta?.text_color
@@ -74,6 +79,7 @@ internal object DarkPageFixtureDriver {
             "cta_text_color" -> d.cta_text_color
             "item_subtitle_color" -> d.item_subtitle_color
             "icon_color" -> d.icon_color
+            "selected_text_color" -> d.selected_text_color
             else -> throw AssertionError("[resolve_dark_page] case $name: the driver cannot read $key")
         }
     }
