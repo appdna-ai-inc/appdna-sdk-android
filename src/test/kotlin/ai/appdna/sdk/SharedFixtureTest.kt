@@ -429,6 +429,13 @@ class SharedFixtureTest(
                         n(ai.appdna.sdk.paywalls.PaywallSectionSpacing.below("spacer", types.getOrNull(at + 1), sp)))
                 }
             }
+            "resolve_progress_bar_inset" -> {
+                val cases = action.optJSONArray("cases") ?: unsupported("resolve_progress_bar_inset without cases")
+                spy.state["results"] = (0 until cases.length()).map { i ->
+                    val c = cases.getJSONObject(i)
+                    ai.appdna.sdk.onboarding.ProgressBarInset.horizontal(if (c.has("progress_style")) c.getString("progress_style") else null).toInt()
+                }
+            }
             "resolve_slider_headline_value_line" -> {
                 val cases = action.optJSONArray("cases") ?: unsupported("resolve_slider_headline_value_line without cases")
                 spy.state["results"] = (0 until cases.length()).map { i ->

@@ -439,6 +439,19 @@ internal data class StepPresentation(
  * `inactive_dot_width` (else `dot_size`). A non-positive width is unset. Twin of iOS `PageDotWidth` and the console's
  * `pageDotWidth`; shared fixture `dto_parsing/page_indicator_widths`.
  */
+/**
+ * #2963 — how far the flow's progress indicator is inset from each side of the screen: 16 for every drawn style
+ * (dots, segmented, continuous; unset = continuous), as iOS pads `progressBar` (`.padding(.horizontal)`) and the
+ * console wraps it in `px-4`. The continuous bar ran edge to edge on Android. Fixture `progress_bar_inset`.
+ */
+internal object ProgressBarInset {
+    const val HORIZONTAL = 16.0
+    fun horizontal(style: String?): Double = when (style?.lowercase()) {
+        "none", "fraction" -> 0.0
+        else -> HORIZONTAL
+    }
+}
+
 internal object PageDotWidth {
     fun width(isActive: Boolean, dotSize: Double, activeWidth: Double?, inactiveWidth: Double?): Double {
         val w = if (isActive) activeWidth else inactiveWidth
