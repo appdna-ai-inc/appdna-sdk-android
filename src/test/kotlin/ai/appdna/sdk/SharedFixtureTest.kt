@@ -558,7 +558,7 @@ class SharedFixtureTest(
             // The core rule every wrapper bridge's auth gate and decoder use.
             "bridge_step_advance_reply" -> runBridgeStepAdvanceReply(action, spy)
             "advance_gate" -> runAdvanceGate(action, spy)
-            // SPEC-564 sign-in.
+            // sign-in.
             "auth_step_redaction" -> runAuthStepRedaction(action, spy)
             "forgot_password_target" -> runForgotPasswordTarget(action, spy)
             "auth_unhandled_decision" -> runAuthUnhandledDecision(action, spy)
@@ -733,7 +733,7 @@ class SharedFixtureTest(
                 spy.state["current_step_index"] = currentIndex
                 spy.state["is_presenting"] = false
                 spy.state["flow_completed"] = true
-                // SPEC-564 — exactly as the flow host's `applyOutcome`: the completion link is recorded before
+                // exactly as the flow host's `applyOutcome`: the completion link is recorded before
                 // completion, and the REAL completion path takes it and hands it to the opener (captured here).
                 outcome.completionLink?.let { PendingCompletionRoute.record(it) }
                 // The SDK owns the completion contract — the event name, the props, and the order the
@@ -7232,7 +7232,7 @@ class SharedFixtureTest(
                 "skip_target" to StepAdvanceResult.bridgeSkipTarget(reply),
             )
         }
-        // SPEC-564: what a `complete` / `completeWithDeepLink` reply decodes to (null when it is neither).
+        // what a `complete` / `completeWithDeepLink` reply decodes to (null when it is neither).
         spy.state["completions"] = (0 until cases.length()).map { i ->
             val reply: Any? = (cases.getJSONObject(i).opt("reply") as? JSONObject)?.asMap()
             when (val r = StepAdvanceResult.bridgeCompletion(reply)) {
@@ -7243,7 +7243,7 @@ class SharedFixtureTest(
         }
     }
 
-    /** SPEC-564 — REAL `AuthSecretRedactor.isAuthStep` / `redact`, the map every sink but the host's hook receives. */
+    /** REAL `AuthSecretRedactor.isAuthStep` / `redact`, the map every sink but the host's hook receives. */
     private fun runAuthStepRedaction(action: JSONObject, spy: Spy) {
         val flow = flowFromSetup()
         val cases = action.optJSONArray("cases") ?: unsupported("auth_step_redaction without action.cases")
@@ -7261,7 +7261,7 @@ class SharedFixtureTest(
         spy.state["redacted"] = redacted
     }
 
-    /** #2909 — REAL `SignInTestMode`: the refusals and the answers, plus the real settings parse. */
+    /** REAL `SignInTestMode`: the refusals and the answers, plus the real settings parse. */
     private fun runSignInTestMode(action: JSONObject, spy: Spy) {
         val flow = flowFromSetup()
         val step = flow.steps.first()
@@ -7287,7 +7287,7 @@ class SharedFixtureTest(
         }
     }
 
-    /** #2909 — REAL `StepAutoAdvance.delaySeconds(step)` / `tapAnywhereAdvances`, the flow host's two questions. */
+    /** REAL `StepAutoAdvance.delaySeconds(step)` / `tapAnywhereAdvances`, the flow host's two questions. */
     private fun runStepSelfAdvance(action: JSONObject, spy: Spy) {
         val flow = flowFromSetup()
         val cases = action.optJSONArray("cases") ?: unsupported("step_self_advance without action.cases")
@@ -7299,7 +7299,7 @@ class SharedFixtureTest(
         spy.state["taps"] = steps.map { ai.appdna.sdk.onboarding.StepAutoAdvance.tapAnywhereAdvances(it) }
     }
 
-    /** #2909 — REAL `AuthAdvanceGuard`: the delegate interface's own default answer is the `unhandled` case. */
+    /** REAL `AuthAdvanceGuard`: the delegate interface's own default answer is the `unhandled` case. */
     private fun runAuthUnhandledDecision(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("auth_unhandled_decision without action.cases")
         val silentHost = object : ai.appdna.sdk.onboarding.AppDNAOnboardingDelegate {}
@@ -7318,7 +7318,7 @@ class SharedFixtureTest(
         }
     }
 
-    /** SPEC-564 — REAL `ForgotPasswordStep.target` → `targetIndex`, the renderer's and the flow host's calls. */
+    /** REAL `ForgotPasswordStep.target` → `targetIndex`, the renderer's and the flow host's calls. */
     private fun runForgotPasswordTarget(action: JSONObject, spy: Spy) {
         val flow = flowFromSetup()
         val cases = action.optJSONArray("cases") ?: unsupported("forgot_password_target without action.cases")

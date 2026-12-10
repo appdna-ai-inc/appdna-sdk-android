@@ -272,7 +272,7 @@ data class OnboardingSettings(
      * it, as iOS always has (iOS draws no shade, so the key changes nothing there).
      */
     val status_bar_scrim: Boolean? = null,
-    /** #2909 — skip sign-in while testing. Honoured only with a sandbox key and environment ([SignInTestMode]). */
+    /** skip sign-in while testing. Honoured only with a sandbox key and environment ([SignInTestMode]). */
     val sign_in_test_mode: Boolean? = null,
     /**
      * the progress bar's colours in dark appearance, a sparse pair over the light ones: a key left out
@@ -817,13 +817,13 @@ sealed class StepAdvanceResult {
     data class Stay(val message: String? = null) : StepAdvanceResult()
 
     /**
-     * SPEC-564 — the host has finished with this flow (a sign-in or sign-up succeeded): end it now. The step
+     * the host has finished with this flow (a sign-in or sign-up succeeded): end it now. The step
      * completes, then the flow (`onboarding_flow_completed`, `onOnboardingCompleted`), whatever steps were left. If
      * the pressed button has an authored `auth_success_link`, the app opens it after completion.
      */
     object Complete : StepAdvanceResult()
 
-    /** SPEC-564 — as [Complete], then open [url] (the host's choice wins over the authored link). Blank → [Complete]. */
+    /** as [Complete], then open [url] (the host's choice wins over the authored link). Blank → [Complete]. */
     data class CompleteWithDeepLink(val url: String) : StepAdvanceResult()
 
     companion object {
@@ -849,7 +849,7 @@ sealed class StepAdvanceResult {
         /** The decision types a wrapper bridge understands in a host's `onBeforeStepAdvance` reply. */
         private val BRIDGE_DECISION_TYPES = setOf(
             "proceed", "proceedWithData", "block", "skipTo", "skipToWithData", "stay",
-            // SPEC-564: the host signed the user in and the flow ends.
+            // the host signed the user in and the flow ends.
             "complete", "completeWithDeepLink",
         )
 
@@ -878,7 +878,7 @@ sealed class StepAdvanceResult {
          * not a decision at all — [isExplicitBridgeDecision]).
          */
         /**
-         * SPEC-564 — the result a `complete` / `completeWithDeepLink` bridge reply decodes to, or null when the reply
+         * the result a `complete` / `completeWithDeepLink` bridge reply decodes to, or null when the reply
          * is neither. A `completeWithDeepLink` whose `url` is missing, not a string or blank is [Complete]. One
          * decoder for both wrappers. iOS `StepAdvanceResult.bridgeCompletion(reply:)`.
          */

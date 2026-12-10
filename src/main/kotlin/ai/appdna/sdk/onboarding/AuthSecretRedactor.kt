@@ -52,12 +52,12 @@ internal object AuthSecretRedactor {
         return ids
     }
 
-    /** SPEC-564 ("Redact on auth steps"): contact fields redacted on an auth step, and only there. */
+    /** ("Redact on auth steps"): contact fields redacted on an auth step, and only there. */
     private val CONTACT_BLOCK_TYPES = setOf("input_email", "input_phone")
     private val CONTACT_FIELD_TYPES = setOf(FormFieldType.EMAIL, FormFieldType.PHONE)
 
     /**
-     * SPEC-564 — is this a sign-in / sign-up / account step? True when any button, child button or `social_login`
+     * is this a sign-in / sign-up / account step? True when any button, child button or `social_login`
      * on it (any depth, sheets included) carries an action from [AuthActionPolicy.delegateRequiredActions], or the
      * step has a `social_login` block. Structural, like the secret scan. iOS `AuthSecretRedactor.isAuthStep`.
      */
@@ -92,7 +92,7 @@ internal object AuthSecretRedactor {
             (step.config.sheets ?: emptyList<StepSheet>()).flatMap { it.content_blocks }
 
     /**
-     * SPEC-564 — [blocks] with every secret-typed block removed, at any depth: the gate a `reset_password` press runs.
+     * [blocks] with every secret-typed block removed, at any depth: the gate a `reset_password` press runs.
      * Resetting a password must not require typing one. iOS `AuthSecretRedactor.withoutSecretBlocks`.
      */
     fun withoutSecretBlocks(blocks: List<ContentBlock>): List<ContentBlock> = blocks
@@ -116,7 +116,7 @@ internal object AuthSecretRedactor {
     }
 
     /**
-     * [data] with every redacted value removed: secrets on every step, and email / phone on an auth step (SPEC-564).
+     * [data] with every redacted value removed: secrets on every step, and email / phone on an auth step.
      *
      * The keys are DROPPED, not masked: a `"password" to "••••"` left in the template namespace is
      * still a lie a host could render, and still a field a dbt model could learn to expect.
@@ -130,7 +130,7 @@ internal object AuthSecretRedactor {
 }
 
 /**
- * SPEC-564 — a `reset_password` button whose `action_value` names a step opens that step at once: no host call, no
+ * a `reset_password` button whose `action_value` names a step opens that step at once: no host call, no
  * gate, nothing collected. The renderer hands the target up under [KEY]; the flow host resolves it.
  * iOS `ForgotPasswordStep`.
  */
@@ -147,7 +147,7 @@ internal object ForgotPasswordStep {
     }
 }
 
-/** SPEC-564 — the authored `auth_success_link` for a press. iOS `AuthSuccessLink.resolve`. */
+/** the authored `auth_success_link` for a press. iOS `AuthSuccessLink.resolve`. */
 internal object AuthSuccessLink {
     fun resolve(step: OnboardingStep?, pressedButtonId: String?, action: String?): String? {
         step ?: return null

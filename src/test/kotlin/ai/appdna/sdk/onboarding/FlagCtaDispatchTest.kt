@@ -91,7 +91,7 @@ class FlagCtaDispatchTest {
     }
 
     @Test
-    fun `SPEC-564 Forgot password carries the step it opens`() {
+    fun `Forgot password carries the step it opens`() {
         // Found on the emulator walk: the bare `else` dropped `action_value`, so the button sent an in-place reset
         // instead of opening the forgot-password step.
         val received = tap("Forgot password?", listOf(button("Forgot password?", "reset_password", "forgot")))
@@ -100,7 +100,7 @@ class FlagCtaDispatchTest {
     }
 
     @Test
-    fun `SPEC-564 an in-place reset stays the bare action`() {
+    fun `an in-place reset stays the bare action`() {
         val inPlace = tap("Send reset link", listOf(button("Send reset link", "reset_password", null)))
         assertEquals(listOf("reset_password"), inPlace)
     }

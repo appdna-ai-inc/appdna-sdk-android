@@ -34,7 +34,7 @@ internal object AuthActionPolicy {
 }
 
 /**
- * #2909 — a sign-in press waits for the host's answer. The default `onBeforeStepAdvance` answers [unhandled]: nobody
+ * a sign-in press waits for the host's answer. The default `onBeforeStepAdvance` answers [unhandled]: nobody
  * looked at the press. On an auth action that is not a success, so the step stays; on any other press it is the plain
  * advance it always was. An explicit `Proceed` from the host is still the host's decision. iOS `AuthAdvanceGuard`.
  */

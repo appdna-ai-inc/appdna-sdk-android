@@ -47,7 +47,7 @@ internal object StepAutoAdvance {
         if (AuthSecretRedactor.isAuthStep(step)) null else delaySeconds(step.auto_advance_seconds, step.wait_for_host)
 
     /**
-     * Does a tap anywhere advance this step? #2909 — never on a step with a sign-in action, nor does its timer
+     * Does a tap anywhere advance this step? never on a step with a sign-in action, nor does its timer
      * ([delaySeconds]): only an answer from the host, or a button the author put there, moves past a sign-in step.
      */
     fun tapAnywhereAdvances(step: OnboardingStep): Boolean =

@@ -14,7 +14,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * #2909 — through the real parser and the real flow host: a social press is never held by the step's required fields,
+ * through the real parser and the real flow host: a social press is never held by the step's required fields,
  * and the step does not move until the host says the user is signed in.
  */
 @RunWith(RobolectricTestRunner::class)

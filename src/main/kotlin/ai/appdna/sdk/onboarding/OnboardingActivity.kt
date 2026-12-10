@@ -788,7 +788,7 @@ internal fun OnboardingFlowHost(
     // Activity recreation. When the VM is null (test / preview path) fall
     // back to local `remember`-backed state seeded from the legacy
     // process-death restore route below.
-    // #2909 — read once per presentation; refused everywhere but sandbox + a test key.
+    // read once per presentation; refused everywhere but sandbox + a test key.
     val signInTestMode = remember(flow.id) {
         SignInTestMode.isActive(flow).also {
             if (!it && flow.settings.sign_in_test_mode == true) {
@@ -1402,7 +1402,7 @@ internal fun OnboardingFlowHost(
         when (val nav = outcome.navigation) {
             is OnboardingAdvance.Navigation.GoToIndex -> currentIndex = nav.index
             is OnboardingAdvance.Navigation.CompleteFlow -> {
-                // SPEC-564 — `Complete` / `CompleteWithDeepLink`: recorded BEFORE completion, so the one completion
+                // `Complete` / `CompleteWithDeepLink`: recorded BEFORE completion, so the one completion
                 // opener opens it after `onOnboardingCompleted`.
                 outcome.completionLink?.let { PendingCompletionRoute.record(it) }
                 onFlowCompleted(nav.responses)
@@ -2340,7 +2340,7 @@ internal fun OnboardingFlowHost(
                         // against the NEW step and skipped it (a generated loading → result screen was never
                         // shown on Android; iOS showed it). Only the step on screen may advance.
                         if (!StepAdvanceGate.isCurrent(stepIdx, currentIndex)) return@advance
-                        // SPEC-564 — "Forgot password?" that opens a forgot-password step: go there and do nothing
+                        // "Forgot password?" that opens a forgot-password step: go there and do nothing
                         // else. No host call, no event, nothing stored. iOS `handleStepCompleted`.
                         ForgotPasswordStep.targetIndex(rawData, flow, currentIndex)?.let { target ->
                             OnboardingPressedButton.clear()
@@ -2359,7 +2359,7 @@ internal fun OnboardingFlowHost(
                                 d - ForgotPasswordStep.KEY
                             } else d
                         }
-                        // #2909 — sign-in test mode (sandbox environment and a test key only): the host is not asked.
+                        // sign-in test mode (sandbox environment and a test key only): the host is not asked.
                         val testAction = data?.get("action") as? String
                         val testMode = signInTestMode && testAction in SignInTestMode.ACTIONS
                         if (testMode && SignInTestMode.ignores(testAction, data?.get("provider") as? String)) return@advance
@@ -2424,7 +2424,7 @@ internal fun OnboardingFlowHost(
                         val completion = Triple(step.id, currentIndex, safeData)
                         if (ticket != null) pendingStepCompletion = completion
 
-                        // #2909 — sign-in test mode: the host is not asked, and the press counts as a success.
+                        // sign-in test mode: the host is not asked, and the press counts as a success.
                         if (testMode && ticket != null) {
                             ai.appdna.sdk.Log.warning("[Onboarding] ${SignInTestMode.MESSAGE} ('$testAction'). Nobody was signed in.")
                             handleHookResult(SignInTestMode.answer(step, OnboardingPressedButton.peek(), testAction!!), step, ticket, completion)
@@ -2485,7 +2485,7 @@ internal fun OnboardingFlowHost(
                                         responses = responses.toMap(),
                                         stepData = data
                                     )
-                                    // #2909 — a host that never implemented the hook has not signed anyone in.
+                                    // a host that never implemented the hook has not signed anyone in.
                                     val result = AuthAdvanceGuard.resolve(decision, data?.get("action") as? String)
                                     hookFinished.set(true)
                                     graceTimerJob.cancel()
@@ -2519,7 +2519,7 @@ internal fun OnboardingFlowHost(
                                     val result = executeWebhook(
                                         flow = flow,
                                         step = step,
-                                        // SPEC-564 — the WEBHOOK gets the redacted map: no password / OTP, and no
+                                        // the WEBHOOK gets the redacted map: no password / OTP, and no
                                         // email / phone on an auth step. Credentials go to the host's handler only.
                                         data = safeData,
                                         responses = responses.toMap(),
@@ -2776,7 +2776,7 @@ private suspend fun executeWebhook(
                 put("step_id", step.id)
                 put("step_index", currentIndex)
                 put("step_type", step.type.value)
-                // SPEC-564 — redacted HERE too, whatever the caller passed: a webhook never receives a password, an
+                // redacted HERE too, whatever the caller passed: a webhook never receives a password, an
                 // OTP, or (on an auth step) an email / phone.
                 put("step_data", JSONObject(AuthSecretRedactor.redact(data, step) ?: emptyMap<String, Any>()))
                 put("responses", JSONObject(responses))
@@ -2860,7 +2860,7 @@ internal fun parseWebhookResponse(responseBody: String, hookConfig: StepHookConf
             // `"stay"` webhook action surfaces the success
             // banner. Mirrors iOS v1.0.60 `parseWebhookResponse` extension.
             "stay" -> StepAdvanceResult.Stay(message)
-            // SPEC-564 — the server finished the flow; an optional `deep_link` opens after completion.
+            // the server finished the flow; an optional `deep_link` opens after completion.
             "complete" -> json.optString("deep_link", "").trim().takeIf { it.isNotEmpty() }
                 ?.let { StepAdvanceResult.CompleteWithDeepLink(it) } ?: StepAdvanceResult.Complete
             else -> StepAdvanceResult.Proceed
@@ -4132,7 +4132,7 @@ private val AUTH_ACTIONS_REQUIRING_VALIDATION = setOf(
     "change_password",
     "set_new_password",
     "update_profile",
-    // `social_login` is NOT here (#2909): the press goes to the provider's own sign-in, so no required field of the
+    // `social_login` is NOT here: the press goes to the provider's own sign-in, so no required field of the
     // step holds it, credential or not. Like iOS. The step still waits for the host (`AuthAdvanceGuard`).
     // Hotfix-1.0.33 — close parity gap with iOS `emitAuthAction`
     // (OnboardingRenderer.swift:1598-1606) which gates EVERY auth action via
@@ -4329,7 +4329,7 @@ private fun BlockBasedStepView(
         RequiredFieldGate.evaluateDetailed(StepSheets.gateBlocks(it.blocks, stepSheets), inputValues, it.rawResolvedIds)
     } ?: RequiredFieldGate.evaluateDetailed(gateBlocks, inputValues, hostResolved?.rawResolvedIds.orEmpty())
 
-    // SPEC-564 — the gate a `reset_password` press runs: the step's secret fields are not required to reset one.
+    // the gate a `reset_password` press runs: the step's secret fields are not required to reset one.
     fun canAdvanceIgnoringSecrets(): RequiredFieldGate.Result = interactionGate[0]?.let {
         RequiredFieldGate.evaluateDetailed(
             AuthSecretRedactor.withoutSecretBlocks(StepSheets.gateBlocks(it.blocks, stepSheets)), inputValues, it.rawResolvedIds,
@@ -4584,7 +4584,7 @@ private fun BlockBasedStepView(
         // with empty credentials.
         // `flag` advances the step, so it gates on required fields exactly like `next`. Leaving it
         // out would let a CTA skip an unanswered required field purely because it also set a flag.
-        // SPEC-564 — "Forgot password?" that opens a forgot-password step: handed up at once, ungated (the flow host
+        // "Forgot password?" that opens a forgot-password step: handed up at once, ungated (the flow host
         // checks the step exists, else treats it as an in-place reset). iOS `emitAuthAction`.
         if (rawAction == "reset_password") {
             ForgotPasswordStep.target(actionValue)?.let { target ->

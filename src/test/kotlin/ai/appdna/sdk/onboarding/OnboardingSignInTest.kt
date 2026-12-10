@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * SPEC-564 — sign-in inside onboarding: the Android-only seams the shared fixtures do not reach (the reset gate, the
+ * sign-in inside onboarding: the Android-only seams the shared fixtures do not reach (the reset gate, the
  * webhook parser, a sheet's password) plus red controls. iOS: `OnboardingSignInTests.swift`.
  */
 class OnboardingSignInTest {

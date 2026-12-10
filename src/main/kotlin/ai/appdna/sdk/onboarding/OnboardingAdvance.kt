@@ -81,7 +81,7 @@ internal object OnboardingAdvance {
          */
         val hapticOnAdvance: Boolean = false,
         /**
-         * SPEC-564 — a link to open once the flow has completed (`Complete` / `CompleteWithDeepLink`). The host
+         * a link to open once the flow has completed (`Complete` / `CompleteWithDeepLink`). The host
          * records it into [PendingCompletionRoute] before completing, so it opens through the one completion
          * opener, after `onOnboardingCompleted`.
          */
@@ -133,7 +133,7 @@ internal object OnboardingAdvance {
                 banner = result.message?.takeIf { it.isNotEmpty() }?.let { Banner.Success(it) },
             )
 
-            // SPEC-564 — the host finished the flow (a sign-in succeeded). End it now, whatever steps are left; the
+            // the host finished the flow (a sign-in succeeded). End it now, whatever steps are left; the
             // step completes too. The host's own link wins over the pressed button's authored `auth_success_link`.
             is StepAdvanceResult.Complete, is StepAdvanceResult.CompleteWithDeepLink -> {
                 val hostLink = (result as? StepAdvanceResult.CompleteWithDeepLink)?.url?.trim()?.takeIf { it.isNotEmpty() }
