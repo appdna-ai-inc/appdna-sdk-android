@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A paywall Restore line above or below the CTA with no `restore_font_size` draws at 12, as the Console draws it (`text-xs`); it was 13. The footer-row and top-corner Restore keep their sizes. Fixture `paywall_restore_font_size` (#3221).
 - Paywall sections stack edge to edge, each in the Console's own box (SPEC-569): no `layout.spacing` gap between sections any more (in the body, the pinned bottom zone and the split layout's leading pane); `layout.spacing` is only the space a header keeps below its text. A plans, CTA, image, features or testimonial section keeps 16 above and below its content, a legal 8, a vertical timeline 16 / 32 and so on (the table is in the Paywall page's "How sections are spaced"). Live paywalls move: typically 10-60 dp per section boundary. Fixtures `paywall_section_box`, `paywall_spacer_spacing`.
 - A paywall section's authored `style.margin` is drawn outside its box, as the Console and iOS draw it; Android ignored it.
 - The flow's `continuous_bar` progress bar is inset 16 dp from each side of the screen, as iOS and the console draw it (the dots and segments already were); it ran edge to edge. Fixture `progress_bar_inset` (#2963).

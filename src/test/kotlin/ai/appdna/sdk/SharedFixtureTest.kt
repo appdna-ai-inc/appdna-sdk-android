@@ -463,6 +463,14 @@ class SharedFixtureTest(
                     ai.appdna.sdk.paywalls.PaywallTextPitch.lineHeight(c.getString("role"), (c.opt("font_size") as? Number)?.toDouble())?.let { whole(it) }
                 }
             }
+            "resolve_paywall_restore_font_size" -> {
+                val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_restore_font_size without cases")
+                spy.state["results"] = (0 until cases.length()).map { i ->
+                    val cfg = cases.getJSONObject(i).getJSONObject("config")
+                    val v = ai.appdna.sdk.paywalls.PaywallPurchaseElements.restoreLineFontSize((cfg.opt("restore_font_size") as? Number)?.toFloat())
+                    if (v % 1f == 0f) v.toInt() else v.toDouble()
+                }
+            }
             "resolve_progress_bar_inset" -> {
                 val cases = action.optJSONArray("cases") ?: unsupported("resolve_progress_bar_inset without cases")
                 spy.state["results"] = (0 until cases.length()).map { i ->

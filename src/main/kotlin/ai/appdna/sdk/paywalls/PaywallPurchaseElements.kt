@@ -51,6 +51,13 @@ import androidx.compose.ui.unit.sp
  * preview. Absent keys draw exactly what was drawn before.
  */
 internal object PaywallPurchaseElements {
+    /**
+     * #3221 (owner, 10 Dec: "phones adopt console"): the size of a Restore line drawn above or below the CTA when the
+     * author sets none: 12, the console's `text-xs` (it was 13 here, 15 on iOS). The footer-row and top-corner Restore
+     * keep their own sizes. Shared fixture `paywall_restore_font_size`.
+     */
+    fun restoreLineFontSize(authored: Float?): Float = authored?.takeIf { it.isFinite() && it > 0f } ?: 12f
+
     /** The space between an authored pinned panel's top edge and the first pinned row, when unset (iOS the same). */
     const val PINNED_PANEL_TOP_INSET = 20f
 

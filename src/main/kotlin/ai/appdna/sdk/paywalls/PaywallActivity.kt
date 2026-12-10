@@ -5103,7 +5103,9 @@ internal fun PaywallSectionView(
             // authored-colour-free restore link still reads as secondary to the CTA.
             val restoreColor = section.data?.restore_text_color?.let { parseHexColor(it) }
                 ?: PaywallTextDefaults.readable(config.pageBackgroundHex()).copy(alpha = 0.6f)
+            // the footer-row Restore keeps 13; the line above / below the CTA is the console's 12 (#3221)
             val restoreFontSize = (section.data?.restore_font_size ?: 13f).sp
+            val restoreLineFontSize = PaywallPurchaseElements.restoreLineFontSize(section.data?.restore_font_size).sp
             // The CTA↔Restore gap. Unset keeps the previous hardcoded 8.dp.
             val restoreGap = (section.data?.restore_gap ?: 8f).dp
             // Mirrors iOS `performButtonAction`. Without this Android would
@@ -5155,7 +5157,7 @@ internal fun PaywallSectionView(
                     style = StyleEngine.applyTextStyle(
                         TextStyle(
                             color = restoreColor,
-                            fontSize = restoreFontSize,
+                            fontSize = restoreLineFontSize,
                             textAlign = TextAlign.Center,
                         ),
                         restoreElementStyle?.text_style,
