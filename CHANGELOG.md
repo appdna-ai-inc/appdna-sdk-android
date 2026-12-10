@@ -188,6 +188,7 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade alone was drawn before, with no chevron, and on a colour page only; the chevron now shows on an image page too.
 
 ### Fixed
+- A paywall `testimonial`'s `author_style` styles the author on the `minimal` layout too, as in the console and on iOS.
 - A `row`'s child with a `px` `element_width` now takes that width, as on iOS. An `icon` at `48px` beside a text at
   `80%` used to fill the whole row and leave the text 0 wide, so an "icon + text" info row drew as an empty box. A `px`
   image keeps sizing to its own legible icon. Shared fixture `dto_parsing/row_child_width`.

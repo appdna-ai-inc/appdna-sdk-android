@@ -6069,7 +6069,7 @@ internal fun PaywallSectionView(
                             text = loc("testimonial.author_name", name),
                             style = StyleEngine.applyTextStyle(
                                 TextStyle(color = PaywallTextDefaults.readable(authorPill).copy(alpha = 0.8f), fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
-                                section.style?.elements?.get("author_name")?.text_style,
+                                PaywallTestimonialStyle.author(section.style?.elements?.get("author_name")?.text_style, section.data),
                             ),
                             modifier = Modifier
                                 .background(StyleEngine.parseColor(authorPill), RoundedCornerShape(50))
@@ -6088,7 +6088,7 @@ internal fun PaywallSectionView(
                                     fontWeight = FontWeight.Medium,
                                     textAlign = TextAlign.Center,
                                 ),
-                                section.style?.elements?.get("author_name")?.text_style,
+                                PaywallTestimonialStyle.author(section.style?.elements?.get("author_name")?.text_style, section.data),
                             ).let { PaywallTextPitch.pitched(it, "testimonial.author") },
                             modifier = authorNameElementModifier.testTag(TESTIMONIAL_MINIMAL_AUTHOR_TAG),
                         )
