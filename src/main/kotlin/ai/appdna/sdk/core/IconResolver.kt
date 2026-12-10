@@ -322,7 +322,7 @@ object MaterialIconMapping {
             "workspace_premium" to Icons.Outlined.WorkspacePremium,
             "toggle_off" to Icons.Outlined.ToggleOff,
             "toggle_on" to Icons.Outlined.ToggleOn,
-            // #3198: option-list subjects.
+            // Option-list subjects.
             "directions_car" to Icons.Outlined.DirectionsCar,
             "directions_bike" to Icons.Outlined.DirectionsBike,
             "directions_bus" to Icons.Outlined.DirectionsBus,
@@ -483,7 +483,7 @@ object MaterialIconMapping {
         "workspace_premium" to Icons.Filled.WorkspacePremium,
         "toggle_off" to Icons.Filled.ToggleOff,
         "toggle_on" to Icons.Filled.ToggleOn,
-        // #3198: option-list subjects.
+        // Option-list subjects.
         "directions_car" to Icons.Filled.DirectionsCar,
         "directions_bike" to Icons.Filled.DirectionsBike,
         "directions_bus" to Icons.Filled.DirectionsBus,
@@ -682,7 +682,7 @@ object LucideIconMapping {
         "wifi" to "wifi",
         "x-circle" to "cancel",
         "zap" to "bolt",
-        // #3198: option-list subjects; the Lucide glyph (LucideGlyphData) draws, Material is the fallback.
+        // Option-list subjects; the Lucide glyph (LucideGlyphData) draws, Material is the fallback.
         "car" to "directions_car",
         "bike" to "directions_bike",
         "bus" to "directions_bus",
