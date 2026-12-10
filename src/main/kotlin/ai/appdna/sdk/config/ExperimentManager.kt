@@ -23,6 +23,17 @@ internal class ExperimentManager(
     private val exposedExperiments = mutableMapOf<String, String>()
 
     /**
+     * The experiment each surface entity was last bucketed into (`"<surfaceType>:<entityId>"` → experiment id), in
+     * EITHER bucket: a purchase from a control-bucket paywall belongs to the experiment as much as one from the
+     * treatment, so `/billing/verify` is sent its `experiment_id` (the subscription row's attribution). Mirrors iOS.
+     */
+    private val surfaceExperiments = mutableMapOf<String, String>()
+
+    /** The experiment that governed the last presentation of [entityId] on [surfaceType], or null when none did. */
+    fun surfaceExperimentId(surfaceType: String, entityId: String): String? =
+        synchronized(surfaceExperiments) { surfaceExperiments["$surfaceType:$entityId"] }
+
+    /**
      * Get the variant id for an experiment, or `null` if the user is not in it (not running,
      * platform / targeting / traffic allocation excludes them). Auto-tracks the exposure on the first assignment.
      * Return type matches iOS `getVariant(experimentId:) -> String?`.
@@ -110,6 +121,8 @@ internal class ExperimentManager(
      * never resolve to it. Mirrors iOS `resolveSurfacePresentation`.
      */
     fun resolveSurfacePresentation(surfaceType: String, entityId: String): SurfaceResolution {
+        // A presentation no experiment governs any more must not keep the previous one's attribution.
+        synchronized(surfaceExperiments) { surfaceExperiments.remove("$surfaceType:$entityId") }
         val allExperiments = remoteConfigManager.getAllExperiments()
 
         // A fixed order, the same on iOS: when several served experiments name this entity (a served doc that
@@ -138,6 +151,7 @@ internal class ExperimentManager(
 
             // Track the exposure once regardless of bucket — the user WAS exposed by seeing the surface.
             trackExposure(experimentId, variant.id)
+            synchronized(surfaceExperiments) { surfaceExperiments["$surfaceType:$entityId"] = experimentId }
 
             // Control bucket → render the live active entity. Treatment WITHOUT
             // a payload → safe fallback to active. Only a treatment WITH a
