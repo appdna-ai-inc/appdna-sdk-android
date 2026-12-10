@@ -1323,9 +1323,13 @@ fun PaywallScreen(
                 // (a plan card first, on a sheet), the body starts below the control instead of under it.
                 if (!paywallSplit && PaywallHeaderInset.reservesTopForFirstSection(config.dismiss, scrollableSections.firstOrNull()?.type)) {
                     item(key = "close_reserve") {
-                        val reserve = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
-                            PaywallHeaderInset.closeControlBottom(config.dismiss).dp + 8.dp -
-                            (config.layout.padding ?: 20f).dp
+                        val reserve = PaywallHeaderInset.bodyCloseReserve(
+                            statusInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding().value.toDouble(),
+                            // full screen, the body column already starts below the status bar (see its top padding)
+                            bodyBelowStatusBar = fullscreenPresentation && !(heroBleedsTop && !paywallSplit),
+                            dismiss = config.dismiss,
+                            layoutPadding = (config.layout.padding ?: 20f).toDouble(),
+                        ).dp
                         Spacer(Modifier.height(reserve.coerceAtLeast(0.dp)).testTag(PAYWALL_CLOSE_RESERVE_TAG))
                     }
                 }
