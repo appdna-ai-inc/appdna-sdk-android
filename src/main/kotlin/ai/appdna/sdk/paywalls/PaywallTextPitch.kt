@@ -1,5 +1,12 @@
 package ai.appdna.sdk.paywalls
 
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.unit.em
+
 /**
  * SPEC-569: the line height of paywall text the author sets no line height for, as the console draws it (CSS),
  * not the font's natural line (about 1.17-1.2 x the size). A role is `<element>` or `<element>@<variant>`; an
@@ -89,4 +96,49 @@ object PaywallTextPitch {
         val ratio = if (role.startsWith("cta.restore") && sized != null) INHERIT else entry.second
         return Math.round((sized ?: entry.first) * ratio * 100.0) / 100.0
     }
+
+    /** The line box is centred on the glyphs, as CSS half-leading centres them. */
+    private val CENTRED = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+
+    /**
+     * Only the console's line for [role] at [fontSize] (null = the role's default size), in `em` so it follows the size
+     * the text finally draws: merge it UNDER a style whose own line height, if any, should win. An unknown role is an
+     * empty style.
+     */
+    fun style(role: String, fontSize: Double? = null): TextStyle {
+        val r = ratio(role, fontSize) ?: return TextStyle()
+        return TextStyle(lineHeight = r.em, lineHeightStyle = CENTRED)
+    }
+
+    /**
+     * [lineHeight] over the size it was taken at: the line as a multiple of the size, so a call site that later draws
+     * the same style at another size (`style.copy(fontSize = ...)`, `Text(fontSize = ...)`) keeps the role's ratio.
+     */
+    fun ratio(role: String, fontSize: Double? = null): Double? {
+        val lh = lineHeight(role, fontSize) ?: return null
+        val sized = fontSize?.takeIf { it.isFinite() && it > 0 }
+        val size = sized ?: (TABLE[role] ?: TABLE[role.substringBefore('@')])?.first ?: return null
+        return lh / size
+    }
+
+    /**
+     * [base] drawn on the console's line for [role] at the size it draws, unless it already carries a line height
+     * (an authored `line_height`, which `StyleEngine.applyTextStyle` has set by now, wins). [fontSize] is the AUTHORED
+     * size where the role cares whether there is one (`cta.restore`).
+     */
+    fun pitched(
+        base: TextStyle,
+        role: String,
+        fontSize: Double? = base.fontSize.takeIf { it.isSpecified && it.isSp }?.value?.toDouble(),
+    ): TextStyle {
+        if (base.lineHeight.isSpecified) return base
+        return base.merge(this.style(role, fontSize))
+    }
+
+    /**
+     * For a bare `Text(fontSize = ...)` (which inherits Material's 24sp body line): the local style on the console's
+     * line for [role] at [fontSize], the size that Text draws.
+     */
+    @Composable
+    fun local(role: String, fontSize: Double? = null): TextStyle = LocalTextStyle.current.merge(style(role, fontSize))
 }

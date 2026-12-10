@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- Paywall text with no authored `line_height` is drawn at the Console's line height for its element (`PaywallTextPitch`: 1.5 x the size for most text, 1.2 for a header title, the Tailwind ratio for sized elements), centred in its line as CSS centres it, instead of the font's natural line or Material's 24sp body line (SPEC-569). An authored `line_height` still wins. Multi-line text and stacked labels move by a few dp. Fixture `paywall_text_pitch`.
 - A stacked plan card's subtitle takes the plan's `subtitle_font_size`, `subtitle_color` and `subtitle_align`, and the plans section's `description` element style under them. Unset is unchanged.
 - A paywall `features` section's rows take `item_font_size` and `item_font_weight` in every layout, the `item_text` element's text style, and the icon circle (`icon_bg_color`, `icon_bg_opacity`, `icon_bg_size`), as in the console. Unset is unchanged.
 - A paywall `features` section's `item_text_color` colours the rows in the list, `centered` and grid layouts, as on iOS and in the console; only the chips layout read it. It wins over the `item` element's colour. Unset keeps the page's readable ink.
