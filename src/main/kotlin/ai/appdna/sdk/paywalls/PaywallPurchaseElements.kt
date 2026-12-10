@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
 
 /**
  * Three paywall elements around the purchase: the consent checkbox that gates the CTA, the CTA's second line, and
@@ -1157,6 +1158,9 @@ internal fun PaywallSegmentedCapsule(
 }
 
 
+/** The name_row card name's line, as a multiple of its size: the console's `lineHeight: 1.15` on that span. */
+internal const val NAME_ROW_NAME_LINE = 1.15f
+
 /** Test tag on each `name_row` carousel card. */
 internal const val TAG_CAROUSEL_NAME_ROW = "appdna_paywall_carousel_name_row"
 
@@ -1193,11 +1197,17 @@ internal fun PaywallNameRowPlanCard(
             } else if (!icon.isNullOrBlank()) {
                 ai.appdna.sdk.core.IconView(ref = ai.appdna.sdk.core.IconReference(library = "material", name = icon, size = 28f))
             }
-            Text(text = name, color = ink, fontSize = (nameSize ?: 26f).sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            // the console's own line for the name (`lineHeight: 1.15`), centred as CSS centres it, not the font's natural
+            // line (~1.19); the description on the page's inherited 1.5 (13 -> 19.5), not Material's 24sp body line.
+            Text(text = name, color = ink, fontSize = (nameSize ?: 26f).sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                style = TextStyle(lineHeight = NAME_ROW_NAME_LINE.em,
+                    lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                        androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+                        androidx.compose.ui.text.style.LineHeightStyle.Trim.None)))
         }
         if (!description.isNullOrBlank()) {
             Spacer(Modifier.height(6.dp))
-            Text(text = description, color = ink.copy(alpha = 0.7f), fontSize = 13.sp)
+            Text(text = description, color = ink.copy(alpha = 0.7f), fontSize = 13.sp, style = PaywallTextPitch.local("plan.subtitle", 13.0))
         }
     }
 }

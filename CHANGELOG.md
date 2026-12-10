@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A paywall `carousel_cards` card with `carousel_card_layout: name_row` draws its name on a line 1.15 x its size and its description (13) on a 1.5 line, as the Console draws them; the name took the font's natural line and the description Material's 24 sp body line (SPEC-569).
 - A paywall text whose authored `line_height` is tighter than the font's natural line takes exactly lines x line height, the text centred in each line, as the Console draws it; it kept the font's full ascent above the first line and descent below the last (a two-line 30 sp title at 1.03 was 4.5 dp taller, and every section under it lower) (SPEC-569).
 - A plan-bound paywall `features` list (`plan_filter`) that the selected plan leaves empty takes no room at all: it drew nothing, but still took its SPEC-569 box (16 above and below a titled list). The console renders no wrapper for it (SPEC-569).
 - A paywall section's `style.container` background, border and shadow cover the section's whole box (the console's room above and below it), and an authored vertical `container.padding` replaces that side of the box instead of adding to the room the section already draws at its edge, as the console draws them (#3226). A container background with no padding draws taller; a features list with a container padding 12 dp shorter. The authored `style.margin` stays outside.
