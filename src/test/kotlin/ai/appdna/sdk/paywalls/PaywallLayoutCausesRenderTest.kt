@@ -267,7 +267,8 @@ class PaywallLayoutCausesRenderTest {
         val below = headerGap(headerFirst = false)
         // measured from the close control's reserve (a spacer first does not own the top corner, so the body
         // starts below the close button) rather than from the screen top, which the old bound assumed. Below the reserve
-        // come the 100dp spacer, the 16dp layout spacing, the header's 40dp and its own few dp: about 64dp past the spacer.
+        // come the 100dp spacer (no layout spacing around a spacer, as the console draws it: paywall_spacer_spacing), the
+        // header's 40dp and its own few dp: about 48dp past the spacer.
         // xhdpi: 2 px per dp.
         // The reserve ends 8dp under the close control's bottom (`PaywallHeaderInset.closeControlBottom` + 8).
         val closeBottom = compose.onAllNodesWithContentDescription("Close", substring = true, ignoreCase = true, useUnmergedTree = true)
@@ -275,7 +276,7 @@ class PaywallLayoutCausesRenderTest {
         val reserveBottom = closeBottom + 8f * 2f
         val pastSpacer = below - reserveBottom - 100f * 2f
         assertTrue("title top ${below}px, ${pastSpacer / 2f}dp past the spacer (close bottom ${closeBottom}px, " +
-            "reserve nodes ${bounds(PAYWALL_CLOSE_RESERVE_TAG)})", pastSpacer in (50f * 2f)..(80f * 2f))
+            "reserve nodes ${bounds(PAYWALL_CLOSE_RESERVE_TAG)})", pastSpacer in (40f * 2f)..(64f * 2f))
     }
 
     // ── balanced header wrap ───────────────────────────────────────────────────────────────────────────────────
