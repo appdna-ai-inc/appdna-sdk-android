@@ -131,7 +131,10 @@ object PaywallTextPitch {
         role: String,
         fontSize: Double? = base.fontSize.takeIf { it.isSpecified && it.isSp }?.value?.toDouble(),
     ): TextStyle {
-        if (base.lineHeight.isSpecified) return base
+        // An authored line height wins; it is centred in its line as CSS half-leading centres it, so a line tighter
+        // than the font's natural one keeps exactly lines x line height (the glyphs may reach past it, as on the console)
+        // instead of the font's full ascent above the first line and descent below the last.
+        if (base.lineHeight.isSpecified) return if (base.lineHeightStyle == null) base.copy(lineHeightStyle = CENTRED) else base
         return base.merge(this.style(role, fontSize))
     }
 
