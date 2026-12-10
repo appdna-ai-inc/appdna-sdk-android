@@ -188,6 +188,7 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade alone was drawn before, with no chevron, and on a colour page only; the chevron now shows on an image page too.
 
 ### Fixed
+- A paywall CTA section's `cta_gradient` (2+ stops) fills the button even when a solid `bg_color` is authored, and its stop positions are read as 0-100, as on iOS and in the console (#2665). The button used to draw flat in the `bg_color`, or a gradient authored [0, 100] collapsed to its first colour.
 - A paywall `testimonial`'s `author_style` styles the author on the `minimal` layout too, as in the console and on iOS.
 - A `row`'s child with a `px` `element_width` now takes that width, as on iOS. An `icon` at `48px` beside a text at
   `80%` used to fill the whole row and leave the text 0 wide, so an "icon + text" info row drew as an empty box. A `px`

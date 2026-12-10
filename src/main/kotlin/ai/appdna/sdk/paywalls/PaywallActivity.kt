@@ -5053,11 +5053,8 @@ internal fun PaywallSectionView(
             }
             val ctaStyleMap = config.cta?.style as? Map<*, *>
             val sectionCtaStyleMap = section.data?.cta?.style as? Map<*, *>
-            // Capture whether an EXPLICIT solid CTA bg_color was authored
-            // (vs the brand-accent fallback). An explicit solid color WINS over a
-            // cta_gradient: the gradient path collapses to the page-navy via the
-            // degenerate pixel-offset brush below, so honoring the author's #ffffff
-            // paints the intended white button.
+            // The EXPLICIT solid CTA bg_color, if authored (vs the brand-accent fallback). An authored cta_gradient
+            // fills over it (#2665).
             val explicitCtaBg: Color? = ctaColor(ctaStyleMap?.get("bg_color") as? String)
                 ?: ctaColor(sectionCtaStyleMap?.get("bg_color") as? String)
                 ?: ctaColor(section.style?.ctaButton?.background?.color)
@@ -5089,7 +5086,8 @@ internal fun PaywallSectionView(
             val ctaBrush: Brush? = ctaGradient?.takeIf { (it.stops?.size ?: 0) >= 2 }?.let { g ->
                 val stops = g.stops!!.mapNotNull { s ->
                     val c = s.color ?: return@mapNotNull null
-                    val pos = s.position?.toFloat() ?: 0f
+                    // #2665: positions are authored 0-100 (the console's GradientEditor, iOS divides by 100); Compose wants 0-1.
+                    val pos = ((s.position ?: 0.0) / 100.0).coerceIn(0.0, 1.0).toFloat()
                     pos to parseHexColor(c)
                 }.toTypedArray()
                 if (stops.size < 2) return@let null
@@ -5313,9 +5311,11 @@ internal fun PaywallSectionView(
                         // `styleObj?.corner_radius ?? corner_radius ?? 12.0`. Was 14.
                         // Apply the fill DIRECTLY with the shape (was .clip()+.then()
                         // which rendered transparent on-device despite buttonBgColor=white per logcat).
-                        // explicit solid bg_color (#ffffff) WINS over a cta_gradient.
+                        // #2665: an authored cta_gradient (2+ stops) WINS over the solid bg_color, as on iOS and in the console
+                        // (the console's CTA editor always writes a bg_color, so the old precedence drew every gradient CTA solid).
+                        // Only a gated (disabled) look's own fill replaces it.
                         .background(
-                            brush = if (ctaGatedLook?.bg == null && explicitCtaBg == null && ctaBrush != null) ctaBrush
+                            brush = if (ctaGatedLook?.bg == null && ctaBrush != null) ctaBrush
                                 else androidx.compose.ui.graphics.SolidColor(ctaFaceColor),
                             // The one shape resolved above (`ctaShape`), shared with the chunky edge.
                             shape = ctaShape,
