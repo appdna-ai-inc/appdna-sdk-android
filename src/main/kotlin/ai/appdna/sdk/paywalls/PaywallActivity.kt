@@ -1344,7 +1344,7 @@ fun PaywallScreen(
                     val outerLift = PaywallHeaderInset.outerLift(section, scrollableSections.getOrNull(index - 1), (config.layout.spacing ?: 16f).toDouble())
                     if (outerLift > 0.0) Spacer(modifier = Modifier.height(outerLift.dp))
                     // SPEC-569: the console's box around the section (and its authored margin); sections stack edge to edge.
-                    val sectionPlaced = PaywallSectionBox.androidPlaced(section, config.layout.spacing?.toDouble(), heroTop = heroBleedsTop && !paywallSplit && index == 0)
+                    val sectionPlaced = PaywallSectionBox.androidPlaced(section, config.layout.spacing?.toDouble(), heroTop = heroBleedsTop && !paywallSplit && index == 0, drawsNothing = PaywallPurchaseElements.planBoundEmpty(section, config, selectedPlanId))
                     val sectionBox = sectionPlaced.wrapper
                     Box(
                         modifier = Modifier
@@ -1481,7 +1481,7 @@ fun PaywallScreen(
             // The authored bottom-zone sections, above the CTA, in authored order.
             bottomZoneSections.forEachIndexed { n, pinned ->
                 val pinnedLift = PaywallHeaderInset.outerLift(pinned, bottomZoneSections.getOrNull(n - 1), (config.layout.spacing ?: 16f).toDouble())
-                val pinnedPlaced = PaywallSectionBox.androidPlaced(pinned, config.layout.spacing?.toDouble(), heroTop = false)
+                val pinnedPlaced = PaywallSectionBox.androidPlaced(pinned, config.layout.spacing?.toDouble(), heroTop = false, drawsNothing = PaywallPurchaseElements.planBoundEmpty(pinned, config, selectedPlanId))
                 val pinnedBox = pinnedPlaced.wrapper
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = (config.layout.padding ?: 20f).dp).padding(top = pinnedLift.dp)
                     .padding(top = pinnedBox.top.dp, bottom = pinnedBox.bottom.dp)) {
@@ -1513,7 +1513,7 @@ fun PaywallScreen(
             }
             ctaSection?.let { cta ->
                 // SPEC-569: the CTA's own box (16 / 16 unless a container replaces it), as the console's pinned group draws it.
-                val ctaPlaced = PaywallSectionBox.androidPlaced(cta, config.layout.spacing?.toDouble(), heroTop = false)
+                val ctaPlaced = PaywallSectionBox.androidPlaced(cta, config.layout.spacing?.toDouble(), heroTop = false, drawsNothing = PaywallPurchaseElements.planBoundEmpty(cta, config, selectedPlanId))
                 val ctaBox = ctaPlaced.wrapper
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = (config.layout.padding ?: 20f).dp)
                     .padding(top = ctaBox.top.dp, bottom = ctaBox.bottom.dp)) {
@@ -1562,7 +1562,7 @@ fun PaywallScreen(
                 ) {
                     for (section in pinnedLegalSections) {
                         // SPEC-569: a pinned legal keeps its console box (8 / 8), edge to edge with the CTA above.
-                        val legalPlaced = PaywallSectionBox.androidPlaced(section, config.layout.spacing?.toDouble(), heroTop = false)
+                        val legalPlaced = PaywallSectionBox.androidPlaced(section, config.layout.spacing?.toDouble(), heroTop = false, drawsNothing = PaywallPurchaseElements.planBoundEmpty(section, config, selectedPlanId))
                         val legalBox = legalPlaced.wrapper
                         Box(Modifier.padding(top = legalBox.top.dp, bottom = legalBox.bottom.dp)) {
                         PaywallSectionView(
@@ -2037,7 +2037,7 @@ private fun PaywallPitchPane(
         ) { idx, section ->
             val pitchLift = PaywallHeaderInset.outerLift(section, sections.getOrNull(idx - 1), (config.layout.spacing ?: 16f).toDouble())
             if (pitchLift > 0.0) Spacer(modifier = Modifier.height(pitchLift.dp))
-            val pitchPlaced = PaywallSectionBox.androidPlaced(section, config.layout.spacing?.toDouble(), heroTop = false)
+            val pitchPlaced = PaywallSectionBox.androidPlaced(section, config.layout.spacing?.toDouble(), heroTop = false, drawsNothing = PaywallPurchaseElements.planBoundEmpty(section, config, null))
             val pitchBox = pitchPlaced.wrapper
             Box(Modifier.padding(top = pitchBox.top.dp, bottom = pitchBox.bottom.dp)) {
             PaywallSectionView(

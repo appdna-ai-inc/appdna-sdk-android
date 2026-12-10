@@ -433,6 +433,16 @@ internal object PaywallPurchaseElements {
         return strings to (if (items == null) null else kept)
     }
 
+    /**
+     * Whether [section] is a plan-bound `features` list the selected plan leaves empty: it draws nothing, its heading
+     * included, so it takes no box either (the console renders no wrapper for it; SPEC-569).
+     */
+    fun planBoundEmpty(section: PaywallSection, config: PaywallConfig, selectedPlanId: String?): Boolean {
+        if (section.type != "features" || section.data?.plan_filter == null) return false
+        val rows = planFeatureRows(section.data.features.orEmpty(), section.data.items, section.data.plan_filter, selectedPlanFeatures(config, selectedPlanId))
+        return rows.first.isEmpty() && rows.second.isNullOrEmpty()
+    }
+
     /** The selected plan's `features` (the plans section's list, else the root list), for a plan-bound features section. */
     fun selectedPlanFeatures(config: PaywallConfig, selectedPlanId: String?): List<String>? =
         (config.sections.firstOrNull { it.type == "plans" }?.data?.plans?.takeIf { it.isNotEmpty() } ?: config.plans.orEmpty())

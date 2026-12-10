@@ -183,9 +183,11 @@ object PaywallSectionBox {
      * So when the section's container paints something or authors a vertical padding, its vertical padding becomes the
      * console's box less what the section draws at that edge itself, and the wrapper keeps only the authored margin
      * (outside, as on the console). A section whose container does neither, or a type that draws no container, is
-     * [androidWrapper] unchanged. Horizontal padding is untouched.
+     * [androidWrapper] unchanged. Horizontal padding is untouched. [drawsNothing]: no box at all.
      */
-    fun androidPlaced(section: PaywallSection, layoutSpacing: Double?, heroTop: Boolean): Placed {
+    fun androidPlaced(section: PaywallSection, layoutSpacing: Double?, heroTop: Boolean, drawsNothing: Boolean = false): Placed {
+        // a section that draws nothing (a plan-bound features list the selected plan empties) has no box, as on the console
+        if (drawsNothing) return Placed(ZERO, section)
         val wrapper = androidWrapper(section, layoutSpacing, heroTop)
         val style = section.style ?: return Placed(wrapper, section)
         val c = style.container ?: return Placed(wrapper, section)
