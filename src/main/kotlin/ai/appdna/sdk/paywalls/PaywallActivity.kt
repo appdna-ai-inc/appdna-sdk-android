@@ -2525,11 +2525,8 @@ internal fun PaywallSectionView(
             val featuresCentered = PaywallPurchaseElements.featuresListLayout(section.data) == "centered"
             val featureItemStyle = StyleEngine.applyTextStyle(
                 TextStyle(color = PaywallTextDefaults.readable(LocalPaywallPageHex.current), fontSize = 16.sp),
-                // The section's `item_text_color` wins over the element's colour, as on iOS and in the console.
-                section.style?.elements?.get("item")?.text_style.let { ts ->
-                    section.data?.item_text_color?.takeIf { it.isNotBlank() }
-                        ?.let { (ts ?: ai.appdna.sdk.core.TextStyleConfig()).copy(color = it) } ?: ts
-                }
+                // The `item_text` / `item` element, with the section's own row keys on top (iOS and the console same).
+                PaywallFeatureRow.textStyle(section),
             ).let { if (featuresCentered) it.copy(textAlign = TextAlign.Center) else it }
             // The item's authored container, from `item_text` or its `item` alias, resolved
             // ONCE and applied at BOTH text sites below.
@@ -2616,12 +2613,14 @@ internal fun PaywallSectionView(
                                 ) { onAction(PaywallAction.FEATURE_SELECTED) }
                                 .padding(vertical = (PaywallPurchaseElements.featureLayout(section.data).second.coerceAtLeast(0f) / 2f).dp)
                         ) {
-                            Text(
-                                text = "\u2713",
-                                color = featureCheckColor,
-                                fontSize = 18.sp,
-                                modifier = featureIconModifier,
-                            )
+                            PaywallFeatureRow.IconOnCircle(section.looks, featureIconModifier) { iconModifier ->
+                                Text(
+                                    text = "\u2713",
+                                    color = featureCheckColor,
+                                    fontSize = 18.sp,
+                                    modifier = iconModifier,
+                                )
+                            }
                             Spacer(Modifier.width(12.dp))
                             ai.appdna.sdk.core.RichText(
                                 text = loc("feature.$index", feature),
@@ -2688,13 +2687,14 @@ internal fun PaywallSectionView(
                                 .padding(vertical = featureHalfGap)
                                 .alpha(if (included) 1f else 0.4f),
                         ) {
+                            PaywallFeatureRow.IconOnCircle(section.looks, featureIconModifier) { iconModifier ->
                             when {
                                 !item.emoji.isNullOrEmpty() ->
-                                    Text(text = item.emoji, fontSize = 18.sp, modifier = featureIconModifier)
+                                    Text(text = item.emoji, fontSize = 18.sp, modifier = iconModifier)
                                 !item.image_url.isNullOrEmpty() ->
                                     ai.appdna.sdk.core.NetworkImage(
                                         url = item.image_url,
-                                        modifier = featureIconModifier.size(20.dp).clip(imageShape),
+                                        modifier = iconModifier.size(20.dp).clip(imageShape),
                                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                                     )
                                 /*
@@ -2713,7 +2713,7 @@ internal fun PaywallSectionView(
                                     val ref = ai.appdna.sdk.core.NamedIcon.reference(item.icon)!!
                                     ai.appdna.sdk.core.IconView(
                                         ref = if (ref.color.isNullOrBlank()) ref.copy(color = featureIconHex(included)) else ref,
-                                        modifier = featureIconModifier,
+                                        modifier = iconModifier,
                                         defaultSize = 18f,
                                     )
                                 }
@@ -2721,7 +2721,7 @@ internal fun PaywallSectionView(
                                 // a person sees is a colour a person should be able to set — and a
                                 // fixed red is unreadable on the red-toned paywalls it would land on.
                                 else -> Text(
-                                    modifier = featureIconModifier,
+                                    modifier = iconModifier,
                                     text = if (included) "\u2713" else "\u2717",
                                     color = if (included) {
                                         featureCheckColor
@@ -2731,6 +2731,7 @@ internal fun PaywallSectionView(
                                     },
                                     fontSize = 18.sp,
                                 )
+                            }
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(horizontalAlignment = if (featuresCentered) Alignment.CenterHorizontally else Alignment.Start) {

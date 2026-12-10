@@ -574,6 +574,7 @@ class SharedFixtureTest(
             "resolve_image_phone_frame" -> runImagePhoneFrame(action, spy)
             "resolve_header_badge" -> runHeaderBadge(action, spy)
             "resolve_image_top_bleed" -> runImageTopBleed(action, spy)
+            "resolve_feature_row_style" -> runFeatureRowStyle(action, spy)
             "resolve_store_price" -> runStorePrice(action, spy)
             "resolve_plan_savings" -> runPlanSavings(action, spy)
             "resolve_plan_pack" -> runPlanPack(action, spy)
@@ -5156,6 +5157,23 @@ class SharedFixtureTest(
             )))["p"] ?: error("the paywall did not parse")
             val d = pw.sections.firstOrNull { it.type == "image" }?.data
             ai.appdna.sdk.paywalls.PaywallImageTopBleed.resolve(d?.image_look?.bleed_top, c.getBoolean("first"), c.getDouble("layout_padding"), c.getDouble("status_inset"))
+        }
+    }
+
+    /** a features row's text style, through the REAL paywall parse and the resolver. */
+    private fun runFeatureRowStyle(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_feature_row_style without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            @Suppress("UNCHECKED_CAST")
+            val cfg = plainJson(c.getJSONObject("config")) as Map<String, Any?>
+            @Suppress("UNCHECKED_CAST")
+            val style = plainJson(c.getJSONObject("style")) as Map<String, Any?>
+            val pw = PaywallConfigParser.parsePaywalls(mapOf("p" to mapOf(
+                "id" to "p", "name" to "P", "layout" to mapOf("type" to "stack"),
+                "sections" to listOf(mapOf("type" to "features", "id" to "f", "config" to cfg, "style" to style)),
+            )))["p"] ?: error("the paywall did not parse")
+            ai.appdna.sdk.paywalls.PaywallFeatureRow.textStyle(pw.sections.first())?.let { listOf(it.font_size, it.color, it.font_weight) }
         }
     }
 

@@ -257,6 +257,12 @@ data class PaywallSectionLooks(
     val title_inline: Boolean? = null,
     /** `before_subtitle`: a stacked plan card's struck original price leads its subtitle line; unset = with the price. */
     val strikethrough_position: String? = null,
+    /** a features row's weight: normal, medium, semibold, bold ([PaywallFeatureRow]). */
+    val item_font_weight: String? = null,
+    /** the circle behind a features icon ([PaywallFeatureRow]). */
+    val icon_bg_color: String? = null,
+    val icon_bg_opacity: Float? = null,
+    val icon_bg_size: Float? = null,
 ) {
     companion object {
         /** The looks of a section, or null. */
@@ -2304,6 +2310,10 @@ internal object PaywallConfigParser {
                     guarantee_layout = m.str(SURFACE, path, "guarantee_layout"),
                     title_inline = m.bool(SURFACE, path, "title_inline"),
                     strikethrough_position = m.str(SURFACE, path, "strikethrough_position"),
+                    item_font_weight = m.str(SURFACE, path, "item_font_weight"),
+                    icon_bg_color = m.str(SURFACE, path, "icon_bg_color"),
+                    icon_bg_opacity = m.num(SURFACE, path, "icon_bg_opacity")?.toFloat(),
+                    icon_bg_size = m.num(SURFACE, path, "icon_bg_size")?.toFloat(),
                 ).takeIf { it != PaywallSectionLooks() }
             },
         )
