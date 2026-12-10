@@ -9334,6 +9334,13 @@ private fun RowBlock(
         }
     }
 
+    // #3227 — a row whose background reaches the top or bottom edge (`background_bleed_top/_bottom`) gives that reach
+    // back to its children, so only the background moves, as iOS `RowContainerChrome` (bleedTop / bleedBottom) and
+    // [MultiButtonsBlock] do. Without it the wrapper's `fullBleed` slot was shorter by the bleed and a bottom-zone panel
+    // bled to the edge dropped its content into the gesture / nav inset.
+    val rowBleed = LocalBlockBleed.current
+    val bleedGiveBack: Modifier = if (rowBleed.top > 0.0 || rowBleed.bottom > 0.0) Modifier.padding(top = rowBleed.top.dp, bottom = rowBleed.bottom.dp) else Modifier
+
     // Wrap with container styling when authored. Mirrors
     // iOS `.if(rowBgCol != nil || rowBorderW > 0 || rowUseBlur) { … }`.
     if (hasContainerStyling) {
@@ -9350,11 +9357,11 @@ private fun RowBlock(
         if (rowBorderW.value > 0f && rowBorderCol != null) {
             containerMod = containerMod.border(rowBorderW, rowBorderCol, shape)
         }
-        Box(modifier = containerMod.padding(if (rowInset.clip) rowInset.padding.dp else if (rowBorderW.value > 0f) 12.dp else 0.dp)) {
+        Box(modifier = containerMod.padding(if (rowInset.clip) rowInset.padding.dp else if (rowBorderW.value > 0f) 12.dp else 0.dp).then(bleedGiveBack)) {
             RowChildren()
         }
     } else {
-        RowChildren()
+        Box(modifier = bleedGiveBack) { RowChildren() }
     }
 }
 
