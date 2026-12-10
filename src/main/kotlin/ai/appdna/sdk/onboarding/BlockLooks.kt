@@ -242,13 +242,15 @@ internal object OptionIndicatorLook {
  * disc (`option_icon_disc_color`, diameter size + 16). Mirrors iOS `OptionIconLook`.
  */
 internal object OptionIconLook {
-    data class Resolved(val library: String, val name: String, val color: String?, val size: Double, val disc: String?)
+    /** `outline`: `option_icon_style: "outline"`, every Lucide glyph drawn as Lucide's own stroke (one weight). */
+    data class Resolved(val library: String, val name: String, val color: String?, val size: Double, val disc: String?, val outline: Boolean = false)
 
     fun resolve(ref: ai.appdna.sdk.core.IconReference?, fc: Map<String, Any?>?): Resolved? {
         ref ?: return null
         if (ref.library !in ButtonIconLook.LIBRARIES || ref.name.isBlank()) return null
         val size = BlockLooks.number(fc?.get("option_icon_size"))?.let { BlockLooks.clamp(it, 12.0, 48.0) } ?: 20.0
-        return Resolved(ref.library, ref.name, BlockLooks.string(ref.color), size, BlockLooks.string(fc?.get("option_icon_disc_color")))
+        return Resolved(ref.library, ref.name, BlockLooks.string(ref.color), size, BlockLooks.string(fc?.get("option_icon_disc_color")),
+            outline = BlockLooks.string(fc?.get("option_icon_style")) == "outline")
     }
 }
 

@@ -4544,7 +4544,7 @@ class SharedFixtureTest(
                     ai.appdna.sdk.onboarding.OptionIconLook.resolve(option?.icon_ref, fc)?.let { r ->
                         mapOf(
                             "icon" to true, "library" to r.library, "name" to r.name, "color" to (r.color ?: "title"),
-                            "size" to r.size, "disc" to (r.disc ?: "none"), "corner_tab" to cornerTab,
+                            "size" to r.size, "disc" to (r.disc ?: "none"), "outline" to r.outline, "corner_tab" to cornerTab,
                         )
                     } ?: mapOf("icon" to false, "corner_tab" to cornerTab)
                 }
