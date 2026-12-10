@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A paywall section's `style.container` background, border and shadow cover the section's whole box (the console's room above and below it), and an authored vertical `container.padding` replaces that side of the box instead of adding to the room the section already draws at its edge, as the console draws them (#3226). A container background with no padding draws taller; a features list with a container padding 12 dp shorter. The authored `style.margin` stays outside.
 - Paywall text with no authored `line_height` is drawn at the Console's line height for its element (`PaywallTextPitch`: 1.5 x the size for most text, 1.2 for a header title, the Tailwind ratio for sized elements), centred in its line as CSS centres it, instead of the font's natural line or Material's 24sp body line (SPEC-569). An authored `line_height` still wins. Multi-line text and stacked labels move by a few dp. Fixture `paywall_text_pitch`.
 - A stacked plan card's subtitle takes the plan's `subtitle_font_size`, `subtitle_color` and `subtitle_align`, and the plans section's `description` element style under them. Unset is unchanged.
 - A paywall `features` section's rows take `item_font_size` and `item_font_weight` in every layout, the `item_text` element's text style, and the icon circle (`icon_bg_color`, `icon_bg_opacity`, `icon_bg_size`), as in the console. Unset is unchanged.

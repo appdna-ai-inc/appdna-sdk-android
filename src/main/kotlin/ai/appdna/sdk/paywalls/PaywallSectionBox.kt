@@ -165,4 +165,40 @@ object PaywallSectionBox {
             maxOf(0.0, want.bottom - edge.bottom - cBottom) + maxOf(0.0, m?.bottom ?: 0.0),
         )
     }
+
+    /** What the paywall stacks draw for a section: the wrapper padding around it, and the section as it is drawn. */
+    data class Placed(val wrapper: Box, val section: PaywallSection)
+
+    /** Whether a container paints something its box should be inside of: a background, a visible border or a shadow. */
+    private fun paints(c: ai.appdna.sdk.core.ElementStyleConfig): Boolean =
+        c.background != null || (c.border?.width ?: 0.0) > 0.0 || c.shadow != null
+
+    /**
+     * The section's box drawn INSIDE its container (#3226), as the console draws the box padding and the container's
+     * background / border / shadow on one element. [androidWrapper] pads OUTSIDE the section composable, where
+     * `applyContainerStyle` paints, so the colour hugged the content; and it could only ADD room, so an authored vertical
+     * `container.padding` (which REPLACES the box's side on the console) was drawn on top of the room the section already
+     * draws at its edges (a features list: 16 + its rows' 6 = 22 where the console draws 16).
+     *
+     * So when the section's container paints something or authors a vertical padding, its vertical padding becomes the
+     * console's box less what the section draws at that edge itself, and the wrapper keeps only the authored margin
+     * (outside, as on the console). A section whose container does neither, or a type that draws no container, is
+     * [androidWrapper] unchanged. Horizontal padding is untouched.
+     */
+    fun androidPlaced(section: PaywallSection, layoutSpacing: Double?, heroTop: Boolean): Placed {
+        val wrapper = androidWrapper(section, layoutSpacing, heroTop)
+        val style = section.style ?: return Placed(wrapper, section)
+        val c = style.container ?: return Placed(wrapper, section)
+        val authoredY = c.padding?.top != null || c.padding?.bottom != null
+        if (section.type in NO_CONTAINER || !(paints(c) || authoredY)) return Placed(wrapper, section)
+        val i = inputOf(section)
+        val want = box(i, layoutSpacing, heroTop) ?: return Placed(wrapper, section)
+        val edge = androidEdge(i)
+        val pad = c.padding ?: ai.appdna.sdk.core.SpacingConfig()
+        val drawn = section.copy(style = style.copy(container = c.copy(padding = pad.copy(
+            top = maxOf(0.0, want.top - edge.top),
+            bottom = maxOf(0.0, want.bottom - edge.bottom),
+        ))))
+        return Placed(Box(maxOf(0.0, style.margin?.top ?: 0.0), maxOf(0.0, style.margin?.bottom ?: 0.0)), drawn)
+    }
 }

@@ -30,7 +30,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * A section `style.container` with a background AND a padding draws the background AROUND the padding, as iOS
  * `applyContainerStyle` does (`.padding(...).background(...)`) and the console preview draws it: the coloured card spans
- * the same box it spans with no padding, grows by the padding, and the content sits the padding inside it. RENDERED
+ * the same box it spans with no padding (an authored vertical padding replaces the SPEC-569 box's side, #3226), and the
+ * content sits the padding inside it. RENDERED
  * through the real `PaywallScreen` (xhdpi, 2 px per dp) and read back as pixels; the CONTROL is the same card with no
  * padding, in the same test. Synthetic copy.
  */
@@ -84,7 +85,7 @@ class ContainerPaddingInsideBackgroundRenderTest {
         compose.waitForIdle()
     }
 
-    @Test fun `a padded section card spans the unpadded card's box and grows by the padding`() {
+    @Test fun `a padded section card spans the unpadded card's box, its vertical padding replacing the box's`() {
         renderPaywall(null)
         val bare = extent(capture(), 0x3A3740) ?: error("CONTROL: the unpadded card is drawn")
         assertTrue("CONTROL: the card spans most of the page width: $bare", bare.width > 400)
@@ -93,8 +94,11 @@ class ContainerPaddingInsideBackgroundRenderTest {
         // 16dp = 32px a side at xhdpi. Padding OUTSIDE the background (the old order) moved every edge 32px inward.
         assertEquals("left edge: padded $padded vs bare $bare", bare.left.toFloat(), padded.left.toFloat(), 2f)
         assertEquals("right edge: padded $padded vs bare $bare", bare.right.toFloat(), padded.right.toFloat(), 2f)
-        assertEquals("the card grows by the padding, top and bottom: padded $padded vs bare $bare",
-            (bare.height + 64).toFloat(), padded.height.toFloat(), 4f)
+        // SPEC-569 / #3226: the card is the section's console box. The bare card already spans the box (16 above and
+        // below, its rows' own 6 inside it); an authored vertical padding REPLACES that side of the box, as the console
+        // draws it, so 16 / 16 leaves the card the same height. (Before SPEC-569 it grew by 2 x 16.)
+        assertEquals("an authored 16 replaces the box's 16, top and bottom: padded $padded vs bare $bare",
+            bare.height.toFloat(), padded.height.toFloat(), 4f)
     }
 
     @Test fun `the helper draws the background around the padding and the content the padding inside it`() {
