@@ -673,6 +673,7 @@ object BlockKeyTypes {
             "option_accessory" to "string",
             "option_icon_disc_color" to "string",
             "option_icon_size" to "number",
+            "option_icon_style" to "string",
             "option_image_position" to "string",
             "option_image_size" to "number",
             "option_indicator_gap" to "number",

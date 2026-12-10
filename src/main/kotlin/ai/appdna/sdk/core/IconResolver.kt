@@ -353,6 +353,9 @@ object MaterialIconMapping {
             "tv" to Icons.Outlined.Tv,
             "sports_esports" to Icons.Outlined.SportsEsports,
             "bed" to Icons.Outlined.Bed,
+            "explore" to Icons.Outlined.Explore,
+            "two_wheeler" to Icons.Outlined.TwoWheeler,
+            "electric_scooter" to Icons.Outlined.ElectricScooter,
         )
     }
 
@@ -514,6 +517,9 @@ object MaterialIconMapping {
         "tv" to Icons.Filled.Tv,
         "sports_esports" to Icons.Filled.SportsEsports,
         "bed" to Icons.Filled.Bed,
+        "explore" to Icons.Filled.Explore,
+        "two_wheeler" to Icons.Filled.TwoWheeler,
+        "electric_scooter" to Icons.Filled.ElectricScooter,
     )
 
     val toEmoji: Map<String, String> = mapOf(
@@ -714,6 +720,9 @@ object LucideIconMapping {
         "tv" to "tv",
         "gamepad-2" to "sports_esports",
         "bed" to "bed",
+        "compass" to "explore",
+        "motorbike" to "two_wheeler",
+        "scooter" to "electric_scooter",
     )
 
     val toEmoji: Map<String, String> = mapOf(

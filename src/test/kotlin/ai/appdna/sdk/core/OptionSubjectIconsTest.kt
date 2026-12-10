@@ -12,7 +12,7 @@ import org.junit.Test
  * fixture icon_name_resolution too. Control: a name no table knows still has no vector.
  */
 class OptionSubjectIconsTest {
-    private val names = listOf("car","bike","bus","tram-front","footprints","car-taxi-front","baby","paw-print","landmark","piggy-bank","shopping-cart","target","life-buoy","handshake","sprout","utensils","plane","stethoscope","graduation-cap","trees","house","headphones","play","smartphone","clapperboard","coffee","dumbbell","book-open","briefcase","tv","gamepad-2","bed")
+    private val names = listOf("car","bike","bus","tram-front","footprints","car-taxi-front","baby","paw-print","landmark","piggy-bank","shopping-cart","target","life-buoy","handshake","sprout","utensils","plane","stethoscope","graduation-cap","trees","house","headphones","play","smartphone","clapperboard","coffee","dumbbell","book-open","briefcase","tv","gamepad-2","bed", "compass", "motorbike", "scooter")
     private fun vector(name: String, outline: Boolean = false) = iconVector(IconReference("lucide", name), outline)
 
     @Test fun everySubjectHasLucidesOwnGlyph() {
@@ -25,6 +25,15 @@ class OptionSubjectIconsTest {
             assertNotNull("filled $n", vector(n))
             assertNotNull("outlined $n", vector(n, true))
         }
+    }
+
+    @Test fun outlineStyleDrawsLucidesStrokeEvenForANameDrawnSolidElsewhere() {
+        val ref = IconReference("lucide", "message-circle", "#000000", 20f)
+        val outline = ai.appdna.sdk.onboarding.OptionIconLook.resolve(ref, mapOf("option_icon_style" to "outline"))!!
+        val plain = ai.appdna.sdk.onboarding.OptionIconLook.resolve(ref, emptyMap())!!
+        assertEquals("Lucide.message-circle", ai.appdna.sdk.onboarding.optionIconVector(outline, ref, true)?.name)
+        // CONTROL: unset keeps the default look (message-circle is in the solid set: the filled Material chat).
+        assertEquals("Filled.Chat", ai.appdna.sdk.onboarding.optionIconVector(plain, ref, true)?.name)
     }
 
     @Test fun controlAnUnknownNameHasNoVector() {
