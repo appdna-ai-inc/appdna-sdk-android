@@ -3542,6 +3542,8 @@ internal fun emitAuthAction(
      * advance, forever, with a delegate sitting right there.
      */
     delegate: AppDNAOnboardingDelegate? = null,
+    /** The step has an enabled webhook (`hook.enabled`): it may answer the email provider ([AuthActionPolicy.webhookMayDrive]). */
+    stepHasWebhook: Boolean = false,
 ) {
     // OB-4 — auth-action delegate gate. If the
     // host has not registered an AppDNAOnboardingDelegate (which is the
@@ -3551,7 +3553,8 @@ internal fun emitAuthAction(
     // via SDK Log so production builds (BuildConfig.DEBUG=false) don't
     // suppress the message — auth flow misconfiguration is a developer
     // contract issue worth surfacing in release builds too.
-    if (action in AuthActionPolicy.delegateRequiredActions && delegate == null) {
+    if (delegate == null && action in AuthActionPolicy.delegateRequiredActions &&
+        AuthActionPolicy.refusedWithoutDelegate(action, null, stepHasWebhook)) {
         // 🔴 NO `onboarding_step_completed` HERE. The step did NOT complete — it refused to
         // advance. Android used to emit one anyway (with a `blocked_reason: "no_delegate"` property
         // no dbt model has ever heard of), inflating Android step-completion counts and funnel
@@ -3609,7 +3612,14 @@ internal fun emitSocialLoginAction(
     onNext: (Map<String, Any>?) -> Unit,
     onError: (String) -> Unit = {},
     delegate: AppDNAOnboardingDelegate? = null,
+    /** The step has an enabled webhook: it may answer the email provider ([AuthActionPolicy.webhookMayDrive]). */
+    stepHasWebhook: Boolean = false,
 ) {
+    // The email provider on a step with a webhook is the one no-delegate press the webhook may answer.
+    if (delegate == null && !AuthActionPolicy.refusedWithoutDelegate("social_login", provider, stepHasWebhook)) {
+        onNext(mutableMapOf<String, Any>().apply { putAll(inputValues); put("provider", provider ?: "unknown"); put("action", "social_login") })
+        return
+    }
     if (delegate == null) {
         ai.appdna.sdk.Log.warning(
             "social_login button tapped but no AppDNAOnboardingDelegate is " +
@@ -4727,6 +4737,7 @@ private fun BlockBasedStepView(
                     actionValue, inputValues, onNext,
                     onError = { msg -> validationMessage = msg },
                     delegate = delegate,
+                    stepHasWebhook = step?.hook?.enabled == true,
                 )
             }
             // Strict-typed auth/account actions. Every case
@@ -4749,6 +4760,7 @@ private fun BlockBasedStepView(
                     onError = { msg -> validationMessage = msg },
                     blocks = blocks,
                     delegate = delegate,
+                    stepHasWebhook = step?.hook?.enabled == true,
                 )
             }
             // A `permission` CTA now goes through the [emitPermissionAction]

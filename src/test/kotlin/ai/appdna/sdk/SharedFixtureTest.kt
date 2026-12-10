@@ -564,6 +564,7 @@ class SharedFixtureTest(
             "auth_unhandled_decision" -> runAuthUnhandledDecision(action, spy)
             "step_self_advance" -> runStepSelfAdvance(action, spy)
             "sign_in_test_mode" -> runSignInTestMode(action, spy)
+            "no_delegate_refusal" -> runNoDelegateRefusal(action, spy)
             // Billing — the REAL billing core, FakeBillingClient-driven.
             "billing_ownership" -> runBillingOwnership(action, spy)
             "billing_setup_report" -> runBillingSetupReport(action, spy)
@@ -7262,6 +7263,17 @@ class SharedFixtureTest(
     }
 
     /** REAL `SignInTestMode`: the refusals and the answers, plus the real settings parse. */
+    /** REAL `AuthActionPolicy.refusedWithoutDelegate`, the renderer's no-delegate gates. */
+    private fun runNoDelegateRefusal(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("no_delegate_refusal without action.cases")
+        spy.state["refused"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            ai.appdna.sdk.onboarding.AuthActionPolicy.refusedWithoutDelegate(
+                c.getString("action"), c.optStringOrNull("provider"), c.optBoolean("step_has_webhook", false),
+            )
+        }
+    }
+
     private fun runSignInTestMode(action: JSONObject, spy: Spy) {
         // The REAL flow parser: the setting lives in the flow's `settings`, which `flowFromSetup` does not read.
         @Suppress("UNCHECKED_CAST")

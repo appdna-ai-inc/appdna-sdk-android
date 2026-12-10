@@ -31,6 +31,24 @@ internal object AuthActionPolicy {
     )
 
     val bridgeFloorActions = delegateRequiredActions + "social_login"
+
+    /**
+     * The email provider of a Social Login block (`email_login`, and its legacy `social_login` with provider `email`)
+     * carries no credential: it only opens the app's own form. A step webhook may answer it when the app has no
+     * delegate (it receives the redacted map, as every webhook does). Every credential-carrying action still needs the
+     * host's `onBeforeStepAdvance`. iOS `AuthActionPolicy.webhookMayDrive`.
+     */
+    fun webhookMayDrive(action: String?, provider: String?): Boolean =
+        action == "email_login" || (action == "social_login" && provider == "email")
+
+    /**
+     * With NO delegate, is this press refused ("Sign-in isn't available")? A sign-in or account action is (Android gates
+     * `social_login` here too), unless it is the email provider on a step whose webhook may answer it. The renderer's
+     * two gates, and the shared fixture `action_dispatch/webhook_answers_only_the_email_provider`.
+     */
+    fun refusedWithoutDelegate(action: String, provider: String?, stepHasWebhook: Boolean): Boolean =
+        (action in delegateRequiredActions || action == "social_login") &&
+            !(stepHasWebhook && webhookMayDrive(action, provider))
 }
 
 /**
