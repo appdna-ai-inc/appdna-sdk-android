@@ -83,4 +83,10 @@ class GridCellVerticalAlignmentRenderTest {
         assertTrue("bottom puts it near the tile's bottom ($bottom)", bottom > 0.7f)
         assertEquals("center", GridCellVerticalAlignment.resolve(null))
     }
+
+    /** CONTROL, standalone: unset, and an unknown value, centre the label in its tile, so the pixel read is sound. */
+    @Test fun controlUnsetAndUnknownAlignmentCentreTheLabel() {
+        assertEquals("unset centres the label in its tile", 0.5f, labelCentre(emptyMap()), 0.08f)
+        assertEquals("an unknown value centres it", 0.5f, labelCentre(mapOf("grid_cell_vertical_alignment" to "sideways")), 0.08f)
+    }
 }
