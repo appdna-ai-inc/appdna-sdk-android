@@ -242,7 +242,7 @@ internal fun Modifier.blockMargin(top: Dp, bottom: Dp, start: Dp, end: Dp): Modi
  * Applies `block_style` design tokens to any Composable's Modifier.
  * Order: inner padding → background → clip/border → shadow → opacity → outer margin.
  */
-fun Modifier.applyBlockStyle(style: BlockStyle?, clipContent: Boolean = true): Modifier {
+fun Modifier.applyBlockStyle(style: BlockStyle?, clipContent: Boolean = true, includeVerticalMargin: Boolean = true): Modifier {
     if (style == null) return this
 
     var mod = this
@@ -252,8 +252,9 @@ fun Modifier.applyBlockStyle(style: BlockStyle?, clipContent: Boolean = true): M
     // ride up over it (bottom), or reaches past the column's side (left / right). Compose `Modifier.padding` rejects a
     // negative value (it threw on a mixed-sign margin and an all-negative one was dropped), so this is the same layout
     // padding does, without the sign check: see [blockMargin].
-    val mTop = style.margin_top ?: 0.0
-    val mBottom = style.margin_bottom ?: 0.0
+    // a sized block's vertical margins are drawn by its sizing box ([BlockMarginPlacement]); the side margins stay here.
+    val mTop = if (includeVerticalMargin) style.margin_top ?: 0.0 else 0.0
+    val mBottom = if (includeVerticalMargin) style.margin_bottom ?: 0.0 else 0.0
     val mLeft = style.margin_left ?: 0.0
     val mRight = style.margin_right ?: 0.0
     if (mTop != 0.0 || mBottom != 0.0 || mLeft != 0.0 || mRight != 0.0) {
@@ -2263,6 +2264,22 @@ internal fun BlockSizingBox(
     sizingModifier: Modifier,
     content: @Composable () -> Unit,
 ) {
+    if (block.type != "warning_banner" && BlockMarginPlacement.outsideSize(block.element_width, block.element_height, block.block_style)) {
+        val (top, bottom) = BlockMarginPlacement.outside(block.element_height, block.block_style!!)
+        Box(Modifier.blockMargin(top = top.dp, bottom = bottom.dp, start = 0.dp, end = 0.dp)) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalMarginOutsideId provides block.id) {
+                BlockSizingBoxInner(block, sizingModifier, content)
+            }
+        }
+    } else BlockSizingBoxInner(block, sizingModifier, content)
+}
+
+@Composable
+private fun BlockSizingBoxInner(
+    block: ContentBlock,
+    sizingModifier: Modifier,
+    content: @Composable () -> Unit,
+) {
     if (needsOuterAlignmentBox(block.element_width, block.horizontal_align)) {
         Box(
             modifier = Modifier.fillMaxWidth(),
@@ -2383,6 +2400,8 @@ internal fun RenderBlock(
                 // and neither is one that deliberately paints past it.
                 clipContent = !blockBleeds &&
                     block.type != "pulsing_avatar" && block.type != "star_background",
+                // a sized block's margin is drawn outside its size by its sizing box ([BlockMarginPlacement]).
+                includeVerticalMargin = LocalMarginOutsideId.current != block.id,
             )
             .then(
                 if (offsetOutside) Modifier else Modifier.applyBlockPosition(
@@ -2436,6 +2455,47 @@ internal val LocalHugContentWidth = androidx.compose.runtime.compositionLocalOf 
 
 /** The id of the block a stacked row is drawing as its direct child (null outside a row): a divider there keeps no top margin. */
 internal val LocalRowChildId = androidx.compose.runtime.compositionLocalOf<String?> { null }
+
+/**
+ * The id of the block whose `block_style` margin its sizing box has already drawn OUTSIDE its authored size, so that
+ * block's own style skips it ([BlockMarginPlacement]). Keyed by id, so the block's children keep their own margins.
+ */
+internal val LocalMarginOutsideId = androidx.compose.runtime.compositionLocalOf<String?> { null }  // its VERTICAL margins
+
+/**
+ * A block with an authored size in points (`element_width` / `element_height` "160" or "160px") keeps its margin
+ * OUTSIDE that size, as the console's box model draws it (the styled element's top margin collapses through the size
+ * wrapper): a block 160 high with a 48 top margin starts 48 below the block above, its styled box at the top of its 160. Inside, the margin ate the box (160 - 48 = a 112 tile) and the padding ate the rest, so a 56
+ * icon shrank to 16. Percent / fill / auto sizes keep the margin where it was.
+ */
+/** An image block's box: [fixed] when it has a px width above the icon size and an authored height (console `width` + `height`). */
+internal object ImageBlockBox {
+    fun fixed(explicitWidth: Float?, iconSize: Float?, height: Double?): Boolean = explicitWidth != null && iconSize == null && height != null
+
+    /** `fixed` (a width + height box, cover unless authored), `icon` (a small width: a Fit square), or `max` (height is a maximum). Fixture `resolve_image_block_box`. */
+    fun resolve(elementWidth: String?, height: Double?): String {
+        val w = (parseSizeValue(elementWidth) as? SizeValue.Px)?.value ?: return "max"
+        if (w <= 40f) return "icon"
+        return if (height != null) "fixed" else "max"
+    }
+}
+
+internal object BlockMarginPlacement {
+
+    fun outsideSize(width: String?, height: String?, style: BlockStyle?): Boolean {
+        if (style == null) return false
+        val hasMargin = (style.margin_top ?: 0.0) != 0.0 || (style.margin_bottom ?: 0.0) != 0.0
+        return hasMargin && (parseSizeValue(width) is SizeValue.Px || parseSizeValue(height) is SizeValue.Px)
+    }
+
+    /**
+     * The (top, bottom) margins drawn outside the size, as CSS collapses them through the console's size wrapper: the top
+     * always; the bottom only when the height is not fixed (a fixed-height wrapper keeps it inside, where it moves nothing).
+     * The side margins never collapse, so they stay inside the authored width. Fixture `resolve_block_margin_placement`.
+     */
+    fun outside(height: String?, style: BlockStyle): Pair<Double, Double> =
+        (style.margin_top ?: 0.0) to (if (parseSizeValue(height) is SizeValue.Px) 0.0 else style.margin_bottom ?: 0.0)
+}
 
 @Composable
 private fun RenderBlockContent(
@@ -3175,6 +3235,12 @@ private fun ImageBlock(block: ContentBlock) {
         else -> Modifier.fillMaxWidth()
     }
     val imgHeightMax = if (iconSize != null) iconSize.dp else (block.height ?: 200.0).dp
+    // A fixed-width picture (wider than an icon) with an authored height is a fixed BOX, as the console draws it
+    // (`width` + `height`, object-fit `image_fit ?? cover`): it was drawn Fit with the height as a maximum, so a landscape
+    // photo in a 120 x 120 circle tile shrank to a 39-high strip and the tile to a pill.
+    val fixedBox = ImageBlockBox.fixed(explicitW, iconSize, block.height)
+    val imgHeightMod = if (fixedBox) Modifier.height(imgHeightMax) else Modifier.heightIn(max = imgHeightMax)
+    val fixedScale = if (fixedBox) contentScale else if (explicitW != null) androidx.compose.ui.layout.ContentScale.Fit else contentScale
     // `phone` stays the THICK mockup so flows authored before this release are untouched;
     // `phone_thin` is the same shape with a narrower bezel, expressed as the same three numbers the
     // preview and iOS use so "thin" cannot come to mean something different on each surface.
@@ -3279,13 +3345,13 @@ private fun ImageBlock(block: ContentBlock) {
     val scrim = block.field_config?.get("overlay_gradient")
     if (ai.appdna.sdk.core.TextGradient.resolve(scrim, defaultAngle = 180.0) != null) {
         Box(
-            modifier = Modifier.then(imgWidthMod).then(aspectMod).heightIn(max = imgHeightMax).then(shapeModifier)
+            modifier = Modifier.then(imgWidthMod).then(aspectMod).then(imgHeightMod).then(shapeModifier)
                 .authoredImageSemantics(block.imageAccessibilityLabel),
         ) {
             ai.appdna.sdk.core.NetworkImage(
                 url = block.image_url,
-                modifier = Modifier.then(if (aspectRatio != null) Modifier.matchParentSize() else Modifier.fillMaxWidth()).heightIn(max = imgHeightMax),
-                contentScale = if (explicitW != null) androidx.compose.ui.layout.ContentScale.Fit else contentScale,
+                modifier = Modifier.then(if (aspectRatio != null) Modifier.matchParentSize() else Modifier.fillMaxWidth()).then(imgHeightMod),
+                contentScale = fixedScale,
                 alignment = imageAlignment,
                 contentDescription = block.imageAccessibilityLabel,
             )
@@ -3298,12 +3364,12 @@ private fun ImageBlock(block: ContentBlock) {
         modifier = Modifier
             .then(imgWidthMod)
             .then(aspectMod)
-            .heightIn(max = imgHeightMax)
+            .then(imgHeightMod)
             .then(shapeModifier)
             // A described image is one node read as its alt; a blank alt is decorative and skipped — in every
             // phase (loading, failed, drawn), the same rule as iOS.
             .authoredImageSemantics(block.imageAccessibilityLabel),
-        contentScale = if (explicitW != null) androidx.compose.ui.layout.ContentScale.Fit else contentScale,
+        contentScale = fixedScale,
         alignment = imageAlignment,
         contentDescription = block.imageAccessibilityLabel,
     )

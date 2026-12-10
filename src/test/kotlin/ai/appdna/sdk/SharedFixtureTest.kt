@@ -381,6 +381,27 @@ class SharedFixtureTest(
                     ai.appdna.sdk.paywalls.PaywallPurchaseElements.showsGrabHandle(c.optString("style"), if (c.has("show_grab_handle")) c.getBoolean("show_grab_handle") else null)
                 }
             }
+            "resolve_block_margin_placement" -> {
+                val cases = action.optJSONArray("cases") ?: unsupported("resolve_block_margin_placement without cases")
+                spy.state["results"] = (0 until cases.length()).map { i ->
+                    val c = cases.getJSONObject(i)
+                    val w = c.optString("element_width").takeIf { c.has("element_width") }
+                    val h = c.optString("element_height").takeIf { c.has("element_height") }
+                    val st = ai.appdna.sdk.onboarding.BlockStyle(
+                        margin_top = if (c.has("margin_top")) c.getDouble("margin_top") else null,
+                        margin_bottom = if (c.has("margin_bottom")) c.getDouble("margin_bottom") else null)
+                    if (!ai.appdna.sdk.onboarding.BlockMarginPlacement.outsideSize(w, h, st)) "inside"
+                    else ai.appdna.sdk.onboarding.BlockMarginPlacement.outside(h, st).let { listOf(it.first.toInt(), it.second.toInt()) }
+                }
+            }
+            "resolve_image_block_box" -> {
+                val cases = action.optJSONArray("cases") ?: unsupported("resolve_image_block_box without cases")
+                spy.state["results"] = (0 until cases.length()).map { i ->
+                    val c = cases.getJSONObject(i)
+                    ai.appdna.sdk.onboarding.ImageBlockBox.resolve(c.optString("element_width").takeIf { c.has("element_width") },
+                        if (c.has("height")) c.getDouble("height") else null)
+                }
+            }
             "resolve_container_children" -> runContainerChildren(action, spy)
             "resolve_rating_answer" -> runRatingAnswer(action, spy)
             "resolve_loading_variant" -> runLoadingVariant(action, spy)

@@ -19,6 +19,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A `rating` block's stars fill their `star_size` box, drawn as the console draws them; the Material star was about 83% of it. No new key.
 - In a horizontal row, a content-sized text block is as wide as its own line, so a centred row of a line of text and a text button is centred as one group. No new key.
 - A stacked select option authored `text_alignment: center` centres every line of a title or subtitle that wraps; only a one-line title was centred. No new key.
+- A block with a size in points keeps its `block_style` top margin outside that size (the bottom one too unless the height is fixed), as the console draws it; inside, the margin shortened the block (a 160 x 160 tile drew 112 high and its 56 icon at 16). An `image` with a px width above 40 and a `height` is a fixed box, cropped to fill unless `image_fit` says otherwise (a landscape photo in a 120 tile drew as a 44-high strip).
 - A `next_step_rules` `answer_contains` on a multi-select question matches when the chosen list holds the value (or its option id). It read the list as empty text, so every such branch fell through to the next rule.
 - A `swipe_down` paywall's grab handle can be turned off with `dismiss.show_grab_handle: false`; unset keeps it, as before.
 - A vertical-stack plan card with `price_layout: trailing_stacked` tops its price column out with the plan's name instead of centring it against a two-line name, as the console draws it.
