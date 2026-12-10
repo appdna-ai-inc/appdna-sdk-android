@@ -3297,6 +3297,13 @@ private fun ImageBlock(block: ContentBlock) {
 internal val ContentBlock.shareText: String? get() = field_config?.get("share_text") as? String
 internal val ContentBlock.shareUrl: String? get() = field_config?.get("share_url") as? String
 
+/**
+ * SPEC-564 — on a sign-in / sign-up button (or a `social_login` block): the link the app opens when the host's
+ * `onBeforeStepAdvance` answers [StepAdvanceResult.Complete]. The host's own [StepAdvanceResult.CompleteWithDeepLink]
+ * wins over it. Folded into `field_config` by the decoder (the 255-argument ceiling). iOS `auth_success_link`.
+ */
+internal val ContentBlock.auth_success_link: String? get() = field_config?.get("auth_success_link") as? String
+
 @Composable
 private fun ButtonBlock(
     block: ContentBlock,
@@ -3486,6 +3493,10 @@ private fun ButtonBlock(
             // a sheet inside the step: the button's own `sheet_id` reaches the step only through the
             // pair encoding, as `flag`'s value does.
             StepSheets.OPEN_ACTION -> onAction(OnboardingActionPair.encode(StepSheets.OPEN_ACTION, block.sheetId))
+            // SPEC-564 — "Forgot password?" names the forgot-password step in its `action_value`. It reaches
+            // handleAction ONLY through the pair encoding, as `flag`'s value does; the bare `else` dropped it, so on
+            // a device the button sent an in-place reset instead of opening its step (found on the emulator walk).
+            "reset_password" -> onAction(OnboardingActionPair.encode("reset_password", block.action_value))
             else -> onAction(action)
         }
     }

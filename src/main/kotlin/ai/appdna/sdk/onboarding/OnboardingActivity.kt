@@ -788,6 +788,14 @@ internal fun OnboardingFlowHost(
     // Activity recreation. When the VM is null (test / preview path) fall
     // back to local `remember`-backed state seeded from the legacy
     // process-death restore route below.
+    // #2909 — read once per presentation; refused everywhere but sandbox + a test key.
+    val signInTestMode = remember(flow.id) {
+        SignInTestMode.isActive(flow).also {
+            if (!it && flow.settings.sign_in_test_mode == true) {
+                ai.appdna.sdk.Log.warning("[Onboarding] sign_in_test_mode is ignored: it needs the sandbox environment and an adn_test_ key.")
+            }
+        }
+    }
     val currentIndexState = viewModel?.currentIndex
         ?: remember { mutableIntStateOf(0) }
     val responses: SnapshotStateMap<String, Any> = viewModel?.responses
@@ -1393,7 +1401,12 @@ internal fun OnboardingFlowHost(
         }
         when (val nav = outcome.navigation) {
             is OnboardingAdvance.Navigation.GoToIndex -> currentIndex = nav.index
-            is OnboardingAdvance.Navigation.CompleteFlow -> onFlowCompleted(nav.responses)
+            is OnboardingAdvance.Navigation.CompleteFlow -> {
+                // SPEC-564 — `Complete` / `CompleteWithDeepLink`: recorded BEFORE completion, so the one completion
+                // opener opens it after `onOnboardingCompleted`.
+                outcome.completionLink?.let { PendingCompletionRoute.record(it) }
+                onFlowCompleted(nav.responses)
+            }
             is OnboardingAdvance.Navigation.PresentPaywallTrigger -> presentPaywallTriggerNode(nav.nodeId)
             is OnboardingAdvance.Navigation.Stay -> Unit
         }
@@ -1542,7 +1555,7 @@ internal fun OnboardingFlowHost(
 
     fun tapAnywhereAdvance(index: Int) {
         val step = flow.steps.getOrNull(index) ?: return
-        if (step.tap_anywhere_advances != true || isProcessing) return
+        if (!StepAutoAdvance.tapAnywhereAdvances(step) || isProcessing) return
         if (index != currentIndex) return
         HapticEngine.triggerIfEnabled(
             hostView, hapticConfig?.triggers?.on_step_advance, hapticConfig,
@@ -1597,6 +1610,7 @@ internal fun OnboardingFlowHost(
                 navigationHistory = navigationHistory.toList(),
                 step = step,
                 pressedButtonId = OnboardingPressedButton.take(),
+                authAction = pendingStepCompletion?.third?.get("action") as? String,
             )
         )
     }
@@ -2292,7 +2306,7 @@ internal fun OnboardingFlowHost(
                     // not the global `AppDNA.onboarding.listener`, or a native host that passed its
                     // delegate to `presentOnboarding(...)` gets a veto seam that works and an auth
                     // gate that thinks there is no delegate at all.
-                    delegate = delegate,
+                    delegate = delegate ?: SignInTestMode.StandIn.takeIf { signInTestMode },
                     // The interaction seam reaches the step through
                     // LocalStepHostDataWiring above (the coordinator is per presentation).
                     // Pass accumulated responses (immutable
@@ -2318,7 +2332,7 @@ internal fun OnboardingFlowHost(
                         @Suppress("UNCHECKED_CAST")
                         raw as Map<String, Any>
                     },
-                    onNext = advance@{ data ->
+                    onNext = advance@{ rawData ->
                         // 🔴 AN OUTGOING STEP CANNOT ADVANCE THE FLOW. `AnimatedContent` keeps the previous step
                         // composed while it animates out, so a timer inside it (an `animated_loading` block with
                         // `auto_advance`, which ends on its own clock) can still call `onNext` after the step's
@@ -2326,8 +2340,32 @@ internal fun OnboardingFlowHost(
                         // against the NEW step and skipped it (a generated loading → result screen was never
                         // shown on Android; iOS showed it). Only the step on screen may advance.
                         if (!StepAdvanceGate.isCurrent(stepIdx, currentIndex)) return@advance
-                        // A double tap whose first tap is still with the host is not sent again.
-                        val asksFirst = delegate != null || step.hook?.enabled == true
+                        // SPEC-564 — "Forgot password?" that opens a forgot-password step: go there and do nothing
+                        // else. No host call, no event, nothing stored. iOS `handleStepCompleted`.
+                        ForgotPasswordStep.targetIndex(rawData, flow, currentIndex)?.let { target ->
+                            OnboardingPressedButton.clear()
+                            // A press still with the host did not complete this step.
+                            pendingStepCompletion = null
+                            applyOutcome(OnboardingAdvance.AdvanceOutcome(
+                                navigation = OnboardingAdvance.Navigation.GoToIndex(target),
+                                responses = responses.toMap(),
+                                historyPush = listOf(step.id),
+                            ))
+                            return@advance
+                        }
+                        val data = rawData?.let { d ->
+                            if (d.containsKey(ForgotPasswordStep.KEY)) {
+                                ai.appdna.sdk.Log.warning("[Onboarding] reset_password names step '${d[ForgotPasswordStep.KEY]}', which is not another step of this flow; sending the reset from this step instead.")
+                                d - ForgotPasswordStep.KEY
+                            } else d
+                        }
+                        // #2909 — sign-in test mode (sandbox environment and a test key only): the host is not asked.
+                        val testAction = data?.get("action") as? String
+                        val testMode = signInTestMode && testAction in SignInTestMode.ACTIONS
+                        if (testMode && SignInTestMode.ignores(testAction, data?.get("provider") as? String)) return@advance
+                        // A double tap whose first tap is still with the host is not sent again. A test-mode press is
+                        // answered here, in place of the host, and takes a ticket like a host press does.
+                        val asksFirst = delegate != null || step.hook?.enabled == true || testMode
                         val ticket = if (asksFirst) advanceGate.begin(step.id, stepIdx, data) ?: return@advance else null
                         // 🔴 THE PASSWORD GOES TO THE HOST — AND NOWHERE ELSE.
                         //
@@ -2386,6 +2424,15 @@ internal fun OnboardingFlowHost(
                         val completion = Triple(step.id, currentIndex, safeData)
                         if (ticket != null) pendingStepCompletion = completion
 
+                        // #2909 — sign-in test mode: the host is not asked, and the press counts as a success.
+                        if (testMode && ticket != null) {
+                            ai.appdna.sdk.Log.warning("[Onboarding] ${SignInTestMode.MESSAGE} ('$testAction'). Nobody was signed in.")
+                            handleHookResult(SignInTestMode.answer(step, OnboardingPressedButton.peek(), testAction!!), step, ticket, completion)
+                            successMessage = SignInTestMode.MESSAGE
+                            showSuccess = true
+                            return@advance
+                        }
+
                         // Determine hook type — client delegate takes priority
                         if (delegate != null && ticket != null) {
                             // Client-side hook
@@ -2430,7 +2477,7 @@ internal fun OnboardingFlowHost(
                                 // OnboardingRenderer.swift:489-511 is
                                 // independent of view lifetime — same effect.
                                 kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
-                                    val result = delegate.onBeforeStepAdvance(
+                                    val decision = delegate.onBeforeStepAdvance(
                                         flowId = flow.id,
                                         fromStepId = step.id,
                                         stepIndex = currentIndex,
@@ -2438,6 +2485,8 @@ internal fun OnboardingFlowHost(
                                         responses = responses.toMap(),
                                         stepData = data
                                     )
+                                    // #2909 — a host that never implemented the hook has not signed anyone in.
+                                    val result = AuthAdvanceGuard.resolve(decision, data?.get("action") as? String)
                                     hookFinished.set(true)
                                     graceTimerJob.cancel()
                                     val durationMs = System.currentTimeMillis() - startTime
@@ -2470,7 +2519,9 @@ internal fun OnboardingFlowHost(
                                     val result = executeWebhook(
                                         flow = flow,
                                         step = step,
-                                        data = data,
+                                        // SPEC-564 — the WEBHOOK gets the redacted map: no password / OTP, and no
+                                        // email / phone on an auth step. Credentials go to the host's handler only.
+                                        data = safeData,
                                         responses = responses.toMap(),
                                         hookConfig = hookConfig,
                                         currentIndex = currentIndex,
@@ -2725,7 +2776,9 @@ private suspend fun executeWebhook(
                 put("step_id", step.id)
                 put("step_index", currentIndex)
                 put("step_type", step.type.value)
-                put("step_data", JSONObject(data ?: emptyMap<String, Any>()))
+                // SPEC-564 — redacted HERE too, whatever the caller passed: a webhook never receives a password, an
+                // OTP, or (on an auth step) an email / phone.
+                put("step_data", JSONObject(AuthSecretRedactor.redact(data, step) ?: emptyMap<String, Any>()))
                 put("responses", JSONObject(responses))
                 put("user_id", AppDNA.getCurrentUserId() ?: "")
                 put("app_id", AppDNA.getCurrentAppId() ?: "")
@@ -2807,6 +2860,9 @@ internal fun parseWebhookResponse(responseBody: String, hookConfig: StepHookConf
             // `"stay"` webhook action surfaces the success
             // banner. Mirrors iOS v1.0.60 `parseWebhookResponse` extension.
             "stay" -> StepAdvanceResult.Stay(message)
+            // SPEC-564 — the server finished the flow; an optional `deep_link` opens after completion.
+            "complete" -> json.optString("deep_link", "").trim().takeIf { it.isNotEmpty() }
+                ?.let { StepAdvanceResult.CompleteWithDeepLink(it) } ?: StepAdvanceResult.Complete
             else -> StepAdvanceResult.Proceed
         }
     } catch (e: Exception) {
@@ -4076,7 +4132,8 @@ private val AUTH_ACTIONS_REQUIRING_VALIDATION = setOf(
     "change_password",
     "set_new_password",
     "update_profile",
-    "social_login", // provider already chosen; submitted profile fields still validated
+    // `social_login` is NOT here (#2909): the press goes to the provider's own sign-in, so no required field of the
+    // step holds it, credential or not. Like iOS. The step still waits for the host (`AuthAdvanceGuard`).
     // Hotfix-1.0.33 — close parity gap with iOS `emitAuthAction`
     // (OnboardingRenderer.swift:1598-1606) which gates EVERY auth action via
     // canAdvance. Android originally placed the gate at the dispatch switch
@@ -4271,6 +4328,15 @@ private fun BlockBasedStepView(
     fun canAdvance(): RequiredFieldGate.Result = interactionGate[0]?.let {
         RequiredFieldGate.evaluateDetailed(StepSheets.gateBlocks(it.blocks, stepSheets), inputValues, it.rawResolvedIds)
     } ?: RequiredFieldGate.evaluateDetailed(gateBlocks, inputValues, hostResolved?.rawResolvedIds.orEmpty())
+
+    // SPEC-564 — the gate a `reset_password` press runs: the step's secret fields are not required to reset one.
+    fun canAdvanceIgnoringSecrets(): RequiredFieldGate.Result = interactionGate[0]?.let {
+        RequiredFieldGate.evaluateDetailed(
+            AuthSecretRedactor.withoutSecretBlocks(StepSheets.gateBlocks(it.blocks, stepSheets)), inputValues, it.rawResolvedIds,
+        )
+    } ?: RequiredFieldGate.evaluateDetailed(
+        AuthSecretRedactor.withoutSecretBlocks(gateBlocks), inputValues, hostResolved?.rawResolvedIds.orEmpty(),
+    )
 
     // the step's sheets: which is open, and the action its Continue refused. The sheets' agreement
     // defaults are seeded into the step's answers as the step appears, as an on-step agreement seeds itself.
@@ -4518,12 +4584,23 @@ private fun BlockBasedStepView(
         // with empty credentials.
         // `flag` advances the step, so it gates on required fields exactly like `next`. Leaving it
         // out would let a CTA skip an unanswered required field purely because it also set a flag.
+        // SPEC-564 — "Forgot password?" that opens a forgot-password step: handed up at once, ungated (the flow host
+        // checks the step exists, else treats it as an in-place reset). iOS `emitAuthAction`.
+        if (rawAction == "reset_password") {
+            ForgotPasswordStep.target(actionValue)?.let { target ->
+                onNext(mapOf("action" to rawAction, ForgotPasswordStep.KEY to target))
+                return
+            }
+        }
         val requiresValidation = rawAction == "next" ||
             rawAction == OnboardingCTAFlag.ACTION_NAME ||
             rawAction == PendingCompletionRoute.ACTION_NAME ||
+            // The email provider is not a redirect: it sends the typed values, so its legacy `social_login:email` is
+            // held exactly as the `email_login` of the same press is.
+            (rawAction == "social_login" && actionValue == "email") ||
             rawAction in AUTH_ACTIONS_REQUIRING_VALIDATION
         if (requiresValidation) {
-            val gate = canAdvance()
+            val gate = if (rawAction == "reset_password") canAdvanceIgnoringSecrets() else canAdvance()
             if (!gate.canAdvance) {
                 // The press did not advance, so a later advance must not route on it.
                 val refused = OnboardingPressedButton.peek()

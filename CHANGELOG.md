@@ -137,6 +137,12 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A stacked select can draw its unselected radios as filled discs (`field_config.radio_unselected_fill_color`). See [Onboarding](https://docs.appdna.ai/sdks/android/onboarding).
 - A `segmented_toggle` plans section takes `segmented_width`: `hug` sizes the control to its plan names and centres it;
   `fill`, the default, spans the row as before.
+- `settings.sign_in_test_mode` on an onboarding flow: a sign-in press moves on without signing anyone in, only with the
+  sandbox environment and an `adn_test_` key. Off by default; ignored anywhere else.
+- Sign-in inside onboarding: `onBeforeStepAdvance` can answer `StepAdvanceResult.Complete` or
+  `StepAdvanceResult.CompleteWithDeepLink(url)`. The flow ends and the link (or the pressed button's "After sign-in,
+  open") opens. "Forgot password?" can open its own step. On a step with a sign-in action, email and phone are removed
+  from responses, events and the step webhook, as passwords already were.
 - `settings.status_bar_scrim` on an onboarding flow. Unset or `true` keeps the shade Android has always drawn behind the
   status bar on a step with a photo, a dark gradient or a dark colour as its background. `false` draws the background to
   the top edge with nothing over it, as iOS does.
@@ -183,6 +189,11 @@ the project uses [Semantic Versioning](https://semver.org/).
   only a small mark (an `icon`, or an `image` / `lottie` at most 64 dp) and text drew the icon centred in the left half
   and its label in the right half, ~140 dp apart. It is now content-sized, as if `row_child_fill: false`; an authored
   `true` / `false` or `column_ratios` keeps its meaning.
+- A `social_login` press is no longer held by the step's required fields: the user goes to the provider. The step still
+  waits for your `onBeforeStepAdvance` answer.
+- A sign-in or account press no longer advances when the onboarding delegate does not implement `onBeforeStepAdvance`.
+  The step stays and shows "Sign-in isn't available right now. Please try again later." Other steps advance as before.
+- `tap_anywhere_advances` and `auto_advance_seconds` no longer move the flow past a step with a sign-in action.
 - A paywall `testimonial` with `layout: "minimal"` draws its attribution (`— name`) on its own line under the quote, in
   the `author_name` element style, as iOS does. It was appended to the quote's last line in the quote's style.
 - A `segmented_toggle` with any of `selected_bg_color` / `selected_text_color` / `selected_border_color` /

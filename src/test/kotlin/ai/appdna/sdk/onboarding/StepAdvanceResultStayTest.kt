@@ -116,6 +116,8 @@ internal object StayResultName {
         is StepAdvanceResult.Block -> "block"
         is StepAdvanceResult.SkipTo -> "skip_to"
         is StepAdvanceResult.Stay -> "stay"
+        is StepAdvanceResult.Complete -> "complete"
+        is StepAdvanceResult.CompleteWithDeepLink -> "complete_with_deep_link"
     }
 }
 

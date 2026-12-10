@@ -91,6 +91,21 @@ class FlagCtaDispatchTest {
     }
 
     @Test
+    fun `SPEC-564 Forgot password carries the step it opens`() {
+        // Found on the emulator walk: the bare `else` dropped `action_value`, so the button sent an in-place reset
+        // instead of opening the forgot-password step.
+        val received = tap("Forgot password?", listOf(button("Forgot password?", "reset_password", "forgot")))
+        assertEquals(listOf("reset_password:forgot"), received)
+        assertEquals("forgot", ForgotPasswordStep.target(OnboardingActionPair.decode(received.single()).second))
+    }
+
+    @Test
+    fun `SPEC-564 an in-place reset stays the bare action`() {
+        val inPlace = tap("Send reset link", listOf(button("Send reset link", "reset_password", null)))
+        assertEquals(listOf("reset_password"), inPlace)
+    }
+
+    @Test
     fun `a permission CTA still carries its per-CTA type`() {
         // The regression this whole encode path exists for; it shares the branch structure.
         val received = tap("Enable alarms", listOf(button("Enable alarms", "permission", "alarm")))
