@@ -416,10 +416,23 @@ class SingleAdvanceHostTest {
     }
 
     @Test
-    fun `CONTROL a webhook step with no delegate refuses an email tap and posts nothing`() {
+    fun `a webhook step with no delegate answers an email tap - both posts, one step (the email provider carries no credential)`() {
+        ai.appdna.sdk.network.TestHttpServer { _, _ -> 200 to """{"action":"proceed"}""" }.use {
+            show(flow(screen("form", "Account form"), screen("goals", "Goals"), extra = mapOf("hook" to mapOf("enabled" to true, "webhook_url" to it.baseUrl + "/h"))), null)
+            tap("With email")
+            compose.waitUntil(10_000) { it.requests.size >= 2 }
+            Thread.sleep(500)
+            assertEquals(2, it.requests.size)
+            compose.waitUntil(10_000) { exists("Account form") }
+            assertFalse("one step, not two", exists("Goals"))
+        }
+    }
+
+    @Test
+    fun `CONTROL a webhook step with no delegate refuses a credential-carrying sign-in and posts nothing`() {
         ai.appdna.sdk.network.TestHttpServer { _, _ -> 200 to """{"action":"proceed"}""" }.use {
             show(flow(screen("form", "Account form"), extra = mapOf("hook" to mapOf("enabled" to true, "webhook_url" to it.baseUrl + "/h"))), null)
-            tap("With email")
+            fire("Log in")
             Thread.sleep(500)
             assertEquals(0, it.requests.size)
             assertTrue(exists("Sign up"))
