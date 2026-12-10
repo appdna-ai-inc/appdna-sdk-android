@@ -1,0 +1,92 @@
+package ai.appdna.sdk.paywalls
+
+/**
+ * SPEC-569: the line height of paywall text the author sets no line height for, as the console draws it (CSS),
+ * not the font's natural line (about 1.17-1.2 x the size). A role is `<element>` or `<element>@<variant>`; an
+ * unknown variant falls back to the element. Line height = the role's ratio x the authored size (else its
+ * default). The table is the console's (`src/lib/paywall/text-pitch.ts`); shared fixture `paywall_text_pitch`.
+ */
+object PaywallTextPitch {
+    private const val XS = 16.0 / 12.0
+    private const val SM = 20.0 / 14.0
+    private const val BASE = 1.5
+    private const val LG = 28.0 / 18.0
+    private const val XL2 = 32.0 / 24.0
+    private const val XL3 = 36.0 / 30.0
+    private const val INHERIT = 1.5
+
+    /** role -> (default font size, ratio) */
+    val TABLE: Map<String, Pair<Double, Double>> = mapOf(
+        "header.title" to (28.0 to 1.2),
+        "header.subtitle" to (17.0 to 1.3),
+        "header.badge" to (12.0 to 1.2),
+        "features.title" to (15.0 to INHERIT),
+        "features.item" to (14.0 to SM),
+        "features.subtitle" to (12.0 to INHERIT),
+        "plan.name" to (14.0 to SM),
+        "plan.name@grid" to (12.0 to XS),
+        "plan.name@pill_selector" to (12.0 to XS),
+        "plan.name@tab_groups" to (12.0 to XS),
+        "plan.name@single_hero" to (12.0 to XS),
+        "plan.name@radio_list" to (16.0 to INHERIT),
+        "plan.name@segmented_toggle" to (15.0 to INHERIT),
+        "plan.price" to (18.0 to LG),
+        "plan.price@radio_list" to (17.0 to INHERIT),
+        "plan.price@segmented_toggle" to (20.0 to INHERIT),
+        "plan.price@tab_groups" to (24.0 to XL2),
+        "plan.price@carousel_cards" to (24.0 to XL2),
+        "plan.price@single_hero" to (30.0 to XL3),
+        "plan.price@grid" to (14.0 to SM),
+        "plan.price@timeline_reveal" to (14.0 to SM),
+        "plan.price@accordion" to (14.0 to SM),
+        "plan.price@grouped_list" to (14.0 to SM),
+        "plan.price@product_as_cta" to (16.0 to BASE),
+        "plan.period" to (12.0 to XS),
+        "plan.period@segmented_toggle" to (15.0 to INHERIT),
+        "plan.period@radio_list" to (13.0 to INHERIT),
+        "plan.strikethrough" to (11.0 to INHERIT),
+        "plan.trial" to (12.0 to XS),
+        "plan.trial@horizontal_scroll" to (10.0 to INHERIT),
+        "plan.trial@radio_list" to (13.0 to INHERIT),
+        "plan.subtitle" to (10.0 to INHERIT),
+        "plan.savings" to (10.0 to INHERIT),
+        "plan.feature" to (10.0 to INHERIT),
+        "cta.label" to (16.0 to BASE),
+        "cta.subtitle" to (12.0 to INHERIT),
+        "cta.restore" to (12.0 to XS),
+        "cta.consent" to (13.0 to 1.2),
+        "cta.extra_button" to (16.0 to INHERIT),
+        "cta.footer_note" to (14.0 to INHERIT),
+        "legal.text" to (11.0 to 1.25),
+        "legal.links" to (10.0 to INHERIT),
+        "testimonial.quote" to (14.0 to SM),
+        "testimonial.quote@quote" to (16.0 to 1.625),
+        "testimonial.quote@minimal" to (12.0 to INHERIT),
+        "testimonial.author" to (12.0 to INHERIT),
+        "testimonial.role" to (10.0 to INHERIT),
+        "guarantee.title" to (15.0 to INHERIT),
+        "guarantee.text" to (12.0 to INHERIT),
+        "guarantee.text@inline" to (13.0 to INHERIT),
+        "countdown.label" to (14.0 to INHERIT),
+        "countdown.digits" to (22.0 to INHERIT),
+        "timeline.title" to (12.0 to XS),
+        "timeline.title@horizontal" to (10.0 to INHERIT),
+        "timeline.title@icon_disc" to (16.0 to 1.25),
+        "timeline.subtitle@icon_disc" to (14.0 to INHERIT),
+        "card.title" to (14.0 to SM),
+        "card.body" to (12.0 to XS),
+        "faq.title" to (20.0 to INHERIT),
+        "faq.question" to (16.0 to INHERIT),
+        "faq.answer" to (15.0 to INHERIT),
+        "toggle.label" to (14.0 to SM),
+        "review.text" to (11.0 to 1.375),
+    )
+
+    /** The line height (dp) of an unauthored text in [role] at [fontSize] (null = the role's default); null for no such role. */
+    fun lineHeight(role: String, fontSize: Double? = null): Double? {
+        val sized = fontSize?.takeIf { it.isFinite() && it > 0 }
+        val entry = TABLE[role] ?: TABLE[role.substringBefore('@')] ?: return null
+        val ratio = if (role.startsWith("cta.restore") && sized != null) INHERIT else entry.second
+        return Math.round((sized ?: entry.first) * ratio * 100.0) / 100.0
+    }
+}

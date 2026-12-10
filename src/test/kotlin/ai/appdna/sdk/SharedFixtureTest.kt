@@ -429,6 +429,40 @@ class SharedFixtureTest(
                         n(ai.appdna.sdk.paywalls.PaywallSectionSpacing.below("spacer", types.getOrNull(at + 1), sp)))
                 }
             }
+            // SPEC-569 — the console's paywall box and unauthored line pitch.
+            "resolve_paywall_section_box" -> {
+                fun whole(v: Double): Any = if (v % 1.0 == 0.0) v.toInt() else v
+                val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_section_box without cases")
+                spy.state["results"] = (0 until cases.length()).map { i ->
+                    val c = cases.getJSONObject(i)
+                    val sec = c.getJSONObject("section")
+                    val cfg = sec.optJSONObject("config") ?: org.json.JSONObject()
+                    val style = sec.optJSONObject("style")
+                    val margin = style?.optJSONObject("margin")
+                    val pad = style?.optJSONObject("container")?.optJSONObject("padding")
+                    fun d(o: org.json.JSONObject?, k: String): Double? = o?.opt(k)?.let { (it as? Number)?.toDouble() }
+                    fun t(k: String): String? = cfg.opt(k) as? String
+                    val explicit = margin != null && listOf("top", "bottom", "left", "right", "leading", "trailing").any { k -> d(margin, k)?.let { it != 0.0 } == true }
+                    val input = ai.appdna.sdk.paywalls.PaywallSectionBox.Input(
+                        type = sec.optString("type"), layoutType = if (sec.optString("type") == "plans") t("plan_display_style") ?: t("layout_type") else t("layout_type"), layout = t("layout"), title = t("title"),
+                        bleed = cfg.opt("bleed") == true, bleedTop = cfg.opt("bleed_top") == true,
+                        spacerHeight = d(cfg, "spacer_height") ?: d(cfg, "height"), orientation = t("orientation"), markerStyle = t("marker_style"),
+                        dividerMarginTop = d(cfg, "margin_top"), dividerMarginBottom = d(cfg, "margin_bottom"), topInset = d(cfg, "top_inset"),
+                        hasExplicitMargin = explicit, containerTop = d(pad, "top"), containerBottom = d(pad, "bottom"),
+                    )
+                    val ctx = c.optJSONObject("context")
+                    ai.appdna.sdk.paywalls.PaywallSectionBox.box(input, d(ctx, "layout_spacing"), ctx?.opt("hero_top") == true)
+                        ?.let { b -> listOf(whole(b.top), whole(b.bottom)) }
+                }
+            }
+            "resolve_paywall_text_pitch" -> {
+                fun whole(v: Double): Any = if (v % 1.0 == 0.0) v.toInt() else v
+                val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_text_pitch without cases")
+                spy.state["results"] = (0 until cases.length()).map { i ->
+                    val c = cases.getJSONObject(i)
+                    ai.appdna.sdk.paywalls.PaywallTextPitch.lineHeight(c.getString("role"), (c.opt("font_size") as? Number)?.toDouble())?.let { whole(it) }
+                }
+            }
             "resolve_progress_bar_inset" -> {
                 val cases = action.optJSONArray("cases") ?: unsupported("resolve_progress_bar_inset without cases")
                 spy.state["results"] = (0 until cases.length()).map { i ->

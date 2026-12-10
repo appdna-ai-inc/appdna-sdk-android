@@ -12,10 +12,11 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * A paywall `spacer` is the whole gap between the sections around it, as the console draws it: no `layout.spacing`
- * below it, nor below the (non-header) section above it. RENDERED through the real `PaywallScreen`: the space between
- * two legal lines around a 30 spacer is 30. THE CONTROL: with no spacer the same two lines are `layout.spacing` (16)
- * apart, so the measurement is seen to read the stack's own gap. Shared fixture `paywall_spacer_spacing`. Synthetic copy.
+ * SPEC-569: paywall sections stack edge to edge and a `spacer` is only its own height, as the console draws it.
+ * RENDERED through the real `PaywallScreen`: two legal lines (each in its console box, 8 above and 8 below) around a
+ * 30 spacer are 8 + 30 + 8 = 46 apart. THE CONTROL: with no spacer they are 8 + 8 = 16 apart, so the measurement is
+ * seen to read the boxes and not a stack gap. Shared fixtures `paywall_spacer_spacing`, `paywall_section_box`.
+ * Synthetic copy.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -40,7 +41,7 @@ class PaywallSpacerSpacingRenderTest {
         return g
     }
 
-    @Test fun aSpacerIsTheWholeGap() = assertEquals(30f, gap(withSpacer = true), 1f)
+    @Test fun aSpacerIsTheWholeGap() = assertEquals(46f, gap(withSpacer = true), 1f)
 
     @Test fun controlWithoutASpacerTheStackSpacingSeparatesThem() = assertEquals(16f, gap(withSpacer = false), 1f)
 }

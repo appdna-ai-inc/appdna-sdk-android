@@ -174,10 +174,8 @@ internal fun PaywallConfig.withSystemPage(systemHex: String): PaywallConfig {
  * Shared fixture `dto_parsing/paywall_spacer_spacing` (iOS `PaywallSectionSpacing.defaultBottom`).
  */
 object PaywallSectionSpacing {
-    fun below(type: String?, nextType: String?, spacing: Double): Double = when {
-        type == "spacer" -> 0.0
-        nextType == "spacer" && type != "header" -> 0.0
-        else -> spacing
-    }
+    /** SPEC-569: no gap between paywall sections at all (each draws its own box, [PaywallSectionBox]); was #3212's spacer rule. */
+    @Suppress("UNUSED_PARAMETER")
+    fun below(type: String?, nextType: String?, spacing: Double): Double = PaywallSectionBox.GAP
 }
 

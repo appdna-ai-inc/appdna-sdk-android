@@ -2317,7 +2317,11 @@ internal object PaywallConfigParser {
         val elements = elementsMap?.mapValues { (_, v) ->
             parseElementStyle(v as? Map<String, Any> ?: emptyMap())
         }
-        return ai.appdna.sdk.core.SectionStyleConfig(container = container, elements = elements)
+        val margin = map.objMap(SURFACE, "style", "margin")?.let {
+            fun side(vararg k: String): Double? = k.firstNotNullOfOrNull { key -> it.num(SURFACE, "style.margin", key)?.toDouble() }
+            ai.appdna.sdk.core.SpacingConfig(top = side("top"), right = side("right", "trailing"), bottom = side("bottom"), left = side("left", "leading"))
+        }
+        return ai.appdna.sdk.core.SectionStyleConfig(container = container, elements = elements, margin = margin)
     }
 
     @Suppress("UNCHECKED_CAST")
