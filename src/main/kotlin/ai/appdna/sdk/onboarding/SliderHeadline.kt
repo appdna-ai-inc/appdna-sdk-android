@@ -23,6 +23,9 @@ object SliderHeadline {
 
     fun isHeadline(fc: Map<String, Any?>?): Boolean = fc?.get("slider_style") == "headline"
 
+    /** The value's line height: the font size itself (the console's `leading-none`), so the big value adds no leading. Fixture `slider_headline_value_line`. */
+    fun valueLineHeight(fc: Map<String, Any?>?): Double = valueFontSize(fc)
+
     fun valueFontSize(fc: Map<String, Any?>?): Double =
         (fc?.get("value_font_size") as? Number)?.toDouble()?.takeIf { it.isFinite() }?.coerceIn(24.0, 72.0) ?: DEFAULT_SIZE
 

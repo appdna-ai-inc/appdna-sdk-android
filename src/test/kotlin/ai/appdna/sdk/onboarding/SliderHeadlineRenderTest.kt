@@ -80,6 +80,15 @@ class SliderHeadlineRenderTest {
         assertTrue("stops sit under the value", active.top >= v.bottom)
     }
 
+    /** The value is one line exactly its font size (the console's `leading-none`): 44 high at 44, not 1.2 x 44 = 52.8. */
+    @Test fun theValueLineIsItsFontSize() {
+        render(headline)
+        val v = compose.onNodeWithTag("slider.headline_value", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val h = (v.bottom - v.top).value
+        println("[g10a2] headline value 44: box $h dp")
+        assertEquals("the value line is its font size (leading-none)", 44f, h, 1f)
+    }
+
     @Test fun movingTheSliderToTheEndMovesTheValueAndTheHighlight() {
         render(headline)
         compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))[0]
