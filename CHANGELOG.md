@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- A stacked plan card's subtitle takes the plan's `subtitle_font_size`, `subtitle_color` and `subtitle_align`, and the plans section's `description` element style under them. Unset is unchanged.
 - A paywall `features` section's rows take `item_font_size` and `item_font_weight` in every layout, the `item_text` element's text style, and the icon circle (`icon_bg_color`, `icon_bg_opacity`, `icon_bg_size`), as in the console. Unset is unchanged.
 - A paywall `features` section's `item_text_color` colours the rows in the list, `centered` and grid layouts, as on iOS and in the console; only the chips layout read it. It wins over the `item` element's colour. Unset keeps the page's readable ink.
 - A paywall Restore line above or below the CTA with no `restore_font_size` draws at 12, as the Console draws it (`text-xs`); it was 13. The footer-row and top-corner Restore keep their sizes. Fixture `paywall_restore_font_size` (#3221).

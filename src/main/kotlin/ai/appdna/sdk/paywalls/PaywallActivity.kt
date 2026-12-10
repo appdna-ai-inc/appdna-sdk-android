@@ -4731,7 +4731,7 @@ internal fun PaywallSectionView(
                                                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                                                         )
                                                     } else {
-                                                        PlanSubtitleText(loc("plan.$planIdx.description", plan.description), vsStruckInline, vsInlineStrikeColor, subtitleColor)
+                                                        PlanSubtitleText(loc("plan.$planIdx.description", plan.description), vsStruckInline, vsInlineStrikeColor, subtitleColor, plan, section)
                                                     }
                                                 }
                                                 Spacer(Modifier.height(2.dp))
@@ -4884,7 +4884,7 @@ internal fun PaywallSectionView(
                                                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                                                         )
                                                     } else {
-                                                        PlanSubtitleText(loc("plan.$planIdx.description", plan.description), vsStruckInline, vsInlineStrikeColor, subtitleColor)
+                                                        PlanSubtitleText(loc("plan.$planIdx.description", plan.description), vsStruckInline, vsInlineStrikeColor, subtitleColor, plan, section)
                                                     }
                                                 }
                                             }
@@ -7972,9 +7972,21 @@ internal const val TESTIMONIAL_AUTHOR_PILL_TAG = "paywall.testimonial.author_pil
  * price leads the line in [struckColor], then the subtitle. iOS `PlanCard.planSubtitleView` / console same.
  */
 @Composable
-internal fun PlanSubtitleText(text: String, struck: String?, struckColor: Color, color: Color) {
+internal fun PlanSubtitleText(text: String, struck: String?, struckColor: Color, color: Color, plan: PaywallPlan? = null, section: PaywallSection? = null) {
+    // The plans section's `description` element, under the plan's own size, colour and alignment (iOS `planSubtitleView`,
+    // the console's `renderSubtitle`). Unset: 12sp in the tile's ink, as before.
+    val element = section?.style?.elements?.get("description")?.text_style
+    val own = plan?.subtitle_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) }
+    val base = TextStyle(fontSize = 12.sp, color = color)
+    val styled = if (element == null) base else StyleEngine.applyTextStyle(base, element)
+    val style = styled.copy(
+        fontSize = plan?.subtitle_font_size?.sp ?: styled.fontSize,
+        color = own ?: styled.color,
+        textAlign = when (plan?.subtitle_align) { "center" -> TextAlign.Center; "right" -> TextAlign.End; "left" -> TextAlign.Start; else -> styled.textAlign },
+    )
+    val width = if (plan?.subtitle_align == "center" || plan?.subtitle_align == "right") Modifier.fillMaxWidth() else Modifier
     if (struck == null) {
-        Text(text = text, fontSize = 12.sp, color = color)
+        if (style == base) Text(text = text, fontSize = 12.sp, color = color) else Text(text = text, style = LocalTextStyle.current.merge(style), modifier = width)
         return
     }
     val line = androidx.compose.ui.text.buildAnnotatedString {
@@ -7983,5 +7995,6 @@ internal fun PlanSubtitleText(text: String, struck: String?, struckColor: Color,
         append(" ")
         append(text)
     }
-    Text(text = line, fontSize = 12.sp, color = color, modifier = Modifier.testTag(PaywallPurchaseElements.TAG_STRUCK_INLINE))
+    if (style == base) Text(text = line, fontSize = 12.sp, color = color, modifier = Modifier.testTag(PaywallPurchaseElements.TAG_STRUCK_INLINE))
+    else Text(text = line, style = LocalTextStyle.current.merge(style), modifier = width.testTag(PaywallPurchaseElements.TAG_STRUCK_INLINE))
 }
