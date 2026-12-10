@@ -154,23 +154,13 @@ internal object WalkLog : ai.appdna.sdk.generated.AppDNALifecycleDelegate, AppDN
         note("step ${stepIndex + 1}/$totalSteps $stepId")
     }
 
-    // A sign-in tap reaches the host here; logged so a walk reads WHICH provider was tapped (a Social Login
-    // button emits `social_login` with its `provider`). Returns the SDK's default, as every hook here does.
-    override suspend fun onBeforeStepAdvance(
-        flowId: String,
-        fromStepId: String,
-        stepIndex: Int,
-        stepType: String,
-        responses: Map<String, Any>,
-        stepData: Map<String, Any>?,
-    ): ai.appdna.sdk.onboarding.StepAdvanceResult {
-        stepData?.get("action")?.let {
-            val line = "advance action=$it provider=${stepData["provider"] ?: "-"}"
-            note(line)
-            android.util.Log.i("AppDNA-E2E", "AppDNA-E2E $line")
-        }
-        return ai.appdna.sdk.onboarding.StepAdvanceResult.Proceed
+    /** SPEC-564 walk: a dismissed flow is read back, so a walk can tell "closed" from "completed". */
+    override fun onOnboardingDismissed(flowId: String, atStep: Int) {
+        note("onboarding dismissed flow=$flowId at_step=$atStep")
     }
+
+    /** The SPEC-564 sign-in walk's flows: only these get the synthetic sign-in handler below. */
+    private val SIGN_IN_WALK_FLOWS = setOf("sign_in_walk_flow", "social_gate_flow", "email_double_flow", "test_mode_flow", "plain_answer_flow")
 
     override fun onOnboardingCompleted(flowId: String, responses: Map<String, Any>) {
         note("onboarding completed responses=" + JSONObject(responses.toSortedMap()).toString())
@@ -192,6 +182,12 @@ internal object WalkLog : ai.appdna.sdk.generated.AppDNALifecycleDelegate, AppDN
         stepData: Map<String, Any>?,
     ): ai.appdna.sdk.onboarding.StepAdvanceResult {
         val action = stepData?.get("action") as? String ?: return ai.appdna.sdk.onboarding.StepAdvanceResult.Proceed
+        // #3137 — every press logs WHICH provider was tapped (a Social Login button emits `social_login` with its
+        // `provider`); outside the SPEC-564 walk flows the host answers the SDK's default, as it did.
+        val line = "advance action=$action provider=${stepData["provider"] ?: "-"}"
+        note(line)
+        android.util.Log.i("AppDNA-E2E", "AppDNA-E2E $line")
+        if (flowId !in SIGN_IN_WALK_FLOWS) return ai.appdna.sdk.onboarding.StepAdvanceResult.Proceed
         note("auth hook action=$action keys=${stepData.keys.sorted().joinToString(",")} password_len=${(stepData["password"] as? String)?.length ?: 0}")
         return when (action) {
             "login", "register" -> {
