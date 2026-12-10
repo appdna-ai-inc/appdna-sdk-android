@@ -191,6 +191,12 @@ internal object NextStepRuleEvaluator {
             "answer_contains" -> {
                 // A rating or a slider stores a number and a rule may carry one; read as text they compare as a typed answer does.
                 val expected = ConditionEvaluator.text(cond["value"]) ?: ""
+                // A multi-select stores a LIST: "contains" means the list holds the value (or its option id/value alias).
+                // Read as text the list was "" and every such rule was dead, so the flow fell through to `always`.
+                (responses[field] as? List<*>)?.let { list ->
+                    val items = list.mapNotNull { ConditionEvaluator.text(it) }
+                    return expected.isNotEmpty() && items.any { aliasedEquals(expected, it) }
+                }
                 val actual = ConditionEvaluator.text(responses[field]) ?: ""
                 if (actual.contains(expected)) return true
                 idToVal[expected]?.let { mapped ->
