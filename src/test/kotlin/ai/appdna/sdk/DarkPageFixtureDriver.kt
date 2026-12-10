@@ -59,7 +59,7 @@ internal object DarkPageFixtureDriver {
         }
         val (owner, k) = key.split(".", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
         fun styled(style: Any?, key: String) = ((style as? Map<*, *>)?.get(key) as? String)?.takeIf { it.isNotEmpty() }
-        // #3206 — the first root plan's own colour.
+        // System page in dark: the first root plan's own colour.
         if (owner == "plan0") return when (k) {
             "price_color" -> p.plans?.firstOrNull()?.price_color
             else -> throw AssertionError("[resolve_dark_page] case $name: the driver cannot read $key")

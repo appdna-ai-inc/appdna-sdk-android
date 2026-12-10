@@ -2208,7 +2208,7 @@ fun ContentBlockRendererView(
     val centresNarrow = PlacementRules.centres(LocalPlacementRules.current)
 
     // The blocks stack StepBlockGap.GAP apart, except that a spacer or a divider takes no gap above itself (its own height
-    // or margin is the space), as the console draws them (owner). An authored `block_spacing` (#2753) is every gap instead. The gap is each block's own top padding, not the
+    // or margin is the space), as the console draws them (owner). An authored `block_spacing` is every gap instead. The gap is each block's own top padding, not the
     // column's arrangement, so it can differ per block.
     Column(
         modifier = Modifier.fillMaxWidth(),

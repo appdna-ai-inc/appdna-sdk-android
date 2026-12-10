@@ -981,7 +981,7 @@ internal object SegmentedBarLook {
 internal object StepBlockGap {
     const val GAP = 12f
     /**
-     * [blockSpacing] is the flow's authored zone gap (`settings.block_spacing`, #2753). Set (finite, >= 0), it is EVERY
+     * [blockSpacing] is the flow's authored zone gap (`settings.block_spacing`). Set (finite, >= 0), it is EVERY
      * gap after the first block, spacers and dividers included, as the console preview (a flex `gap`) and iOS
      * (`VStack(spacing:)`) draw it. Unset keeps the rule above.
      */
