@@ -212,14 +212,33 @@ class SingleAdvanceHostTest {
 
     @Test
     fun `an auto-advance that fires while the host thinks does not combine with its answer`() {
+        // On a step WITHOUT a sign-in action: a step with one never advances by itself (shared fixture
+        // `step_advance/auth_step_never_advances_itself`), so the timer here is an ordinary step's.
+        val host = Host { StepAdvanceResult.Proceed }
+        host.gates[null] = CompletableDeferred()
+        val intro = mapOf<String, Any>(
+            "id" to "intro", "type" to "custom", "auto_advance_seconds" to 3,
+            "content_blocks" to listOf(heading("ih", "Intro"), mapOf("id" to "ic", "type" to "button", "text" to "Start", "action" to "next")),
+        )
+        show(flow(screen("form", "Account form"), before = listOf(intro)), host)
+        fire("Start"); settle()
+        compose.mainClock.advanceTimeBy(4000); settle()
+        assertTrue("the timer moved the flow", exists("Sign up"))
+        host.gates.getValue(null).complete(StepAdvanceResult.Proceed); settle()
+        assertTrue("the host's late answer did not move it again", exists("Sign up"))
+        assertFalse(exists("Processing..."))
+    }
+
+    @Test
+    fun `a sign-in step's own timer never moves it while the host thinks`() {
         val host = Host { StepAdvanceResult.Proceed }
         host.gates[null] = CompletableDeferred()
         show(flow(screen("form", "Account form"), screen("goals", "Goals"), extra = mapOf("auto_advance_seconds" to 3)), host)
         fire("Continue"); settle()
         compose.mainClock.advanceTimeBy(4000); settle()
-        assertTrue("the timer moved the flow", exists("Account form"))
+        assertTrue("the timer did not move a sign-in step", exists("Sign up"))
         host.gates.getValue(null).complete(StepAdvanceResult.Proceed); settle()
-        assertTrue(exists("Account form"))
+        assertTrue("the host's answer moves it once", exists("Account form"))
         assertFalse(exists("Processing..."))
     }
 
@@ -397,10 +416,23 @@ class SingleAdvanceHostTest {
     }
 
     @Test
-    fun `CONTROL a webhook step with no delegate refuses an email tap and posts nothing`() {
+    fun `a webhook step with no delegate answers an email tap - both posts, one step (the email provider carries no credential)`() {
+        ai.appdna.sdk.network.TestHttpServer { _, _ -> 200 to """{"action":"proceed"}""" }.use {
+            show(flow(screen("form", "Account form"), screen("goals", "Goals"), extra = mapOf("hook" to mapOf("enabled" to true, "webhook_url" to it.baseUrl + "/h"))), null)
+            tap("With email")
+            compose.waitUntil(10_000) { it.requests.size >= 2 }
+            Thread.sleep(500)
+            assertEquals(2, it.requests.size)
+            compose.waitUntil(10_000) { exists("Account form") }
+            assertFalse("one step, not two", exists("Goals"))
+        }
+    }
+
+    @Test
+    fun `CONTROL a webhook step with no delegate refuses a credential-carrying sign-in and posts nothing`() {
         ai.appdna.sdk.network.TestHttpServer { _, _ -> 200 to """{"action":"proceed"}""" }.use {
             show(flow(screen("form", "Account form"), extra = mapOf("hook" to mapOf("enabled" to true, "webhook_url" to it.baseUrl + "/h"))), null)
-            tap("With email")
+            fire("Log in")
             Thread.sleep(500)
             assertEquals(0, it.requests.size)
             assertTrue(exists("Sign up"))

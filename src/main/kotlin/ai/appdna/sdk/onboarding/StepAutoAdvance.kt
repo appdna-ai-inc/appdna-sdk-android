@@ -44,7 +44,14 @@ internal object StepAutoAdvance {
 
     /** The delay for a step as published. */
     fun delaySeconds(step: OnboardingStep): Double? =
-        delaySeconds(step.auto_advance_seconds, step.wait_for_host)
+        if (AuthSecretRedactor.isAuthStep(step)) null else delaySeconds(step.auto_advance_seconds, step.wait_for_host)
+
+    /**
+     * Does a tap anywhere advance this step? never on a step with a sign-in action, nor does its timer
+     * ([delaySeconds]): only an answer from the host, or a button the author put there, moves past a sign-in step.
+     */
+    fun tapAnywhereAdvances(step: OnboardingStep): Boolean =
+        step.tap_anywhere_advances == true && !AuthSecretRedactor.isAuthStep(step)
 
     /** [delaySeconds] in milliseconds, for `kotlinx.coroutines.delay`. */
     fun delayMillis(step: OnboardingStep): Long? =

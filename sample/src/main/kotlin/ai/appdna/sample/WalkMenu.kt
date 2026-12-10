@@ -154,8 +154,25 @@ internal object WalkLog : ai.appdna.sdk.generated.AppDNALifecycleDelegate, AppDN
         note("step ${stepIndex + 1}/$totalSteps $stepId")
     }
 
-    // A sign-in tap reaches the host here; logged so a walk reads WHICH provider was tapped (a Social Login
-    // button emits `social_login` with its `provider`). Returns the SDK's default, as every hook here does.
+    /** walk: a dismissed flow is read back, so a walk can tell "closed" from "completed". */
+    override fun onOnboardingDismissed(flowId: String, atStep: Int) {
+        note("onboarding dismissed flow=$flowId at_step=$atStep")
+    }
+
+    /** The sign-in walk's flows: only these get the synthetic sign-in handler below. */
+    private val SIGN_IN_WALK_FLOWS = setOf("sign_in_walk_flow", "social_gate_flow", "email_double_flow", "test_mode_flow", "plain_answer_flow")
+
+    override fun onOnboardingCompleted(flowId: String, responses: Map<String, Any>) {
+        note("onboarding completed responses=" + JSONObject(responses.toSortedMap()).toString())
+    }
+
+    /*
+     * a synthetic sign-in handler for the sign-in walk (no real account system). `login` / `register` with the
+     * password "correct-pass" signs in (`Complete`: the SDK ends onboarding and opens the button's authored link); any
+     * other password is refused and the user stays. `reset_password` "sends" a reset and stays with "Check your email".
+     * `social_login` stands in for the provider's own sign-in and completes with a link the host picks. The log shows
+     * WHICH keys the host received and the password's length, never a value. iOS host: TrackedEventLog.swift.
+     */
     override suspend fun onBeforeStepAdvance(
         flowId: String,
         fromStepId: String,
@@ -164,16 +181,28 @@ internal object WalkLog : ai.appdna.sdk.generated.AppDNALifecycleDelegate, AppDN
         responses: Map<String, Any>,
         stepData: Map<String, Any>?,
     ): ai.appdna.sdk.onboarding.StepAdvanceResult {
-        stepData?.get("action")?.let {
-            val line = "advance action=$it provider=${stepData["provider"] ?: "-"}"
-            note(line)
-            android.util.Log.i("AppDNA-E2E", "AppDNA-E2E $line")
+        val action = stepData?.get("action") as? String ?: return ai.appdna.sdk.onboarding.StepAdvanceResult.Proceed
+        // every press logs WHICH provider was tapped (a Social Login button emits `social_login` with its
+        // `provider`); outside the sign-in walk flows the host answers the SDK's default, as it did.
+        val line = "advance action=$action provider=${stepData["provider"] ?: "-"}"
+        note(line)
+        android.util.Log.i("AppDNA-E2E", "AppDNA-E2E $line")
+        if (flowId !in SIGN_IN_WALK_FLOWS) return ai.appdna.sdk.onboarding.StepAdvanceResult.Proceed
+        note("auth hook action=$action keys=${stepData.keys.sorted().joinToString(",")} password_len=${(stepData["password"] as? String)?.length ?: 0}")
+        return when (action) {
+            "login", "register" -> {
+                kotlinx.coroutines.delay(500)
+                if (stepData["password"] == "correct-pass") ai.appdna.sdk.onboarding.StepAdvanceResult.Complete
+                else ai.appdna.sdk.onboarding.StepAdvanceResult.Block("That password is not right.")
+            }
+            "reset_password" -> ai.appdna.sdk.onboarding.StepAdvanceResult.Stay("Check your email")
+            // The email provider opens the app's own form on the next step: both of its actions proceed.
+            "social_login" -> if (stepData["provider"] == "email") ai.appdna.sdk.onboarding.StepAdvanceResult.Proceed
+            else ai.appdna.sdk.onboarding.StepAdvanceResult.CompleteWithDeepLink(
+                "appdnasample://home?via=${stepData["provider"] as? String ?: "social"}",
+            )
+            else -> ai.appdna.sdk.onboarding.StepAdvanceResult.Proceed
         }
-        return ai.appdna.sdk.onboarding.StepAdvanceResult.Proceed
-    }
-
-    override fun onOnboardingCompleted(flowId: String, responses: Map<String, Any>) {
-        note("onboarding completed responses=" + JSONObject(responses.toSortedMap()).toString())
     }
 
     override suspend fun onElementInteraction(

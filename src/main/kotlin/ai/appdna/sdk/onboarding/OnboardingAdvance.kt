@@ -80,6 +80,12 @@ internal object OnboardingAdvance {
          * path fires the `on_step_advance` haptic — skip-to and blocked hooks never did.
          */
         val hapticOnAdvance: Boolean = false,
+        /**
+         * a link to open once the flow has completed (`Complete` / `CompleteWithDeepLink`). The host
+         * records it into [PendingCompletionRoute] before completing, so it opens through the one completion
+         * opener, after `onOnboardingCompleted`.
+         */
+        val completionLink: String? = null,
     )
 
     /**
@@ -94,6 +100,7 @@ internal object OnboardingAdvance {
         navigationHistory: List<String> = emptyList(),
         step: OnboardingStep? = flow.steps.getOrNull(currentIndex),
         pressedButtonId: String? = null,
+        authAction: String? = null,
     ): AdvanceOutcome {
         val stepId = step?.id ?: ""
         return when (result) {
@@ -125,6 +132,17 @@ internal object OnboardingAdvance {
                 responses = responses,
                 banner = result.message?.takeIf { it.isNotEmpty() }?.let { Banner.Success(it) },
             )
+
+            // the host finished the flow (a sign-in succeeded). End it now, whatever steps are left; the
+            // step completes too. The host's own link wins over the pressed button's authored `auth_success_link`.
+            is StepAdvanceResult.Complete, is StepAdvanceResult.CompleteWithDeepLink -> {
+                val hostLink = (result as? StepAdvanceResult.CompleteWithDeepLink)?.url?.trim()?.takeIf { it.isNotEmpty() }
+                AdvanceOutcome(
+                    navigation = Navigation.CompleteFlow(responses),
+                    responses = responses,
+                    completionLink = hostLink ?: AuthSuccessLink.resolve(step, pressedButtonId, authAction),
+                )
+            }
         }
     }
 
@@ -374,6 +392,8 @@ internal fun stepAdvanceResultName(result: StepAdvanceResult): String = when (re
     is StepAdvanceResult.Block -> "block"
     is StepAdvanceResult.SkipTo -> "skip_to"
     is StepAdvanceResult.Stay -> "stay"
+    is StepAdvanceResult.Complete -> "complete"
+    is StepAdvanceResult.CompleteWithDeepLink -> "complete_with_deep_link"
 }
 
 /**

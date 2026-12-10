@@ -272,6 +272,8 @@ data class OnboardingSettings(
      * it, as iOS always has (iOS draws no shade, so the key changes nothing there).
      */
     val status_bar_scrim: Boolean? = null,
+    /** skip sign-in while testing. Honoured only with a sandbox key and environment ([SignInTestMode]). */
+    val sign_in_test_mode: Boolean? = null,
     /**
      * the progress bar's colours in dark appearance, a sparse pair over the light ones: a key left out
      * is the light value, so a flow without `dark` draws exactly as before. Read through [progressColors].
@@ -814,6 +816,16 @@ sealed class StepAdvanceResult {
      */
     data class Stay(val message: String? = null) : StepAdvanceResult()
 
+    /**
+     * the host has finished with this flow (a sign-in or sign-up succeeded): end it now. The step
+     * completes, then the flow (`onboarding_flow_completed`, `onOnboardingCompleted`), whatever steps were left. If
+     * the pressed button has an authored `auth_success_link`, the app opens it after completion.
+     */
+    object Complete : StepAdvanceResult()
+
+    /** as [Complete], then open [url] (the host's choice wins over the authored link). Blank → [Complete]. */
+    data class CompleteWithDeepLink(val url: String) : StepAdvanceResult()
+
     companion object {
         /**
          * The minimum time a Flutter / React Native bridge waits for the host's
@@ -837,6 +849,8 @@ sealed class StepAdvanceResult {
         /** The decision types a wrapper bridge understands in a host's `onBeforeStepAdvance` reply. */
         private val BRIDGE_DECISION_TYPES = setOf(
             "proceed", "proceedWithData", "block", "skipTo", "skipToWithData", "stay",
+            // the host signed the user in and the flow ends.
+            "complete", "completeWithDeepLink",
         )
 
         /**
@@ -863,6 +877,14 @@ sealed class StepAdvanceResult {
          * `ProceedWithData` when the reply carries data, else `Proceed` (and on a sign-in step it is
          * not a decision at all — [isExplicitBridgeDecision]).
          */
+        /**
+         * the result a `complete` / `completeWithDeepLink` bridge reply decodes to, or null when the reply
+         * is neither. A `completeWithDeepLink` whose `url` is missing, not a string or blank is [Complete]. One
+         * decoder for both wrappers. iOS `StepAdvanceResult.bridgeCompletion(reply:)`.
+         */
+        @JvmStatic
+        fun bridgeCompletion(reply: Any?): StepAdvanceResult? = decodeBridgeCompletion(reply)
+
         @JvmStatic
         fun bridgeSkipTarget(reply: Any?): String? {
             val map = reply as? Map<*, *> ?: return null
@@ -1208,7 +1230,7 @@ interface AppDNAOnboardingDelegate {
         stepType: String,
         responses: Map<String, Any>,
         stepData: Map<String, Any>?
-    ): StepAdvanceResult = StepAdvanceResult.Proceed
+    ): StepAdvanceResult = AuthAdvanceGuard.unhandled
 
     // Optional hook to modify step config before rendering.
     suspend fun onBeforeStepRender(
@@ -1376,6 +1398,7 @@ internal object OnboardingConfigParser {
             header_band = parseHeaderBand(settingsMap.objMap(SURFACE, docPath, "header_band"), "settings.header_band"),
             nav_divider = parseNavDivider(settingsMap.objMap(SURFACE, docPath, "nav_divider"), "settings.nav_divider"),
             status_bar_scrim = settingsMap.bool(SURFACE, "settings", "status_bar_scrim"),
+            sign_in_test_mode = settingsMap.bool(SURFACE, "settings", "sign_in_test_mode"),
         )
 
         // Every step that authors no background draws the flow's. Shared fixture:
@@ -2448,6 +2471,7 @@ internal object OnboardingConfigParser {
                 // 255-arg reason. Read by `ContentBlock.shareText` / `shareUrl`.
                 val shareText = bm.str(SURFACE, path, "share_text")
                 val shareUrl = bm.str(SURFACE, path, "share_url")
+                val authSuccessLink = bm.str(SURFACE, path, "auth_success_link")
                 // `action: "open_sheet"`'s target, the id of a sheet on the same step. Folded here
                 // for the same 255-arg reason. Read by `ContentBlock.sheetId`.
                 val sheetId = bm.str(SURFACE, path, "sheet_id")
@@ -2459,7 +2483,7 @@ internal object OnboardingConfigParser {
                     dotShape == null && galleryAutoscroll == null && galleryAutoscrollSpeed == null &&
                     galleryFill == null && particleMulticolor == null && timeFormat == null &&
                     timeTextSize == null && howtoIos == null && howtoAndroid == null &&
-                    shareText == null && shareUrl == null && sheetId == null) {
+                    shareText == null && shareUrl == null && sheetId == null && authSuccessLink == null) {
                     base
                 } else {
                     val merged = base ?: mutableMapOf()
@@ -2487,6 +2511,7 @@ internal object OnboardingConfigParser {
                     if (howtoIos != null) merged[HOWTO_BLOCKS_IOS] = howtoIos
                     if (howtoAndroid != null) merged[HOWTO_BLOCKS_ANDROID] = howtoAndroid
                     if (shareText != null) merged.putIfAbsent("share_text", shareText)
+                    if (authSuccessLink != null) merged["auth_success_link"] = authSuccessLink
                     if (shareUrl != null) merged.putIfAbsent("share_url", shareUrl)
                     if (sheetId != null) merged.putIfAbsent(StepSheets.SHEET_ID_KEY, sheetId)
                     merged
