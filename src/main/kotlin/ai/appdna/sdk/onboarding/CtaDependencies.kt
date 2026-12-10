@@ -58,6 +58,9 @@ internal object CtaDependencies {
             }
         }
         val options = target.field_options.orEmpty().map { it.value }.filter { it.isNotEmpty() }
+        // A date wheel still on its untouched authored default has picked nothing yet (owner decision): the default is
+        // stored so it can be submitted, but a CTA gated on the wheel waits for the user to move it.
+        if (target.type == "date_wheel_picker" && inputValues[DateWheelModel.untouchedKey(fieldId)] == true) return emptyList<String>() to options
         return SelectAnswerFeedback.selection(inputValues[fieldId]) to options
     }
 

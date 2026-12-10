@@ -59,6 +59,12 @@ internal object DateWheelModel {
     /** A date-and-time wheel draws its date wheel above its time wheel, as iOS stacks them. */
     fun stacksTimeUnderDate(mode: String): Boolean = mode == "datetime" || mode == "date_time"
 
+    /**
+     * The key under which a date wheel marks its stored answer as the untouched authored default (Bool true). A user move
+     * removes it; [CtaDependencies] reads a marked wheel as nothing picked. iOS stores the same key.
+     */
+    fun untouchedKey(fieldId: String): String = "${fieldId}_untouched"
+
     fun daysInMonth(year: Int, month: Int): Int =
         GregorianCalendar(year, month - 1, 1).getActualMaximum(Calendar.DAY_OF_MONTH)
 
@@ -199,7 +205,8 @@ internal object DateWheelModel {
 /**
  * The hour and minute columns loop, as the system time wheel's do: their rows repeat, the wheel opens on the middle
  * copy, and after each settle it moves silently back to the middle copy of the same value, so there are always rows
- * above and below the band and scrolling past 59 or 23 wraps round. Year, month and day stay finite. iOS `CyclicWheel`.
+ * above and below the band and scrolling past 59 or 23 wraps round. The day and month columns loop the same way
+ * ([isCyclic]); year and AM/PM stay finite. iOS `CyclicWheel`.
  */
 internal object CyclicWheel {
     /** Rows a looping column holds at least, so no single fling can reach either end before the column recentres. */
@@ -230,6 +237,19 @@ internal object CyclicWheel {
         val base = near - valueIndex(near, count) + valueIndex
         return listOf(base - count, base, base + count).filter { it in 0 until rowCount(count) }
             .minByOrNull { kotlin.math.abs(it - near) } ?: middleRow(valueIndex, count)
+    }
+
+    /**
+     * Whether a date wheel column loops: day, month, hour and minute do (the day and month by owner decision, as the
+     * console and the system date wheel draw them); year and AM/PM stay finite. The renderer builds those four drums
+     * from [rowCount] / [middleRow] / [recentred], the others as plain lists.
+     */
+    fun isCyclic(column: String): Boolean = column in setOf("day", "month", "hour", "minute")
+
+    /** The labels of the rows from [radius] above the band to [radius] below, as a looping drum opens on [valueIndex]. */
+    fun rowsAround(labels: List<String>, valueIndex: Int, radius: Int): List<String> {
+        val opening = middleRow(valueIndex, labels.size)
+        return (opening - radius..opening + radius).map { labels[valueIndex(it, labels.size)] }
     }
 
     /** One cycle of the hour (00-23) or minute (00-59) column's labels, as the wheel draws them. */

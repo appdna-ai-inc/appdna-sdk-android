@@ -2005,6 +2005,7 @@ internal object OnboardingConfigParser {
             letter_spacing = (map.num(SURFACE, "style.text_style", "letter_spacing"))?.toDouble(),
             opacity = (map.num(SURFACE, "style.text_style", "opacity"))?.toDouble(),
             text_gradient = map.obj(SURFACE, "style.text_style", "text_gradient")?.entries?.associate { (k, v) -> k.toString() to v },
+            text_decoration = map.str(SURFACE, "style.text_style", "text_decoration"),
         )
     }
 

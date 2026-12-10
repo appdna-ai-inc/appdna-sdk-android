@@ -348,6 +348,76 @@ class SharedFixtureTest(
             "load_served_screen" -> runLoadServedScreen(action, spy)
             "resolve_option_label_markdown" -> runOptionLabelMarkdown(action, spy)
             "resolve_date_wheel" -> runDateWheel(action, spy)
+            "resolve_step_block_gap" -> runStepBlockGap(action, spy)
+            "resolve_paywall_carousel" -> {
+                val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_carousel without cases")
+                spy.state["results"] = (0 until cases.length()).map { i ->
+                    val c = cases.getJSONObject(i)
+                    val r = ai.appdna.sdk.paywalls.PaywallCarouselLook.resolve(c.getDouble("column_width").toFloat(),
+                        ai.appdna.sdk.paywalls.PaywallPurchaseElements.carouselCardLayout(
+                            ai.appdna.sdk.paywalls.PaywallSectionData(carousel_card_layout = c.optString("carousel_card_layout").takeIf { it.isNotEmpty() })),
+                        c.opt("show_page_dots") as? Boolean)
+                    listOf(Math.round(r.pageWidth).toInt(), r.snap, r.dots)
+                }
+            }
+            "resolve_paywall_image_fit" -> {
+                val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_image_fit without cases")
+                spy.state["results"] = (0 until cases.length()).map { i ->
+                    val c = cases.getJSONObject(i)
+                    ai.appdna.sdk.paywalls.PaywallImageFit.resolve(if (c.has("image_fit")) c.get("image_fit") else null)
+                }
+            }
+            "resolve_paywall_plan_row_alignment" -> {
+                val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_plan_row_alignment without cases")
+                spy.state["results"] = (0 until cases.length()).map { i ->
+                    val c = cases.getJSONObject(i)
+                    ai.appdna.sdk.paywalls.PaywallPurchaseElements.planRowAlignment(c.optString("price_layout").takeIf { c.has("price_layout") })
+                }
+            }
+            "resolve_paywall_grab_handle" -> {
+                val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_grab_handle without cases")
+                spy.state["results"] = (0 until cases.length()).map { i ->
+                    val c = cases.getJSONObject(i)
+                    ai.appdna.sdk.paywalls.PaywallPurchaseElements.showsGrabHandle(c.optString("style"), if (c.has("show_grab_handle")) c.getBoolean("show_grab_handle") else null)
+                }
+            }
+            "resolve_block_margin_placement" -> {
+                val cases = action.optJSONArray("cases") ?: unsupported("resolve_block_margin_placement without cases")
+                spy.state["results"] = (0 until cases.length()).map { i ->
+                    val c = cases.getJSONObject(i)
+                    val w = c.optString("element_width").takeIf { c.has("element_width") }
+                    val h = c.optString("element_height").takeIf { c.has("element_height") }
+                    val st = ai.appdna.sdk.onboarding.BlockStyle(
+                        margin_top = if (c.has("margin_top")) c.getDouble("margin_top") else null,
+                        margin_bottom = if (c.has("margin_bottom")) c.getDouble("margin_bottom") else null)
+                    if (!ai.appdna.sdk.onboarding.BlockMarginPlacement.outsideSize(w, h, st)) "inside"
+                    else ai.appdna.sdk.onboarding.BlockMarginPlacement.outside(h, st).let { listOf(it.first.toInt(), it.second.toInt()) }
+                }
+            }
+            "resolve_image_block_box" -> {
+                val cases = action.optJSONArray("cases") ?: unsupported("resolve_image_block_box without cases")
+                spy.state["results"] = (0 until cases.length()).map { i ->
+                    val c = cases.getJSONObject(i)
+                    ai.appdna.sdk.onboarding.ImageBlockBox.resolve(c.optString("element_width").takeIf { c.has("element_width") },
+                        if (c.has("height")) c.getDouble("height") else null)
+                }
+            }
+            "resolve_line_height_pitch" -> {
+                // The pitch Compose LAYS OUT for the real resolved style: two lines measured through a TextMeasurer at density
+                // 10 (Compose rounds a line to whole px, so 10 px per dp keeps the 0.1), baseline to baseline. Not lh x size recomputed here.
+                val cases = action.optJSONArray("cases") ?: unsupported("resolve_line_height_pitch without cases")
+                val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+                val measurer = androidx.compose.ui.text.TextMeasurer(
+                    androidx.compose.ui.text.font.createFontFamilyResolver(context), androidx.compose.ui.unit.Density(10f),
+                    androidx.compose.ui.unit.LayoutDirection.Ltr)
+                spy.state["results"] = (0 until cases.length()).map { i ->
+                    val c = cases.getJSONObject(i)
+                    val style = ai.appdna.sdk.core.StyleEngine.applyTextStyle(androidx.compose.ui.text.TextStyle(),
+                        ai.appdna.sdk.core.TextStyleConfig(font_size = c.getDouble("font_size"), line_height = c.getDouble("line_height")))
+                    val l = measurer.measure("Ag\nAg", style)
+                    Math.round((l.lastBaseline - l.firstBaseline).toDouble()) / 10.0
+                }
+            }
             "resolve_container_children" -> runContainerChildren(action, spy)
             "resolve_rating_answer" -> runRatingAnswer(action, spy)
             "resolve_loading_variant" -> runLoadingVariant(action, spy)
@@ -3238,6 +3308,7 @@ class SharedFixtureTest(
                 return@map "${if (g.inline) "inline" else "stacked"}|${g.symbol}|${n(g.iconSize)}|${g.iconHex}|${n(g.fontSize)}|${g.textHex ?: ""}"
             }
             if (type == "timeline_icon_style") return@map e.timelineIconStyle(d)
+            if (type == "timeline_icon_glyph") return@map e.timelineIconGlyph(d?.items?.firstOrNull()?.icon, d)
             if (type == "footer_note_icon_style") return@map e.footerNoteIconStyle(d)
             if (type == "footer_note_help") return@map e.footerNoteHelp(d)?.let { "${it.icon}|${it.colorHex ?: ""}|${it.url ?: ""}" } ?: "none"
             if (type == "consent_gap") return@map e.consentGap(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))?.let { n(it) } ?: ""
@@ -7145,8 +7216,28 @@ class SharedFixtureTest(
                         }
                     }
                 }
+                // Which columns loop, and the rows a looping day or month drum draws round a date.
+                "cyclic_column" -> ai.appdna.sdk.onboarding.CyclicWheel.isCyclic(c.getString("column"))
+                "cyclic_date_rows" -> {
+                    val cw = ai.appdna.sdk.onboarding.CyclicWheel
+                    val y = c.getInt("year"); val mo = c.getInt("month"); val d = c.getInt("day"); val radius = c.optInt("radius", 3)
+                    when (c.getString("column")) {
+                        "day" -> cw.rowsAround((1..m.daysInMonth(y, mo)).map { m.dayLabel(it) }, d - 1, radius)
+                        "month" -> cw.rowsAround(java.text.DateFormatSymbols.getInstance(java.util.Locale.US).shortMonths.take(12), mo - 1, radius)
+                        else -> unsupported("cyclic_date_rows column")
+                    }
+                }
                 else -> unsupported("resolve_date_wheel op")
             }
+        }
+    }
+
+    /** The gap a step's block column leaves above each block: the renderer's own `StepBlockGap.above`. */
+    private fun runStepBlockGap(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_step_block_gap without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val types = cases.getJSONObject(i).getJSONArray("types")
+            (0 until types.length()).map { j -> ai.appdna.sdk.onboarding.StepBlockGap.above(isFirst = j == 0, type = types.getString(j)).toInt() }
         }
     }
 

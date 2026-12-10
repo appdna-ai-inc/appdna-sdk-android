@@ -566,6 +566,8 @@ data class PaywallSectionData(
     val plan_indicator: PaywallPlanIndicatorLook = PaywallPlanIndicatorLook(),
     /** `carousel_cards`: `name_row` leads each card with the plan's image (else icon) beside a large name. */
     val carousel_card_layout: String? = null,
+    /** `carousel_cards`: page dots under the cards, only when authored true ([PaywallCarouselLook]). */
+    val show_page_dots: Boolean? = null,
     /** Border color when card IS selected. */
     val selected_border_color: String? = null,
     /** Background color when card IS selected. */
@@ -746,6 +748,9 @@ data class PaywallImageLook(
     val image_frame_width: Double? = null,
     /** the bezel's colour (default #111111). */
     val image_frame_color: String? = null,
+    /** how the picture fills the section's box: `cover` (default, cropped), `contain` (whole, letterboxed), `fill`
+     *  (stretched), `none` (its own size, centred), as the console's Image fit draws it ([PaywallImageFit]). */
+    val image_fit: String? = null,
 )
 
 /** Timeline `icon_disc`: icons in filled discs joined by a solid or gradient connector. Unset `marker_style` = dots. */
@@ -1142,6 +1147,8 @@ data class PaywallDismiss(
      */
     val glyph_corner_radius: Float? = null,
     val glyph_bg_color: String? = null,
+    /** A `swipe_down` paywall's grab handle at the top centre: drawn unless authored `false` ([PaywallPurchaseElements.showsGrabHandle]). */
+    val show_grab_handle: Boolean? = null,
 )
 
 /** The second dismissal affordance. iOS parity: `PaywallBackButton`. */
@@ -1520,6 +1527,7 @@ internal object PaywallConfigParser {
                 glyph = it.str(SURFACE, "dismiss", "glyph"),
                 glyph_corner_radius = (it.num(SURFACE, "dismiss", "glyph_corner_radius"))?.toFloat(),
                 glyph_bg_color = it.str(SURFACE, "dismiss", "glyph_bg_color"),
+                show_grab_handle = it.bool(SURFACE, "dismiss", "show_grab_handle"),
                 // The Back button's own config.
                 back = (it.objMap(SURFACE, docPath, "back"))?.let { b ->
                     PaywallBackButton(
@@ -2102,6 +2110,7 @@ internal object PaywallConfigParser {
                 unselected_border_color = d.str(SURFACE, path, "unselected_border_color"),
                 unselected_bg_color = d.str(SURFACE, path, "unselected_bg_color"),
                 carousel_card_layout = d.str(SURFACE, path, "carousel_card_layout"),
+                show_page_dots = d.bool(SURFACE, path, "show_page_dots"),
                 selected_border_color = d.str(SURFACE, path, "selected_border_color"),
                 selected_bg_color = d.str(SURFACE, path, "selected_bg_color"),
                 show_divider = d.bool(SURFACE, path, "show_divider"),
@@ -2224,6 +2233,7 @@ internal object PaywallConfigParser {
                     image_frame = d.str(SURFACE, path, "image_frame"),
                     image_frame_width = d.num(SURFACE, path, "image_frame_width")?.toDouble(),
                     image_frame_color = d.str(SURFACE, path, "image_frame_color"),
+                    image_fit = d.str(SURFACE, path, "image_fit"),
                 ),
                 timeline_look = PaywallTimelineLook(
                     marker_style = d.str(SURFACE, path, "marker_style"),
@@ -2399,6 +2409,7 @@ internal object PaywallConfigParser {
             line_height = (it.num(SURFACE, path, "line_height"))?.toDouble(),
             letter_spacing = (it.num(SURFACE, path, "letter_spacing"))?.toDouble(),
             opacity = (it.num(SURFACE, path, "opacity"))?.toDouble(),
+            text_decoration = it.str(SURFACE, path, "text_decoration"),
         )
     }
 
@@ -2668,4 +2679,44 @@ object PaywallSpacerHeight {
 object PaywallTestimonialStyle {
     fun quote(elementStyle: ai.appdna.sdk.core.TextStyleConfig?, data: PaywallSectionData?) = elementStyle ?: data?.quote_style
     fun author(elementStyle: ai.appdna.sdk.core.TextStyleConfig?, data: PaywallSectionData?) = elementStyle ?: data?.author_style
+}
+
+/**
+ * A paywall image section's `image_fit`, as the console previews it (`objectFit`): `contain` draws the whole picture
+ * inside the box, `fill` stretches it to the box, `none` draws it at its own size, centred, and `cover` (and anything
+ * else, or unset) fills the box and crops, as the section always drew. A short strip authored `contain` (a row of rating
+ * stars 28 high) was cropped to the full width, so each star was drawn ~3x too large.
+ */
+object PaywallImageFit {
+    /** The token a section draws with: `cover`, `contain`, `fill` or `none`; unset, unknown or not a string is `cover`. */
+    fun resolve(raw: Any?): String = when (val t = (raw as? String)?.trim()?.lowercase()) {
+        "contain", "fill", "none" -> t
+        else -> "cover"
+    }
+
+    /** Whether the section's box hugs the picture's own height (up to the authored height): `contain` and `none`. */
+    fun hugsPicture(fit: Any?): Boolean = resolve(fit) == "contain" || resolve(fit) == "none"
+
+    fun scale(fit: Any?): androidx.compose.ui.layout.ContentScale = when (resolve(fit)) {
+        "contain" -> androidx.compose.ui.layout.ContentScale.Fit
+        "fill" -> androidx.compose.ui.layout.ContentScale.FillBounds
+        "none" -> androidx.compose.ui.layout.ContentScale.None
+        else -> androidx.compose.ui.layout.ContentScale.Crop
+    }
+}
+
+/**
+ * A `carousel_cards` plan carousel, as the console previews it: each card is 80% of the column wide (at least 200, never
+ * wider than the column), so the next card peeks at the edge; a `name_row` card snaps to the leading edge, a stacked card
+ * to the middle. Android drew one full-width card per page, which showed nothing of the next plan.
+ */
+object PaywallCarouselLook {
+    const val TAG = "appdna_paywall_carousel_pager"
+    const val DOTS_TAG = "appdna_paywall_carousel_dots"
+    data class Resolved(val pageWidth: Float, val snap: String, val dots: Boolean = false)
+    /** Page dots draw under the cards only when the author turns `show_page_dots` on (owner decision), as the console. */
+    fun resolve(columnWidth: Float, layout: String?, showPageDots: Boolean? = null): Resolved {
+        val w = maxOf(200f, columnWidth * 0.8f).coerceAtMost(columnWidth)
+        return Resolved(w, if (layout?.trim()?.lowercase()?.replace("-", "_") == "name_row") "start" else "center", showPageDots == true)
+    }
 }

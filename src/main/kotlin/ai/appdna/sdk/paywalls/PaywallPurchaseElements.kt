@@ -386,6 +386,23 @@ internal object PaywallPurchaseElements {
     fun isTrailingStackedPrice(layout: String?): Boolean = layout?.trim()?.lowercase()?.replace("-", "_") == "trailing_stacked"
 
     /**
+     * How a plan card's row lines its columns up: `top` when the price is `trailing_stacked` (the price column tops out
+     * with the plan's name, as the console's `items-start` row draws it), else `center`. Fixture
+     * `dto_parsing/paywall_plan_price_alignment`.
+     */
+    /**
+     * Whether a paywall draws the grab handle at its top centre: only for the `swipe_down` dismiss, and unless the author
+     * turned it off (`dismiss.show_grab_handle: false`; unset = on, today's look). Console `showsGrabHandle`; fixture
+     * `dto_parsing/paywall_grab_handle`.
+     */
+    fun showsGrabHandle(style: String?, showGrabHandle: Boolean?): Boolean =
+        style?.trim()?.lowercase() == "swipe_down" && showGrabHandle != false
+
+    const val TAG_GRAB_HANDLE = "paywall.grab_handle"
+
+    fun planRowAlignment(priceLayout: String?): String = if (isTrailingStackedPrice(priceLayout)) "top" else "center"
+
+    /**
      * A features section's rows for the selected plan. `plan_filter: included` keeps the rows whose text the plan's
      * `features` names (trimmed, any case); `excluded` keeps the others and marks them excluded. No filter, or a plan
      * with no `features` list, returns the rows as authored. Plain strings become excluded rich rows when excluded.
@@ -511,6 +528,22 @@ internal object PaywallPurchaseElements {
      */
     fun timelineIconStyle(cfg: PaywallSectionData?): String = iconStyle(cfg?.timeline_look?.icon_style)
 
+    /**
+     * Which glyph an icon-disc timeline draws for an item: `lucide` (Lucide's own outline glyph) when the style is
+     * `outline` and the name is a Lucide name, as the console draws it; `outline` (the Material outlined twin) for an
+     * outline name Lucide does not have; else `filled`. Shared fixture `paywall_purchase_elements` (`timeline_icon_glyph`).
+     */
+    fun timelineIconGlyph(icon: String?, cfg: PaywallSectionData?): String = when {
+        timelineIconStyle(cfg) != "outline" -> "filled"
+        timelineLucideOutline(icon, cfg) != null -> "lucide"
+        else -> "outline"
+    }
+
+    /** The Lucide outline glyph an icon-disc timeline item draws ([timelineIconGlyph] `lucide`), else null. */
+    fun timelineLucideOutline(icon: String?, cfg: PaywallSectionData?): androidx.compose.ui.graphics.vector.ImageVector? =
+        if (timelineIconStyle(cfg) != "outline") null
+        else icon?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }?.let { ai.appdna.sdk.core.LucideIconMapping.lucideVector(it) }
+
     /** the cta footer note chip icon, the same choice (`footer_note_icon_style`); pinned by `footer_note_icon_style`. */
     fun footerNoteIconStyle(cfg: PaywallSectionData?): String = iconStyle(cfg?.purchase_chrome?.footer_note_icon_style)
 
@@ -520,9 +553,19 @@ internal object PaywallPurchaseElements {
         val icon = nonBlank(cfg?.purchase_chrome?.footer_note_help_icon) ?: return null
         return FooterNoteHelp(icon, nonBlank(cfg?.purchase_chrome?.footer_note_help_color), nonBlank(cfg?.purchase_chrome?.footer_note_help_url))
     }
+    /**
+     * The help glyph drawn as Lucide's own outline when the chip is outlined and the name is a Lucide glyph, as the
+     * console draws it; null otherwise (the icon tables draw it). Material's outlined `help` is a FILLED disc with a
+     * question mark, so an outlined `help-circle` drew solid.
+     */
+    fun footerHelpLucideOutline(help: FooterNoteHelp, cfg: PaywallSectionData?): androidx.compose.ui.graphics.vector.ImageVector? =
+        if (footerNoteIconStyle(cfg) != "outline") null
+        else ai.appdna.sdk.core.LucideIconMapping.lucideVector(help.icon.trim().lowercase())
+
     const val FOOTER_NOTE_HELP_SIZE = 16f
     const val FOOTER_NOTE_HELP_GAP = 10f
     const val TAG_FOOTER_HELP = "appdna_paywall_footer_help"
+    const val TAG_TIMELINE_LUCIDE_GLYPH = "appdna_paywall_timeline_lucide_glyph"
 
     /** `outline` (trimmed, any case), else `filled`: the one rule both icon-style keys use. */
     fun iconStyle(raw: String?): String = if (raw?.trim()?.lowercase() == "outline") "outline" else "filled"
@@ -741,7 +784,13 @@ internal fun PaywallIconDiscTimeline(
                                 Modifier.border(w.dp, StyleEngine.parseColor(hex), CircleShape)
                             } ?: Modifier),
                     ) {
-                        ai.appdna.sdk.core.NamedIcon.reference(item.icon, PaywallPurchaseElements.discIconHex(item), disc * 0.5f)?.let { ref ->
+                        val lucide = PaywallPurchaseElements.timelineLucideOutline(item.icon, cfg)
+                        if (lucide != null) {
+                            // `icon_style: outline` on a Lucide name: Lucide's own outline glyph, as the console draws it.
+                            androidx.compose.material3.Icon(imageVector = lucide, contentDescription = null,
+                                modifier = Modifier.size((disc * 0.5f).dp).testTag(PaywallPurchaseElements.TAG_TIMELINE_LUCIDE_GLYPH),
+                                tint = StyleEngine.parseColor(PaywallPurchaseElements.discIconHex(item)))
+                        } else ai.appdna.sdk.core.NamedIcon.reference(item.icon, PaywallPurchaseElements.discIconHex(item), disc * 0.5f)?.let { ref ->
                             ai.appdna.sdk.core.IconView(ref = ref, defaultSize = disc * 0.5f,
                                 outline = PaywallPurchaseElements.timelineIconStyle(cfg) == "outline")
                         }
@@ -919,7 +968,10 @@ internal fun PaywallFooterHelpGlyph(help: PaywallPurchaseElements.FooterNoteHelp
             .testTag(PaywallPurchaseElements.TAG_FOOTER_HELP)
             .then(if (help.url != null) Modifier.clickable { onOpen(help.url) }.semantics { contentDescription = label } else Modifier),
     ) {
-        ai.appdna.sdk.core.NamedIcon.reference(help.icon, hexOf(color), size)?.let {
+        val lucide = PaywallPurchaseElements.footerHelpLucideOutline(help, cfg)
+        if (lucide != null) {
+            androidx.compose.material3.Icon(imageVector = lucide, contentDescription = null, tint = color, modifier = Modifier.size(size.dp))
+        } else ai.appdna.sdk.core.NamedIcon.reference(help.icon, hexOf(color), size)?.let {
             ai.appdna.sdk.core.IconView(ref = it, defaultSize = size, outline = PaywallPurchaseElements.footerNoteIconStyle(cfg) == "outline")
         }
     }

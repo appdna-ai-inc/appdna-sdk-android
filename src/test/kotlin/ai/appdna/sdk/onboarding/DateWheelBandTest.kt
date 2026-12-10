@@ -47,8 +47,9 @@ class DateWheelBandTest {
 
     @Test fun aMonthDraggedBelowTheMinimumSnapsBackToIt() {
         show(default = "2000-03-15", min = "2000-03-15", max = "2025-12-31")
-        compose.onNode(hasScrollAction() and hasAnyAncestor(hasTestTag("date_wheel.month")))
-            .performTouchInput { swipeDown(startY = top + 10f, endY = bottom - 10f, durationMillis = 600) }
+        // The month drum loops (owner decision on the date wheel), so a long drag down from March wraps round onto a
+        // LATER, allowed month. The month below the minimum is the row right above the band: picking it snaps back.
+        compose.onNode(hasText("Feb") and hasAnyAncestor(hasTestTag("date_wheel.month"))).performClick()
         compose.mainClock.advanceTimeBy(3000)
         compose.waitForIdle()
         assertEquals("2000-03-15", inputs["born"])

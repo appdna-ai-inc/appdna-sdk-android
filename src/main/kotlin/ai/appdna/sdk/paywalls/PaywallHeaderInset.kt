@@ -122,6 +122,15 @@ object PaywallHeaderInset {
      * drawn over its corner, covering a badge and stealing taps. Pinned by `dto_parsing/paywall_close_first_section`
      * on both platforms; the height reserved is each platform's own control bottom ([closeControlBottom] here).
      */
+    /**
+     * The room the body reserves at its top under the close control (when [reservesTopForFirstSection]): down to the
+     * control's bottom plus 8, less the page's top padding. The control sits below the status bar, so the status bar
+     * counts ONCE: not again when the body column already starts below it (full screen). It was added twice there, so a
+     * spacer-first paywall drew everything one status bar (~49 dp) lower than the console.
+     */
+    fun bodyCloseReserve(statusInset: Double, bodyBelowStatusBar: Boolean, dismiss: PaywallDismiss?, layoutPadding: Double): Double =
+        maxOf(0.0, (if (bodyBelowStatusBar) 0.0 else statusInset) + closeControlBottom(dismiss) + 8 - layoutPadding)
+
     fun reservesTopForFirstSection(dismiss: PaywallDismiss?, firstSectionType: String?): Boolean =
         resolve(dismiss) > 0 && firstSectionType != null && firstSectionType !in TOP_OWNING_SECTIONS
 

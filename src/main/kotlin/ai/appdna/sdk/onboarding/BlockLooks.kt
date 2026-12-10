@@ -969,3 +969,14 @@ internal object SegmentedBarLook {
         return if (out.size >= 2) out else null
     }
 }
+
+/**
+ * The space a step's block column puts ABOVE a block: [GAP] between two blocks, none above the first, and none above a
+ * spacer or a divider, whose own height (`spacer_height`) or margin (`divider_margin_y`) is the space the author set,
+ * as the console draws them (owner decision). Every pair of blocks used to sit [GAP] apart, so each spacer added 12 to
+ * what was authored. iOS `StepBlockGap`.
+ */
+internal object StepBlockGap {
+    const val GAP = 12f
+    fun above(isFirst: Boolean, type: String): Float = if (isFirst || type == "spacer" || type == "divider") 0f else GAP
+}

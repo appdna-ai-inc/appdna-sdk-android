@@ -2,7 +2,8 @@ package ai.appdna.sdk.paywalls
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
@@ -18,8 +19,8 @@ import org.robolectric.annotation.Config
  *
  * The Console offers `horizontal_scroll` and `carousel_cards` as two separate choices and Android
  * rendered them with ONE arm — a peeking pager — so an author who picked the second silently got
- * the first. `carousel_cards` now has its own arm: full-width pages, no peek, and a page-dot
- * indicator beneath, which is what iOS's `TabView` gives.
+ * the first. `carousel_cards` has its own arm: snap-paged cards 80% of the column wide, so the next plan
+ * peeks, as the console previews them (page dots only when `show_page_dots` is authored).
  *
  * 🔴 A SNAPSHOT CANNOT ASSERT THIS. `paywall_light_page_plans_carousel_cards.png` shows one
  * full-width card and two dots, which proves the layout and says nothing about whether the second
@@ -27,8 +28,8 @@ import org.robolectric.annotation.Config
  * defect that would still lose the sale. Rule 24: a carousel is operated by swiping through every
  * page, so this swipes.
  *
- * The control is in the assertions themselves: the second plan must be ABSENT before the swipe.
- * Without that, a layout that stacked both plans on one page would pass "Annual is displayed".
+ * The control is in the assertions themselves: the second plan must MOVE a card's width on the swipe.
+ * Without that, a layout that stacked both plans side by side without paging would pass "Annual is displayed".
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
@@ -94,17 +95,20 @@ class CarouselCardsPagingTest {
     }
 
     @Test
-    fun `carousel_cards shows one plan per page and swipes to the next`() {
+    fun `carousel_cards peeks the next plan and swipes it into the page`() {
         render("carousel_cards")
 
         compose.onNodeWithText(FIRST, substring = true).assertIsDisplayed()
-        // The control: one page at a time is the whole difference from the peeking pager.
-        compose.onNodeWithText(SECOND, substring = true).assertIsNotDisplayed()
+        // The next card peeks at the trailing edge (each card is 80% of the column, as the console previews it) ...
+        compose.onNodeWithText(SECOND, substring = true).assertIsDisplayed()
+        val before = compose.onNodeWithText(SECOND, substring = true).getUnclippedBoundsInRoot().left
 
         compose.onNodeWithText(FIRST, substring = true).performTouchInput { swipeLeft() }
         compose.waitForIdle()
 
-        compose.onNodeWithText(SECOND, substring = true).assertIsDisplayed()
+        // ... and a swipe pages it in: it moves left by about a card, so this is paging, not a peek that never moves.
+        val after = compose.onNodeWithText(SECOND, substring = true).getUnclippedBoundsInRoot().left
+        assertTrue("the second plan did not page in (left $before -> $after)", (before - after).value > 150f)
     }
 
     /**

@@ -242,7 +242,7 @@ internal fun Modifier.blockMargin(top: Dp, bottom: Dp, start: Dp, end: Dp): Modi
  * Applies `block_style` design tokens to any Composable's Modifier.
  * Order: inner padding → background → clip/border → shadow → opacity → outer margin.
  */
-fun Modifier.applyBlockStyle(style: BlockStyle?, clipContent: Boolean = true): Modifier {
+fun Modifier.applyBlockStyle(style: BlockStyle?, clipContent: Boolean = true, includeVerticalMargin: Boolean = true): Modifier {
     if (style == null) return this
 
     var mod = this
@@ -252,8 +252,9 @@ fun Modifier.applyBlockStyle(style: BlockStyle?, clipContent: Boolean = true): M
     // ride up over it (bottom), or reaches past the column's side (left / right). Compose `Modifier.padding` rejects a
     // negative value (it threw on a mixed-sign margin and an all-negative one was dropped), so this is the same layout
     // padding does, without the sign check: see [blockMargin].
-    val mTop = style.margin_top ?: 0.0
-    val mBottom = style.margin_bottom ?: 0.0
+    // a sized block's vertical margins are drawn by its sizing box ([BlockMarginPlacement]); the side margins stay here.
+    val mTop = if (includeVerticalMargin) style.margin_top ?: 0.0 else 0.0
+    val mBottom = if (includeVerticalMargin) style.margin_bottom ?: 0.0 else 0.0
     val mLeft = style.margin_left ?: 0.0
     val mRight = style.margin_right ?: 0.0
     if (mTop != 0.0 || mBottom != 0.0 || mLeft != 0.0 || mRight != 0.0) {
@@ -284,8 +285,10 @@ fun Modifier.applyBlockStyle(style: BlockStyle?, clipContent: Boolean = true): M
     // Clip shape. `pulsing_avatar` / `star_background` draw pulse rings / stars that intentionally
     // overflow the block box (iOS renders them in an unclipped ZStack); clipping here cut the pulse
     // ring at peak animation scale. `clipContent = false` from those blocks preserves the overflow.
+    // Only a rounded box clips: with no radius there is no corner to cut, and clipping to the bare box cut off a badge
+    // authored to overhang its block (a chip on a tile's edge), which iOS and the console draw whole.
     val shape = RoundedCornerShape((style.border_radius ?: 0.0).dp)
-    if (clipContent) mod = mod.then(Modifier.clip(shape))
+    if (clipContent && (style.border_radius ?: 0.0) > 0.0) mod = mod.then(Modifier.clip(shape))
 
     // Background (gradient takes precedence over solid color)
     if (style.background_gradient != null) {
@@ -482,9 +485,12 @@ object PlacementRules {
 val LocalPlacementRules = androidx.compose.runtime.staticCompositionLocalOf { PlacementRules.LEGACY }
 
 internal fun mapBlockAlignment(horizontal: String?, vertical: String?): Alignment {
-    val h = when (horizontal) {
-        "left" -> Alignment.Start
-        "right" -> Alignment.End
+    // `leading` / `trailing` (what generated and hand-authored flows write; iOS and the console read them) and `start` /
+    // `end` name the same sides as `left` / `right`. They fell through to centre, so under placement rules 2 a leading
+    // rating in a review card's first cell sat in the middle of the cell.
+    val h = when (horizontal?.trim()?.lowercase()) {
+        "left", "leading", "start" -> Alignment.Start
+        "right", "trailing", "end" -> Alignment.End
         else -> Alignment.CenterHorizontally
     }
     val v = when (vertical) {
@@ -2131,13 +2137,16 @@ fun ContentBlockRendererView(
     // is centred, as iOS's column centres it; a full-width child is unaffected. Rules 1 keeps the leading edge.
     val centresNarrow = PlacementRules.centres(LocalPlacementRules.current)
 
+    // The blocks stack StepBlockGap.GAP apart, except that a spacer or a divider takes no gap above itself (its own height
+    // or margin is the space), as the console draws them (owner). The gap is each block's own top padding, not the
+    // column's arrangement, so it can differ per block.
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.Top,
         horizontalAlignment = if (centresNarrow) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         var animationCount = 0
-        visibleBlocks.forEach { rawBlock ->
+        visibleBlocks.forEachIndexed { blockIndex, rawBlock ->
           // Keyed by block id: when a split moves the step's hero out of this list on a
           // fold, the blocks after it keep their own state rather than inheriting a neighbour's.
           androidx.compose.runtime.key(rawBlock.id) {
@@ -2191,6 +2200,8 @@ fun ContentBlockRendererView(
                 .then(if (collapseProgress >= 1f) Modifier.requiredHeight(0.dp) else Modifier)
                 .clipToBounds()
 
+            val gapAbove = StepBlockGap.above(isFirst = blockIndex == 0, type = block.type).dp
+            if (gapAbove.value > 0f) androidx.compose.foundation.layout.Spacer(Modifier.height(gapAbove))
             if (shouldAnimate) {
                 block.entrance_animation?.let { anim ->
                     EntranceAnimationWrapper(animation = anim) {
@@ -2237,9 +2248,34 @@ internal fun needsOuterAlignmentBox(elementWidth: String?, horizontalAlign: Stri
     return w.endsWith("%") || w.endsWith("px") || w.trim().toDoubleOrNull() != null
 }
 
+/**
+ * At rest, a looping drum ([CyclicWheel]) moves silently to the middle copy of the row in its band: the rows are
+ * identical, so nothing on screen changes, and there is a full set of rows either side again.
+ */
+internal suspend fun recentreDrum(state: androidx.compose.foundation.lazy.LazyListState, row: Int, count: Int) {
+    val middle = CyclicWheel.recentred(row, count)
+    if (middle != row) state.scrollToItem(state.firstVisibleItemIndex + (middle - row), state.firstVisibleItemScrollOffset)
+}
+
 /** Sizing wrapper that keeps `horizontal_align` meaningful for a width-constrained block. */
 @Composable
 internal fun BlockSizingBox(
+    block: ContentBlock,
+    sizingModifier: Modifier,
+    content: @Composable () -> Unit,
+) {
+    if (block.type != "warning_banner" && BlockMarginPlacement.outsideSize(block.element_width, block.element_height, block.block_style)) {
+        val (top, bottom) = BlockMarginPlacement.outside(block.element_height, block.block_style!!)
+        Box(Modifier.blockMargin(top = top.dp, bottom = bottom.dp, start = 0.dp, end = 0.dp)) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalMarginOutsideId provides block.id) {
+                BlockSizingBoxInner(block, sizingModifier, content)
+            }
+        }
+    } else BlockSizingBoxInner(block, sizingModifier, content)
+}
+
+@Composable
+private fun BlockSizingBoxInner(
     block: ContentBlock,
     sizingModifier: Modifier,
     content: @Composable () -> Unit,
@@ -2364,6 +2400,8 @@ internal fun RenderBlock(
                 // and neither is one that deliberately paints past it.
                 clipContent = !blockBleeds &&
                     block.type != "pulsing_avatar" && block.type != "star_background",
+                // a sized block's margin is drawn outside its size by its sizing box ([BlockMarginPlacement]).
+                includeVerticalMargin = LocalMarginOutsideId.current != block.id,
             )
             .then(
                 if (offsetOutside) Modifier else Modifier.applyBlockPosition(
@@ -2414,6 +2452,50 @@ internal val LocalBlockBleed = androidx.compose.runtime.compositionLocalOf { Blo
  * (Intrinsic sizing cannot do this: the block wrapper reports no intrinsic width, so `IntrinsicSize.Max` gave ~0.)
  */
 internal val LocalHugContentWidth = androidx.compose.runtime.compositionLocalOf { false }
+
+/** The id of the block a stacked row is drawing as its direct child (null outside a row): a divider there keeps no top margin. */
+internal val LocalRowChildId = androidx.compose.runtime.compositionLocalOf<String?> { null }
+
+/**
+ * The id of the block whose `block_style` margin its sizing box has already drawn OUTSIDE its authored size, so that
+ * block's own style skips it ([BlockMarginPlacement]). Keyed by id, so the block's children keep their own margins.
+ */
+internal val LocalMarginOutsideId = androidx.compose.runtime.compositionLocalOf<String?> { null }  // its VERTICAL margins
+
+/**
+ * A block with an authored size in points (`element_width` / `element_height` "160" or "160px") keeps its margin
+ * OUTSIDE that size, as the console's box model draws it (the styled element's top margin collapses through the size
+ * wrapper): a block 160 high with a 48 top margin starts 48 below the block above, its styled box at the top of its 160. Inside, the margin ate the box (160 - 48 = a 112 tile) and the padding ate the rest, so a 56
+ * icon shrank to 16. Percent / fill / auto sizes keep the margin where it was.
+ */
+/** An image block's box: [fixed] when it has a px width above the icon size and an authored height (console `width` + `height`). */
+internal object ImageBlockBox {
+    fun fixed(explicitWidth: Float?, iconSize: Float?, height: Double?): Boolean = explicitWidth != null && iconSize == null && height != null
+
+    /** `fixed` (a width + height box, cover unless authored), `icon` (a small width: a Fit square), or `max` (height is a maximum). Fixture `resolve_image_block_box`. */
+    fun resolve(elementWidth: String?, height: Double?): String {
+        val w = (parseSizeValue(elementWidth) as? SizeValue.Px)?.value ?: return "max"
+        if (w <= 40f) return "icon"
+        return if (height != null) "fixed" else "max"
+    }
+}
+
+internal object BlockMarginPlacement {
+
+    fun outsideSize(width: String?, height: String?, style: BlockStyle?): Boolean {
+        if (style == null) return false
+        val hasMargin = (style.margin_top ?: 0.0) != 0.0 || (style.margin_bottom ?: 0.0) != 0.0
+        return hasMargin && (parseSizeValue(width) is SizeValue.Px || parseSizeValue(height) is SizeValue.Px)
+    }
+
+    /**
+     * The (top, bottom) margins drawn outside the size, as CSS collapses them through the console's size wrapper: the top
+     * always; the bottom only when the height is not fixed (a fixed-height wrapper keeps it inside, where it moves nothing).
+     * The side margins never collapse, so they stay inside the authored width. Fixture `resolve_block_margin_placement`.
+     */
+    fun outside(height: String?, style: BlockStyle): Pair<Double, Double> =
+        (style.margin_top ?: 0.0) to (if (parseSizeValue(height) is SizeValue.Px) 0.0 else style.margin_bottom ?: 0.0)
+}
 
 @Composable
 private fun RenderBlockContent(
@@ -3153,6 +3235,12 @@ private fun ImageBlock(block: ContentBlock) {
         else -> Modifier.fillMaxWidth()
     }
     val imgHeightMax = if (iconSize != null) iconSize.dp else (block.height ?: 200.0).dp
+    // A fixed-width picture (wider than an icon) with an authored height is a fixed BOX, as the console draws it
+    // (`width` + `height`, object-fit `image_fit ?? cover`): it was drawn Fit with the height as a maximum, so a landscape
+    // photo in a 120 x 120 circle tile shrank to a 39-high strip and the tile to a pill.
+    val fixedBox = ImageBlockBox.fixed(explicitW, iconSize, block.height)
+    val imgHeightMod = if (fixedBox) Modifier.height(imgHeightMax) else Modifier.heightIn(max = imgHeightMax)
+    val fixedScale = if (fixedBox) contentScale else if (explicitW != null) androidx.compose.ui.layout.ContentScale.Fit else contentScale
     // `phone` stays the THICK mockup so flows authored before this release are untouched;
     // `phone_thin` is the same shape with a narrower bezel, expressed as the same three numbers the
     // preview and iOS use so "thin" cannot come to mean something different on each surface.
@@ -3257,13 +3345,13 @@ private fun ImageBlock(block: ContentBlock) {
     val scrim = block.field_config?.get("overlay_gradient")
     if (ai.appdna.sdk.core.TextGradient.resolve(scrim, defaultAngle = 180.0) != null) {
         Box(
-            modifier = Modifier.then(imgWidthMod).then(aspectMod).heightIn(max = imgHeightMax).then(shapeModifier)
+            modifier = Modifier.then(imgWidthMod).then(aspectMod).then(imgHeightMod).then(shapeModifier)
                 .authoredImageSemantics(block.imageAccessibilityLabel),
         ) {
             ai.appdna.sdk.core.NetworkImage(
                 url = block.image_url,
-                modifier = Modifier.then(if (aspectRatio != null) Modifier.matchParentSize() else Modifier.fillMaxWidth()).heightIn(max = imgHeightMax),
-                contentScale = if (explicitW != null) androidx.compose.ui.layout.ContentScale.Fit else contentScale,
+                modifier = Modifier.then(if (aspectRatio != null) Modifier.matchParentSize() else Modifier.fillMaxWidth()).then(imgHeightMod),
+                contentScale = fixedScale,
                 alignment = imageAlignment,
                 contentDescription = block.imageAccessibilityLabel,
             )
@@ -3276,12 +3364,12 @@ private fun ImageBlock(block: ContentBlock) {
         modifier = Modifier
             .then(imgWidthMod)
             .then(aspectMod)
-            .heightIn(max = imgHeightMax)
+            .then(imgHeightMod)
             .then(shapeModifier)
             // A described image is one node read as its alt; a blank alt is decorative and skipped — in every
             // phase (loading, failed, drawn), the same rule as iOS.
             .authoredImageSemantics(block.imageAccessibilityLabel),
-        contentScale = if (explicitW != null) androidx.compose.ui.layout.ContentScale.Fit else contentScale,
+        contentScale = fixedScale,
         alignment = imageAlignment,
         contentDescription = block.imageAccessibilityLabel,
     )
@@ -4887,6 +4975,10 @@ private fun ListBlock(block: ContentBlock, loc: ((String, String) -> String)? = 
 
 @Composable
 private fun DividerBlock(block: ContentBlock) {
+    // A divider that is a child of a stacked row keeps no margin above it: a row's children sit `spacing` apart and
+    // nothing more, so the console drops it there (ROW_CHILD_FLUSH) and a grouped list's rows sat ~16 dp further apart
+    // on the phone than in the console. The margin below it stays.
+    val flushTop = LocalRowChildId.current == block.id
     // Port iOS ContentBlockRendererView.swift
     // :473-478 single `Rectangle().padding(.vertical, divider_margin_y)`.
     // Was emitting 3 children (Spacer/Box/Spacer) into the parent
@@ -4899,7 +4991,8 @@ private fun DividerBlock(block: ContentBlock) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = (block.divider_margin_y ?: 16.0).dp) // Unset default 16 to match editor+preview (was 8)
+            // Unset default 16 to match editor+preview (was 8)
+            .padding(top = if (flushTop) 0.dp else (block.divider_margin_y ?: 16.0).dp, bottom = (block.divider_margin_y ?: 16.0).dp)
             .height((block.divider_thickness ?: 1.0).dp)
             .background(StyleEngine.parseColor(block.divider_color ?: "#E5E7EB")),
     )
@@ -6219,16 +6312,16 @@ private fun RatingBlock(
                 // value >= i fills, value >= i-0.5 half-fills, else empty.
                 val full = selectedRating >= i
                 val half = !full && allowHalf && selectedRating >= i - 0.5
-                Icon(
-                    imageVector = when {
-                        full -> Icons.Filled.Star
-                        half -> androidx.compose.material.icons.Icons.Filled.StarHalf
-                        else -> Icons.Outlined.Star
-                    },
-                    contentDescription = "Star $i",
-                    tint = if (full || half) activeColor else inactiveColor,
+                // The console's star (`RatingStarGlyph`): it fills its star_size box, where the Material star sat ~18%
+                // smaller inside its own margin.
+                RatingStar(
+                    fill = if (full) 1f else if (half) 0.5f else 0f,
+                    filledColor = activeColor,
+                    emptyColor = inactiveColor,
                     modifier = Modifier
                         .size(starSize)
+                        .testTag("rating_star_$i")
+                        .semantics { contentDescription = "Star $i" }
                         .clickable {
                             // Toggle half ↔ full when allow_half on
                             // a re-tap of the currently-filled star.
@@ -8252,22 +8345,36 @@ internal fun DateWheelPickerBlock(
         if (c != wanted) clamps++
         selectedYear = c.year; selectedMonth = c.month; selectedDay = c.day
         inputValues[fieldId] = DateWheelModel.answer(mode, c, selectedHour, selectedMinute, wheelZone)
+        // A move by the user: the answer is theirs now, so a CTA gated on this wheel may hold.
+        inputValues.remove(DateWheelModel.untouchedKey(fieldId))
     }
 
     // SPEC — persist the seed once so a restored answer or an authored default
     // is the submitted value without requiring a spin (parity with iOS, where
     // restoreDate() → onChange → persistDate()). Skipped when seedCal is null
     // so a required field with no default still gates on interaction.
+    // The authored default is stored as the answer but marked untouched (`<field_id>_untouched`), so a CTA gated on this
+    // wheel stays inactive until the user moves a drum (owner decision); ungated and required-only flows still submit it.
+    // A restored answer (the user came back to the step) gets no new marker, and keeps one it already had: a default the
+    // user left untouched before is still untouched.
+    val restoredAnswer = remember { inputValues[fieldId] != null }
     LaunchedEffect(Unit) {
-        if (seedCal != null) emit()
+        if (seedCal != null) {
+            val mark = DateWheelModel.untouchedKey(fieldId)
+            val hadMark = inputValues[mark]
+            emit()
+            if (!restoredAnswer) inputValues[mark] = true else if (hadMark != null) inputValues[mark] = hadMark
+        }
     }
 
     // Each column opens centered on the seeded value — contentPadding=colPad
     // pushes the first visible item to the viewport midpoint. Previously all
     // columns opened at index 0 while selectedYear=2000, so the highlighted
     // year (min-year) disagreed with the stored value.
-    val dayListState = rememberLazyListState(initialFirstVisibleItemIndex = (seedDay - 1).coerceIn(0, 30))
-    val monthListState = rememberLazyListState(initialFirstVisibleItemIndex = (seedMonth - 1).coerceIn(0, 11))
+    // The day and month drums loop too ([CyclicWheel]), as the console and the system date wheel draw them: at 1 January
+    // the rows above the band are 29-31 and October-December, not empty. They open on the middle copy of the seed.
+    val dayListState = rememberLazyListState(initialFirstVisibleItemIndex = CyclicWheel.middleRow((seedDay - 1).coerceIn(0, 30), DateWheelModel.daysInMonth(seedYear, seedMonth)))
+    val monthListState = rememberLazyListState(initialFirstVisibleItemIndex = CyclicWheel.middleRow((seedMonth - 1).coerceIn(0, 11), 12))
     val yearListState = rememberLazyListState(initialFirstVisibleItemIndex = years.indexOf(seedYear).coerceAtLeast(0))
     // 12 or 24 hours: `time_format` "24h" / "12h", else the device's 24-hour setting, as iOS follows the locale.
     // Android folds the top-level `time_format` into field_config (OnboardingConfig, ContentBlock arg budget).
@@ -8297,8 +8404,10 @@ internal fun DateWheelPickerBlock(
             kotlin.math.abs((it.offset + it.size / 2) - viewportCenter)
         }?.index ?: state.firstVisibleItemIndex
     }
-    val monthCentered by remember { derivedStateOf { centeredIndexOf(monthListState) } }
-    val dayCentered by remember { derivedStateOf { centeredIndexOf(dayListState) } }
+    val monthRowCentered by remember { derivedStateOf { centeredIndexOf(monthListState) } }
+    val dayRowCentered by remember { derivedStateOf { centeredIndexOf(dayListState) } }
+    val monthCentered = CyclicWheel.valueIndex(monthRowCentered, 12)
+    val dayCentered = CyclicWheel.valueIndex(dayRowCentered, dayCount)
     val yearCentered by remember { derivedStateOf { centeredIndexOf(yearListState) } }
     // The ROW in the band of each looping drum, and the hour or minute index that row shows.
     val hourRowCentered by remember { derivedStateOf { centeredIndexOf(hourListState) } }
@@ -8317,16 +8426,26 @@ internal fun DateWheelPickerBlock(
     // selected* before the user actually scrolls. Keyed on isScrollInProgress so
     // we only commit once the drum snaps.
     var hasUserInteracted by remember { mutableStateOf(false) }
-    LaunchedEffect(monthCentered, monthListState.isScrollInProgress) {
-        if (monthListState.isScrollInProgress) hasUserInteracted = true
-        else if (hasUserInteracted && showDate && monthCentered in 0..11 && monthCentered + 1 != selectedMonth) {
+    LaunchedEffect(monthRowCentered, monthListState.isScrollInProgress) {
+        if (monthListState.isScrollInProgress) { hasUserInteracted = true; return@LaunchedEffect }
+        if (hasUserInteracted && showDate && monthCentered in 0..11 && monthCentered + 1 != selectedMonth) {
             selectedMonth = monthCentered + 1; emit()
         }
+        if (showDate) recentreDrum(monthListState, monthRowCentered, 12)
     }
-    LaunchedEffect(dayCentered, dayListState.isScrollInProgress) {
-        if (dayListState.isScrollInProgress) hasUserInteracted = true
-        else if (hasUserInteracted && showDate && dayCentered in 0..30 && dayCentered + 1 != selectedDay) {
+    LaunchedEffect(dayRowCentered, dayListState.isScrollInProgress) {
+        if (dayListState.isScrollInProgress) { hasUserInteracted = true; return@LaunchedEffect }
+        if (hasUserInteracted && showDate && dayCentered in 0 until dayCount && dayCentered + 1 != selectedDay) {
             selectedDay = dayCentered + 1; emit()
+        }
+        if (showDate) recentreDrum(dayListState, dayRowCentered, dayCount)
+    }
+    // A month of another length re-numbers the looping day drum: it re-aims at the middle copy of the selected day.
+    var lastDayCount by remember { mutableIntStateOf(dayCount) }
+    LaunchedEffect(dayCount) {
+        if (dayCount != lastDayCount) {
+            lastDayCount = dayCount
+            dayListState.scrollToItem(CyclicWheel.middleRow((selectedDay - 1).coerceIn(0, dayCount - 1), dayCount))
         }
     }
     LaunchedEffect(yearCentered, yearListState.isScrollInProgress) {
@@ -8342,8 +8461,8 @@ internal fun DateWheelPickerBlock(
     LaunchedEffect(selectedYear, selectedMonth, selectedDay, selectedHour, selectedMinute, dayCount, clamps) {
         if (!hasUserInteracted || dayListState.isScrollInProgress || monthListState.isScrollInProgress || yearListState.isScrollInProgress ||
             hourListState.isScrollInProgress || minuteListState.isScrollInProgress || meridiemListState.isScrollInProgress) return@LaunchedEffect
-        if (dayCentered != selectedDay - 1) dayListState.animateScrollToItem(selectedDay - 1)
-        if (monthCentered != selectedMonth - 1) monthListState.animateScrollToItem(selectedMonth - 1)
+        if (dayCentered != selectedDay - 1) dayListState.animateScrollToItem(CyclicWheel.nearestRow(selectedDay - 1, dayRowCentered, dayCount))
+        if (monthCentered != selectedMonth - 1) monthListState.animateScrollToItem(CyclicWheel.nearestRow(selectedMonth - 1, monthRowCentered, 12))
         years.indexOf(selectedYear).takeIf { it >= 0 && it != yearCentered }?.let { yearListState.animateScrollToItem(it) }
         val hourIdx = DateWheelModel.hourIndex(selectedHour, is24Hour)
         if (showTime && hourCentered != hourIdx) hourListState.animateScrollToItem(CyclicWheel.nearestRow(hourIdx, hourRowCentered, hourCount))
@@ -8353,10 +8472,7 @@ internal fun DateWheelPickerBlock(
     }
     // At rest, a looping drum moves silently to the middle copy of the row in its band: the rows are identical, so
     // nothing on screen changes, and there is a full set of rows either side again.
-    suspend fun recentre(state: androidx.compose.foundation.lazy.LazyListState, row: Int, count: Int) {
-        val middle = CyclicWheel.recentred(row, count)
-        if (middle != row) state.scrollToItem(state.firstVisibleItemIndex + (middle - row), state.firstVisibleItemScrollOffset)
-    }
+    suspend fun recentre(state: androidx.compose.foundation.lazy.LazyListState, row: Int, count: Int) = recentreDrum(state, row, count)
     LaunchedEffect(hourRowCentered, hourListState.isScrollInProgress) {
         if (hourListState.isScrollInProgress) { hasUserInteracted = true; return@LaunchedEffect }
         if (hasUserInteracted && showTime && DateWheelModel.hourAt(hourCentered, selectedHour, is24Hour) != selectedHour) {
@@ -8402,8 +8518,9 @@ internal fun DateWheelPickerBlock(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 flingBehavior = rememberSnapFlingBehavior(lazyListState = monthListState),
             ) {
-                items(12) { index ->
-                    val isCenter = monthCentered == index
+                items(CyclicWheel.rowCount(12)) { row ->
+                    val index = CyclicWheel.valueIndex(row, 12)
+                    val isCenter = monthRowCentered == row
                     Text(
                         text = months[index],
                         fontSize = if (isCenter) centreSize else rowSize,
@@ -8418,7 +8535,7 @@ internal fun DateWheelPickerBlock(
                         color = if (isCenter) highlightColor else wheelTextColor,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(monthListState, index, rowAngle, wheelRows.verticalOnly)
+                            .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(monthListState, row, rowAngle, wheelRows.verticalOnly)
                             .clickable {
                                 hasUserInteracted = true
                                 selectedMonth = index + 1
@@ -8442,9 +8559,10 @@ internal fun DateWheelPickerBlock(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 flingBehavior = rememberSnapFlingBehavior(lazyListState = dayListState),
             ) {
-                items(dayCount) { index ->
+                items(CyclicWheel.rowCount(dayCount)) { row ->
+                    val index = CyclicWheel.valueIndex(row, dayCount)
                     val day = index + 1
-                    val isCenter = dayCentered == index
+                    val isCenter = dayRowCentered == row
                     Text(
                         // Locale.US digits so the wheel doesn't show mixed-script digits (Persian / Arabic-Indic) on fa-IR / ar
                         // locales. Unpadded, as iOS `ThemedDateWheel` numbers its days.
@@ -8458,7 +8576,7 @@ internal fun DateWheelPickerBlock(
                         color = if (isCenter) highlightColor else wheelTextColor,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(dayListState, index, rowAngle, wheelRows.verticalOnly)
+                            .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(dayListState, row, rowAngle, wheelRows.verticalOnly)
                             .clickable {
                                 hasUserInteracted = true
                                 selectedDay = day
@@ -9138,6 +9256,7 @@ private fun RowBlock(
                         modifier = childSizeMod,
                         contentAlignment = if (centreChildren && child.horizontal_align == null) Alignment.TopCenter else Alignment.TopStart,
                     ) {
+                        androidx.compose.runtime.CompositionLocalProvider(LocalRowChildId provides child.id) {
                         RenderBlock(
                             block = child,
                             onAction = onAction,
@@ -9146,6 +9265,7 @@ private fun RowBlock(
                             loc = loc,
                             stepBlocks = stepBlocks,
                         )
+                        }
                     }
                 }
             }
@@ -9271,8 +9391,11 @@ private fun RowBlock(
                         val childMod = if (RowChildSizing.yieldsWidth(child.type, mode)) {
                             // Text lays itself out full width, so measured first it took the whole row and a button
                             // beside it got 0 wide: not drawn, no accessibility node, a dead end. Text measures LAST,
-                            // in what its siblings leave (at most that, never forced to fill it).
-                            Modifier.weight(1f, fill = false)
+                            // in what its siblings leave (at most that, never forced to fill it). It is as wide as its
+                            // own line, not as the space left: a text block lays itself out full width, so a centred row
+                            // of a question and a text button pushed the button to the row's end and drew the group
+                            // off-centre, where iOS's HStack and the console hug the text.
+                            Modifier.weight(1f, fill = false).width(androidx.compose.foundation.layout.IntrinsicSize.Max)
                         } else when (mode) {
                             "fixed" -> if (child.type == "image") Modifier.padding(start = inset)
                                 else Modifier.padding(start = inset).width((sized as SizeValue.Px).value.dp)
@@ -13040,11 +13163,15 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
                 )
                 Spacer(Modifier.width(8.dp))
             }
+            val optCentred = (option.text_alignment ?: gTextAlignment) == "center"
+            // A wrapped title fills the column, so the column's alignment alone centres only a one-line title: every
+            // line of a centred option is centred too, as the console draws it.
+            val optLineAlign = if (optCentred) TextAlign.Center else TextAlign.Start
             Column(
                 modifier = Modifier.weight(1f),
                 // Per-option center alignment (was always start-aligned).
                 // Mirrors iOS FormInputBlockViews.swift:601 (VStack .center/.leading).
-                horizontalAlignment = if ((option.text_alignment ?: gTextAlignment) == "center") Alignment.CenterHorizontally else Alignment.Start,
+                horizontalAlignment = if (optCentred) Alignment.CenterHorizontally else Alignment.Start,
             ) {
                 if (!option.label_markdown.isNullOrEmpty()) {
                     OptionMarkdownTitle(
@@ -13054,6 +13181,7 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
                             fontSize = (option.title_font_size?.toFloat() ?: defaultTitleSize).sp,
                             color = optTitleColor,
                             fontFamily = optionFontFamily,
+                            textAlign = optLineAlign,
                         ),
                         linkColor = (cfg?.get("option_link_color") as? String)?.let { StyleEngine.parseColor(it) } ?: Color(0xFF6366F1),
                         onPlainTap = { pickOption(option.value) },
@@ -13068,6 +13196,7 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
                     fontFamily = optionFontFamily,
                     maxLines = if (optionTextWrap) Int.MAX_VALUE else 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    textAlign = optLineAlign,
                     fontWeight = (option.title_font_weight ?: gTitleWeight)?.let { wStr ->
                         ai.appdna.sdk.core.FontResolver.fontWeight(wStr.toIntOrNull() ?: when (wStr.lowercase()) {
                             "thin" -> 100; "extralight", "ultralight" -> 200
@@ -13099,6 +13228,7 @@ private fun SelectOptionStyle.SelectStackedOptionRow(
                         fontFamily = optionFontFamily,
                         maxLines = if (optionTextWrap) Int.MAX_VALUE else 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        textAlign = optLineAlign,
                     )
                 }
             }

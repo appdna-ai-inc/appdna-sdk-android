@@ -58,6 +58,8 @@ data class TextStyleConfig(
     val text_transform: String? = null,
     /** flows10 — `{ type, angle, stops: [{ color, position }] }`, read by [TextGradient.resolve] (heading / text blocks). */
     val text_gradient: Map<String, Any?>? = null,
+    /** `underline`, `line-through` (either or both, space separated), or `none`, as the console's text style draws it. */
+    val text_decoration: String? = null,
 )
 
 /**
@@ -270,7 +272,22 @@ object StyleEngine {
             textAlign = resolvedAlign,
             lineHeight = resolvedLineHeight,
             letterSpacing = resolvedLetterSpacing,
+            textDecoration = textDecoration(config.text_decoration) ?: base.textDecoration,
         )
+    }
+
+    /**
+     * An authored `text_decoration`: `underline` and / or `line-through` (`strikethrough` too), space separated; `none`
+     * clears it. Null when unset or unknown, so the base decoration stays.
+     */
+    fun textDecoration(raw: String?): androidx.compose.ui.text.style.TextDecoration? {
+        val words = raw?.trim()?.lowercase()?.split(Regex("[\\s,]+"))?.filter { it.isNotEmpty() } ?: return null
+        if (words == listOf("none")) return androidx.compose.ui.text.style.TextDecoration.None
+        val parts = listOfNotNull(
+            androidx.compose.ui.text.style.TextDecoration.Underline.takeIf { "underline" in words },
+            androidx.compose.ui.text.style.TextDecoration.LineThrough.takeIf { "line-through" in words || "strikethrough" in words },
+        )
+        return if (parts.isEmpty()) null else androidx.compose.ui.text.style.TextDecoration.combine(parts)
     }
 
     /**

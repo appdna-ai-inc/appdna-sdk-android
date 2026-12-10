@@ -1323,9 +1323,13 @@ fun PaywallScreen(
                 // (a plan card first, on a sheet), the body starts below the control instead of under it.
                 if (!paywallSplit && PaywallHeaderInset.reservesTopForFirstSection(config.dismiss, scrollableSections.firstOrNull()?.type)) {
                     item(key = "close_reserve") {
-                        val reserve = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
-                            PaywallHeaderInset.closeControlBottom(config.dismiss).dp + 8.dp -
-                            (config.layout.padding ?: 20f).dp
+                        val reserve = PaywallHeaderInset.bodyCloseReserve(
+                            statusInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding().value.toDouble(),
+                            // full screen, the body column already starts below the status bar (see its top padding)
+                            bodyBelowStatusBar = fullscreenPresentation && !(heroBleedsTop && !paywallSplit),
+                            dismiss = config.dismiss,
+                            layoutPadding = (config.layout.padding ?: 20f).toDouble(),
+                        ).dp
                         Spacer(Modifier.height(reserve.coerceAtLeast(0.dp)).testTag(PAYWALL_CLOSE_RESERVE_TAG))
                     }
                 }
@@ -1834,10 +1838,11 @@ fun PaywallScreen(
                 "text_link" -> {
                     // Drawn as the last row of the pinned bottom group (see there), not floated over the CTA zone.
                 }
-                "swipe_down" -> {
+                "swipe_down" -> if (PaywallPurchaseElements.showsGrabHandle(dismissType, config.dismiss?.show_grab_handle)) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
+                            .testTag(PaywallPurchaseElements.TAG_GRAB_HANDLE)
                             .statusBarsPadding()
                             .padding(top = 8.dp)
                             .width(36.dp)
@@ -3227,7 +3232,8 @@ internal fun PaywallSectionView(
                     // before it reaches the circle, as on iOS and the vertical stack.
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(cardPad),
-                        verticalAlignment = Alignment.CenterVertically,
+                        // `trailing_stacked`: the price column tops out with the plan's name, as the console's `items-start` row draws it.
+                        verticalAlignment = if (PaywallPurchaseElements.planRowAlignment(section.data?.price_layout) == "top") Alignment.Top else Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             // PW-9: optional plan icon (top of card; iOS SF
@@ -3681,32 +3687,28 @@ internal fun PaywallSectionView(
                     }
                     "carousel_cards" -> {
                         /*
-                         * ONE CARD PER PAGE, WITH DOTS, like iOS.
+                         * SNAP-PAGED CARDS, the next one peeking, as the console previews them.
                          *
-                         * 🔴 This value used to share the arm above, so Android drew
-                         * `carousel_cards` and `horizontal_scroll` IDENTICALLY — while the Console
-                         * offers them as two separate choices, and iOS gives `carousel_cards` its
-                         * own `case` (a paged `TabView`, which on iOS means full-width pages plus
-                         * page dots). So an author picked the second option, got the first one on
-                         * Android, and had nothing to tell them why.
-                         *
-                         * `check:plan-display-parity` could not see it: both platforms HAD an arm,
-                         * so neither side was missing anything. Only reading the two bodies showed
-                         * it, which is why the gate now also asserts that a style with its own arm
-                         * on one platform is not grouped away on the other.
-                         *
-                         * Full-width pages (no `contentPadding` peek) is the behavioural difference
-                         * that matters; the dots are what a reader uses to know how many plans
-                         * there are, and they read off the PAGE rather than assuming a dark
-                         * backdrop.
+                         * `carousel_cards` has its own arm (it used to share `horizontal_scroll`'s, so the two Console
+                         * choices drew identically on Android). Each card is 80% of the column, so the next plan shows
+                         * at the edge ([PaywallCarouselLook]); page dots draw only when `show_page_dots` is authored
+                         * (owner decision), and when they do they read off the PAGE rather than assuming a dark backdrop.
                          */
                         val pagerState = rememberPagerState(
                             initialPage = plans.indexOfFirst { it.id == selectedPlanId }.coerceAtLeast(0),
                             pageCount = { plans.size }
                         )
+                        // Each card is 80% of the column (at least 200), so the next card peeks at the edge, as the
+                        // console previews it: a `name_row` card sits at the leading edge, a stacked card in the middle.
+                        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val carousel = PaywallCarouselLook.resolve(maxWidth.value, PaywallPurchaseElements.carouselCardLayout(section.data))
+                        val sidePad = if (carousel.snap == "center") ((maxWidth.value - carousel.pageWidth) / 2f).coerceAtLeast(0f).dp else 0.dp
                         HorizontalPager(
                             state = pagerState,
                             pageSpacing = cardGap,
+                            pageSize = androidx.compose.foundation.pager.PageSize.Fixed(carousel.pageWidth.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = sidePad),
+                            modifier = Modifier.testTag(PaywallCarouselLook.TAG),
                         ) { planIdx ->
                             if (PaywallPurchaseElements.carouselCardLayout(section.data) == "name_row") {
                                 val p = plans[planIdx]
@@ -3722,10 +3724,11 @@ internal fun PaywallSectionView(
                             PlanCard(plan = plans[planIdx], planIdx = planIdx, modifier = Modifier.fillMaxWidth())
                             }
                         }
-                        if (plans.size > 1) {
+                        }
+                        if (plans.size > 1 && section.data?.show_page_dots == true) {
                             Spacer(Modifier.height(10.dp))
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().testTag(PaywallCarouselLook.DOTS_TAG),
                                 horizontalArrangement = Arrangement.Center,
                             ) {
                                 repeat(plans.size) { idx ->
@@ -5853,6 +5856,10 @@ internal fun PaywallSectionView(
             )
             // a `bleed_top` hero grows by how far it reaches up (its slot already starts at the top edge).
             val imageHeight = (section.data?.height ?: 240f).dp + imageTopOutdent
+            // A picture drawn whole (`contain` / `none`) takes its own height at the column width, up to the authored height,
+            // as the console sizes it (maxHeight) and iOS frames it: a fixed box left page-coloured bands round it.
+            val hugsPicture = PaywallImageFit.hugsPicture(section.data?.image_look?.image_fit)
+            val heightMod = if (hugsPicture) Modifier.heightIn(max = imageHeight) else Modifier.height(imageHeight)
             Box(
                 modifier = Modifier
                     .then(
@@ -5864,7 +5871,7 @@ internal fun PaywallSectionView(
                         } else Modifier,
                     )
                     .fillMaxWidth()
-                    .height(imageHeight)
+                    .then(heightMod)
                     .testTag(PaywallImageTopBleed.HERO_TAG),
             ) {
                 ai.appdna.sdk.core.NetworkImage(
@@ -5874,11 +5881,11 @@ internal fun PaywallSectionView(
                     // as well as once it has drawn. A blank Alt Text makes the image decorative: skipped.
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(imageHeight)
+                        .then(heightMod)
                         .clip(RoundedCornerShape(bleed.cornerRadius.dp))
                         .then(Modifier.authoredImageSemantics(PaywallImageAccessibility.label(section.data)))
                         .run { with(StyleEngine) { applyContainerStyle(section.style?.container) } },
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    contentScale = PaywallImageFit.scale(section.data?.image_look?.image_fit),
                 )
                 if (bleed.fade) {
                     val page = StyleEngine.parseColor(config.pageBackgroundHex() ?: "#FFFFFF")
