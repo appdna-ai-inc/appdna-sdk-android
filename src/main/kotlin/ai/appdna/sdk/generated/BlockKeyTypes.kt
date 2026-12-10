@@ -67,6 +67,7 @@ object BlockKeyTypes {
             "arrow_stroke_width" to "number",
             "artboard" to "string",
             "audio_url" to "string",
+            "auth_success_link" to "string",
             "auto_advance" to "bool",
             "autoplay" to "bool",
             "badge_bg_color" to "string",

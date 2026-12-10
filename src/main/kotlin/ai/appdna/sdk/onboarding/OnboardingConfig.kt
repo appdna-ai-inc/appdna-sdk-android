@@ -883,15 +883,7 @@ sealed class StepAdvanceResult {
          * decoder for both wrappers. iOS `StepAdvanceResult.bridgeCompletion(reply:)`.
          */
         @JvmStatic
-        fun bridgeCompletion(reply: Any?): StepAdvanceResult? {
-            val map = reply as? Map<*, *> ?: return null
-            return when (map["type"] as? String) {
-                "complete" -> Complete
-                "completeWithDeepLink" -> (map["url"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
-                    ?.let { CompleteWithDeepLink(it) } ?: Complete
-                else -> null
-            }
-        }
+        fun bridgeCompletion(reply: Any?): StepAdvanceResult? = decodeBridgeCompletion(reply)
 
         @JvmStatic
         fun bridgeSkipTarget(reply: Any?): String? {
