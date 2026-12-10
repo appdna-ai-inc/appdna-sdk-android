@@ -134,6 +134,8 @@ data class MessageContent(
     val presentation: ai.appdna.sdk.core.SurfacePresentationConfig? = null,
     /** Content blocks (the onboarding block system) drawn under the title / body of a modal or fullscreen message. */
     val content_blocks: List<ai.appdna.sdk.onboarding.ContentBlock> = emptyList(),
+    /** The same blocks as a dark device draws them ([MessageDarkBlocks], prepared at parse); null without blocks. */
+    val content_blocks_dark: List<ai.appdna.sdk.onboarding.ContentBlock>? = null,
 ) {
     /** `plain` drops the disc; anything else draws it. */
     val resolvedCloseButtonStyle: String get() = if (close_button_style == "plain") "plain" else "disc"
@@ -183,21 +185,27 @@ data class MessageDismissPolicy(val allowed: Boolean, val delaySeconds: Double) 
 /**
  * Render-time resolver. In dark mode, any field
  * set on [MessageContent.dark] overrides the matching field above; everything
- * else falls back to the light (default) value. In light mode or when no
- * `dark` overrides exist, returns this unchanged.
+ * else falls back to the light (default) value, and the four colours a message
+ * draws take the dark default where they would not work on a dark surface
+ * ([MessageDarkDefault]). In light mode returns this unchanged.
  *
  * Mirrors iOS `MessageContent.resolved(for: ColorScheme)` in
  * `InAppMessaging/MessageConfig.swift`.
  */
 fun MessageContent.resolved(isDark: Boolean): MessageContent {
     if (!isDark) return this
-    val d = this.dark ?: return this
+    val d = this.dark ?: MessageContentDark()
+    // The four colours: the message's own dark value, else the dark default ([MessageDarkDefault]).
+    val colours = MessageDarkDefault.resolve(
+        light = MessageDarkDefault.Colours(background_color, text_color, button_color, button_text_color),
+        dark = MessageDarkDefault.Colours(d.background_color, d.text_color, d.button_color, d.button_text_color),
+    )
     return this.copy(
         image_url = d.image_url ?: image_url,
-        background_color = d.background_color ?: background_color,
-        text_color = d.text_color ?: text_color,
-        button_color = d.button_color ?: button_color,
-        button_text_color = d.button_text_color ?: button_text_color,
+        background_color = colours.background,
+        text_color = colours.text,
+        button_color = colours.button,
+        button_text_color = colours.buttonText,
         button_corner_radius = d.button_corner_radius ?: button_corner_radius,
         corner_radius = d.corner_radius ?: corner_radius,
         // Typography stays light-only by design — messages don't vary
@@ -210,6 +218,7 @@ fun MessageContent.resolved(isDark: Boolean): MessageContent {
         secondary_cta_icon = d.secondary_cta_icon ?: secondary_cta_icon,
         particle_effect = d.particle_effect ?: particle_effect,
         blur_backdrop = d.blur_backdrop ?: blur_backdrop,
+        content_blocks = content_blocks_dark ?: content_blocks,
         // Drop the dark block on the resolved copy so downstream consumers
         // can't accidentally re-resolve.
         dark = null,
@@ -354,6 +363,13 @@ internal object MessageConfigParser {
      * SAME parser the live config path uses. Returns null on failure → caller
      * falls back to the active entity.
      */
+    /** One bad block costs that block, not the message. A block whose `type` is not a string is dropped, as iOS's decoder throws on it. */
+    private fun decodeBlocks(raw: List<*>?): List<ai.appdna.sdk.onboarding.ContentBlock> = raw.orEmpty().mapNotNull { b ->
+        @Suppress("UNCHECKED_CAST")
+        (b as? Map<String, Any?>)?.takeIf { it["type"] is String }
+            ?.let { runCatching { ai.appdna.sdk.onboarding.OnboardingConfigParser.decodeRawBlock(it) }.getOrNull() }
+    }
+
     fun parseSingleMessage(data: Map<String, Any>): MessageConfig? {
         return try {
             parseMessage(data)
@@ -413,11 +429,15 @@ internal object MessageConfigParser {
             close_button_position = contentMap["close_button_position"] as? String,
             presentation = ai.appdna.sdk.core.SurfacePresentationConfig.fromMap(contentMap["presentation"]),
             // One bad block costs that block, not the message.
-            content_blocks = (contentMap["content_blocks"] as? List<*>).orEmpty().mapNotNull { raw ->
-                @Suppress("UNCHECKED_CAST")
-                // A block whose `type` is not a string is dropped, as iOS's decoder throws on it.
-                (raw as? Map<String, Any?>)?.takeIf { it["type"] is String }
-                    ?.let { runCatching { ai.appdna.sdk.onboarding.OnboardingConfigParser.decodeRawBlock(it) }.getOrNull() }
+            content_blocks = decodeBlocks(contentMap["content_blocks"] as? List<*>),
+            // The dark appearance of the same blocks, from the raw maps (their `dark` maps are still there).
+            content_blocks_dark = (contentMap["content_blocks"] as? List<*>)?.takeIf { it.isNotEmpty() }?.let { raw ->
+                val d = contentMap["dark"] as? Map<*, *>
+                val surface = MessageDarkDefault.resolve(
+                    light = MessageDarkDefault.Colours(contentMap["background_color"] as? String, contentMap["text_color"] as? String, contentMap["button_color"] as? String, contentMap["button_text_color"] as? String),
+                    dark = MessageDarkDefault.Colours(d?.get("background_color") as? String, d?.get("text_color") as? String, d?.get("button_color") as? String, d?.get("button_text_color") as? String),
+                ).background ?: "#FFFFFF"
+                decodeBlocks(MessageDarkBlocks.resolve(raw, surface))
             },
             text_color = contentMap["text_color"] as? String,
             button_color = contentMap["button_color"] as? String,

@@ -377,6 +377,13 @@ fun SurveyScreen(
             progressTrackColor = theme?.progressTrackColor,
             progressFillColor = theme?.progressFillColor,
             ctaHeight = theme?.ctaHeight,
+            inputBackgroundColor = theme?.inputBackgroundColor,
+            inputBorderColor = theme?.inputBorderColor,
+            inputBorderWidth = theme?.inputBorderWidth,
+            inputFocusColor = theme?.inputFocusColor,
+            inputTextColor = theme?.inputTextColor,
+            inputPlaceholderColor = theme?.inputPlaceholderColor,
+            inputCornerRadius = theme?.inputCornerRadius,
         )
         ai.appdna.sdk.feedback.views.SurveyChrome(
             tokens = tokens,
@@ -386,6 +393,7 @@ fun SurveyScreen(
             subtitleFontSize = theme?.resolvedSubtitleFontSize ?: 15.0,
             subtitleColor = theme?.subtitleColor?.let { parseColor(it) },
             subtitleFontFamily = fontFamily,
+            inputWidthAuthored = theme?.inputBorderWidth?.isFinite() == true,
         )
     }
     val containerRadius = (config.appearance.cornerRadius ?: 0).dp

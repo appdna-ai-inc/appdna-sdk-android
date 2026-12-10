@@ -6975,25 +6975,36 @@ internal fun PaywallPromoInputSection(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            // Filled TextField with #F9FAFB bg +
-            // theme-adaptive text matches iOS PaywallRenderer.swift:1481-1488.
-            // Was OutlinedTextField with white-on-dark-only palette → invisible
-            // placeholder on light-mode paywalls.
+            // the field's own fill, ink, placeholder, border and radius ([PromoFieldStyle]); the ink is read off
+            // the FIELD, not the theme (theme onSurface was light on the near-white fill in dark mode).
+            val field = PromoFieldStyle.resolve(section.data)
+            val ink = parseHexColor(field.ink)
             TextField(
                 value = effectivePromoCode,
                 onValueChange = updateCode,
-                placeholder = { Text(section.data?.placeholder ?: "Promo code", color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                modifier = Modifier.weight(1f),
+                placeholder = {
+                    Text(
+                        section.data?.placeholder ?: "Promo code",
+                        color = field.placeholder?.let { parseHexColor(it) } ?: ink.copy(alpha = 0.5f),
+                    )
+                },
+                modifier = Modifier.weight(1f).then(
+                    if (field.border != null && field.borderWidth > 0f) {
+                        Modifier.border(field.borderWidth.dp, parseHexColor(field.border), RoundedCornerShape(field.radius.dp))
+                    } else Modifier,
+                ),
                 singleLine = true,
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(field.radius.dp),
                 colors = TextFieldDefaults.colors(
-                    focusedContainerColor = parseHexColor("#F9FAFB"),
-                    unfocusedContainerColor = parseHexColor("#F9FAFB"),
+                    focusedContainerColor = parseHexColor(field.fill),
+                    unfocusedContainerColor = parseHexColor(field.fill),
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
-                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    focusedTextColor = ink,
+                    unfocusedTextColor = ink,
+                    cursorColor = ink,
                 ),
+                textStyle = androidx.compose.ui.text.TextStyle(fontSize = (field.inputFontSize ?: 14f).sp),
             )
             Button(
                 onClick = {
@@ -7018,14 +7029,18 @@ internal fun PaywallPromoInputSection(
                     }
                 },
                 enabled = effectivePromoState != "loading",
+                shape = RoundedCornerShape(field.radius.dp),
+                // the label reads on the BUTTON's fill ([PromoFieldStyle]), not the theme's onPrimary.
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = section.data?.accent_color?.let { parseHexColor(it) } ?: ai.appdna.sdk.AppDNA.brandAccentColor(),
+                    containerColor = parseHexColor(field.buttonFill),
+                    contentColor = parseHexColor(field.buttonInk),
                 ),
             ) {
                 Text(
                     text = loc("promo.button", section.data?.button_text ?: "Apply"),
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
+                    fontWeight = field.buttonFontWeight?.let { resolveCtaWeight(it) } ?: FontWeight.SemiBold,
+                    fontSize = (field.buttonFontSize ?: 14f).sp,
+                    color = parseHexColor(field.buttonInk),
                 )
             }
         }

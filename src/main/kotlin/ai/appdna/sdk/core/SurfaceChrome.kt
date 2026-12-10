@@ -20,9 +20,19 @@ data class SurfaceChromeTokens(
     val ctaHeight: Double,
     val closeTarget: Double,
     val closeDisc: String,
+    /** the free-text field (a survey's `theme.input_*`, each derived when unset). */
+    val inputFill: String = surface,
+    val inputStroke: String = stroke,
+    val inputStrokeWidth: Double = 1.0,
+    val inputFocusStroke: String = selectedStroke,
+    val inputFocusStrokeWidth: Double = selectedStrokeWidth,
+    /** Null = the surface's own text colour (what the field drew before). */
+    val inputInk: String? = null,
+    val inputPlaceholder: String = ink2,
+    val inputRadius: Double = 12.0,
 ) {
     /** The fixture's key set, for the shared-fixture runner. */
-    fun toMap(): Map<String, Any> = linkedMapOf(
+    fun toMap(): Map<String, Any?> = linkedMapOf(
         "surface" to surface,
         "stroke" to stroke,
         "strokeWidth" to strokeWidth,
@@ -35,6 +45,14 @@ data class SurfaceChromeTokens(
         "ctaHeight" to ctaHeight,
         "closeTarget" to closeTarget,
         "closeDisc" to closeDisc,
+        "inputFill" to inputFill,
+        "inputStroke" to inputStroke,
+        "inputStrokeWidth" to inputStrokeWidth,
+        "inputFocusStroke" to inputFocusStroke,
+        "inputFocusStrokeWidth" to inputFocusStrokeWidth,
+        "inputInk" to inputInk,
+        "inputPlaceholder" to inputPlaceholder,
+        "inputRadius" to inputRadius,
     )
 }
 
@@ -127,6 +145,13 @@ object SurfaceChrome {
         progressTrackColor: String? = null,
         progressFillColor: String? = null,
         ctaHeight: Double? = null,
+        inputBackgroundColor: String? = null,
+        inputBorderColor: String? = null,
+        inputBorderWidth: Double? = null,
+        inputFocusColor: String? = null,
+        inputTextColor: String? = null,
+        inputPlaceholderColor: String? = null,
+        inputCornerRadius: Double? = null,
     ): SurfaceChromeTokens {
         val b = parseHex(background) ?: FALLBACK_BG
         val t = parseHex(text) ?: FALLBACK_INK
@@ -152,6 +177,15 @@ object SurfaceChrome {
             ),
             closeTarget = RenderDefaults.surfaceCloseTarget.toDouble(),
             closeDisc = toHex(mix(b, t, 0.08)),
+            // the free-text field. Width clamps 0..4 (unfocused); the focused width is never under 2.
+            inputFill = toHex(parseHex(inputBackgroundColor) ?: mix(b, t, 0.06)),
+            inputStroke = toHex(parseHex(inputBorderColor) ?: stroke),
+            inputStrokeWidth = inputBorderWidth?.takeIf { it.isFinite() }?.coerceIn(0.0, 4.0) ?: 1.0,
+            inputFocusStroke = toHex(parseHex(inputFocusColor) ?: selected),
+            inputFocusStrokeWidth = maxOf(2.0, inputBorderWidth?.takeIf { it.isFinite() }?.coerceIn(0.0, 4.0) ?: strokeWidth),
+            inputInk = parseHex(inputTextColor)?.let { toHex(it) },
+            inputPlaceholder = toHex(parseHex(inputPlaceholderColor) ?: mix(t, b, 0.4)),
+            inputRadius = inputCornerRadius?.takeIf { it.isFinite() }?.coerceIn(0.0, 32.0) ?: 12.0,
         )
     }
 }

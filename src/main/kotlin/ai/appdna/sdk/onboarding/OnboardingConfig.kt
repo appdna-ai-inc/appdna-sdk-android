@@ -75,6 +75,11 @@ data class OnboardingFlowConfig(
     val placement: String? = null,
     /** the item whose content this flow is serving (Serve instead); null when not swapped. */
     val served_from: ai.appdna.sdk.core.ServedFrom? = null,
+    /**
+     * this flow with every `dark` map merged over its owner, parsed beside it; null when it has none. Derived
+     * from the document, never stored in it. Drawn through [resolved] ([OnboardingDarkVariant]).
+     */
+    val darkVariant: OnboardingFlowConfig? = null,
 ) {
     /** `content_version` + `content_source_id` for every event this flow emits. */
     internal val contentStamp: Map<String, Any>
@@ -285,6 +290,11 @@ data class OnboardingSettings(
         val d = if (isDark) dark else null
         return Pair(d?.progress_color ?: progress_color, d?.progress_track_color ?: progress_track_color)
     }
+    /** the authored screen padding, or null (the step's responsive inset). A negative or non-finite value is unset. */
+    fun resolvedContentPadding(): Double? = content_padding?.takeIf { it.isFinite() && it >= 0.0 }
+
+    /** the gap between a zone's top-level blocks: `block_spacing`, else 12 (what shipped). */
+    fun resolvedBlockSpacing(): Double = block_spacing?.takeIf { it.isFinite() && it >= 0.0 } ?: 12.0
 }
 
 /** `settings.dark` — the flow's dark-appearance colours. Each key is optional and falls back to light. */
@@ -1306,8 +1316,24 @@ internal object OnboardingConfigParser {
         }
     }
 
-    @Suppress("UNCHECKED_CAST")
+    /**
+     * A flow, and its dark variant beside it ([OnboardingDarkVariant]). A variant that fails to parse is dropped
+     * (logged) rather than the flow: it then draws its light colours in dark appearance, as before.
+     */
     private fun parseFlowConfig(id: String, map: Map<String, Any>): OnboardingFlowConfig {
+        val light = parseLightFlowConfig(id, map)
+        val darkDoc = OnboardingDarkVariant.overlaid(map) ?: return light
+        val dark = try {
+            parseLightFlowConfig(id, darkDoc).copy(id = light.id)
+        } catch (e: Exception) {
+            ai.appdna.sdk.Log.error { "Onboarding dark variant parse failed, drawing the light colours in dark appearance: ${e.message}" }
+            null
+        }
+        return light.copy(darkVariant = dark)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun parseLightFlowConfig(id: String, map: Map<String, Any>): OnboardingFlowConfig {
         // What a mis-typed field on the FLOW document is reported against; the nested
         // objects below name their own sub-paths.
         val docPath = "flows[$id]"
@@ -2802,6 +2828,16 @@ internal object OnboardingConfigParser {
                     // a JSON number keeps its weight as digits (600 → "600", which fieldInputFontWeight maps), as iOS now does.
                     font_weight = fs.sizeStr(SURFACE, path, "font_weight"),
                     focused_background_color = fs.str(SURFACE, path, "focused_background_color"),
+                    // the field's dark-appearance colours (sparse), merged by FormFieldBlockStyle.resolved(isDark).
+                    dark = fs.objMap(SURFACE, "$path.field_style", "dark")?.let { d ->
+                        FormFieldBlockStyleDark(
+                            background_color = d.str(SURFACE, path, "background_color"),
+                            border_color = d.str(SURFACE, path, "border_color"),
+                            focused_border_color = d.str(SURFACE, path, "focused_border_color"),
+                            text_color = d.str(SURFACE, path, "text_color"),
+                            placeholder_color = d.str(SURFACE, path, "placeholder_color"),
+                        )
+                    },
                     // Select v2 (Device QA) — per-option styling extras.
                     option_font_family = fs.str(SURFACE, path, "option_font_family"),
                     option_corner_radius = (fs.num(SURFACE, path, "option_corner_radius"))?.toDouble(),

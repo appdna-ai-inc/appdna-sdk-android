@@ -978,5 +978,15 @@ internal object SegmentedBarLook {
  */
 internal object StepBlockGap {
     const val GAP = 12f
-    fun above(isFirst: Boolean, type: String): Float = if (isFirst || type == "spacer" || type == "divider") 0f else GAP
+    /**
+     * [blockSpacing] is the flow's authored zone gap (`settings.block_spacing`, #2753). Set (finite, >= 0), it is EVERY
+     * gap after the first block, spacers and dividers included, as the console preview (a flex `gap`) and iOS
+     * (`VStack(spacing:)`) draw it. Unset keeps the rule above.
+     */
+    fun above(isFirst: Boolean, type: String, blockSpacing: Double? = null): Float {
+        if (isFirst) return 0f
+        val authored = blockSpacing?.takeIf { it.isFinite() && it >= 0.0 }
+        if (authored != null) return authored.toFloat()
+        return if (type == "spacer" || type == "divider") 0f else GAP
+    }
 }

@@ -306,6 +306,8 @@ class SharedFixtureTest(
             "parse_window_date" -> runParseWindowDate(action, spy)
             // a flow's and a paywall's dark appearance (DarkVariantFixtureDriver.kt).
             "resolve_dark_variant" -> spy.state["results"] = DarkVariantFixtureDriver.run(action)
+            "resolve_dark_page" -> spy.state["results"] = DarkPageFixtureDriver.run(action)
+            "resolve_promo_field" -> spy.state["results"] = PromoFieldFixtureDriver.run(action)
             // An in-app message CTA, through the REAL message parser and the link a tap opens.
             "decode_message_cta" -> runDecodeMessageCta(action, spy)
             "decode_message_hero" -> runDecodeMessageHero(action, spy)
@@ -454,6 +456,8 @@ class SharedFixtureTest(
             "resolve_row_percent_widths" -> runRowPercentWidths(action, spy)
             // the REAL SurfaceChrome.resolve every survey + message view draws with.
             "resolve_surface_chrome" -> runSurfaceChrome(action, spy)
+            // the design system's spacing + input tokens as a flow draws them (DesignSystemLayoutFixtureDriver.kt).
+            "resolve_design_system_layout" -> spy.state["results"] = DesignSystemLayoutFixtureDriver.run(action)
             // Keys whose type depends on the element they sit on, through the real block and paywall decoders.
             "decode_shared_type_keys" -> runSharedTypeKeys(action, spy)
             // Live validation through the host (RemoteValidationFixtureDriver.kt).
@@ -5543,10 +5547,24 @@ class SharedFixtureTest(
                     val msg = ai.appdna.sdk.messages.MessageConfigParser.parseSingleMessage(
                         mapOf("name" to name, "message_type" to "modal", "content" to content, "trigger_rules" to mapOf("event" to "e")),
                     ) ?: throw AssertionError("[resolve_dark_pairs] case $name: the message did not parse")
-                    fun colours(m: ai.appdna.sdk.messages.MessageContent) = mapOf(
+                    // `read`: "<block id>.<path>" of the blocks the resolved content draws.
+                    val reads = c.optJSONArray("read")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
+                    fun blockRead(m: ai.appdna.sdk.messages.MessageContent, key: String): Any? {
+                        val parts = key.split(".")
+                        val b = m.content_blocks.firstOrNull { it.id == parts[0] } ?: return null
+                        return when (val path = parts.drop(1).joinToString(".")) {
+                            "style.color" -> b.style?.color
+                            "block_style.background_color" -> b.block_style?.background_color
+                            "bg_color" -> b.bg_color
+                            "text_color" -> b.text_color
+                            else -> if (parts.size == 3 && parts[1] == "field_config") b.field_config?.get(parts[2]) as? String
+                                else throw AssertionError("[resolve_dark_pairs] case $name: the driver cannot read $path")
+                        }
+                    }
+                    fun colours(m: ai.appdna.sdk.messages.MessageContent): Map<String, Any?> = mapOf(
                         "background_color" to m.background_color, "text_color" to m.text_color,
                         "button_color" to m.button_color, "button_text_color" to m.button_text_color,
-                    )
+                    ) + reads.associate { "blocks.$it" to blockRead(m, it) }
                     mapOf("light" to colours(msg.content.resolved(isDark = false)), "dark" to colours(msg.content.resolved(isDark = true)))
                 }
                 "survey" -> {
@@ -8109,6 +8127,13 @@ class SharedFixtureTest(
                 progressTrackColor = str("progress_track_color"),
                 progressFillColor = str("progress_fill_color"),
                 ctaHeight = num("cta_height"),
+                inputBackgroundColor = str("input_background_color"),
+                inputBorderColor = str("input_border_color"),
+                inputBorderWidth = num("input_border_width"),
+                inputFocusColor = str("input_focus_color"),
+                inputTextColor = str("input_text_color"),
+                inputPlaceholderColor = str("input_placeholder_color"),
+                inputCornerRadius = num("input_corner_radius"),
             ).toMap()
         }
     }
