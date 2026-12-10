@@ -81,19 +81,21 @@ internal object SystemPageDark {
         val keys = sortedKeys.filter { it != "dark" && hexOf(o[it]) != null && own[it] == null }
         for (k in keys) if (kind(k, inButton) == "button" && MessageDarkDefault.contrast(hexOf(o[k])!!, PAGE) < 1.5) add[k] = MessageDarkDefault.DARK_INK
         fun current(k: String): String? = hexOf(own[k]) ?: add[k]?.let { hexOf(it) } ?: hexOf(o[k])
-        val buttonFill = sortedKeys.firstOrNull { kind(it, inButton) == "button" && current(it) != null }?.let { current(it) }
+        val buttonFillKey = sortedKeys.firstOrNull { kind(it, inButton) == "button" && current(it) != null }
+        val buttonFill = buttonFillKey?.let { current(it) }
         for (k in keys) {
             val hex = hexOf(o[k])!!
             when (kind(k, inButton)) {
                 "text" -> {
                     val pair = pairedFill(o, k)
                     if (pair != null) {
-                        if (kind(pair, inButton) == "button") {
+                        // Re-derived only when THIS walk moved that fill; an author's own fill keeps the author's label.
+                        if (kind(pair, inButton) == "button" && add.containsKey(pair)) {
                             val fill = current(pair)
                             if (fill != null && MessageDarkDefault.contrast(hex, fill) < 3) add[k] = MessageDarkDefault.readableInk(fill)
                         }
                     } else if (buttonFill != null && m(k.lowercase(), "^(cta_|button_)?(text|label)_colou?r$")) {
-                        if (MessageDarkDefault.contrast(hex, buttonFill) < 3) add[k] = MessageDarkDefault.readableInk(buttonFill)
+                        if (buttonFillKey != null && add.containsKey(buttonFillKey) && MessageDarkDefault.contrast(hex, buttonFill) < 3) add[k] = MessageDarkDefault.readableInk(buttonFill)
                     } else if (MessageDarkDefault.contrast(hex, REF) < 4.5) {
                         add[k] = MessageDarkBlocks.darkText(hex, REF)
                     }
