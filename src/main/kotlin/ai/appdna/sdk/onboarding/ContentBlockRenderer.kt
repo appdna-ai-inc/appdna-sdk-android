@@ -9310,7 +9310,7 @@ private fun RowBlock(
         }
     }
 
-    // #3227 — a row whose background reaches the top or bottom edge (`background_bleed_top/_bottom`) gives that reach
+    // A row whose background reaches the top or bottom edge (`background_bleed_top/_bottom`) gives that reach
     // back to its children, so only the background moves, as iOS `RowContainerChrome` (bleedTop / bleedBottom) and
     // [MultiButtonsBlock] do. Without it the wrapper's `fullBleed` slot was shorter by the bleed and a bottom-zone panel
     // bled to the edge dropped its content into the gesture / nav inset.

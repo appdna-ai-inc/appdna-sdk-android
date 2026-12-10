@@ -32,7 +32,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #3227: a styled `row` whose background reaches past its bottom (`background_bleed_bottom`) moves only the
+ * A styled `row` whose background reaches past its bottom (`background_bleed_bottom`) moves only the
  * BACKGROUND, so its children stay where they were. That is the contract on iOS (`RowContainerChrome`), on the
  * console (`block-bleed.ts`) and on Android's multi-buttons. A bottom-zone panel bled to the edge used to drop its
  * buttons into the gesture inset by the bleed amount.
