@@ -7957,9 +7957,11 @@ private fun PaywallHeaderTitle(section: PaywallSection, config: PaywallConfig, l
             TextStyle(color = PaywallTextDefaults.readable(config.pageBackgroundHex()), fontWeight = FontWeight.Bold, fontSize = 28.sp, textAlign = TextAlign.Center),
             section.data.title_style ?: section.style?.elements?.get("title")?.text_style
         ).let { PaywallTextPitch.pitched(it, "header.title") }.merge(PaywallHeaderInset.wrapStyle(section.data.text_wrap))
+        val lineBox = remember { PaywallTextPitch.LineBoxHolder() }
         ai.appdna.sdk.core.RichText(
             text = loc("section-header.title", it),
             style = titleStyle,
+            onTextLayout = { r -> lineBox.layout = r },
             // Paywall hero/header title is the
             // accessibility heading for the screen, mirroring iOS
             // `accessibilityAddTraits(.isHeader)`.
@@ -7973,7 +7975,10 @@ private fun PaywallHeaderTitle(section: PaywallSection, config: PaywallConfig, l
                     with(StyleEngine) {
                         applyContainerStyle(section.style?.elements?.get("title")?.elementContainer)
                     }
-                },
+                }
+                // innermost, on the text itself: an authored line tighter than the font draws the console's line
+                // boxes, not Compose's glyph padding around them
+                .run { with(PaywallTextPitch) { cssLineBox(lineBox) } },
         )
     }
 }

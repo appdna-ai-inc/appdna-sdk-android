@@ -77,11 +77,12 @@ fun RichText(
     maxLines: Int = Int.MAX_VALUE,
     style: TextStyle = LocalTextStyle.current,
     linkColor: Color = InlineRichText.defaultLinkColor,
+    onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
     if (!InlineRichText.has(text)) {
         Text(text = text, modifier = modifier, color = color, fontSize = fontSize, fontStyle = fontStyle,
             fontWeight = fontWeight, fontFamily = fontFamily, lineHeight = lineHeight, textAlign = textAlign,
-            overflow = overflow, maxLines = maxLines, style = style)
+            overflow = overflow, maxLines = maxLines, style = style, onTextLayout = onTextLayout)
         return
     }
     val annotated = remember(text, linkColor) { InlineRichText.annotated(text, linkColor) }
@@ -97,5 +98,5 @@ fun RichText(
     }
     Text(text = annotated, modifier = modifier.then(tap), color = color, fontSize = fontSize, fontStyle = fontStyle,
         fontWeight = fontWeight, fontFamily = fontFamily, lineHeight = lineHeight, textAlign = textAlign,
-        overflow = overflow, maxLines = maxLines, style = style, onTextLayout = { layout = it })
+        overflow = overflow, maxLines = maxLines, style = style, onTextLayout = { layout = it; onTextLayout(it) })
 }

@@ -2,6 +2,9 @@ package ai.appdna.sdk.paywalls
 
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.isSpecified
@@ -144,4 +147,30 @@ object PaywallTextPitch {
      */
     @Composable
     fun local(role: String, fontSize: Double? = null): TextStyle = LocalTextStyle.current.merge(style(role, fontSize))
+
+    /** Holds the text's last layout for [cssLineBox]; a plain holder, so reading it in layout triggers nothing. */
+    class LineBoxHolder { var layout: androidx.compose.ui.text.TextLayoutResult? = null }
+
+    /**
+     * The CSS line box of a text whose line height is TIGHTER than its font: exactly lines x line height, the glyphs
+     * free to reach past it, as the console draws it. Compose keeps the line boxes tight (the line height is centred,
+     * `Trim.None`) but then pads the layout above the first line and below the last so the glyphs are not clipped,
+     * which drew a two-line 30 sp title at 1.03 4.5 dp taller than the console's 61.8. This reports the line boxes'
+     * height and places the text so its first line box starts at the top; with a line at least the font's natural
+     * height there is no padding and it changes nothing. One line is left as Compose lays it out (no second line to
+     * read the line box from). Pass the holder's setter as the text's `onTextLayout`.
+     */
+    fun Modifier.cssLineBox(holder: LineBoxHolder): Modifier = this.layout { measurable, constraints ->
+        val p = measurable.measure(constraints)
+        val l = holder.layout
+        if (l == null || l.lineCount < 2) return@layout layout(p.width, p.height) { p.place(0, 0) }
+        val last = l.lineCount - 1
+        val pitch = (l.lastBaseline - l.firstBaseline) / last
+        // a line's baseline below its own (tight) line top, read off the last line, which no top padding reaches
+        val ascent = l.lastBaseline - l.getLineTop(last)
+        val top = (l.firstBaseline - ascent).coerceAtLeast(0f)
+        val h = (pitch * l.lineCount).roundToInt()
+        if (top <= 0.5f && kotlin.math.abs(h - p.height) <= 1) return@layout layout(p.width, p.height) { p.place(0, 0) }
+        layout(p.width, h) { p.place(0, -top.roundToInt()) }
+    }
 }
