@@ -7263,7 +7263,12 @@ class SharedFixtureTest(
 
     /** REAL `SignInTestMode`: the refusals and the answers, plus the real settings parse. */
     private fun runSignInTestMode(action: JSONObject, spy: Spy) {
-        val flow = flowFromSetup()
+        // The REAL flow parser: the setting lives in the flow's `settings`, which `flowFromSetup` does not read.
+        @Suppress("UNCHECKED_CAST")
+        val flow = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseFlowForTest(
+            config?.optString("id", "f") ?: "f",
+            (plainJson(config ?: unsupported("sign_in_test_mode without setup.config")) as Map<String, Any>),
+        )
         val step = flow.steps.first()
         spy.state["parsed"] = flow.settings.sign_in_test_mode
         val cases = action.getJSONArray("cases")
