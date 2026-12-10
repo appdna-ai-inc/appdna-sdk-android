@@ -12111,13 +12111,20 @@ internal fun RadioRing(look: RadioRingLook.Resolved, isSelected: Boolean, check:
     }
 }
 
+/** The vector an option icon draws: Lucide's own stroke glyph under `option_icon_style: "outline"`, else the usual ladder. */
+internal fun optionIconVector(look: OptionIconLook.Resolved, ref: ai.appdna.sdk.core.IconReference, lucideOutlineRule: Boolean): androidx.compose.ui.graphics.vector.ImageVector? =
+    (if (look.outline && look.library == "lucide") ai.appdna.sdk.core.LucideIconMapping.lucideVector(ai.appdna.sdk.core.lucideKey(look.name)) else null)
+        ?: ai.appdna.sdk.core.iconVector(ref, lucideOutlineRule = lucideOutlineRule)
+
 /** An option's icon-library glyph (`OptionIconLook`), in its own colour or the title's, optionally in a tinted disc. */
 @Composable
 internal fun OptionLibraryIcon(look: OptionIconLook.Resolved, titleColor: Color, modifier: Modifier = Modifier) {
     val ref = ai.appdna.sdk.core.IconReference(look.library, look.name, look.color ?: "#000000", look.size.toFloat())
     val tint = look.color?.let { StyleEngine.parseColor(it) } ?: titleColor
     val glyph: @Composable () -> Unit = {
-        val vector = ai.appdna.sdk.core.iconVector(ref, lucideOutlineRule = ai.appdna.sdk.core.LocalLucideConsoleOutline.current)
+        // `option_icon_style: "outline"`: ONE icon set at ONE weight. A Lucide name draws Lucide's own stroke glyph, never
+        // the filled silhouette some names take elsewhere (a chat bubble or a gift among outlines). iOS and the console match.
+        val vector = optionIconVector(look, ref, ai.appdna.sdk.core.LocalLucideConsoleOutline.current)
         if (vector != null) {
             Icon(imageVector = vector, contentDescription = null, tint = tint, modifier = Modifier.size(look.size.dp))
         } else {
