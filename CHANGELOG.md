@@ -228,6 +228,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A sign-in or account press no longer advances when the onboarding delegate does not implement `onBeforeStepAdvance`.
   The step stays and shows "Sign-in isn't available right now. Please try again later." Other steps advance as before.
 - `tap_anywhere_advances` and `auto_advance_seconds` no longer move the flow past a step with a sign-in action.
+- A survey's response is sent, `survey_completed` is tracked and `onSurveyCompleted` is called at Submit, while the
+  thank-you is on screen, once. With a thank-you animation the released SDKs did this 2.5 s later, and leaving in between
+  could lose the response (Back, a tap outside, a theme change, or killing the app). Closing the thank-you early is never reported as a dismissal. A review
+  prompt or a feedback form waits until the thank-you has closed, and so do in-app message triggers.
 - A paywall `testimonial` with `layout: "minimal"` draws its attribution (`— name`) on its own line under the quote, in
   the `author_name` element style, as iOS does. It was appended to the quote's last line in the quote's style.
 - A `segmented_toggle` with any of `selected_bg_color` / `selected_text_color` / `selected_border_color` /

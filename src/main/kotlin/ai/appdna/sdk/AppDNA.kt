@@ -1023,7 +1023,7 @@ object AppDNA {
 
             // v0.3 managers
             this.surveyManager = initSubsystem("surveys") {
-                SurveyManager(appContext, tracker, client, expManager)
+                SurveyManager(appContext, tracker, client, expManager, holdTriggers = { triggers.holdForThankYou(it) })
             }
             this.webEntitlementManager = initSubsystem("web_entitlements") {
                 WebEntitlementManager(tracker, appContext)

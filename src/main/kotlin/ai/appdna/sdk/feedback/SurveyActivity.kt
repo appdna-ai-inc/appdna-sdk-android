@@ -8,7 +8,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material3.IconButton
 import ai.appdna.sdk.core.authoredImageSemantics
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.launch
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import ai.appdna.sdk.core.NetworkImage
@@ -76,13 +75,16 @@ class SurveyActivity : ComponentActivity() {
             return
         }
 
-        val config = pendingSurveyConfig ?: run {
+        val launch = pendingLaunch
+        this.launch = launch
+        val config = launch?.config ?: run {
             // Process-death recovery.
             // After OS killed the process, the static `pendingSurveyConfig`
             // is gone but the OS recreates this Activity from savedInstanceState.
             // Notify analytics + delegate before silent finish() so the host
             // can recover (e.g. show retry banner).
-            if (savedInstanceState != null) {
+            // A survey submitted before the process died was completed and reported then: nothing to dismiss.
+            if (savedInstanceState != null && !savedInstanceState.getBoolean(STATE_SUBMITTED)) {
                 try {
                     ai.appdna.sdk.AppDNA.track("survey_dismissed", mapOf(
                         "survey_id" to surveyId,
@@ -97,7 +99,6 @@ class SurveyActivity : ComponentActivity() {
             return
         }
 
-        val callback = pendingCallback
         val qaCallback = questionAnsweredCallback
         val presentation = config.appearance.presentation
 
@@ -112,13 +113,17 @@ class SurveyActivity : ComponentActivity() {
             // "fullscreen" -> default full activity
         }
 
-        val onComplete: (List<SurveyAnswer>) -> Unit = { answers ->
-            callback?.invoke(SurveyResult.Completed(answers))
-            cleanup()
-        }
+        // Submit reports Completed at once; the thank-you stays up on its own and [onThankYouDone] closes it. Closing
+        // it sooner (Back, a tap outside) goes through the same lifecycle, which never turns it into a dismissal.
+        val lifecycle = launch.lifecycle
+        val onComplete: (List<SurveyAnswer>) -> Unit = { answers -> lifecycle.submit(answers) }
         val onDismiss: (Int) -> Unit = { answeredCount ->
-            callback?.invoke(SurveyResult.Dismissed(answeredCount))
             cleanup()
+            lifecycle.dismiss(answeredCount)
+        }
+        val onThankYouDone: () -> Unit = {
+            cleanup()
+            lifecycle.close()
         }
 
         // System back: when on a question past the first, decrement
@@ -139,8 +144,8 @@ class SurveyActivity : ComponentActivity() {
                     // (parity with iOS SurveyRenderer.swift:253-255 which
                     // reads `answers.count` at the dismiss callsite).
                     val answered = surveyAnsweredCountProvider?.invoke() ?: 0
-                    pendingCallback?.invoke(SurveyResult.Dismissed(answered))
                     cleanup()
+                    lifecycle.dismiss(answered)
                 }
             }
         })
@@ -170,31 +175,52 @@ class SurveyActivity : ComponentActivity() {
             )
             MaterialTheme(colorScheme = seeded) {
                 when (presentation) {
-                    "bottom_sheet" -> BottomSheetSurveyWrapper(config, onComplete, onDismiss, qaCallback, isDark)
-                    "modal" -> ModalSurveyWrapper(config, onComplete, onDismiss, qaCallback, isDark)
-                    else -> SurveyScreen(config, onComplete, onDismiss, qaCallback, isDark)
+                    "bottom_sheet" -> BottomSheetSurveyWrapper(config, onComplete, onDismiss, qaCallback, isDark, onThankYouDone)
+                    "modal" -> ModalSurveyWrapper(config, onComplete, onDismiss, qaCallback, isDark, onThankYouDone)
+                    else -> SurveyScreen(config, onComplete, onDismiss, qaCallback, isDark, onThankYouDone = onThankYouDone)
                 }
             }
         }
     }
 
+    /** What this activity was launched for; null after a process death. */
+    private var launch: Launch? = null
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_SUBMITTED, launch?.lifecycle?.submitted == true)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        // Finished by something other than the survey (a task cleared by the host) while the thank-you was up.
+        if (isFinishing) launch?.lifecycle?.close()
+    }
+
     private fun cleanup() {
-        pendingSurveyConfig = null
-        pendingCallback = null
+        // Only this activity's own launch: a survey shown as this one closes has already queued the next.
+        if (pendingLaunch === launch) pendingLaunch = null
         finish()
     }
 
+    internal class Launch(val config: SurveyConfig, val lifecycle: SurveyLifecycle)
+
     companion object {
         private const val EXTRA_SURVEY_ID = "survey_id"
-        private var pendingSurveyConfig: SurveyConfig? = null
-        private var pendingCallback: ((SurveyResult) -> Unit)? = null
+        private const val STATE_SUBMITTED = "appdna_survey_submitted"
+        private var pendingLaunch: Launch? = null
+
+        /** Test seam: the launched survey's lifecycle. */
+        internal fun pendingLifecycleForTest(): SurveyLifecycle? = pendingLaunch?.lifecycle
 
         /** Test seam: end the launched survey with [result], as the activity does, without composing it. */
         internal fun finishLaunchedForTest(result: SurveyResult) {
-            val callback = pendingCallback
-            pendingSurveyConfig = null
-            pendingCallback = null
-            callback?.invoke(result)
+            val launch = pendingLaunch ?: return
+            pendingLaunch = null
+            when (result) {
+                is SurveyResult.Completed -> { launch.lifecycle.submit(result.answers); launch.lifecycle.close() }
+                is SurveyResult.Dismissed -> launch.lifecycle.dismiss(result.answeredCount)
+            }
         }
         internal var questionAnsweredCallback: ((String, String, Any) -> Unit)? = null
 
@@ -225,17 +251,26 @@ class SurveyActivity : ComponentActivity() {
          */
         @JvmStatic
         internal fun clearActiveLaunches() {
-            pendingSurveyConfig = null
-            pendingCallback = null
+            pendingLaunch?.lifecycle?.abandon()
+            pendingLaunch = null
             questionAnsweredCallback = null
             surveyBackHandler = null
             surveyAnsweredCountProvider = null
         }
 
         @JvmStatic
-        fun launch(context: Context, surveyId: String, config: SurveyConfig, callback: (SurveyResult) -> Unit) {
-            pendingSurveyConfig = config
-            pendingCallback = callback
+        fun launch(context: Context, surveyId: String, config: SurveyConfig, callback: (SurveyResult) -> Unit) =
+            launch(context, surveyId, config, onClosed = {}, callback = callback)
+
+        /** [callback] is told the result once, at Submit or at the dismissal; [onClosed] when a thank-you leaves. */
+        internal fun launch(
+            context: Context,
+            surveyId: String,
+            config: SurveyConfig,
+            onClosed: () -> Unit,
+            callback: (SurveyResult) -> Unit,
+        ) {
+            pendingLaunch = Launch(config, SurveyLifecycle(callback, onClosed))
             val intent = Intent(context, SurveyActivity::class.java).apply {
                 putExtra(EXTRA_SURVEY_ID, surveyId)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -261,11 +296,19 @@ fun SurveyScreen(
      * question centred.
      */
     fitContent: Boolean = false,
+    /** The thank-you has been read: take the survey off the screen. [onComplete] was called at Submit. */
+    onThankYouDone: () -> Unit = {},
 ) {
     var currentIndex by remember { mutableIntStateOf(0) }
     // `survey_question_answered` once per question answered, not once per keystroke.
     val answerEvents = remember { SurveyAnswerEvents() }
     val answers = remember { mutableStateMapOf<String, SurveyAnswer>() }
+
+    // Saveable: an activity recreated in the thank-you (dark mode, language, font size) shows the thank-you again, not
+    // question 1 of a survey already submitted.
+    var showCompletion by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    // The thank-you's text, chosen at submit from the respondent's branch (SurveyThankYou).
+    var completionText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
 
     // Survey intro Lottie 2s gating.
     // iOS SurveyRenderer.swift:157-161 holds an `showIntro` state that flips
@@ -273,7 +316,7 @@ fun SurveyScreen(
     // the first question. Without this gate, Android stacked the intro Lottie
     // on top of question 1 indefinitely.
     var showIntro by remember {
-        mutableStateOf(config.appearance.introLottieUrl != null)
+        mutableStateOf(config.appearance.introLottieUrl != null && !showCompletion)
     }
     LaunchedEffect(Unit) {
         if (showIntro) {
@@ -282,15 +325,16 @@ fun SurveyScreen(
         }
     }
 
-    var showCompletion by remember { mutableStateOf(false) }
-    // The thank-you's text, chosen at submit from the respondent's branch (SurveyThankYou).
-    var completionText by remember { mutableStateOf<String?>(null) }
     val currentView = LocalView.current
-    // 10 — coroutine scope for the
-    // thank-you delay (mirrors iOS DispatchQueue.main.asyncAfter 2.5s
-    // before completion). Bound to composition so cancellation on
-    // Activity destroy is automatic.
-    val completionScope = rememberCoroutineScope()
+    // The hold closes the survey; it reports nothing (Submit did). Restarts with the thank-you after a recreation.
+    val thankYouDone by rememberUpdatedState(onThankYouDone)
+    LaunchedEffect(showCompletion) {
+        if (showCompletion) {
+            val animated = config.appearance.thankyouLottieUrl != null || config.appearance.thankyouParticleEffect != null
+            kotlinx.coroutines.delay(SurveyThankYou.holdMs(animated))
+            thankYouDone()
+        }
+    }
     val visibleQuestions by remember {
         derivedStateOf {
             config.questions.filter { q ->
@@ -311,23 +355,27 @@ fun SurveyScreen(
     // dismissing. Cleared on dispose so the handler doesn't survive
     // SurveyScreen recompositions across surveys.
     DisposableEffect(Unit) {
-        SurveyActivity.surveyBackHandler = {
-            // Back to the first question of the previous screen (several questions can share one).
+        val back: () -> Boolean = {
+            // Back to the first question of the previous screen (several questions can share one). The thank-you has
+            // no question to step back to: Back closes it.
             val first = SurveyPages.range(visibleQuestions, currentIndex).first
-            if (first > 0) {
+            if (first > 0 && !showCompletion) {
                 currentIndex = SurveyPages.start(visibleQuestions, first - 1)
                 true
             } else {
                 false
             }
         }
+        SurveyActivity.surveyBackHandler = back
         // Expose live answered count so the
         // Activity-level system-back dismiss callsite can pass the real
         // count to SurveyResult.Dismissed instead of hardcoding 0.
-        SurveyActivity.surveyAnsweredCountProvider = { answers.size }
+        val count: () -> Int = { answers.size }
+        SurveyActivity.surveyAnsweredCountProvider = count
         onDispose {
-            SurveyActivity.surveyBackHandler = null
-            SurveyActivity.surveyAnsweredCountProvider = null
+            // Only this survey's own: the next one may already have set its own.
+            if (SurveyActivity.surveyBackHandler === back) SurveyActivity.surveyBackHandler = null
+            if (SurveyActivity.surveyAnsweredCountProvider === count) SurveyActivity.surveyAnsweredCountProvider = null
         }
     }
     // The questions on this screen: `currentIndex` is a screen's first question, and consecutive visible questions
@@ -768,7 +816,8 @@ fun SurveyScreen(
             // `cta_height` 44…72), 14dp radius, 17sp semibold, and 40% opacity while disabled (the CTA
             // is disabled until a required question is answered, which is why no marker is needed).
             val isLast = pageRange.last + 1 >= visibleQuestions.size
-                val submitOnClick: () -> Unit = {
+                val submitOnClick: () -> Unit = submit@{
+                        if (showCompletion) return@submit
                         trackLeaving()
                         // Haptic on submit
                         HapticEngine.triggerIfEnabled(
@@ -785,16 +834,11 @@ fun SurveyScreen(
                             )
                         }
                         val allAnswers = visibleQuestions.mapNotNull { answers[it.id] }
-                        // EVERY submit holds a thank-you before the survey closes. Completing in the same
-                        // frame as `showCompletion = true` finished the Activity before the thank-you was ever
-                        // drawn, so a survey with no thank-you animation closed with no acknowledgement at all.
-                        val hasAnimation = config.appearance.thankyouLottieUrl != null
-                            || config.appearance.thankyouParticleEffect != null
+                        // EVERY submit shows a thank-you, and the survey closes when it has been read (the
+                        // LaunchedEffect above). The answers are reported NOW: reported after the hold, they were lost
+                        // when the user left during it.
                         completionText = SurveyThankYou.text(config, allAnswers, config.appearance.thankYouText)
-                        completionScope.launch {
-                            kotlinx.coroutines.delay(SurveyThankYou.holdMs(hasAnimation))
-                            onComplete(allAnswers)
-                        }
+                        onComplete(allAnswers)
                 }
             val nextOnClick: () -> Unit = {
                 HapticEngine.triggerIfEnabled(currentView, config.appearance.haptic?.triggers?.on_step_advance, config.appearance.haptic)
@@ -931,6 +975,8 @@ fun BottomSheetSurveyWrapper(
     onDismiss: (Int) -> Unit,
     onQuestionAnswered: ((String, String, Any) -> Unit)? = null,
     isDark: Boolean = isSystemInDarkTheme(),
+    /** See [SurveyScreen]. */
+    onThankYouDone: () -> Unit = {},
 ) {
     // Resolve dark-merged theme for the wrapper
     // chrome (sheet container background) so it matches the inner survey.
@@ -997,6 +1043,7 @@ fun BottomSheetSurveyWrapper(
                 onQuestionAnswered = onQuestionAnswered,
                 isDark = isDark,
                 fitContent = !imeUp,
+                onThankYouDone = onThankYouDone,
             )
         }
     }
@@ -1013,6 +1060,8 @@ fun ModalSurveyWrapper(
     onDismiss: (Int) -> Unit,
     onQuestionAnswered: ((String, String, Any) -> Unit)? = null,
     isDark: Boolean = isSystemInDarkTheme(),
+    /** See [SurveyScreen]. */
+    onThankYouDone: () -> Unit = {},
 ) {
     // Resolve dark-merged theme for the modal chrome.
     val theme = config.appearance.resolveTheme(isDark)
@@ -1057,6 +1106,7 @@ fun ModalSurveyWrapper(
                 onDismiss = onDismiss,
                 onQuestionAnswered = onQuestionAnswered,
                 isDark = isDark,
+                onThankYouDone = onThankYouDone,
             )
         }
     }
