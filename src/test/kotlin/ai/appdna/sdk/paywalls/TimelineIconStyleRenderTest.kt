@@ -30,8 +30,9 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * RENDERED through the real `PaywallScreen` (xhdpi) and read back as pixels: an icon-disc timeline's
- * `icon_style: outline` draws each disc glyph as its `Icons.Outlined` icon, which lays down less ink inside the disc than
- * the `Icons.Filled` icon drawn when the key is unset (the CONTROL, in the same test). iOS `TimelineIconStyleRenderTests`
+ * `icon_style: outline` draws each disc glyph as LUCIDE's own outline glyph for a Lucide name (the console's glyph; the
+ * Material outlined twin drew a closed padlock for `unlock`), which lays down less ink inside the disc than the filled
+ * icon drawn when the key is unset (the CONTROL, in the same test). iOS `TimelineIconStyleRenderTests`
  * is the same; the rule is pinned by `paywall_purchase_elements` (`timeline_icon_style`). Synthetic copy.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -118,6 +119,18 @@ class TimelineIconStyleRenderTest {
         }
         render(mapOf("icon_style" to "hollow"))
         assertEquals("CONTROL: an unknown word keeps filled", filled, glyphInk())
+    }
+
+    @Test fun `outline discs draw Lucide's own glyph, as the console does`() {
+        render(mapOf("icon_style" to "outline"))
+        assertEquals("every outline disc draws its Lucide glyph", 3,
+            compose.onAllNodesWithTag(PaywallPurchaseElements.TAG_TIMELINE_LUCIDE_GLYPH, useUnmergedTree = true).fetchSemanticsNodes().size)
+        listOf("unlock", "bell", "thumbs-up").forEach { n ->
+            assertEquals("Lucide.$n", PaywallPurchaseElements.timelineLucideOutline(n, PaywallSectionData(timeline_look = PaywallTimelineLook(icon_style = "outline")))?.name)
+        }
+        render(emptyMap())
+        assertEquals("CONTROL: the filled default draws no Lucide glyph", 0,
+            compose.onAllNodesWithTag(PaywallPurchaseElements.TAG_TIMELINE_LUCIDE_GLYPH, useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 
     @Test fun `footer_note_icon_style outline draws the chip icon hollow`() {

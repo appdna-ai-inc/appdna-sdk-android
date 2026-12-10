@@ -528,6 +528,22 @@ internal object PaywallPurchaseElements {
      */
     fun timelineIconStyle(cfg: PaywallSectionData?): String = iconStyle(cfg?.timeline_look?.icon_style)
 
+    /**
+     * Which glyph an icon-disc timeline draws for an item: `lucide` (Lucide's own outline glyph) when the style is
+     * `outline` and the name is a Lucide name, as the console draws it; `outline` (the Material outlined twin) for an
+     * outline name Lucide does not have; else `filled`. Shared fixture `paywall_purchase_elements` (`timeline_icon_glyph`).
+     */
+    fun timelineIconGlyph(icon: String?, cfg: PaywallSectionData?): String = when {
+        timelineIconStyle(cfg) != "outline" -> "filled"
+        timelineLucideOutline(icon, cfg) != null -> "lucide"
+        else -> "outline"
+    }
+
+    /** The Lucide outline glyph an icon-disc timeline item draws ([timelineIconGlyph] `lucide`), else null. */
+    fun timelineLucideOutline(icon: String?, cfg: PaywallSectionData?): androidx.compose.ui.graphics.vector.ImageVector? =
+        if (timelineIconStyle(cfg) != "outline") null
+        else icon?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }?.let { ai.appdna.sdk.core.LucideIconMapping.lucideVector(it) }
+
     /** the cta footer note chip icon, the same choice (`footer_note_icon_style`); pinned by `footer_note_icon_style`. */
     fun footerNoteIconStyle(cfg: PaywallSectionData?): String = iconStyle(cfg?.purchase_chrome?.footer_note_icon_style)
 
@@ -549,6 +565,7 @@ internal object PaywallPurchaseElements {
     const val FOOTER_NOTE_HELP_SIZE = 16f
     const val FOOTER_NOTE_HELP_GAP = 10f
     const val TAG_FOOTER_HELP = "appdna_paywall_footer_help"
+    const val TAG_TIMELINE_LUCIDE_GLYPH = "appdna_paywall_timeline_lucide_glyph"
 
     /** `outline` (trimmed, any case), else `filled`: the one rule both icon-style keys use. */
     fun iconStyle(raw: String?): String = if (raw?.trim()?.lowercase() == "outline") "outline" else "filled"
@@ -767,7 +784,13 @@ internal fun PaywallIconDiscTimeline(
                                 Modifier.border(w.dp, StyleEngine.parseColor(hex), CircleShape)
                             } ?: Modifier),
                     ) {
-                        ai.appdna.sdk.core.NamedIcon.reference(item.icon, PaywallPurchaseElements.discIconHex(item), disc * 0.5f)?.let { ref ->
+                        val lucide = PaywallPurchaseElements.timelineLucideOutline(item.icon, cfg)
+                        if (lucide != null) {
+                            // `icon_style: outline` on a Lucide name: Lucide's own outline glyph, as the console draws it.
+                            androidx.compose.material3.Icon(imageVector = lucide, contentDescription = null,
+                                modifier = Modifier.size((disc * 0.5f).dp).testTag(PaywallPurchaseElements.TAG_TIMELINE_LUCIDE_GLYPH),
+                                tint = StyleEngine.parseColor(PaywallPurchaseElements.discIconHex(item)))
+                        } else ai.appdna.sdk.core.NamedIcon.reference(item.icon, PaywallPurchaseElements.discIconHex(item), disc * 0.5f)?.let { ref ->
                             ai.appdna.sdk.core.IconView(ref = ref, defaultSize = disc * 0.5f,
                                 outline = PaywallPurchaseElements.timelineIconStyle(cfg) == "outline")
                         }

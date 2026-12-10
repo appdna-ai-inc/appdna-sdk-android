@@ -3292,6 +3292,7 @@ class SharedFixtureTest(
                 return@map "${if (g.inline) "inline" else "stacked"}|${g.symbol}|${n(g.iconSize)}|${g.iconHex}|${n(g.fontSize)}|${g.textHex ?: ""}"
             }
             if (type == "timeline_icon_style") return@map e.timelineIconStyle(d)
+            if (type == "timeline_icon_glyph") return@map e.timelineIconGlyph(d?.items?.firstOrNull()?.icon, d)
             if (type == "footer_note_icon_style") return@map e.footerNoteIconStyle(d)
             if (type == "footer_note_help") return@map e.footerNoteHelp(d)?.let { "${it.icon}|${it.colorHex ?: ""}|${it.url ?: ""}" } ?: "none"
             if (type == "consent_gap") return@map e.consentGap(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))?.let { n(it) } ?: ""
