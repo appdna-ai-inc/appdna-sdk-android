@@ -381,6 +381,22 @@ class SharedFixtureTest(
                     ai.appdna.sdk.paywalls.PaywallPurchaseElements.planRowAlignment(c.optString("price_layout").takeIf { c.has("price_layout") })
                 }
             }
+            "resolve_paywall_timeline_pitch" -> {
+                // [subtitle size, extra leading per line over a natural ~1.2 line], through the rules the icon-disc
+                // timeline draws its subtitle with: its size, and the line `PaywallTextPitch.local(role)` gives it.
+                val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_timeline_pitch without cases")
+                val line = ai.appdna.sdk.paywalls.PaywallTextPitch.ratio("timeline.subtitle@icon_disc")
+                    ?: unsupported("resolve_paywall_timeline_pitch: no line for timeline.subtitle@icon_disc")
+                spy.state["results"] = (0 until cases.length()).map { i ->
+                    val c = cases.getJSONObject(i)
+                    val size = ai.appdna.sdk.paywalls.PaywallPurchaseElements.timelineSubtitleSize(
+                        ai.appdna.sdk.paywalls.PaywallSectionData(
+                            item_subtitle_font_size = if (c.has("item_subtitle_font_size")) c.getDouble("item_subtitle_font_size").toFloat() else null))
+                        .toDouble()
+                    fun r(v: Double) = Math.round(v * 10.0) / 10.0
+                    listOf(r(size), r(size * (line - 1.2)))
+                }
+            }
             "resolve_paywall_grab_handle" -> {
                 val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_grab_handle without cases")
                 spy.state["results"] = (0 until cases.length()).map { i ->
