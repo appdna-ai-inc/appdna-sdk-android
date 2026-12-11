@@ -18,7 +18,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * A sized text / card block (element_width 160, element_height 160) with a block_style background: the console draws the
+ * A sized text block, plain or as a bordered card panel, (element_width 160, element_height 160) with a block_style background: the console draws the
  * background over the WHOLE sized box (border-box), with the padding inside it. Measured through the real
  * ContentBlockRendererView (xhdpi): the red background's box in dp. It hugged the text (160 x 51). THE CONTROL: the same
  * text with no size keeps its content-height background, so the harness sees a box that is not a sized one.
@@ -31,7 +31,8 @@ class SizedBlockBorderBoxRenderTest {
         val b = mutableMapOf<String, Any>("id" to "t", "type" to type, "text" to "Tile", 
             "block_style" to mapOf("background_color" to "#FF0000", "padding_top" to 16, "padding_bottom" to 16, "padding_left" to 16, "padding_right" to 16))
         if (sized) { b["element_width"] = "160"; b["element_height"] = "160" }
-        if (type == "card") { b["title"] = "Tile"; b.remove("text") }
+        // a "card" here is a bordered, padded text panel (there is no card block type): border 1, radius 16
+        if (type == "card") { b["type"] = "text"; b["block_style"] = (b["block_style"] as Map<*, *>) + mapOf("border_width" to 1, "border_color" to "#E5A50A", "border_radius" to 16) }
         val block = OnboardingConfigParser.parseStepForTest(mapOf("id" to "s", "type" to "custom", "content_blocks" to listOf(b)))
             ?.config?.content_blocks?.firstOrNull() ?: error("no block")
         val path = "build/tmp/tile-probe/$type-${System.nanoTime()}.png"; File(path).parentFile?.mkdirs()
