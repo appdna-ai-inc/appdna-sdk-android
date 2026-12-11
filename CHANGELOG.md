@@ -215,6 +215,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 - A paywall `image` section's `aspect_ratio` (`16:9`, `4:3`, `1:1`) is drawn: the box takes the ratio with the section's `height` (240 when unset) as a maximum, `min(column, height × ratio)` wide and centred. It was ignored, so every phone drew the full-width band at the height. `bleed`, a `bleed_top` hero and a phone frame are unchanged. An `image` section with no `image_url` draws nothing (it drew an empty band of its `height`). See [Paywalls](https://docs.appdna.ai/sdks/android/paywall).
+- An onboarding `image` with both an `aspect_ratio` and a `height` keeps its ratio, with the height as a maximum (200 when unset): the box is `min(column, height × ratio)` wide and centred. A `1:1` image with `height` 200 and `corner_radius` 9999 was a full-width 346-point circle; it is a 200 circle. See [Onboarding](https://docs.appdna.ai/sdks/android/onboarding).
 - A purchase made on a paywall shown inside a running experiment is sent to the AppDNA server with its
   `experiment_id` (either bucket) beside its `paywall_id`, so the subscription is attributed to the experiment. Android
   sent the paywall but never the experiment.
