@@ -214,6 +214,7 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade alone was drawn before, with no chevron, and on a colour page only; the chevron now shows on an image page too.
 
 ### Fixed
+- A paywall `image` section's `aspect_ratio` (`16:9`, `4:3`, `1:1`) is drawn: the box takes the ratio with the section's `height` (240 when unset) as a maximum, `min(column, height × ratio)` wide and centred. It was ignored, so every phone drew the full-width band at the height. `bleed`, a `bleed_top` hero and a phone frame are unchanged. An `image` section with no `image_url` draws nothing (it drew an empty band of its `height`). See [Paywalls](https://docs.appdna.ai/sdks/android/paywall).
 - A purchase made on a paywall shown inside a running experiment is sent to the AppDNA server with its
   `experiment_id` (either bucket) beside its `paywall_id`, so the subscription is attributed to the experiment. Android
   sent the paywall but never the experiment.

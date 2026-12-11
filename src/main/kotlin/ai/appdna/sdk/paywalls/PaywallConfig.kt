@@ -1,5 +1,7 @@
 package ai.appdna.sdk.paywalls
 
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import kotlinx.collections.immutable.ImmutableList
@@ -780,6 +782,8 @@ data class PaywallImageLook(
     /** how the picture fills the section's box: `cover` (default, cropped), `contain` (whole, letterboxed), `fill`
      *  (stretched), `none` (its own size, centred), as the console's Image fit draws it ([PaywallImageFit]). */
     val image_fit: String? = null,
+    /** `16:9`, `4:3` or `1:1`: the box takes that ratio and the height is a maximum ([PaywallImageRatioBox]). */
+    val aspect_ratio: String? = null,
 )
 
 /** Timeline `icon_disc`: icons in filled discs joined by a solid or gradient connector. Unset `marker_style` = dots. */
@@ -2265,6 +2269,7 @@ internal object PaywallConfigParser {
                     image_frame_width = d.num(SURFACE, path, "image_frame_width")?.toDouble(),
                     image_frame_color = d.str(SURFACE, path, "image_frame_color"),
                     image_fit = d.str(SURFACE, path, "image_fit"),
+                    aspect_ratio = d.str(SURFACE, path, "aspect_ratio"),
                 ),
                 timeline_look = PaywallTimelineLook(
                     marker_style = d.str(SURFACE, path, "marker_style"),
@@ -2738,6 +2743,46 @@ object PaywallTestimonialStyle {
  * else, or unset) fills the box and crops, as the section always drew. A short strip authored `contain` (a row of rating
  * stars 28 high) was cropped to the full width, so each star was drawn ~3x too large.
  */
+/**
+ * An `image` section with an aspect ratio (`16:9`, `4:3`, `1:1`; `auto` or unset is not one): the ratio wins and the
+ * section's height (240 when unset) is a MAXIMUM. The box is `min(column, height x ratio)` wide and `width / ratio` high,
+ * centred. A `bleed` image, a `bleed_top` hero and a phone frame keep their own band or frame. It was ignored: phones drew
+ * the full-width band at the height whatever ratio was authored. Shared contract
+ * `render-contract/paywall_image_box.contract.json`.
+ */
+object PaywallImageRatioBox {
+    fun ratio(raw: String?): Float? = when (raw?.trim()) {
+        "16:9" -> 16f / 9f
+        "4:3" -> 4f / 3f
+        "1:1" -> 1f
+        else -> null
+    }
+
+    /** Whether the section draws the ratio box: a known ratio, not bled, not a top hero (the phone frame is its own branch). */
+    fun applies(look: PaywallImageLook?, heroTop: Boolean): Boolean = ratio(look?.aspect_ratio) != null && look?.bleed != true && !heroTop
+
+    /** (width, height, x) in a column [columnWidth] wide, or null when there is no known ratio. */
+    fun resolve(columnWidth: Float, height: Float?, raw: String?): Triple<Float, Float, Float>? {
+        val r = ratio(raw) ?: return null
+        val w = minOf(columnWidth, (height ?: 240f) * r)
+        return Triple(w, w / r, (columnWidth - w) / 2f)
+    }
+
+    /** Sizes the rest of the chain to the box and centres it in the column, which the section keeps. */
+    fun modifier(height: Float?, raw: String?): androidx.compose.ui.Modifier = androidx.compose.ui.Modifier.layout { measurable, constraints ->
+        val box = if (constraints.hasBoundedWidth) resolve(constraints.maxWidth.toDp().value, height, raw) else null
+        if (box == null) {
+            val p = measurable.measure(constraints)
+            layout(p.width, p.height) { p.place(0, 0) }
+        } else {
+            val w = box.first.dp.roundToPx().coerceAtMost(constraints.maxWidth)
+            val h = box.second.dp.roundToPx().coerceAtMost(constraints.maxHeight)
+            val p = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
+            layout(constraints.maxWidth, h.coerceAtLeast(constraints.minHeight)) { p.place((constraints.maxWidth - w) / 2, 0) }
+        }
+    }
+}
+
 object PaywallImageFit {
     /** The token a section draws with: `cover`, `contain`, `fill` or `none`; unset, unknown or not a string is `cover`. */
     fun resolve(raw: Any?): String = when (val t = (raw as? String)?.trim()?.lowercase()) {

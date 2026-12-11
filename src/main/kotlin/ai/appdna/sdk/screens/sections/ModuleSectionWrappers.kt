@@ -586,24 +586,25 @@ private fun PaywallTimelineSection(section: ScreenSection) {
 private fun PaywallImageSection(section: ScreenSection) {
     val height = (section.data["height"] as? Number)?.toFloat() ?: 240f
     val radius = (section.data["corner_radius"] as? Number)?.toFloat() ?: 12f
-    val url = section.data["image_url"] as? String
+    // No picture, nothing drawn: no reserved height, whatever the height, ratio or bleed (shared paywall image contract).
+    val url = (section.data["image_url"] as? String)?.takeIf { it.isNotBlank() } ?: return
+    val ratio = section.data["aspect_ratio"] as? String
+    val ratioBox = ai.appdna.sdk.paywalls.PaywallImageRatioBox.ratio(ratio) != null && section.data["bleed"] != true
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(height.dp)
             .padding(horizontal = 20.dp)
+            .then(if (ratioBox) ai.appdna.sdk.paywalls.PaywallImageRatioBox.modifier(height, ratio) else Modifier.height(height.dp))
             .clip(RoundedCornerShape(radius.dp))
             .background(Color.Gray.copy(alpha = 0.1f))
             // A paywall image section's "Alt Text": read as its description, or skipped when blank (decorative).
             .then(Modifier.authoredImageSemantics(ai.appdna.sdk.core.AuthoredImageAccessibility.label(section.data["alt"]))),
     ) {
-        if (url != null) {
-            ai.appdna.sdk.core.NetworkImage(
-                url = url,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            )
-        }
+        ai.appdna.sdk.core.NetworkImage(
+            url = url,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+        )
     }
 }
 
