@@ -31,6 +31,8 @@ class SingleAdvanceHostTest {
     private val completedData = mutableListOf<Map<String, Any>?>()
     private var flowCompletions = 0
     private var finalResponses: Map<String, Any>? = null
+    /** The thread each completion was applied on: a webhook's answer must be folded in on the main thread. */
+    private val completedThreads = mutableListOf<String>()
 
     private fun heading(id: String, text: String) = mapOf<String, Any>("id" to id, "type" to "heading", "text" to text)
     private fun screen(id: String, text: String) = mapOf<String, Any>(
@@ -76,7 +78,7 @@ class SingleAdvanceHostTest {
             OnboardingFlowHost(
                 flow = flow, viewModel = null, delegate = delegate,
                 onStepViewed = { id, _ -> viewed += id },
-                onStepCompleted = { id, _, data -> completed += id; completedData += data },
+                onStepCompleted = { id, _, data -> completed += id; completedData += data; completedThreads += if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) "main" else Thread.currentThread().name },
                 onStepSkipped = { _, _ -> }, onFlowCompleted = { flowCompletions++; finalResponses = it }, onFlowDismissed = { _, _ -> },
             )
         }
@@ -436,6 +438,25 @@ class SingleAdvanceHostTest {
             Thread.sleep(500)
             assertEquals(0, it.requests.size)
             assertTrue(exists("Sign up"))
+        }
+    }
+
+    @Test
+    fun `a webhook answer is applied on the main thread, so both answers of an email tap are folded in one at a time`() {
+        // Folded in off the main thread, the two answers of one email tap raced each other (and Compose state), and the
+        // press could move the flow twice: which of them won depended on timing, so this asserts the thread itself.
+        ai.appdna.sdk.network.TestHttpServer { _, _ -> 200 to """{"action":"proceed"}""" }.use {
+            show(flow(screen("form", "Account form"), screen("goals", "Goals"), extra = mapOf("hook" to mapOf("enabled" to true, "webhook_url" to it.baseUrl + "/h"))), null)
+            tap("With email")
+            compose.waitUntil(10_000) { it.requests.size >= 2 }
+            Thread.sleep(500)
+            // `exists` reads the tree, which runs the main looper; an answer folded in on the main thread is applied there.
+            compose.waitUntil(10_000) { exists("Account form") || exists("Goals") }
+            settle()
+            assertEquals("applied on the main thread", listOf("main"), completedThreads.distinct())
+            assertEquals(listOf("signup"), completed)
+            assertTrue(exists("Account form"))
+            assertFalse("one step, not two", exists("Goals"))
         }
     }
 

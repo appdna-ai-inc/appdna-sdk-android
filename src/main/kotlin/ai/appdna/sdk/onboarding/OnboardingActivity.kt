@@ -2528,7 +2528,11 @@ internal fun OnboardingFlowHost(
                                 "webhook_url" to hookConfig.webhook_url,
                             ))
 
-                            coroutineScope.launch {
+                            // On the main thread, as the client hook above. The gate is main-thread only: with the
+                            // scope's own dispatcher an answer could resume on the IO worker that posted it (a test's
+                            // unconfined dispatcher did), so the two answers of one email tap were folded in on two
+                            // worker threads at once and the press could move the flow two steps.
+                            coroutineScope.launch(kotlinx.coroutines.Dispatchers.Main) {
                                 // Same
                                 // NonCancellable wrap for server hook;
                                 // ETL hook-duration percentiles depend on
