@@ -14253,10 +14253,17 @@ private fun FormInputSliderBlock(
                 Text(
                     text = SliderHeadline.valueText(value.toDouble(), (if (stepVal > 0f) stepVal else 1f).toDouble(), unitStr),
                     fontSize = SliderHeadline.valueFontSize(fc).sp,
-                    lineHeight = (SliderHeadline.valueFontSize(fc) * 1.2).sp,
+                    // `leading-none`, as the console draws the value: the line box is exactly the font size (#3218; it was 1.2 x).
+                    lineHeight = SliderHeadline.valueLineHeight(fc).sp,
                     fontWeight = FontWeight.Bold,
                     color = (fc?.get("value_color") as? String)?.let { StyleEngine.parseColor(it) } ?: ink,
-                    modifier = Modifier.testTag("slider.headline_value"),
+                    // A one-line Text keeps the font's natural box whatever its lineHeight (measured: 52 at 44 sp), so the box is
+                    // set here: the value line is the font size, the glyphs centred in it as CSS half-leading centres them.
+                    modifier = Modifier.testTag("slider.headline_value").layout { m, c ->
+                        val p = m.measure(c.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+                        val h = SliderHeadline.valueLineHeight(fc).sp.roundToPx()
+                        layout(p.width, h) { p.placeRelative(0, (h - p.height) / 2) }
+                    },
                 )
                 if (stops.isNotEmpty()) {
                     Row(

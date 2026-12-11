@@ -194,6 +194,12 @@ data class ElementStyleConfig(
 data class SectionStyleConfig(
     val container: ElementStyleConfig? = null,
     val elements: Map<String, ElementStyleConfig>? = null,
+    /**
+     * SPEC-569 — a paywall section's authored `style.margin`, drawn OUTSIDE its box as the console and iOS draw it
+     * (`leading` / `trailing` read as left / right). Android parsed none until now, so an authored margin moved
+     * nothing on this SDK.
+     */
+    val margin: SpacingConfig? = null,
 ) {
     /**
      * The CTA button's element style (`cta` and `sticky_footer` sections): `elements.button`, else

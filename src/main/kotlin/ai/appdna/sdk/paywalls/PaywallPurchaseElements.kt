@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
 
 /**
  * Three paywall elements around the purchase: the consent checkbox that gates the CTA, the CTA's second line, and
@@ -51,6 +52,13 @@ import androidx.compose.ui.unit.sp
  * preview. Absent keys draw exactly what was drawn before.
  */
 internal object PaywallPurchaseElements {
+    /**
+     * #3221 (owner, 10 Dec: "phones adopt console"): the size of a Restore line drawn above or below the CTA when the
+     * author sets none: 12, the console's `text-xs` (it was 13 here, 15 on iOS). The footer-row and top-corner Restore
+     * keep their own sizes. Shared fixture `paywall_restore_font_size`.
+     */
+    fun restoreLineFontSize(authored: Float?): Float = authored?.takeIf { it.isFinite() && it > 0f } ?: 12f
+
     /** The space between an authored pinned panel's top edge and the first pinned row, when unset (iOS the same). */
     const val PINNED_PANEL_TOP_INSET = 20f
 
@@ -426,6 +434,16 @@ internal object PaywallPurchaseElements {
         return strings to (if (items == null) null else kept)
     }
 
+    /**
+     * Whether [section] is a plan-bound `features` list the selected plan leaves empty: it draws nothing, its heading
+     * included, so it takes no box either (the console renders no wrapper for it; SPEC-569).
+     */
+    fun planBoundEmpty(section: PaywallSection, config: PaywallConfig, selectedPlanId: String?): Boolean {
+        if (section.type != "features" || section.data?.plan_filter == null) return false
+        val rows = planFeatureRows(section.data.features.orEmpty(), section.data.items, section.data.plan_filter, selectedPlanFeatures(config, selectedPlanId))
+        return rows.first.isEmpty() && rows.second.isNullOrEmpty()
+    }
+
     /** The selected plan's `features` (the plans section's list, else the root list), for a plan-bound features section. */
     fun selectedPlanFeatures(config: PaywallConfig, selectedPlanId: String?): List<String>? =
         (config.sections.firstOrNull { it.type == "plans" }?.data?.plans?.takeIf { it.isNotEmpty() } ?: config.plans.orEmpty())
@@ -703,7 +721,7 @@ internal fun PaywallConsentRow(
         }
         androidx.compose.foundation.text.ClickableText(
             text = annotated,
-            style = TextStyle(color = ink, fontSize = PaywallPurchaseElements.consentFontSize(cfg).sp, textAlign = TextAlign.Start),
+            style = PaywallTextPitch.pitched(TextStyle(color = ink, fontSize = PaywallPurchaseElements.consentFontSize(cfg).sp, textAlign = TextAlign.Start), "cta.consent"),
             modifier = Modifier.weight(1f).testTag(PaywallPurchaseElements.TAG_CONSENT_TEXT),
             onClick = { offset ->
                 val link = annotated.getStringAnnotations(tag = "URL", start = offset, end = offset).firstOrNull()
@@ -723,6 +741,7 @@ internal fun PaywallCtaSubtitle(text: String, color: Color, fontSize: Float, bel
         text = text,
         color = color,
         fontSize = fontSize.sp,
+        style = PaywallTextPitch.local("cta.subtitle"),
         textAlign = TextAlign.Center,
         modifier = if (below) {
             // a line of its own under the button: the row's width, centred, its own tag.
@@ -860,11 +879,12 @@ internal fun PaywallIconDiscTimeline(
                                 text = loc("timeline.$index.title", it),
                                 color = titleColor,
                                 fontSize = titleSize.sp,
+                                style = PaywallTextPitch.local("timeline.title@icon_disc"),
                                 fontWeight = resolveWeight(cfg?.timeline_look?.title_font_weight, FontWeight.SemiBold),
                             )
                         }
                         subtitle?.let {
-                            Text(text = loc("timeline.$index.subtitle", it), color = subtitleColor, fontSize = PaywallPurchaseElements.timelineSubtitleSize(cfg).sp)
+                            Text(text = loc("timeline.$index.subtitle", it), color = subtitleColor, fontSize = PaywallPurchaseElements.timelineSubtitleSize(cfg).sp, style = PaywallTextPitch.local("timeline.subtitle@icon_disc"))
                         }
                     }
                 }
@@ -893,11 +913,11 @@ internal fun PaywallTrailingStackedPrice(
 ) {
     Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 8.dp).testTag(PaywallPurchaseElements.TAG_PRICE_TRAILING)) {
         struck?.let {
-            Text(text = it, fontSize = 12.sp, color = struckColor,
+            Text(text = it, fontSize = 12.sp, color = struckColor, style = PaywallTextPitch.local("plan.strikethrough"),
                 textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)
         }
         Text(text = price, style = priceStyle, color = priceColor, maxLines = 1, softWrap = false)
-        period?.let { Text(text = it, fontSize = 12.sp, color = periodColor, textAlign = TextAlign.End) }
+        period?.let { Text(text = it, fontSize = 12.sp, color = periodColor, textAlign = TextAlign.End, style = PaywallTextPitch.local("plan.period")) }
     }
 }
 
@@ -949,7 +969,7 @@ internal fun PaywallFooterNoteChip(text: String, cfg: PaywallSectionData?, pageH
                 outline = PaywallPurchaseElements.footerNoteIconStyle(cfg) == "outline")
         }
         // One line that hugs its text; beside a footer Restore it gives way first, ending in an ellipsis.
-        Text(text = text, color = textColor, fontSize = 14.sp, maxLines = 1,
+        Text(text = text, color = textColor, fontSize = 14.sp, maxLines = 1, style = PaywallTextPitch.local("cta.footer_note"),
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
@@ -990,7 +1010,7 @@ internal fun PaywallFeaturesTitle(text: String, style: ai.appdna.sdk.core.TextSt
     val ink = PaywallTextDefaults.readable(pageHex)
     Text(
         text = text,
-        style = StyleEngine.applyTextStyle(TextStyle(color = ink.copy(alpha = 0.7f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold), style),
+        style = PaywallTextPitch.pitched(StyleEngine.applyTextStyle(TextStyle(color = ink.copy(alpha = 0.7f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold), style), "features.title"),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp).testTag(PaywallPurchaseElements.TAG_FEATURES_TITLE),
     )
 }
@@ -1127,6 +1147,7 @@ internal fun PaywallSegmentedCapsule(
                     text = name,
                     color = if (selected) selectedInk else ink.copy(alpha = 0.8f),
                     fontSize = (fontSize ?: 15f).sp,
+                    style = PaywallTextPitch.local("plan.name@segmented_toggle"),
                     fontWeight = nameWeight?.let { FontWeight(it) } ?: if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -1136,6 +1157,9 @@ internal fun PaywallSegmentedCapsule(
     }
 }
 
+
+/** The name_row card name's line, as a multiple of its size: the console's `lineHeight: 1.15` on that span. */
+internal const val NAME_ROW_NAME_LINE = 1.15f
 
 /** Test tag on each `name_row` carousel card. */
 internal const val TAG_CAROUSEL_NAME_ROW = "appdna_paywall_carousel_name_row"
@@ -1173,11 +1197,17 @@ internal fun PaywallNameRowPlanCard(
             } else if (!icon.isNullOrBlank()) {
                 ai.appdna.sdk.core.IconView(ref = ai.appdna.sdk.core.IconReference(library = "material", name = icon, size = 28f))
             }
-            Text(text = name, color = ink, fontSize = (nameSize ?: 26f).sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            // the console's own line for the name (`lineHeight: 1.15`), centred as CSS centres it, not the font's natural
+            // line (~1.19); the description on the page's inherited 1.5 (13 -> 19.5), not Material's 24sp body line.
+            Text(text = name, color = ink, fontSize = (nameSize ?: 26f).sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                style = TextStyle(lineHeight = NAME_ROW_NAME_LINE.em,
+                    lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                        androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+                        androidx.compose.ui.text.style.LineHeightStyle.Trim.None)))
         }
         if (!description.isNullOrBlank()) {
             Spacer(Modifier.height(6.dp))
-            Text(text = description, color = ink.copy(alpha = 0.7f), fontSize = 13.sp)
+            Text(text = description, color = ink.copy(alpha = 0.7f), fontSize = 13.sp, style = PaywallTextPitch.local("plan.subtitle", 13.0))
         }
     }
 }

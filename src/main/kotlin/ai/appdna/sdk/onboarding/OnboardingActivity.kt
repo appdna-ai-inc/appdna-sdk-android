@@ -652,9 +652,10 @@ internal fun ContinuousProgressBar(
     trackColor: Color,
     height: androidx.compose.ui.unit.Dp,
     gradientColors: List<Color>? = null,
+    modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(height)
             .clip(RoundedCornerShape(height / 2))
@@ -1864,7 +1865,7 @@ internal fun OnboardingFlowHost(
                             // 8→16dp matching
                             // iOS OnboardingRenderer.swift:203 .padding(.horizontal)
                             // (system default 16pt).
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = ProgressBarInset.horizontal(flow.settings.progress_style).dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                         ) {
                             for (i in 1..totalSteps) {
@@ -1892,7 +1893,7 @@ internal fun OnboardingFlowHost(
                         Row(
                             // 8→16dp matching
                             // iOS OnboardingRenderer.swift:215 .padding(.horizontal).
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = ProgressBarInset.horizontal(flow.settings.progress_style).dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             for (i in 1..totalSteps) {
@@ -1944,7 +1945,10 @@ internal fun OnboardingFlowHost(
                         // Custom continuous bar (honors any height; the Material
                         // LinearProgressIndicator floored ~4dp so flows couldn't go thinner) +
                         // optional multi-color gradient. Extracted so it's snapshot-testable.
+                        // #2963 — inset 16 each side as iOS and the console draw it (it ran edge to edge).
                         ContinuousProgressBar(
+                            modifier = Modifier.padding(horizontal = ProgressBarInset.horizontal(flow.settings.progress_style).dp)
+                                .testTag("onboarding.progress_track"),
                             progress = animatedProgress,
                             color = flashedProgressColor,
                             trackColor = progressTrackColor,

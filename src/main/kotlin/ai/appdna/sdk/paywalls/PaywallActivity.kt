@@ -1343,9 +1343,13 @@ fun PaywallScreen(
                     // A text section right under another is lowered so its text never draws on the text above (iOS / console same).
                     val outerLift = PaywallHeaderInset.outerLift(section, scrollableSections.getOrNull(index - 1), (config.layout.spacing ?: 16f).toDouble())
                     if (outerLift > 0.0) Spacer(modifier = Modifier.height(outerLift.dp))
+                    // SPEC-569: the console's box around the section (and its authored margin); sections stack edge to edge.
+                    val sectionPlaced = PaywallSectionBox.androidPlaced(section, config.layout.spacing?.toDouble(), heroTop = heroBleedsTop && !paywallSplit && index == 0, drawsNothing = PaywallPurchaseElements.planBoundEmpty(section, config, selectedPlanId))
+                    val sectionBox = sectionPlaced.wrapper
                     Box(
                         modifier = Modifier
                             .then(if (collapseHeight == 0.dp) Modifier.height(0.dp) else Modifier)
+                            .padding(top = sectionBox.top.dp, bottom = sectionBox.bottom.dp)
                             .alpha(collapseAlpha)
                             .sectionStagger(
                                 config.animation?.section_stagger,
@@ -1353,7 +1357,7 @@ fun PaywallScreen(
                             )
                     ) {
                         PaywallSectionView(
-                            section = section,
+                            section = sectionPlaced.section,
                             config = config,
                             // Only the first body section sits beside the close control (iOS the same).
                             headerCloseInset = if (index == 0) headerCloseInset else 0.dp,
@@ -1389,8 +1393,7 @@ fun PaywallScreen(
                             onPromoStateChange = { promoState = it },
                         )
                     }
-                    Spacer(modifier = Modifier.height(PaywallSectionSpacing.below(section.type,
-                        scrollableSections.getOrNull(index + 1)?.type, (config.layout.spacing ?: 16f).toDouble()).dp))
+                    // SPEC-569: no gap between sections; the box below is drawn by the wrapper above.
                 }
             }
 
@@ -1478,9 +1481,12 @@ fun PaywallScreen(
             // The authored bottom-zone sections, above the CTA, in authored order.
             bottomZoneSections.forEachIndexed { n, pinned ->
                 val pinnedLift = PaywallHeaderInset.outerLift(pinned, bottomZoneSections.getOrNull(n - 1), (config.layout.spacing ?: 16f).toDouble())
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = (config.layout.padding ?: 20f).dp).padding(top = pinnedLift.dp)) {
+                val pinnedPlaced = PaywallSectionBox.androidPlaced(pinned, config.layout.spacing?.toDouble(), heroTop = false, drawsNothing = PaywallPurchaseElements.planBoundEmpty(pinned, config, selectedPlanId))
+                val pinnedBox = pinnedPlaced.wrapper
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = (config.layout.padding ?: 20f).dp).padding(top = pinnedLift.dp)
+                    .padding(top = pinnedBox.top.dp, bottom = pinnedBox.bottom.dp)) {
                     PaywallSectionView(
-                        section = pinned,
+                        section = pinnedPlaced.section,
                         config = config,
                         headerTopInset = PaywallHeaderInset.stackedTopInset(pinned, bottomZoneSections.getOrNull(n - 1), (config.layout.spacing ?: 16f).toDouble()).dp,
                         selectedPlanId = selectedPlanId,
@@ -1504,13 +1510,15 @@ fun PaywallScreen(
                         onPromoStateChange = { promoState = it },
                     )
                 }
-                Spacer(modifier = Modifier.height(PaywallSectionSpacing.below(pinned.type,
-                    bottomZoneSections.getOrNull(n + 1)?.type, (config.layout.spacing ?: 16f).toDouble()).dp))
             }
             ctaSection?.let { cta ->
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = (config.layout.padding ?: 20f).dp)) {
+                // SPEC-569: the CTA's own box (16 / 16 unless a container replaces it), as the console's pinned group draws it.
+                val ctaPlaced = PaywallSectionBox.androidPlaced(cta, config.layout.spacing?.toDouble(), heroTop = false, drawsNothing = PaywallPurchaseElements.planBoundEmpty(cta, config, selectedPlanId))
+                val ctaBox = ctaPlaced.wrapper
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = (config.layout.padding ?: 20f).dp)
+                    .padding(top = ctaBox.top.dp, bottom = ctaBox.bottom.dp)) {
                     PaywallSectionView(
-                        section = cta,
+                        section = ctaPlaced.section,
                         config = config,
                         selectedPlanId = selectedPlanId,
                         isPurchasing = isPurchasing,
@@ -1553,8 +1561,12 @@ fun PaywallScreen(
                         .navigationBarsPadding(),
                 ) {
                     for (section in pinnedLegalSections) {
+                        // SPEC-569: a pinned legal keeps its console box (8 / 8), edge to edge with the CTA above.
+                        val legalPlaced = PaywallSectionBox.androidPlaced(section, config.layout.spacing?.toDouble(), heroTop = false, drawsNothing = PaywallPurchaseElements.planBoundEmpty(section, config, selectedPlanId))
+                        val legalBox = legalPlaced.wrapper
+                        Box(Modifier.padding(top = legalBox.top.dp, bottom = legalBox.bottom.dp)) {
                         PaywallSectionView(
-                            section = section,
+                            section = legalPlaced.section,
                             config = config,
                             headerCloseInset = headerCloseInset,
                             selectedPlanId = selectedPlanId,
@@ -1572,6 +1584,7 @@ fun PaywallScreen(
                             onPromoCodeChange = { promoCode = it },
                             onPromoStateChange = { promoState = it },
                         )
+                        }
                     }
                 }
             }
@@ -2024,8 +2037,11 @@ private fun PaywallPitchPane(
         ) { idx, section ->
             val pitchLift = PaywallHeaderInset.outerLift(section, sections.getOrNull(idx - 1), (config.layout.spacing ?: 16f).toDouble())
             if (pitchLift > 0.0) Spacer(modifier = Modifier.height(pitchLift.dp))
+            val pitchPlaced = PaywallSectionBox.androidPlaced(section, config.layout.spacing?.toDouble(), heroTop = false, drawsNothing = PaywallPurchaseElements.planBoundEmpty(section, config, null))
+            val pitchBox = pitchPlaced.wrapper
+            Box(Modifier.padding(top = pitchBox.top.dp, bottom = pitchBox.bottom.dp)) {
             PaywallSectionView(
-                section = section,
+                section = pitchPlaced.section,
                 config = config,
                 headerCloseInset = headerCloseInset,
                 headerTopInset = PaywallHeaderInset.stackedTopInset(section, sections.getOrNull(idx - 1), (config.layout.spacing ?: 16f).toDouble()).dp,
@@ -2042,8 +2058,7 @@ private fun PaywallPitchPane(
                 onPromoCodeChange = {},
                 onPromoStateChange = {},
             )
-            Spacer(modifier = Modifier.height(PaywallSectionSpacing.below(section.type,
-                sections.getOrNull(idx + 1)?.type, (config.layout.spacing ?: 16f).toDouble()).dp))
+            }
         }
     }
 }
@@ -2304,6 +2319,7 @@ private fun PaywallExtraButtons(
             Text(
                 text = label,
                 fontSize = size,
+                style = PaywallTextPitch.local("cta.extra_button"),
                 fontWeight = FontWeight(PaywallPurchaseElements.fontWeightValue(button.font_weight, 500)),
                 color = button.text_color?.let { parseHexColor(it) }
                     ?: MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2325,6 +2341,7 @@ private fun PaywallExtraButtons(
                 Text(
                     text = label,
                     fontSize = size,
+                    style = PaywallTextPitch.local("cta.extra_button"),
                     fontWeight = FontWeight(PaywallPurchaseElements.fontWeightValue(button.font_weight, 600)),
                     color = button.text_color?.let { parseHexColor(it) } ?: Color.White,
                 )
@@ -2469,7 +2486,7 @@ internal fun PaywallSectionView(
                         // legible on both light and dark backgrounds.
                         TextStyle(color = Color(0xFF6B7280), fontSize = 16.sp, textAlign = TextAlign.Center),
                         section.data.subtitle_style ?: section.style?.elements?.get("subtitle")?.text_style
-                    ).merge(PaywallHeaderInset.wrapStyle(section.data.text_wrap))
+                    ).let { PaywallTextPitch.pitched(it, "header.subtitle") }.merge(PaywallHeaderInset.wrapStyle(section.data.text_wrap))
                     ai.appdna.sdk.core.RichText(
                         text = loc("section-header.subtitle", it),
                         style = subtitleStyle,
@@ -2515,8 +2532,9 @@ internal fun PaywallSectionView(
             val featuresCentered = PaywallPurchaseElements.featuresListLayout(section.data) == "centered"
             val featureItemStyle = StyleEngine.applyTextStyle(
                 TextStyle(color = PaywallTextDefaults.readable(LocalPaywallPageHex.current), fontSize = 16.sp),
-                section.style?.elements?.get("item")?.text_style
-            ).let { if (featuresCentered) it.copy(textAlign = TextAlign.Center) else it }
+                // The `item_text` / `item` element, with the section's own row keys on top (iOS and the console same).
+                PaywallFeatureRow.textStyle(section),
+            ).let { PaywallTextPitch.pitched(it, "features.item") }.let { if (featuresCentered) it.copy(textAlign = TextAlign.Center) else it }
             // The item's authored container, from `item_text` or its `item` alias, resolved
             // ONCE and applied at BOTH text sites below.
             //
@@ -2602,12 +2620,14 @@ internal fun PaywallSectionView(
                                 ) { onAction(PaywallAction.FEATURE_SELECTED) }
                                 .padding(vertical = (PaywallPurchaseElements.featureLayout(section.data).second.coerceAtLeast(0f) / 2f).dp)
                         ) {
-                            Text(
-                                text = "\u2713",
-                                color = featureCheckColor,
-                                fontSize = 18.sp,
-                                modifier = featureIconModifier,
-                            )
+                            PaywallFeatureRow.IconOnCircle(section.looks, featureIconModifier) { iconModifier ->
+                                Text(
+                                    text = "\u2713",
+                                    color = featureCheckColor,
+                                    fontSize = 18.sp,
+                                    modifier = iconModifier,
+                                )
+                            }
                             Spacer(Modifier.width(12.dp))
                             ai.appdna.sdk.core.RichText(
                                 text = loc("feature.$index", feature),
@@ -2674,13 +2694,14 @@ internal fun PaywallSectionView(
                                 .padding(vertical = featureHalfGap)
                                 .alpha(if (included) 1f else 0.4f),
                         ) {
+                            PaywallFeatureRow.IconOnCircle(section.looks, featureIconModifier) { iconModifier ->
                             when {
                                 !item.emoji.isNullOrEmpty() ->
-                                    Text(text = item.emoji, fontSize = 18.sp, modifier = featureIconModifier)
+                                    Text(text = item.emoji, fontSize = 18.sp, modifier = iconModifier)
                                 !item.image_url.isNullOrEmpty() ->
                                     ai.appdna.sdk.core.NetworkImage(
                                         url = item.image_url,
-                                        modifier = featureIconModifier.size(20.dp).clip(imageShape),
+                                        modifier = iconModifier.size(20.dp).clip(imageShape),
                                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                                     )
                                 /*
@@ -2699,7 +2720,7 @@ internal fun PaywallSectionView(
                                     val ref = ai.appdna.sdk.core.NamedIcon.reference(item.icon)!!
                                     ai.appdna.sdk.core.IconView(
                                         ref = if (ref.color.isNullOrBlank()) ref.copy(color = featureIconHex(included)) else ref,
-                                        modifier = featureIconModifier,
+                                        modifier = iconModifier,
                                         defaultSize = 18f,
                                     )
                                 }
@@ -2707,7 +2728,7 @@ internal fun PaywallSectionView(
                                 // a person sees is a colour a person should be able to set — and a
                                 // fixed red is unreadable on the red-toned paywalls it would land on.
                                 else -> Text(
-                                    modifier = featureIconModifier,
+                                    modifier = iconModifier,
                                     text = if (included) "\u2713" else "\u2717",
                                     color = if (included) {
                                         featureCheckColor
@@ -2717,6 +2738,7 @@ internal fun PaywallSectionView(
                                     },
                                     fontSize = 18.sp,
                                 )
+                            }
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(horizontalAlignment = if (featuresCentered) Alignment.CenterHorizontally else Alignment.Start) {
@@ -2730,6 +2752,7 @@ internal fun PaywallSectionView(
                                     ai.appdna.sdk.core.RichText(
                                         text = loc("${'$'}{section.id}.items.$index.subtitle", sub),
                                         fontSize = subtitleSize,
+                                        style = PaywallTextPitch.local("features.subtitle", subtitleSize.value.toDouble()),
                                         color = subtitleColor,
                                         textAlign = if (featuresCentered) TextAlign.Center else null,
                                     )
@@ -2757,6 +2780,8 @@ internal fun PaywallSectionView(
         "plans" -> {
             // Gap 10-11: Read plan_display_style from section data, fallback to layout.type
             val displayStyle = section.data?.plan_display_style ?: config.layout.type
+            // SPEC-569: the console's line-height role variant, under the name its arm below is matched by.
+            val planVariant = when (displayStyle) { "segmented" -> "segmented_toggle"; "carousel" -> "horizontal_scroll"; "timeline" -> "timeline_reveal"; else -> displayStyle }
             // Fall back to top-level
             // `config.plans` when section has no plans (matches iOS
             // PaywallRenderer.swift:511-512 effectivePlans logic).
@@ -2870,7 +2895,7 @@ internal fun PaywallSectionView(
                 // so without the 'label' fallback an authored plan-name style is silently dropped on Android.
                 section.style?.elements?.get("plan_name")?.text_style
                     ?: section.style?.elements?.get("label")?.text_style
-            )
+            ).let { PaywallTextPitch.pitched(it, "plan.name@$planVariant") }
             // The colours the Style tab authored for the plan name and the price, if any. The tile ink
             // (`resolvedTextColor`) is the default; it must not beat an authored colour.
             val planNameStyleColor = ((section.style?.elements?.get("plan_name")?.text_style
@@ -2879,11 +2904,11 @@ internal fun PaywallSectionView(
             val priceStyle = StyleEngine.applyTextStyle(
                 TextStyle(fontWeight = FontWeight.Bold, color = Color.White, fontSize = 18.sp),
                 section.style?.elements?.get("price")?.text_style
-            )
+            ).let { PaywallTextPitch.pitched(it, "plan.price@$planVariant") }
             val periodStyle = StyleEngine.applyTextStyle(
                 TextStyle(fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f)),
                 section.style?.elements?.get("period")?.text_style
-            )
+            ).let { PaywallTextPitch.pitched(it, "plan.period@$planVariant") }
             // Console Style tab exposes `trial_label`; apply its authored text style
             // (mirrors priceStyle above). Color still resolved per selected/brand-accent
             // logic at the Text call site.
@@ -2900,7 +2925,7 @@ internal fun PaywallSectionView(
             val trialStyle = StyleEngine.applyTextStyle(
                 TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = parseHexColor(offerColours.trial)),
                 section.style?.elements?.get("trial_label")?.text_style
-            )
+            ).let { PaywallTextPitch.pitched(it, "plan.trial@$planVariant") }
 
             // Badge styling
             // Device QA — default badge bg is the brand accent (matches iOS + the console editor
@@ -3334,6 +3359,7 @@ internal fun PaywallSectionView(
                                     Text(
                                         text = loc("plan.$planIdx.description", plan.description),
                                         fontSize = (plan.subtitle_font_size ?: 12f).sp,
+                                        style = PaywallTextPitch.local("plan.subtitle"),
                                         color = plan.subtitle_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) }
                                             ?: resolvedTextColor.takeIf { it != Color.Unspecified } ?: Color.Gray,
                                         textAlign = when (plan.subtitle_align) {
@@ -3414,12 +3440,13 @@ internal fun PaywallSectionView(
                                                 Text(
                                                     text = it,
                                                     fontSize = strikeSize,
+                                                    style = PaywallTextPitch.local("plan.strikethrough"),
                                                     textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough,
                                                     color = strikeColor,
                                                 )
                                             }
                                             chargedTotal?.let {
-                                                Text(text = it, fontSize = strikeSize, color = resolvedTextColor)
+                                                Text(text = it, fontSize = strikeSize, style = PaywallTextPitch.local("plan.strikethrough"), color = resolvedTextColor)
                                             }
                                         }
                                     }
@@ -3433,6 +3460,7 @@ internal fun PaywallSectionView(
                                         Text(
                                             text = it,
                                             fontSize = strikeSize,
+                                            style = PaywallTextPitch.local("plan.strikethrough"),
                                             textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough,
                                             // Unset strikethrough_color defaults to #9CA3AF to match
                                             // iOS PlanCard.swift + PaywallPreview.tsx.
@@ -3546,6 +3574,7 @@ internal fun PaywallSectionView(
                                     Text(
                                         text = loc("plan.$planIdx.description", plan.description),
                                         fontSize = (plan.subtitle_font_size ?: 12f).sp,
+                                        style = PaywallTextPitch.local("plan.subtitle"),
                                         color = plan.subtitle_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) }
                                             ?: resolvedTextColor.takeIf { it != Color.Unspecified } ?: Color.Gray,
                                         textAlign = when (plan.subtitle_align) {
@@ -3583,6 +3612,7 @@ internal fun PaywallSectionView(
                                 Text(
                                     text = loc("plan.$planIdx.savings", plan.savings_text),
                                     fontSize = 12.sp,
+                                    style = PaywallTextPitch.local("plan.savings"),
                                     fontWeight = FontWeight.SemiBold,
                                     color = savingsColor,
                                 )
@@ -3609,10 +3639,10 @@ internal fun PaywallSectionView(
                                         Text(text = "✓ ", color = featureCheckColor, fontSize = 13.sp)
                                         Text(
                                             text = loc("plan.$planIdx.feature.$fIdx", feature),
-                                            style = StyleEngine.applyTextStyle(
+                                            style = PaywallTextPitch.pitched(StyleEngine.applyTextStyle(
                                                 TextStyle(fontSize = 13.sp, color = resolvedTextColor),
                                                 planFeatureTextStyle,
-                                            ),
+                                            ), "plan.feature"),
                                             modifier = planFeatureElementModifier,
                                         )
                                     }
@@ -3866,6 +3896,7 @@ internal fun PaywallSectionView(
                                     Text(
                                         text = loc("plan.$planIdx.name", plan.displayName),
                                         fontSize = 13.sp,
+                                        style = PaywallTextPitch.local("plan.name@segmented_toggle"),
                                         maxLines = 1,
                                         // Compose defaults overflow to Clip, which cuts a long price MID-GLYPH
                                         // with no indication anything is missing. Ellipsis at least tells the
@@ -4026,6 +4057,7 @@ internal fun PaywallSectionView(
                                         Text(
                                             text = loc("plan.$planIdx.name", plan.displayName),
                                             fontSize = 16.sp,
+                                            style = PaywallTextPitch.local("plan.name@radio_list"),
                                             fontWeight = FontWeight.SemiBold,
                                             color = rowInk,
                                             modifier = planNameElementModifier,
@@ -4039,6 +4071,7 @@ internal fun PaywallSectionView(
                                         Text(
                                             text = loc("plan.$planIdx.trial", trialText),
                                             fontSize = 13.sp,
+                                            style = PaywallTextPitch.local("plan.trial@radio_list"),
                                             fontWeight = FontWeight.Medium,
                                             color = if (flipped) rowInk else parseHexColor(offerColours.trial),
                                         )
@@ -4046,12 +4079,13 @@ internal fun PaywallSectionView(
                                 }
                                 Spacer(Modifier.width(8.dp))
                                 Column(horizontalAlignment = Alignment.End) {
-                                    Text(text = lines.primary, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = rowInk, modifier = priceElementModifier)
-                                    secondary?.let { Text(text = it, fontSize = 13.sp, color = rowInk.copy(alpha = 0.7f)) }
+                                    Text(text = lines.primary, fontSize = 17.sp, style = PaywallTextPitch.local("plan.price@radio_list"), fontWeight = FontWeight.Bold, color = rowInk, modifier = priceElementModifier)
+                                    secondary?.let { Text(text = it, fontSize = 13.sp, style = PaywallTextPitch.local("plan.period@radio_list"), color = rowInk.copy(alpha = 0.7f)) }
                                     if (showSavings && !plan.savings_text.isNullOrBlank()) {
                                         Text(
                                             text = loc("plan.$planIdx.savings", plan.savings_text),
                                             fontSize = 12.sp,
+                                            style = PaywallTextPitch.local("plan.savings"),
                                             fontWeight = FontWeight.SemiBold,
                                             color = if (flipped) rowInk else parseHexColor(offerColours.savings),
                                         )
@@ -4149,6 +4183,7 @@ internal fun PaywallSectionView(
                                                 color = parseHexColor("#22C55E"),
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 13.sp,
+                                                style = PaywallTextPitch.local("plan.savings"),
                                             )
                                         }
                                         plan.features?.takeIf { it.isNotEmpty() }?.let { features ->
@@ -4291,6 +4326,7 @@ internal fun PaywallSectionView(
                                     Text(
                                         text = loc("plan.$planIdx.name", plan.displayName),
                                         fontSize = 13.sp,
+                                        style = PaywallTextPitch.local("plan.name@tab_groups"),
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (isSelected) tabAccent else tabInactiveInk,
                                         maxLines = 1,
@@ -4729,7 +4765,7 @@ internal fun PaywallSectionView(
                                                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                                                         )
                                                     } else {
-                                                        PlanSubtitleText(loc("plan.$planIdx.description", plan.description), vsStruckInline, vsInlineStrikeColor, subtitleColor)
+                                                        PlanSubtitleText(loc("plan.$planIdx.description", plan.description), vsStruckInline, vsInlineStrikeColor, subtitleColor, plan, section)
                                                     }
                                                 }
                                                 Spacer(Modifier.height(2.dp))
@@ -4794,12 +4830,13 @@ internal fun PaywallSectionView(
                                                                 Text(
                                                                     text = it,
                                                                     fontSize = vsStrikeSize,
+                                                                    style = PaywallTextPitch.local("plan.strikethrough"),
                                                                     textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough,
                                                                     color = vsStrikeColor,
                                                                 )
                                                             }
                                                             vsTotal?.let {
-                                                                Text(text = it, fontSize = vsStrikeSize, color = planTextColor)
+                                                                Text(text = it, fontSize = vsStrikeSize, style = PaywallTextPitch.local("plan.strikethrough"), color = planTextColor)
                                                             }
                                                         }
                                                     }
@@ -4813,6 +4850,7 @@ internal fun PaywallSectionView(
                                                         Text(
                                                             text = it,
                                                             fontSize = vsStrikeSize,
+                                                            style = PaywallTextPitch.local("plan.strikethrough"),
                                                             textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough,
                                                             color = vsStrikeColor,
                                                         )
@@ -4860,7 +4898,7 @@ internal fun PaywallSectionView(
                                             // Mirror iOS order: trial → subtitle(below) → savings → features.
                                             plan.trialLabel?.takeIf { it.isNotBlank() }?.let { trialText ->
                                                 Spacer(Modifier.height(4.dp))
-                                                Text(text = loc("plan.$planIdx.trial", trialText), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = trialColor)
+                                                Text(text = loc("plan.$planIdx.trial", trialText), fontSize = 12.sp, style = PaywallTextPitch.local("plan.trial@$planVariant"), fontWeight = FontWeight.Medium, color = trialColor)
                                             }
                                             if (showPlanSubtitles && subtitlePosition != "above_price" && !plan.description.isNullOrBlank()) {
                                                 Spacer(Modifier.height(4.dp))
@@ -4882,7 +4920,7 @@ internal fun PaywallSectionView(
                                                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                                                         )
                                                     } else {
-                                                        PlanSubtitleText(loc("plan.$planIdx.description", plan.description), vsStruckInline, vsInlineStrikeColor, subtitleColor)
+                                                        PlanSubtitleText(loc("plan.$planIdx.description", plan.description), vsStruckInline, vsInlineStrikeColor, subtitleColor, plan, section)
                                                     }
                                                 }
                                             }
@@ -4898,7 +4936,7 @@ internal fun PaywallSectionView(
                                             if (showSavings && !plan.savings_text.isNullOrBlank()) {
                                                 Spacer(Modifier.height(4.dp))
                                                 val savingsColor = if (isSelected && selectedTextColor != null) selectedTextColor else Color(0xFF22C55E)
-                                                Text(text = loc("plan.$planIdx.savings", plan.savings_text), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = savingsColor)
+                                                Text(text = loc("plan.$planIdx.savings", plan.savings_text), fontSize = 12.sp, style = PaywallTextPitch.local("plan.savings"), fontWeight = FontWeight.SemiBold, color = savingsColor)
                                             }
                                             if (showPlanFeatures && !plan.features.isNullOrEmpty()) {
                                                 Spacer(Modifier.height(8.dp))
@@ -4908,10 +4946,10 @@ internal fun PaywallSectionView(
                                                         Text(text = "✓ ", color = featureCheckColor, fontSize = 13.sp)
                                                         Text(
                                                             text = loc("plan.$planIdx.feature.$fIdx", feature),
-                                                            style = StyleEngine.applyTextStyle(
+                                                            style = PaywallTextPitch.pitched(StyleEngine.applyTextStyle(
                                                                 TextStyle(fontSize = 13.sp, color = planTextColor),
                                                                 planFeatureTextStyle,
-                                                            ),
+                                                            ), "plan.feature"),
                                                             modifier = planFeatureElementModifier,
                                                         )
                                                     }
@@ -5028,11 +5066,8 @@ internal fun PaywallSectionView(
             }
             val ctaStyleMap = config.cta?.style as? Map<*, *>
             val sectionCtaStyleMap = section.data?.cta?.style as? Map<*, *>
-            // Capture whether an EXPLICIT solid CTA bg_color was authored
-            // (vs the brand-accent fallback). An explicit solid color WINS over a
-            // cta_gradient: the gradient path collapses to the page-navy via the
-            // degenerate pixel-offset brush below, so honoring the author's #ffffff
-            // paints the intended white button.
+            // The EXPLICIT solid CTA bg_color, if authored (vs the brand-accent fallback). An authored cta_gradient
+            // fills over it (#2665).
             val explicitCtaBg: Color? = ctaColor(ctaStyleMap?.get("bg_color") as? String)
                 ?: ctaColor(sectionCtaStyleMap?.get("bg_color") as? String)
                 ?: ctaColor(section.style?.ctaButton?.background?.color)
@@ -5056,7 +5091,7 @@ internal fun PaywallSectionView(
             val buttonTextStyle = StyleEngine.applyTextStyle(
                 TextStyle(fontWeight = resolveCtaWeight(section.data?.cta_look?.cta_font_weight), fontSize = ctaFontSize),
                 section.style?.ctaButton?.text_style,
-            )
+            ).let { PaywallTextPitch.pitched(it, "cta.label") }
             // PW-10 / iOS PaywallRenderer.swift:1052+ — CTA gradient brush
             // built from gradient.stops + angle. Falls back to solid color
             // when no gradient is authored.
@@ -5064,7 +5099,8 @@ internal fun PaywallSectionView(
             val ctaBrush: Brush? = ctaGradient?.takeIf { (it.stops?.size ?: 0) >= 2 }?.let { g ->
                 val stops = g.stops!!.mapNotNull { s ->
                     val c = s.color ?: return@mapNotNull null
-                    val pos = s.position?.toFloat() ?: 0f
+                    // #2665: positions are authored 0-100 (the console's GradientEditor, iOS divides by 100); Compose wants 0-1.
+                    val pos = ((s.position ?: 0.0) / 100.0).coerceIn(0.0, 1.0).toFloat()
                     pos to parseHexColor(c)
                 }.toTypedArray()
                 if (stops.size < 2) return@let null
@@ -5106,7 +5142,9 @@ internal fun PaywallSectionView(
             // authored-colour-free restore link still reads as secondary to the CTA.
             val restoreColor = section.data?.restore_text_color?.let { parseHexColor(it) }
                 ?: PaywallTextDefaults.readable(config.pageBackgroundHex()).copy(alpha = 0.6f)
+            // the footer-row Restore keeps 13; the line above / below the CTA is the console's 12 (#3221)
             val restoreFontSize = (section.data?.restore_font_size ?: 13f).sp
+            val restoreLineFontSize = PaywallPurchaseElements.restoreLineFontSize(section.data?.restore_font_size).sp
             // The CTA↔Restore gap. Unset keeps the previous hardcoded 8.dp.
             val restoreGap = (section.data?.restore_gap ?: 8f).dp
             // Mirrors iOS `performButtonAction`. Without this Android would
@@ -5158,11 +5196,14 @@ internal fun PaywallSectionView(
                     style = StyleEngine.applyTextStyle(
                         TextStyle(
                             color = restoreColor,
-                            fontSize = restoreFontSize,
+                            fontSize = restoreLineFontSize,
                             textAlign = TextAlign.Center,
                         ),
                         restoreElementStyle?.text_style,
-                    ),
+                    ).let {
+                        // `cta.restore`: the console's 12 on `text-xs`'s 16 line; an authored size inherits 1.5.
+                        PaywallTextPitch.pitched(it, "cta.restore", restoreElementStyle?.text_style?.font_size ?: section.data?.restore_font_size?.toDouble())
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .run {
@@ -5283,9 +5324,11 @@ internal fun PaywallSectionView(
                         // `styleObj?.corner_radius ?? corner_radius ?? 12.0`. Was 14.
                         // Apply the fill DIRECTLY with the shape (was .clip()+.then()
                         // which rendered transparent on-device despite buttonBgColor=white per logcat).
-                        // explicit solid bg_color (#ffffff) WINS over a cta_gradient.
+                        // #2665: an authored cta_gradient (2+ stops) WINS over the solid bg_color, as on iOS and in the console
+                        // (the console's CTA editor always writes a bg_color, so the old precedence drew every gradient CTA solid).
+                        // Only a gated (disabled) look's own fill replaces it.
                         .background(
-                            brush = if (ctaGatedLook?.bg == null && explicitCtaBg == null && ctaBrush != null) ctaBrush
+                            brush = if (ctaGatedLook?.bg == null && ctaBrush != null) ctaBrush
                                 else androidx.compose.ui.graphics.SolidColor(ctaFaceColor),
                             // The one shape resolved above (`ctaShape`), shared with the chunky edge.
                             shape = ctaShape,
@@ -5736,6 +5779,7 @@ internal fun PaywallSectionView(
                     Text(
                         text = loc("guarantee.badge", inlineLine),
                         fontSize = look.fontSize.sp,
+                        style = PaywallTextPitch.local("guarantee.text@inline"),
                         color = look.textHex?.let { StyleEngine.parseColor(it) } ?: PaywallTextDefaults.readable(config.pageBackgroundHex()),
                         textAlign = TextAlign.Center,
                     )
@@ -5780,7 +5824,7 @@ internal fun PaywallSectionView(
                         val titleStyle = StyleEngine.applyTextStyle(
                             TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface),
                             section.style?.elements?.get("title")?.text_style
-                        )
+                        ).let { PaywallTextPitch.pitched(it, "guarantee.title") }
                         // The guarantee section's own `title` container.
                         Text(
                             text = loc("guarantee.title", title),
@@ -5802,7 +5846,7 @@ internal fun PaywallSectionView(
                             TextStyle(fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), textAlign = TextAlign.Center),
                             section.style?.elements?.get("text")?.text_style
                                 ?: section.style?.elements?.get("description")?.text_style
-                        )
+                        ).let { PaywallTextPitch.pitched(it, "guarantee.text") }
                         // The same `text` ?: `description` chain the style above uses, so the two
                         // halves of one element resolve from the same key.
                         Text(
@@ -5973,15 +6017,15 @@ internal fun PaywallSectionView(
                     textAlign = TextAlign.Center,
                 ),
                 PaywallTestimonialStyle.quote(section.style?.elements?.get("quote")?.text_style, section.data)
-            )
+            ).let { PaywallTextPitch.pitched(it, "testimonial.quote@$testimonialLayout") }
             val authorNameStyle = StyleEngine.applyTextStyle(
                 TextStyle(fontWeight = FontWeight.SemiBold, color = testimonialInk, fontSize = 14.sp),
                 PaywallTestimonialStyle.author(section.style?.elements?.get("author_name")?.text_style, section.data)
-            )
+            ).let { PaywallTextPitch.pitched(it, "testimonial.author") }
             val authorRoleStyle = StyleEngine.applyTextStyle(
                 TextStyle(color = testimonialInk.copy(alpha = 0.7f), fontSize = 12.sp),
                 section.style?.elements?.get("author_role")?.text_style
-            )
+            ).let { PaywallTextPitch.pitched(it, "testimonial.role") }
             // The three testimonial elements' containers, from the ElementStylePanel the
             // console shows beside each TextStylePanel. Resolved once; the quote is drawn at TWO
             // sites below (the `minimal` layout has its own), and wiring only one is how
@@ -6038,7 +6082,7 @@ internal fun PaywallSectionView(
                             text = loc("testimonial.author_name", name),
                             style = StyleEngine.applyTextStyle(
                                 TextStyle(color = PaywallTextDefaults.readable(authorPill).copy(alpha = 0.8f), fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
-                                section.style?.elements?.get("author_name")?.text_style,
+                                PaywallTestimonialStyle.author(section.style?.elements?.get("author_name")?.text_style, section.data),
                             ),
                             modifier = Modifier
                                 .background(StyleEngine.parseColor(authorPill), RoundedCornerShape(50))
@@ -6057,8 +6101,8 @@ internal fun PaywallSectionView(
                                     fontWeight = FontWeight.Medium,
                                     textAlign = TextAlign.Center,
                                 ),
-                                section.style?.elements?.get("author_name")?.text_style,
-                            ),
+                                PaywallTestimonialStyle.author(section.style?.elements?.get("author_name")?.text_style, section.data),
+                            ).let { PaywallTextPitch.pitched(it, "testimonial.author") },
                             modifier = authorNameElementModifier.testTag(TESTIMONIAL_MINIMAL_AUTHOR_TAG),
                         )
                     }
@@ -6232,6 +6276,7 @@ private fun PaywallCountdownSection(
                 color = section.data?.label_color?.let { parseHexColor(it) }
                     ?: parseHexColor("#7F1D1D"),
                 fontSize = (section.data?.label_font_size ?: 14f).sp,
+                style = PaywallTextPitch.local("countdown.label"),
                 fontWeight = resolveWeight(section.data?.label_font_weight, FontWeight.SemiBold),
                 modifier = Modifier.padding(bottom = 4.dp),
             )
@@ -6296,7 +6341,7 @@ private fun PaywallLegalSection(
                 style = StyleEngine.applyTextStyle(
                     TextStyle(color = textColor, fontSize = fontSize.sp, textAlign = textAlignment),
                     legalTextElement?.text_style,
-                ),
+                ).let { PaywallTextPitch.pitched(it, "legal.text") },
                 modifier = Modifier.run {
                     with(StyleEngine) { applyContainerStyle(legalTextElement?.elementContainer) }
                 },
@@ -6325,6 +6370,7 @@ private fun PaywallLegalSection(
                         text = link.label,
                         color = accentColor,
                         fontSize = fontSize.sp,
+                        style = PaywallTextPitch.local("legal.links"),
                         // Route restore-action
                         // links to onRestore callback matching iOS
                         // PaywallRenderer.swift:931-938. Was unconditionally
@@ -6520,6 +6566,7 @@ private fun PaywallCardSection(
                     text = loc("card.title", it),
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 16.sp,
+                    style = PaywallTextPitch.local("card.title"),
                     color = ink,
                 )
                 Spacer(Modifier.height(4.dp))
@@ -6536,6 +6583,7 @@ private fun PaywallCardSection(
                 Text(
                     text = loc("card.body", it),
                     fontSize = 14.sp,
+                    style = PaywallTextPitch.local("card.body"),
                     color = ink.copy(alpha = 0.9f),
                 )
             }
@@ -6738,7 +6786,7 @@ private fun PaywallTimelineSection(
                             .padding(bottom = if (isLast) 0.dp else itemSpacing),
                     ) {
                         item.title?.let {
-                            Text(text = it, fontWeight = FontWeight.SemiBold, color = ink, fontSize = titleFontSize)
+                            Text(text = it, fontWeight = FontWeight.SemiBold, color = ink, fontSize = titleFontSize, style = PaywallTextPitch.local("timeline.title"))
                         }
                         item.subtitle?.let {
                             Text(text = it, color = ink.copy(alpha = 0.7f), fontSize = 12.sp)
@@ -7102,7 +7150,7 @@ private fun PaywallFaqSection(section: PaywallSection, loc: (String, String) -> 
     val open = remember(items.size) { androidx.compose.runtime.mutableStateListOf<Int>().apply { if (section.data?.expand_first == true && items.isNotEmpty()) add(0) } }
     Column(modifier = Modifier.fillMaxWidth()) {
         section.data?.title?.takeIf { it.isNotBlank() }?.let {
-            Text(loc("faq.title", it), color = q, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+            Text(loc("faq.title", it), color = q, fontSize = 20.sp, style = PaywallTextPitch.local("faq.title"), fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
         }
         items.forEachIndexed { i, item ->
             val isOpen = i in open
@@ -7114,7 +7162,7 @@ private fun PaywallFaqSection(section: PaywallSection, loc: (String, String) -> 
                     .padding(vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(loc("faq.$i.question", item.question), color = q, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(loc("faq.$i.question", item.question), color = q, fontSize = 16.sp, style = PaywallTextPitch.local("faq.question"), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 androidx.compose.material3.Icon(
                     imageVector = androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown,
                     contentDescription = null,
@@ -7123,7 +7171,7 @@ private fun PaywallFaqSection(section: PaywallSection, loc: (String, String) -> 
                 )
             }
             androidx.compose.animation.AnimatedVisibility(visible = isOpen && item.answer.isNotBlank()) {
-                Text(loc("faq.$i.answer", item.answer), color = a, fontSize = 15.sp,
+                Text(loc("faq.$i.answer", item.answer), color = a, fontSize = 15.sp, style = PaywallTextPitch.local("faq.answer"),
                     modifier = Modifier.padding(bottom = 14.dp).testTag(PaywallFaqTags.ANSWER))
             }
             if (i < items.size - 1) Box(Modifier.fillMaxWidth().height(1.dp).background(div))
@@ -7162,6 +7210,7 @@ private fun PaywallToggleSection(
                     text = loc("toggle.label", it),
                     fontWeight = FontWeight.Medium,
                     fontSize = 14.sp,
+                    style = PaywallTextPitch.local("toggle.label"),
                     color = section.data.label_color_val?.let { c -> parseHexColor(c) } ?: ink,
                 )
             }
@@ -7273,7 +7322,7 @@ private fun PaywallReviewsCarouselSection(
                     )
                 } else {
                     TextStyle(color = ink.copy(alpha = 0.9f), fontSize = 14.sp, textAlign = TextAlign.Center)
-                }
+                }.let { PaywallTextPitch.pitched(it, "review.text") }
                 Text(
                     text = "\u201C${review.text}\u201D",
                     style = quoteTextStyle,
@@ -7471,7 +7520,7 @@ private fun CountdownTimer(
             color = digitInk,
         ),
         valueTextStyle
-    )
+    ).let { PaywallTextPitch.pitched(it, "countdown.digits") }
 
     val shown = buildList {
         if (uDays) add(days to "d")
@@ -7935,10 +7984,12 @@ private fun PaywallHeaderTitle(section: PaywallSection, config: PaywallConfig, l
             // the setting that decided it, so the background decides instead.
             TextStyle(color = PaywallTextDefaults.readable(config.pageBackgroundHex()), fontWeight = FontWeight.Bold, fontSize = 28.sp, textAlign = TextAlign.Center),
             section.data.title_style ?: section.style?.elements?.get("title")?.text_style
-        ).merge(PaywallHeaderInset.wrapStyle(section.data.text_wrap))
+        ).let { PaywallTextPitch.pitched(it, "header.title") }.merge(PaywallHeaderInset.wrapStyle(section.data.text_wrap))
+        val lineBox = remember { PaywallTextPitch.LineBoxHolder() }
         ai.appdna.sdk.core.RichText(
             text = loc("section-header.title", it),
             style = titleStyle,
+            onTextLayout = { r -> lineBox.layout = r },
             // Paywall hero/header title is the
             // accessibility heading for the screen, mirroring iOS
             // `accessibilityAddTraits(.isHeader)`.
@@ -7952,7 +8003,10 @@ private fun PaywallHeaderTitle(section: PaywallSection, config: PaywallConfig, l
                     with(StyleEngine) {
                         applyContainerStyle(section.style?.elements?.get("title")?.elementContainer)
                     }
-                },
+                }
+                // innermost, on the text itself: an authored line tighter than the font draws the console's line
+                // boxes, not Compose's glyph padding around them
+                .run { with(PaywallTextPitch) { cssLineBox(lineBox) } },
         )
     }
 }
@@ -7964,6 +8018,7 @@ private fun PaywallHeaderBadgeChip(badge: PaywallHeaderBadge.Resolved, text: Str
         text = text,
         color = StyleEngine.parseColor(badge.textColor),
         fontSize = badge.fontSize.sp,
+        style = PaywallTextPitch.local("header.badge"),
         fontWeight = FontWeight.ExtraBold,
         fontStyle = if (badge.italic) androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal,
         maxLines = 1,
@@ -7983,9 +8038,24 @@ internal const val TESTIMONIAL_AUTHOR_PILL_TAG = "paywall.testimonial.author_pil
  * price leads the line in [struckColor], then the subtitle. iOS `PlanCard.planSubtitleView` / console same.
  */
 @Composable
-internal fun PlanSubtitleText(text: String, struck: String?, struckColor: Color, color: Color) {
+internal fun PlanSubtitleText(text: String, struck: String?, struckColor: Color, color: Color, plan: PaywallPlan? = null, section: PaywallSection? = null) {
+    // The plans section's `description` element, under the plan's own size, colour and alignment (iOS `planSubtitleView`,
+    // the console's `renderSubtitle`). Unset: 12sp in the tile's ink, as before.
+    val element = section?.style?.elements?.get("description")?.text_style
+    val own = plan?.subtitle_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) }
+    val base = TextStyle(fontSize = 12.sp, color = color)
+    val styled = if (element == null) base else StyleEngine.applyTextStyle(base, element)
+    val drawn = styled.copy(
+        fontSize = plan?.subtitle_font_size?.sp ?: styled.fontSize,
+        color = own ?: styled.color,
+        textAlign = when (plan?.subtitle_align) { "center" -> TextAlign.Center; "right" -> TextAlign.End; "left" -> TextAlign.Start; else -> styled.textAlign },
+    )
+    val plain = drawn == base
+    // SPEC-569: an authored line_height wins; else the console's line at the size it draws.
+    val style = PaywallTextPitch.pitched(drawn, "plan.subtitle")
+    val width = if (plan?.subtitle_align == "center" || plan?.subtitle_align == "right") Modifier.fillMaxWidth() else Modifier
     if (struck == null) {
-        Text(text = text, fontSize = 12.sp, color = color)
+        if (plain) Text(text = text, fontSize = 12.sp, color = color, style = PaywallTextPitch.local("plan.subtitle")) else Text(text = text, style = LocalTextStyle.current.merge(style), modifier = width)
         return
     }
     val line = androidx.compose.ui.text.buildAnnotatedString {
@@ -7994,5 +8064,6 @@ internal fun PlanSubtitleText(text: String, struck: String?, struckColor: Color,
         append(" ")
         append(text)
     }
-    Text(text = line, fontSize = 12.sp, color = color, modifier = Modifier.testTag(PaywallPurchaseElements.TAG_STRUCK_INLINE))
+    if (plain) Text(text = line, fontSize = 12.sp, color = color, style = PaywallTextPitch.local("plan.subtitle"), modifier = Modifier.testTag(PaywallPurchaseElements.TAG_STRUCK_INLINE))
+    else Text(text = line, style = LocalTextStyle.current.merge(style), modifier = width.testTag(PaywallPurchaseElements.TAG_STRUCK_INLINE))
 }
