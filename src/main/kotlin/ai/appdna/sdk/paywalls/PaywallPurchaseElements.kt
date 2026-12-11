@@ -1274,3 +1274,106 @@ internal fun PlanIndicator(look: PaywallPlanIndicator, selected: Boolean, sel: C
         }
     }
 }
+
+/**
+ * `segmented_toggle`: what each segment holds. `segment_contents: "full"` (an opt-in) draws a card per segment: the plan's
+ * name, its struck original price, its price, its trial, its savings (with `show_savings`) and its subtitle (with
+ * `show_plan_subtitles`), and no price line under the control. Anything else, or unset, keeps the plan names with the
+ * selected price under the control. iOS and the console preview same; shared fixture
+ * `dto_parsing/paywall_segment_contents`.
+ */
+internal object PaywallSegmentContents {
+    data class Part(val kind: String, val text: String)
+
+    fun isFull(cfg: PaywallSectionData?): Boolean = cfg?.segmented?.segment_contents?.trim()?.lowercase() == "full"
+
+    fun parts(cfg: PaywallSectionData?, plan: PaywallPlan, index: Int, loc: (String, String) -> String = { _, v -> v }): List<Part> {
+        fun has(s: String?) = s?.takeIf { it.isNotBlank() }
+        val out = mutableListOf(Part("name", loc("plan.$index.name", plan.displayName)))
+        if (!isFull(cfg)) return out
+        has(plan.original_price_display)?.let { out += Part("original", it) }
+        out += Part("price", loc("plan.$index.price", plan.displayPrice))
+        has(plan.trialLabel)?.let { out += Part("trial", loc("plan.$index.trial", it)) }
+        if (cfg?.show_savings == true) has(plan.savings_text)?.let { out += Part("savings", loc("plan.$index.savings", it)) }
+        if (cfg?.show_plan_subtitles == true) has(plan.description)?.let { out += Part("subtitle", loc("plan.$index.description", it)) }
+        return out
+    }
+}
+
+/** Test tags on the `segment_contents: full` control and each of its segments. */
+internal const val SEGMENTED_FULL_TAG = "appdna_paywall_segmented_full"
+/** Test tag on the names-only control's selected-price line under it. */
+internal const val SEGMENTED_PRICE_LINE_TAG = "appdna_paywall_segmented_price_line"
+internal const val SEGMENTED_FULL_SEGMENT_TAG = "appdna_paywall_segmented_full_segment"
+
+/**
+ * The `segment_contents: full` control: a rounded track of equal-width segment cards, the selected one filled with
+ * `selected_bg_color` (else the brand accent) and its text in `selected_text_color` (else the ink readable on the fill).
+ * iOS `PaywallSegmentedFullRow`, the console preview's `plans-segmented-full`.
+ */
+@Composable
+internal fun PaywallSegmentedFullRow(
+    plans: List<PaywallPlan>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    cfg: PaywallSectionData?,
+    loc: (String, String) -> String,
+    pageBackgroundHex: String?,
+    accentHex: String,
+) {
+    fun nb(s: String?) = s?.trim()?.takeIf { it.isNotEmpty() }
+    val inkHex = PaywallTextDefaults.readableHex(pageBackgroundHex)
+    val ink = StyleEngine.parseColor(inkHex)
+    val fillHex = nb(cfg?.selected_bg_color) ?: accentHex
+    val onFill = nb(cfg?.selected_text_color)?.let { StyleEngine.parseColor(it) } ?: PaywallTextDefaults.readable(fillHex)
+    val trial = StyleEngine.parseColor(nb(cfg?.trial_text_color) ?: accentHex)
+    val savings = StyleEngine.parseColor(nb(cfg?.savings_text_color) ?: "#22C55E")
+    val strike = StyleEngine.parseColor(nb(cfg?.strikethrough_color) ?: "#9CA3AF")
+    val track = RoundedCornerShape(12.dp)
+    val seg = RoundedCornerShape(9.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .testTag(SEGMENTED_FULL_TAG)
+            .clip(track)
+            .background(nb(cfg?.unselected_bg_color)?.let { StyleEngine.parseColor(it) } ?: ink.copy(alpha = 0.08f), track)
+            .border(1.dp, ink.copy(alpha = 0.12f), track)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        plans.forEachIndexed { idx, plan ->
+            val selected = idx == selectedIndex
+            val text = if (selected) onFill else ink
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(seg)
+                    .then(if (selected) Modifier.background(StyleEngine.parseColor(fillHex), seg) else Modifier)
+                    .semantics { this.selected = selected; role = Role.Tab }
+                    .clickable { onSelect(idx) }
+                    .testTag(SEGMENTED_FULL_SEGMENT_TAG)
+                    .padding(vertical = 10.dp, horizontal = 6.dp),
+            ) {
+                PaywallSegmentContents.parts(cfg, plan, idx, loc).forEach { part ->
+                    val (size, weight, colour) = when (part.kind) {
+                        "name" -> Triple(13f, FontWeight.SemiBold, text)
+                        "original" -> Triple(11f, FontWeight.Normal, if (selected) text.copy(alpha = 0.7f) else strike)
+                        "price" -> Triple(15f, FontWeight.Bold, text)
+                        "trial" -> Triple(10f, FontWeight.Normal, if (selected) text.copy(alpha = 0.85f) else trial)
+                        "savings" -> Triple(10f, FontWeight.SemiBold, if (selected) text.copy(alpha = 0.85f) else savings)
+                        else -> Triple(10f, FontWeight.Normal, text.copy(alpha = 0.7f))
+                    }
+                    Text(
+                        text = part.text, color = colour, fontSize = size.sp, fontWeight = weight,
+                        textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        textDecoration = if (part.kind == "original") androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
+                    )
+                }
+            }
+        }
+    }
+}

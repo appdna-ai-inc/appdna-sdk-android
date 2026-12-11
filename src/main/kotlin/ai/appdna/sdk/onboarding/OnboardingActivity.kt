@@ -295,9 +295,18 @@ class OnboardingActivity : ComponentActivity() {
         finish()
     }
 
+    override fun onStop() {
+        super.onStop()
+        // The flow's screen is gone once a finishing activity stops (the screen under it is showing): what waited
+        // for that — `onOnboardingCompleted` — runs now.
+        if (isFinishing) OnboardingSurfaceClosed.closed()
+    }
+
     override fun onDestroy() {
         resumeHandler.removeCallbacks(resumeTimeout)
         super.onDestroy()
+        // A flow finished while already stopped (the app in the background) never stops again.
+        if (isFinishing) OnboardingSurfaceClosed.closed()
     }
 
     private fun showFlow(savedInstanceState: Bundle?) {

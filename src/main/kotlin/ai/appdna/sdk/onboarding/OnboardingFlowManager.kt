@@ -222,6 +222,8 @@ internal class OnboardingFlowManager(
                     track = { name, props -> eventTracker.track(name, props) },
                     delegate = listener(),
                     contentStamp = flow.contentStamp,
+                    // The delegate hears of the completion once the flow's activity is off the screen.
+                    afterClose = { block -> OnboardingSurfaceClosed.afterClose(block) },
                     // Scheme-checked before the OS sees it — the URL comes from remote config.
                     openRoute = { raw ->
                         ai.appdna.sdk.core.URLSafety.sanitized(raw, activity)?.let { uri ->

@@ -81,24 +81,39 @@ internal object OnboardingCompletion {
         openRoute: ((String) -> Boolean)? = null,
         /** the flow's `content_version` / `content_source_id` ([OnboardingFlowConfig.contentStamp]). */
         contentStamp: Map<String, Any> = emptyMap(),
+        /**
+         * Runs its block once the flow's screen is gone ([OnboardingSurfaceClosed]). The delegate is told, and the
+         * `link_on_complete` opened, then, so a host that starts a screen from `onOnboardingCompleted` starts it over
+         * its own activity, not over the flow that is closing. Immediate by default (no screen to wait for).
+         */
+        afterClose: (() -> Unit) -> Unit = { it() },
     ) {
         val event = completionEvent(flowId, totalSteps, durationMs, responses, contentStamp)
         track(event.name, event.props)
         // Persist onboarding responses for cross-module access.
         ai.appdna.sdk.core.SessionDataStore.instance?.setOnboardingResponses(responses)
+        // `take()` NOW, unconditionally, even with no opener wired: consuming it is what stops a stale destination
+        // firing at the end of some later flow.
+        val route = PendingCompletionRoute.take()
+        afterClose { notifyAndRoute(flowId, responses, delegate, route, openRoute) }
+    }
+
+    private fun notifyAndRoute(
+        flowId: String,
+        responses: Map<String, Any>,
+        delegate: AppDNAOnboardingDelegate?,
+        route: String?,
+        openRoute: ((String) -> Boolean)?,
+    ) {
         try {
             delegate?.onOnboardingCompleted(flowId = flowId, responses = responses)
         } catch (e: Throwable) {
             // A throwing host delegate must not take the SDK (or the flow's dismissal) down with it.
             ai.appdna.sdk.Log.warning("AppDNAOnboardingDelegate.onOnboardingCompleted threw: ${e.message}")
         }
-        // A `link_on_complete` CTA asked to go somewhere once the flow finished. Taken AFTER the
-        // delegate so the host's own completion work — dismissing, persisting, its own navigation —
-        // runs first; opening before it would race our navigation against theirs.
-        //
-        // `take()` unconditionally, even with no opener wired: consuming it is what stops a stale
-        // destination firing at the end of some later flow.
-        val route = PendingCompletionRoute.take()
+        // A `link_on_complete` CTA asked to go somewhere once the flow finished. Opened AFTER the
+        // delegate so the host's own completion work — persisting, its own navigation — runs first;
+        // opening before it would race our navigation against theirs.
         if (route != null) {
             val opened = try {
                 openRoute?.invoke(route) ?: false

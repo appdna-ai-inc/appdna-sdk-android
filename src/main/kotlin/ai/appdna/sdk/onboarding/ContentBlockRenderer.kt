@@ -1167,6 +1167,15 @@ internal fun fieldInputFontSize(block: ContentBlock): androidx.compose.ui.unit.T
 internal fun fieldInputFontWeight(block: ContentBlock): androidx.compose.ui.text.font.FontWeight? =
     formFontWeight(block.field_style?.font_weight)
 
+/**
+ * A form field label's weight: the authored `field_style.label_font_weight` (a name or 400…900), else medium. iOS
+ * `FormFieldLabelWeight`, the console preview's field label; shared fixture `dto_parsing/form_field_label_weight.fixture.json`.
+ */
+internal object FormFieldLabelWeight {
+    fun resolve(raw: String?): androidx.compose.ui.text.font.FontWeight =
+        formFontWeight(raw) ?: androidx.compose.ui.text.font.FontWeight.Medium
+}
+
 /** A form weight name or number (`semibold`, `600`) as a font weight; null when unset or unknown. */
 internal fun formFontWeight(raw: String?): androidx.compose.ui.text.font.FontWeight? =
     when (raw?.lowercase()) {
@@ -3352,6 +3361,7 @@ private fun ImageBlock(block: ContentBlock) {
                     // which is why the reporter's "Fit" attempt did nothing.
                     contentScale = contentScale,
                     contentDescription = block.imageAccessibilityLabel,
+                    shimmerWhileLoading = true,
                 )
                 Box(
                     modifier = Modifier
@@ -3406,6 +3416,7 @@ private fun ImageBlock(block: ContentBlock) {
                 contentScale = contentScale,
                 alignment = imageAlignment,
                 contentDescription = block.imageAccessibilityLabel,
+                shimmerWhileLoading = true,
             )
         }
         return
@@ -3424,6 +3435,7 @@ private fun ImageBlock(block: ContentBlock) {
                 contentScale = fixedScale,
                 alignment = imageAlignment,
                 contentDescription = block.imageAccessibilityLabel,
+                shimmerWhileLoading = true,
             )
             ai.appdna.sdk.core.OverlayGradientScrim(scrim, Modifier.matchParentSize())
         }
@@ -3442,6 +3454,7 @@ private fun ImageBlock(block: ContentBlock) {
         contentScale = fixedScale,
         alignment = imageAlignment,
         contentDescription = block.imageAccessibilityLabel,
+        shimmerWhileLoading = true,
     )
 }
 
@@ -3462,6 +3475,18 @@ internal val ContentBlock.shareUrl: String? get() = field_config?.get("share_url
  */
 internal val ContentBlock.auth_success_link: String? get() = field_config?.get("auth_success_link") as? String
 
+/**
+ * A button label's typography before its own `text_color` / `font_size`: 17sp semibold, merged with the block's
+ * Typography `style`. A style that names no `font_weight` keeps semibold (iOS `ButtonLabelFont`: `style.font_weight
+ * ?? 600`). Shared fixture `dto_parsing/button_label_weight_default.fixture.json`.
+ */
+internal object ButtonLabelTypography {
+    fun style(style: TextStyleConfig?): TextStyle {
+        val base = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+        return if (style != null) StyleEngine.applyTextStyle(base, style) else base
+    }
+}
+
 @Composable
 private fun ButtonBlock(
     block: ContentBlock,
@@ -3480,7 +3505,6 @@ private fun ButtonBlock(
     val text = block.text ?: "Continue"
     // 16→17sp matching iOS
     // .body.weight(.semibold) at ContentBlockRendererView.swift:395-396.
-    val baseStyle = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
     // The button-specific `text_color` beats the generic Typography colour.
     //
     // It was the other way round: `applyTextStyle` folds `block.style.color` into the style and it
@@ -3490,7 +3514,7 @@ private fun ButtonBlock(
     // Specificity decides, the same rule used everywhere else here. Only an EXPLICITLY set
     // `text_color` wins; unset leaves Typography in charge, so a flow styled through Typography
     // alone is untouched. iOS parity.
-    val styledBase = if (block.style != null) StyleEngine.applyTextStyle(baseStyle, block.style) else baseStyle
+    val styledBase = ButtonLabelTypography.style(block.style)
     val colouredStyle = block.text_color?.takeIf { it.isNotBlank() }
         ?.let { styledBase.copy(color = StyleEngine.parseColor(it)) } ?: styledBase
     // The button's own authored "Font size". Same specificity rule as `text_color`
@@ -9514,6 +9538,13 @@ private fun RowBlock(
         }
     }
 
+    // A row whose background reaches the top or bottom edge (`background_bleed_top/_bottom`) gives that reach
+    // back to its children, so only the background moves, as iOS `RowContainerChrome` (bleedTop / bleedBottom) and
+    // [MultiButtonsBlock] do. Without it the wrapper's `fullBleed` slot was shorter by the bleed and a bottom-zone panel
+    // bled to the edge dropped its content into the gesture / nav inset.
+    val rowBleed = LocalBlockBleed.current
+    val bleedGiveBack: Modifier = if (rowBleed.top > 0.0 || rowBleed.bottom > 0.0) Modifier.padding(top = rowBleed.top.dp, bottom = rowBleed.bottom.dp) else Modifier
+
     // Wrap with container styling when authored. Mirrors
     // iOS `.if(rowBgCol != nil || rowBorderW > 0 || rowUseBlur) { … }`.
     if (hasContainerStyling) {
@@ -9530,11 +9561,11 @@ private fun RowBlock(
         if (rowBorderW.value > 0f && rowBorderCol != null) {
             containerMod = containerMod.border(rowBorderW, rowBorderCol, shape)
         }
-        Box(modifier = containerMod.padding(if (rowInset.clip) rowInset.padding.dp else if (rowBorderW.value > 0f) 12.dp else 0.dp)) {
+        Box(modifier = containerMod.padding(if (rowInset.clip) rowInset.padding.dp else if (rowBorderW.value > 0f) 12.dp else 0.dp).then(bleedGiveBack)) {
             RowChildren()
         }
     } else {
-        RowChildren()
+        Box(modifier = bleedGiveBack) { RowChildren() }
     }
 }
 
@@ -11181,8 +11212,8 @@ private fun FormFieldLabel(block: ContentBlock) {
                 // top-level label_font_size was honored on iOS but dropped here).
                 fontSize = (block.field_style?.label_font_size ?: block.label_font_size ?: 15.0).sp,
                 // An authored `field_style.label_font_weight` (as the toggle label reads it); unset stays medium,
-                // the default all three surfaces draw (whether that default should be regular is parked for the owner).
-                fontWeight = formFontWeight(block.field_style?.label_font_weight) ?: FontWeight.Medium,
+                // the default all three surfaces draw ([FormFieldLabelWeight]).
+                fontWeight = FormFieldLabelWeight.resolve(block.field_style?.label_font_weight),
                 color = block.field_style?.label_color?.let { StyleEngine.parseColor(it) } ?: UnstyledInk.label(),
             )
         }

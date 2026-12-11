@@ -741,6 +741,8 @@ data class PaywallSegmentedToggleLook(
     val show_selected_price: Boolean? = null,
     /** `hug` sizes the control to its plan names and centres it; `fill` (the default) spans the row. */
     val segmented_width: String? = null,
+    /** `full` draws a card per segment (name, struck original price, price, trial, savings, subtitle); else names only. */
+    val segment_contents: String? = null,
     /** the capsule control's height (24-64) and plan-name size (10-24); unset = today's size. */
     val segmented_height: Float? = null,
     val segmented_font_size: Float? = null,
@@ -1472,9 +1474,10 @@ internal object PaywallConfigParser {
      * is dropped rather than the paywall: it then draws its light colours in dark appearance, as before.
      */
     internal fun parseWithDarkVariant(id: String, map: Map<String, Any>): PaywallConfig {
-        val light = parsePaywallConfig(id, map)
+        // Both are parsed with the rules of the document's `render_revision` applied ([PaywallRenderRevision]).
+        val light = parsePaywallConfig(id, PaywallRenderRevision.applied(map))
         val darkDoc = PaywallDarkVariant.overlaid(map) ?: return light
-        val dark = try { parsePaywallConfig(id, darkDoc) } catch (e: Exception) {
+        val dark = try { parsePaywallConfig(id, PaywallRenderRevision.applied(darkDoc)) } catch (e: Exception) {
             ai.appdna.sdk.Log.error { "Paywall dark variant parse failed, drawing the light colours in dark appearance: ${e.message}" }
             null
         }
@@ -2239,6 +2242,7 @@ internal object PaywallConfigParser {
                 segmented = PaywallSegmentedToggleLook(
                     show_selected_price = d.bool(SURFACE, path, "show_selected_price"),
                     segmented_width = d.str(SURFACE, path, "segmented_width"),
+                    segment_contents = d.str(SURFACE, path, "segment_contents"),
                     segmented_height = d.num(SURFACE, path, "segmented_height")?.toFloat(),
                     segmented_font_size = d.num(SURFACE, path, "segmented_font_size")?.toFloat(),
                 ),

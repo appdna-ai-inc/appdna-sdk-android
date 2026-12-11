@@ -320,6 +320,11 @@ class SharedFixtureTest(
                     ?: unsupported("follow_pending_messages needs org_id, app_id and a script of known ops")
                 spy.state.putAll(state)
             }
+            // onMessageAction / onOnboardingCompleted only once the SDK's screen is gone (REAL MessageManager, OnboardingCompletion).
+            "callbacks_after_surface_closed" -> {
+                spy.state["results"] = ai.appdna.sdk.messages.CallbacksAfterCloseRig.run(ctx, action)
+                    ?: unsupported("callbacks_after_surface_closed needs messages, flow_id, responses and known cases")
+            }
             // A config-driven message triggered with no resumed activity, through the REAL MessageManager.
             "hold_config_messages" -> {
                 val p = pipeline ?: Pipeline(fixtureName).also { pipeline = it }
@@ -438,6 +443,13 @@ class SharedFixtureTest(
             "resolve_custom_view_fallback" -> runCustomViewFallback(action, spy)
             "resolve_warning_banner_ink" -> runWarningBannerInk(action, spy)
             "resolve_button_label_ink" -> runButtonLabelInk(action, spy)
+            // The REAL ButtonLabelTypography ButtonBlock draws its label with: the weight, 100-900.
+            "resolve_button_label_weight" -> runButtonLabelWeight(action, spy)
+            // The REAL FormFieldLabelWeight a form field's label is drawn at, 100-900.
+            "resolve_form_field_label_weight" -> runFormFieldLabelWeight(action, spy)
+            // The REAL BlockFullBleed.stepHorizontalInset the step is padded with.
+            "resolve_step_horizontal_inset" -> runStepHorizontalInset(action, spy)
+            "resolve_image_loading_look" -> runImageLoadingLook(action, spy)
             "resolve_row_fill" -> runRowFill(action, spy)
             // The REAL RowChildWidth RowBlock lays each child out with.
             "resolve_row_child_width" -> runRowChildWidth(action, spy)
@@ -475,6 +487,7 @@ class SharedFixtureTest(
             "resolve_header_inset" -> runHeaderCloseInset(action, spy)
             "resolve_paywall_section_key_fallbacks" -> runPaywallSectionKeyFallbacks(action, spy)
             "resolve_paywall_cta_button_element" -> runPaywallCtaButtonElement(action, spy)
+            "resolve_paywall_container_radius" -> runPaywallContainerRadius(action, spy)
             "resolve_close_first_section" -> runCloseFirstSection(action, spy)
             "resolve_paywall_rebuild_looks" -> runPaywallRebuildLooks(action, spy)
             "resolve_page_gradient" -> runPageGradient(action, spy)
@@ -484,6 +497,7 @@ class SharedFixtureTest(
             "scroll_cue_visible" -> runPaywallScrollCue(action, spy)
             "split_plan_price" -> runSplitPlanPrice(action, spy)
             "resolve_plan_offer_colours" -> runPlanOfferColours(action, spy)
+            "resolve_plan_card_tile" -> runPlanCardTile(action, spy)
             "resolve_unstyled_secondary_ink" -> runUnstyledSecondaryInk(action, spy)
             "resolve_icon_grid_icon" -> runIconGridIcon(action, spy)
             "resolve_testimonial_card" -> runTestimonialCard(action, spy)
@@ -535,6 +549,7 @@ class SharedFixtureTest(
             "resolve_survey_question_image_position" -> runSurveyQuestionImagePosition(action, spy)
             "resolve_ruler_slider" -> runRulerSlider(action, spy)
             "resolve_paywall_faq_section" -> runPaywallFaqSection(action, spy)
+            "decode_paywall_wrong_types" -> runPaywallWrongTypes(action, spy)
             "resolve_paywall_plan_text" -> runPaywallPlanText(action, spy)
             "resolve_paywall_purchase_elements" -> runPaywallPurchaseElements(action, spy)
             "resolve_comparison_table_block" -> runComparisonTableBlock(action, spy)
@@ -3331,6 +3346,14 @@ class SharedFixtureTest(
             if (type == "features_look") return@map "${e.featuresTitle(d) ?: ""}|${e.isChipsLayout(d)}"
             if (type == "segmented") return@map "${d?.segmented?.show_selected_price != false}"
             if (type == "segmented_width") return@map e.segmentedWidth(d)
+            if (type == "segment_contents") {
+                // the price line under the control, then each plan's segment parts (PaywallSegmentContents).
+                val c2 = ai.appdna.sdk.paywalls.PaywallSegmentContents
+                val line = !c2.isFull(d) && d?.segmented?.show_selected_price != false
+                return@map "$line|" + (d?.plans ?: emptyList()).mapIndexed { idx, p ->
+                    c2.parts(d, p, idx).joinToString(",") { "${it.kind}=${it.text}" }
+                }.joinToString(";")
+            }
             if (type == "segmented_size") return@map e.segmentedSize(d).let { (h, f) -> "${h?.let { n(it) } ?: ""}|${f?.let { n(it) } ?: ""}" }
             if (type == "timeline_inline") return@map "${e.timelineTitleInline(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))}"
             if (type == "strike_position") return@map e.strikethroughPosition(d, ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))
@@ -3402,6 +3425,21 @@ class SharedFixtureTest(
                 val items = d?.items.orEmpty().joinToString(",") { "${e.discFillHex(it, d)}:${e.discIconHex(it)}" }
                 "${e.isIconDisc(d)}|${n(e.discSize(d))}|${n(e.connectorWidth(d))}|$stops|${e.connectorHex(d) ?: ""}|$items"
             }
+        }
+    }
+
+    /** a paywall document through the REAL `PaywallConfigParser.parseSinglePaywall` a paywall is presented from. */
+    private fun runPaywallWrongTypes(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("decode_paywall_wrong_types without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            @Suppress("UNCHECKED_CAST")
+            val doc = cases.getJSONObject(i).getJSONObject("paywall").asMap().filterValues { it != null } as Map<String, Any>
+            val config = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("p", doc) ?: return@map "no"
+            val cue = config.layout.scroll_cue?.toString() ?: "-"
+            val consent = config.sections.firstOrNull()?.data?.purchase_chrome?.consent_font_size?.let { v ->
+                if (v % 1f == 0f) v.toInt().toString() else v.toDouble().toString()
+            } ?: "-"
+            "yes|sections=${config.sections.size}|scroll_cue=$cue|glyph=${config.dismiss?.glyph ?: "-"}|consent=$consent"
         }
     }
 
@@ -5257,6 +5295,17 @@ class SharedFixtureTest(
         }
     }
 
+    /** A plan card's selected / unselected fills, through the REAL `PlanCardTile.fills` the plans section draws. */
+    private fun runPlanCardTile(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_plan_card_tile without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            fun opt(k: String): String? = if (!c.has(k) || c.isNull(k)) null else c.getString(k)
+            val r = ai.appdna.sdk.paywalls.PlanCardTile.fills(opt("selected_bg_color"), opt("unselected_bg_color"), opt("accent"), opt("page"))
+            mapOf("selected" to r.selected, "unselected" to r.unselected)
+        }
+    }
+
     /** The unstyled secondary ink by tone, through the REAL `UnstyledSecondaryInk.resolve`. */
     private fun runUnstyledSecondaryInk(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_unstyled_secondary_ink without cases")
@@ -5644,6 +5693,42 @@ class SharedFixtureTest(
         }
     }
 
+    /**
+     * A paywall section container's uniform clip radius under the document's `render_revision`, through the REAL
+     * `PaywallConfigParser.parseSinglePaywall` (what RemoteConfigManager parses with, `PaywallRenderRevision` applied
+     * inside it), the dark variant where asked, and `ElementStyleConfig.uniformCornerRadius` (what `applyContainerStyle` clips to).
+     */
+    @Suppress("UNCHECKED_CAST")
+    private fun runPaywallContainerRadius(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_container_radius without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val name = c.optString("name")
+            val config = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("p", c.getJSONObject("doc").asMap().filterValues { it != null } as Map<String, Any>)
+                ?: throw AssertionError("[resolve_paywall_container_radius] $name: the paywall did not parse")
+            val drawn = if (c.optBoolean("dark")) config.darkVariant
+                ?: throw AssertionError("[resolve_paywall_container_radius] $name: no dark variant was parsed") else config
+            val style = drawn.sections.firstOrNull()?.style
+                ?: throw AssertionError("[resolve_paywall_container_radius] $name: the first section has no style")
+            val container = if (c.optString("target") == "element") style.elements?.get(c.optString("element"))?.elementContainer
+            else style.container
+            (container ?: throw AssertionError("[resolve_paywall_container_radius] $name: no container parsed")).uniformCornerRadius
+        }
+    }
+
+    /** An image block's look before its picture arrives, through the REAL `ImageLoadingLook` NetworkImage draws from. */
+    private fun runImageLoadingLook(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_image_loading_look without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            ai.appdna.sdk.core.ImageLoadingLook.resolve(
+                c.optString("phase").ifEmpty { unsupported("resolve_image_loading_look case without phase") },
+                c.optBoolean("reduce_motion", false),
+            )
+        }
+        spy.state["tokens"] = ai.appdna.sdk.core.ImageLoadingLook.tokens()
+    }
+
     /** A button label's colour with the variant default counted, through the REAL step parser and `ButtonLabelColour.label`. */
     private fun runButtonLabelInk(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_button_label_ink without cases")
@@ -5657,6 +5742,46 @@ class SharedFixtureTest(
             ai.appdna.sdk.onboarding.ButtonLabelColour.label(
                 block.text_color, block.style?.color, block.variant ?: "primary", block.bg_color ?: "#6366F1",
             )
+        }
+    }
+
+    /** A button label's weight through the REAL step parser and `ButtonLabelTypography` (what ButtonBlock draws). */
+    private fun runButtonLabelWeight(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_button_label_weight without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            @Suppress("UNCHECKED_CAST")
+            val raw = (c.optJSONObject("block") ?: unsupported("resolve_button_label_weight case without block")).asMap().filterValues { it != null } as Map<String, Any>
+            val step = mapOf("id" to "fixture_step", "type" to "custom", "content_blocks" to listOf(raw))
+            val block = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(step)?.config?.content_blocks?.firstOrNull()
+                ?: throw AssertionError("[resolve_button_label_weight] the block did not parse")
+            ai.appdna.sdk.onboarding.ButtonLabelTypography.style(block.style).fontWeight?.weight
+                ?: throw AssertionError("[resolve_button_label_weight] no weight")
+        }
+    }
+
+    /** The step's side inset for a column width, through the REAL `BlockFullBleed.stepHorizontalInset`. */
+    private fun runStepHorizontalInset(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_step_horizontal_inset without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val w = cases.getJSONObject(i).optDouble("width", Double.NaN)
+            if (w.isNaN()) unsupported("resolve_step_horizontal_inset case without width")
+            // Two decimals, as the fixture states them (31.44 is 393 * 0.08 up to float noise).
+            Math.round(ai.appdna.sdk.onboarding.BlockFullBleed.stepHorizontalInset(w) * 100.0) / 100.0
+        }
+    }
+
+    /** A form field label's weight through the REAL step parser and `FormFieldLabelWeight` (what the label draws). */
+    private fun runFormFieldLabelWeight(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_form_field_label_weight without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            @Suppress("UNCHECKED_CAST")
+            val raw = (c.optJSONObject("block") ?: unsupported("resolve_form_field_label_weight case without block")).asMap().filterValues { it != null } as Map<String, Any>
+            val step = mapOf("id" to "fixture_step", "type" to "custom", "content_blocks" to listOf(raw))
+            val block = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(step)?.config?.content_blocks?.firstOrNull()
+                ?: throw AssertionError("[resolve_form_field_label_weight] the block did not parse")
+            ai.appdna.sdk.onboarding.FormFieldLabelWeight.resolve(block.field_style?.label_font_weight).weight
         }
     }
 
