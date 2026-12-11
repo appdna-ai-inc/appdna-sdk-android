@@ -26,6 +26,10 @@ class OutlinedIconTwinTest {
         "open_in_new", "storage", "terminal", "tune", "wifi",
         // a stroke arrow (lucide `arrow-up-right`), and the flame lucide `fire` draws as an outline in both tables.
         "north_east", "local_fire_department_outline",
+        // the option-list icons added with the option-icon conversion: Material draws their outlined twin with the same
+        // glyph (an onboarding option's `outline` style draws Lucide's stroke glyph instead).
+        "directions_bike", "pets", "track_changes", "support", "flight", "smartphone", "menu_book", "work", "tv",
+        "electric_scooter",
     )
 
     @Test fun `every mapped icon's outlined twin differs from the filled one, except the stroke glyphs`() {
