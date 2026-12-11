@@ -440,7 +440,7 @@ internal data class StepPresentation(
  * `pageDotWidth`; shared fixture `dto_parsing/page_indicator_widths`.
  */
 /**
- * #2963 — how far the flow's progress indicator is inset from each side of the screen: 16 for every drawn style
+ * How far the flow's progress indicator is inset from each side of the screen: 16 for every drawn style
  * (dots, segmented, continuous; unset = continuous), as iOS pads `progressBar` (`.padding(.horizontal)`) and the
  * console wraps it in `px-4`. The continuous bar ran edge to edge on Android. Fixture `progress_bar_inset`.
  */

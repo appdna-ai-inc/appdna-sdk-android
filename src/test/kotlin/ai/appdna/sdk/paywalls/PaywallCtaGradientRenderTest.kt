@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2665: a paywall CTA section's `cta_gradient` (2+ stops) fills the button, as iOS (`CTAButton`) and the console
+ * A paywall CTA section's `cta_gradient` (2+ stops) fills the button, as iOS (`CTAButton`) and the console
  * (`gradientToCSS`) draw it, and its stop positions are 0-100 (the console's GradientEditor / `GradientDefSchema`).
  * Android let any authored solid `bg_color` win over the gradient (the console's CTA editor always writes one), and
  * read the positions as 0-1, so `[0, 100]` collapsed to the first colour.

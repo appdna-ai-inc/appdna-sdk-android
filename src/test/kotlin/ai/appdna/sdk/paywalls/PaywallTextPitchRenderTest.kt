@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * SPEC-569 §2.3 ("Phones adopt console"): paywall text the author gives no line height is drawn on the console's line,
+ * Paywall text the author gives no line height is drawn on the console's line,
  * `PaywallTextPitch.lineHeight(role, size)`, not the font's natural line nor Material's 24sp body line. RENDERED
  * through the real `PaywallScreen`, measured on THREE-line texts as the distance between the 2nd and 3rd line tops (the first line's top can be trimmed) (a one-line
  * Text's box ignores the line height under Robolectric, so its bounds prove nothing). The size is read back from the

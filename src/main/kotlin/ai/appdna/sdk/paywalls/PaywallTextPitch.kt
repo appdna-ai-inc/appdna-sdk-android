@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.em
 
 /**
- * SPEC-569: the line height of paywall text the author sets no line height for, as the console draws it (CSS),
+ * The line height of paywall text the author sets no line height for, as the console draws it (CSS),
  * not the font's natural line (about 1.17-1.2 x the size). A role is `<element>` or `<element>@<variant>`; an
  * unknown variant falls back to the element. Line height = the role's ratio x the authored size (else its
  * default). The table is the console's (`src/lib/paywall/text-pitch.ts`); shared fixture `paywall_text_pitch`.

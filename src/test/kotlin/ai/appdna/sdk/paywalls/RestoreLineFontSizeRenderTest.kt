@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #3221: a Restore line below / above the CTA with no `restore_font_size` is drawn at 12 sp, as the console draws it
+ * A Restore line below / above the CTA with no `restore_font_size` is drawn at 12 sp, as the console draws it
  * (`text-xs`); it was 13. RENDERED through the real `PaywallScreen`, the size read off the drawn text's layout.
  * THE CONTROL: an authored 16 draws 16, so the harness is seen to read the authored value. Synthetic copy.
  */

@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * SPEC-569: a plan-bound `features` list (`plan_filter`) that the selected plan leaves empty draws nothing, so it takes
+ * A plan-bound `features` list (`plan_filter`) that the selected plan leaves empty draws nothing, so it takes
  * no box either. The console renders no wrapper for it; Android padded an invisible section with its box (a titled list:
  * 16 above, 16 below), opening a gap the console does not have. RENDERED through the real `PaywallScreen`, measured
  * between the text above and below the hidden list.

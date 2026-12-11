@@ -1945,7 +1945,7 @@ internal fun OnboardingFlowHost(
                         // Custom continuous bar (honors any height; the Material
                         // LinearProgressIndicator floored ~4dp so flows couldn't go thinner) +
                         // optional multi-color gradient. Extracted so it's snapshot-testable.
-                        // #2963 — inset 16 each side as iOS and the console draw it (it ran edge to edge).
+                        // Inset 16 each side as iOS and the console draw it (it ran edge to edge).
                         ContinuousProgressBar(
                             modifier = Modifier.padding(horizontal = ProgressBarInset.horizontal(flow.settings.progress_style).dp)
                                 .testTag("onboarding.progress_track"),

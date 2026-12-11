@@ -436,7 +436,7 @@ class SharedFixtureTest(
                         n(ai.appdna.sdk.paywalls.PaywallSectionSpacing.below("spacer", types.getOrNull(at + 1), sp)))
                 }
             }
-            // SPEC-569 — the console's paywall box and unauthored line pitch.
+            // The console's paywall box and unauthored line pitch.
             "resolve_paywall_section_box" -> {
                 fun whole(v: Double): Any = if (v % 1.0 == 0.0) v.toInt() else v
                 val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_section_box without cases")

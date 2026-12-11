@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * SPEC-569: a TITLED features list keeps the console's 16 ABOVE its title. The console draws the title as
+ * A TITLED features list keeps the console's 16 ABOVE its title. The console draws the title as
  * `<p className="px-6 pt-4">` inside the section, then the rows `py-4` (16 between title and rows, 16 below), so the
  * title's text line starts 16 below the section's top. (Walk r10 read replika's titled list "+10.9 dp low" because the
  * console probe took the title <p>'s border box, padding included, as its text top; the real line is 5.1 HIGH on

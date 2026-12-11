@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * SPEC-569: paywall sections stack edge to edge and a `spacer` is only its own height, as the console draws it.
+ * Paywall sections stack edge to edge and a `spacer` is only its own height, as the console draws it.
  * RENDERED through the real `PaywallScreen`: two legal lines (each in its console box, 8 above and 8 below) around a
  * 30 spacer are 8 + 30 + 8 = 46 apart. THE CONTROL: with no spacer they are 8 + 8 = 16 apart, so the measurement is
  * seen to read the boxes and not a stack gap. Shared fixtures `paywall_spacer_spacing`, `paywall_section_box`.

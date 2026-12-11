@@ -16,7 +16,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * SPEC-569: a `carousel_cards` / `name_row` plan card draws its two texts on the console's lines. The console draws
+ * A `carousel_cards` / `name_row` plan card draws its two texts on the console's lines. The console draws
  * the name `lineHeight: 1.15` (26 -> 29.9) and the description on the page's inherited 1.5 (13 -> 19.5). Android drew
  * the name on the font's natural line and the description on Material's 24sp body line (walk r10: the card 3.6 dp
  * off the console and every section under it with it). RENDERED through the real `PaywallScreen`:

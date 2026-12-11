@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2963 — the flow's continuous progress bar, drawn by the REAL flow host on a step with a header band, is inset 16
+ * The flow's continuous progress bar, drawn by the REAL flow host on a step with a header band, is inset 16
  * from each side of a 393-wide screen (iOS `.padding(.horizontal)`, the console's `px-4`). It ran edge to edge.
  * The shared fixture `progress_bar_inset` pins the rule; this pins that the host draws it.
  */

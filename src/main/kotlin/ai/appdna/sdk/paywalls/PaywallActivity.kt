@@ -1343,7 +1343,7 @@ fun PaywallScreen(
                     // A text section right under another is lowered so its text never draws on the text above (iOS / console same).
                     val outerLift = PaywallHeaderInset.outerLift(section, scrollableSections.getOrNull(index - 1), (config.layout.spacing ?: 16f).toDouble())
                     if (outerLift > 0.0) Spacer(modifier = Modifier.height(outerLift.dp))
-                    // SPEC-569: the console's box around the section (and its authored margin); sections stack edge to edge.
+                    // The console's box around the section (and its authored margin); sections stack edge to edge.
                     val sectionPlaced = PaywallSectionBox.androidPlaced(section, config.layout.spacing?.toDouble(), heroTop = heroBleedsTop && !paywallSplit && index == 0, drawsNothing = PaywallPurchaseElements.planBoundEmpty(section, config, selectedPlanId))
                     val sectionBox = sectionPlaced.wrapper
                     Box(
@@ -1393,7 +1393,7 @@ fun PaywallScreen(
                             onPromoStateChange = { promoState = it },
                         )
                     }
-                    // SPEC-569: no gap between sections; the box below is drawn by the wrapper above.
+                    // No gap between sections; the box below is drawn by the wrapper above.
                 }
             }
 
@@ -1512,7 +1512,7 @@ fun PaywallScreen(
                 }
             }
             ctaSection?.let { cta ->
-                // SPEC-569: the CTA's own box (16 / 16 unless a container replaces it), as the console's pinned group draws it.
+                // The CTA's own box (16 / 16 unless a container replaces it), as the console's pinned group draws it.
                 val ctaPlaced = PaywallSectionBox.androidPlaced(cta, config.layout.spacing?.toDouble(), heroTop = false, drawsNothing = PaywallPurchaseElements.planBoundEmpty(cta, config, selectedPlanId))
                 val ctaBox = ctaPlaced.wrapper
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = (config.layout.padding ?: 20f).dp)
@@ -1561,7 +1561,7 @@ fun PaywallScreen(
                         .navigationBarsPadding(),
                 ) {
                     for (section in pinnedLegalSections) {
-                        // SPEC-569: a pinned legal keeps its console box (8 / 8), edge to edge with the CTA above.
+                        // A pinned legal keeps its console box (8 / 8), edge to edge with the CTA above.
                         val legalPlaced = PaywallSectionBox.androidPlaced(section, config.layout.spacing?.toDouble(), heroTop = false, drawsNothing = PaywallPurchaseElements.planBoundEmpty(section, config, selectedPlanId))
                         val legalBox = legalPlaced.wrapper
                         Box(Modifier.padding(top = legalBox.top.dp, bottom = legalBox.bottom.dp)) {
@@ -2780,7 +2780,7 @@ internal fun PaywallSectionView(
         "plans" -> {
             // Gap 10-11: Read plan_display_style from section data, fallback to layout.type
             val displayStyle = section.data?.plan_display_style ?: config.layout.type
-            // SPEC-569: the console's line-height role variant, under the name its arm below is matched by.
+            // The console's line-height role variant, under the name its arm below is matched by.
             val planVariant = when (displayStyle) { "segmented" -> "segmented_toggle"; "carousel" -> "horizontal_scroll"; "timeline" -> "timeline_reveal"; else -> displayStyle }
             // Fall back to top-level
             // `config.plans` when section has no plans (matches iOS
@@ -5067,7 +5067,7 @@ internal fun PaywallSectionView(
             val ctaStyleMap = config.cta?.style as? Map<*, *>
             val sectionCtaStyleMap = section.data?.cta?.style as? Map<*, *>
             // The EXPLICIT solid CTA bg_color, if authored (vs the brand-accent fallback). An authored cta_gradient
-            // fills over it (#2665).
+            // fills over it.
             val explicitCtaBg: Color? = ctaColor(ctaStyleMap?.get("bg_color") as? String)
                 ?: ctaColor(sectionCtaStyleMap?.get("bg_color") as? String)
                 ?: ctaColor(section.style?.ctaButton?.background?.color)
@@ -5099,7 +5099,7 @@ internal fun PaywallSectionView(
             val ctaBrush: Brush? = ctaGradient?.takeIf { (it.stops?.size ?: 0) >= 2 }?.let { g ->
                 val stops = g.stops!!.mapNotNull { s ->
                     val c = s.color ?: return@mapNotNull null
-                    // #2665: positions are authored 0-100 (the console's GradientEditor, iOS divides by 100); Compose wants 0-1.
+                    // Positions are authored 0-100 (the console's GradientEditor, iOS divides by 100); Compose wants 0-1.
                     val pos = ((s.position ?: 0.0) / 100.0).coerceIn(0.0, 1.0).toFloat()
                     pos to parseHexColor(c)
                 }.toTypedArray()
@@ -5142,7 +5142,7 @@ internal fun PaywallSectionView(
             // authored-colour-free restore link still reads as secondary to the CTA.
             val restoreColor = section.data?.restore_text_color?.let { parseHexColor(it) }
                 ?: PaywallTextDefaults.readable(config.pageBackgroundHex()).copy(alpha = 0.6f)
-            // the footer-row Restore keeps 13; the line above / below the CTA is the console's 12 (#3221)
+            // the footer-row Restore keeps 13; the line above / below the CTA is the console's 12
             val restoreFontSize = (section.data?.restore_font_size ?: 13f).sp
             val restoreLineFontSize = PaywallPurchaseElements.restoreLineFontSize(section.data?.restore_font_size).sp
             // The CTA↔Restore gap. Unset keeps the previous hardcoded 8.dp.
@@ -5324,7 +5324,7 @@ internal fun PaywallSectionView(
                         // `styleObj?.corner_radius ?? corner_radius ?? 12.0`. Was 14.
                         // Apply the fill DIRECTLY with the shape (was .clip()+.then()
                         // which rendered transparent on-device despite buttonBgColor=white per logcat).
-                        // #2665: an authored cta_gradient (2+ stops) WINS over the solid bg_color, as on iOS and in the console
+                        // An authored cta_gradient (2+ stops) WINS over the solid bg_color, as on iOS and in the console
                         // (the console's CTA editor always writes a bg_color, so the old precedence drew every gradient CTA solid).
                         // Only a gated (disabled) look's own fill replaces it.
                         .background(
@@ -8051,7 +8051,7 @@ internal fun PlanSubtitleText(text: String, struck: String?, struckColor: Color,
         textAlign = when (plan?.subtitle_align) { "center" -> TextAlign.Center; "right" -> TextAlign.End; "left" -> TextAlign.Start; else -> styled.textAlign },
     )
     val plain = drawn == base
-    // SPEC-569: an authored line_height wins; else the console's line at the size it draws.
+    // An authored line_height wins; else the console's line at the size it draws.
     val style = PaywallTextPitch.pitched(drawn, "plan.subtitle")
     val width = if (plan?.subtitle_align == "center" || plan?.subtitle_align == "right") Modifier.fillMaxWidth() else Modifier
     if (struck == null) {

@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * SPEC-569 ("Phones adopt console"): paywall sections stack edge to edge, each in the console's box, with the authored
+ * Paywall sections stack edge to edge, each in the console's box, with the authored
  * `style.margin` outside it. RENDERED through the real `PaywallScreen`, measured between text bounds:
  * - a header's text to a legal line below it = the header's spacing (16) + the legal's top 8 = 24 (was 16: a stack gap);
  * - an authored `style.margin.top` 10 on the lower legal adds 10 (Android drew no margin).

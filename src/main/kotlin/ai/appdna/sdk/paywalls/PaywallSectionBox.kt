@@ -1,7 +1,7 @@
 package ai.appdna.sdk.paywalls
 
 /**
- * SPEC-569: paywall sections stack edge to edge, and each draws the console's own box around its content.
+ * Paywall sections stack edge to edge, and each draws the console's own box around its content.
  *
  * There is no gap between two sections ([GAP]): the room between them is each section's own box, the space above
  * its first content and below its last. `layout.spacing` is not a gap between sections any more; it is only the
@@ -150,7 +150,7 @@ object PaywallSectionBox {
     /**
      * The padding the paywall stacks draw around a section on this SDK so its box is the console's: the console's
      * box, less what the section already draws at its edges and the container padding it adds inside, plus the
-     * authored `style.margin` (outside, as the console and iOS draw it; a negative margin is the stack lift's, #3138).
+     * authored `style.margin` (outside, as the console and iOS draw it; a negative margin is the stack lift's).
      */
     fun androidWrapper(section: PaywallSection, layoutSpacing: Double?, heroTop: Boolean): Box {
         val i = inputOf(section)
@@ -174,7 +174,7 @@ object PaywallSectionBox {
         c.background != null || (c.border?.width ?: 0.0) > 0.0 || c.shadow != null
 
     /**
-     * The section's box drawn INSIDE its container (#3226), as the console draws the box padding and the container's
+     * The section's box drawn INSIDE its container, as the console draws the box padding and the container's
      * background / border / shadow on one element. [androidWrapper] pads OUTSIDE the section composable, where
      * `applyContainerStyle` paints, so the colour hugged the content; and it could only ADD room, so an authored vertical
      * `container.padding` (which REPLACES the box's side on the console) was drawn on top of the room the section already

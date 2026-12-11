@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #3226 (SPEC-569): a section whose `style.container` paints a background but authors no vertical padding draws that
+ * A section whose `style.container` paints a background but authors no vertical padding draws that
  * background over its WHOLE console box, as the console preview draws it (box padding and `containerCSS` on one element):
  * - a `legal` (box 8 / 8, nothing at its own edges) paints 8 above and 8 below its text;
  * - a `features` list (box 16 / 16; its row's own 6 / 6 half gaps are part of it) paints 16 above and below its row

@@ -14253,7 +14253,7 @@ private fun FormInputSliderBlock(
                 Text(
                     text = SliderHeadline.valueText(value.toDouble(), (if (stepVal > 0f) stepVal else 1f).toDouble(), unitStr),
                     fontSize = SliderHeadline.valueFontSize(fc).sp,
-                    // `leading-none`, as the console draws the value: the line box is exactly the font size (#3218; it was 1.2 x).
+                    // `leading-none`, as the console draws the value: the line box is exactly the font size (it was 1.2 x).
                     lineHeight = SliderHeadline.valueLineHeight(fc).sp,
                     fontWeight = FontWeight.Bold,
                     color = (fc?.get("value_color") as? String)?.let { StyleEngine.parseColor(it) } ?: ink,

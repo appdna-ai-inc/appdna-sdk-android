@@ -53,7 +53,7 @@ import androidx.compose.ui.unit.em
  */
 internal object PaywallPurchaseElements {
     /**
-     * #3221 (owner, 10 Dec: "phones adopt console"): the size of a Restore line drawn above or below the CTA when the
+     * The size of a Restore line drawn above or below the CTA when the
      * author sets none: 12, the console's `text-xs` (it was 13 here, 15 on iOS). The footer-row and top-corner Restore
      * keep their own sizes. Shared fixture `paywall_restore_font_size`.
      */
@@ -436,7 +436,7 @@ internal object PaywallPurchaseElements {
 
     /**
      * Whether [section] is a plan-bound `features` list the selected plan leaves empty: it draws nothing, its heading
-     * included, so it takes no box either (the console renders no wrapper for it; SPEC-569).
+     * included, so it takes no box either (the console renders no wrapper for it).
      */
     fun planBoundEmpty(section: PaywallSection, config: PaywallConfig, selectedPlanId: String?): Boolean {
         if (section.type != "features" || section.data?.plan_filter == null) return false
