@@ -48,7 +48,6 @@ class InputPlaceholderSizeTest {
         assertEquals(11.5f, placeholderSp("input_password", "Password here", mapOf("font_size" to 11.5)), 0.01f)
 
     // An authored `field_height` is the field's height (a minimum, as iOS), not Material's 56dp minimum on top of it.
-    // CONTROL: unset keeps Material's 56dp, so the measurement is the authored value and not a constant.
     private fun fieldHeightDp(fieldConfig: Map<String, Any>, type: String = "input_text"): Float {
         val step = OnboardingConfigParser.parseStepForTest(
             mapOf("id" to "s", "type" to "content", "config" to mapOf("content_blocks" to listOf(
@@ -73,9 +72,22 @@ class InputPlaceholderSizeTest {
         assertTrue("46-48dp tall (was $h)", h in 45f..49f)
     }
 
-    @Test fun control_unsetHeightKeepsMaterials56() {
+    // An unset field is 48dp, as iOS and the console draw it (it was Material's 56). RED before: 56.
+    @Test fun anUnsetFieldIs48AsOnIosAndTheConsole() {
         val h = fieldHeightDp(emptyMap())
-        assertEquals("56dp tall (was $h)", 56f, h, 1f)
+        assertEquals("48dp tall, not Material's 56 (was $h)", 48f, h, 1f)
+    }
+
+    @Test fun anUnsetPasswordFieldIs48() {
+        val h = fieldHeightDp(emptyMap(), type = "input_password")
+        assertEquals("48dp tall, not Material's 56 (was $h)", 48f, h, 1f)
+    }
+
+    // CONTROL: an authored height above the default is still the field's height (a minimum), so the measurement is the
+    // authored value and not a constant.
+    @Test fun control_anAuthoredTallerHeightIsKept() {
+        val h = fieldHeightDp(mapOf("field_height" to 64))
+        assertEquals("64dp tall (was $h)", 64f, h, 1f)
     }
 
     // An authored `field_style.label_font_weight` reaches the field's label; unset stays medium.

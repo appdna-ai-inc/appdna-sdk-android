@@ -11232,6 +11232,15 @@ internal fun textInputBorderHex(style: FormFieldBlockStyle?, focused: Boolean, h
     return "#D1D5DB"
 }
 
+/**
+ * A form field's height when the author sets none: 48dp, the height iOS and the console draw an unset single-line field,
+ * and still Android's 48dp minimum touch target. It was Material's `OutlinedTextFieldDefaults.MinHeight` (56dp), so every
+ * unset field was 8dp taller on Android. An authored `field_config.field_height` stays a minimum on all three surfaces.
+ */
+internal object FormFieldHeight {
+    val UNSET_MIN = 48.dp
+}
+
 /** Generic text-based input (text, number, email, phone, url). */
 @Composable
 internal fun FormInputTextBlock(
@@ -11368,7 +11377,7 @@ internal fun FormInputTextBlock(
                     validationConfig?.let { c -> remoteValidation?.valueChanged(fieldId, v, c) }
                 },
                 modifier = Modifier.fieldName(fieldAccessibilityName(block.field_label, block.field_placeholder)).fillMaxWidth()
-                    .let { m -> if (fieldHeightDp != null) m.heightIn(min = fieldHeightDp.dp) else m.defaultMinSize(minHeight = androidx.compose.material3.OutlinedTextFieldDefaults.MinHeight) },
+                    .let { m -> if (fieldHeightDp != null) m.heightIn(min = fieldHeightDp.dp) else m.defaultMinSize(minHeight = FormFieldHeight.UNSET_MIN) },
                 // Size AND weight from the authored field style.
                 textStyle = TextStyle(color = textColor, fontSize = inputFontSize, fontWeight = fieldInputFontWeight(block), textAlign = InputTextAlign.textAlign(block.field_config)),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(UnstyledInk.cursor()),
@@ -11760,7 +11769,7 @@ private fun FormInputPasswordBlock(
             cursorBrush = androidx.compose.ui.graphics.SolidColor(cursorCol),
             // \u2014 Password Autofill keyboard + Done return key.
             modifier = Modifier.fieldName(fieldAccessibilityName(block.field_label, block.field_placeholder)).fillMaxWidth()
-                .let { if (pwFieldHeightDp != null) it.heightIn(min = pwFieldHeightDp.dp) else it.defaultMinSize(minHeight = androidx.compose.material3.OutlinedTextFieldDefaults.MinHeight) },
+                .let { if (pwFieldHeightDp != null) it.heightIn(min = pwFieldHeightDp.dp) else it.defaultMinSize(minHeight = FormFieldHeight.UNSET_MIN) },
             singleLine = true,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                 keyboardType = androidx.compose.ui.text.input.KeyboardType.Password,
