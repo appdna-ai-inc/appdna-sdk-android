@@ -11438,9 +11438,9 @@ internal fun FormInputTextBlock(
                             })
                             else null,
                         colors = fieldColors,
-                        // an authored height keeps 12 above and below the text (iOS's padding); unset, Material's 16.
-                        contentPadding = if (fieldHeightDp != null) androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp)
-                            else androidx.compose.material3.OutlinedTextFieldDefaults.contentPadding(),
+                        // 12 above and below the text (iOS's padding), authored height or not: Material's 16 made an unset
+                        // field 56 tall where iOS and the console draw 48 (FormFieldHeight.UNSET_MIN).
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         container = {
                             androidx.compose.material3.OutlinedTextFieldDefaults.ContainerBox(
                                 enabled = true, isError = false, interactionSource = interactionSource, colors = fieldColors, shape = fieldShape,
@@ -11814,8 +11814,8 @@ private fun FormInputPasswordBlock(
                         }
                     }),
                     colors = pwColors,
-                    contentPadding = if (pwFieldHeightDp != null) androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)
-                        else androidx.compose.material3.OutlinedTextFieldDefaults.contentPadding(),
+                    // 12 above and below, authored height or not, as the text field (FormFieldHeight.UNSET_MIN).
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
                     container = {
                         androidx.compose.material3.OutlinedTextFieldDefaults.ContainerBox(
                             enabled = true, isError = false, interactionSource = pwInteraction, colors = pwColors, shape = pwShape,
