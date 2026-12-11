@@ -349,6 +349,7 @@ object BlockKeyTypes {
             "checking_border_color" to "string",
             "checkmark_color" to "string",
             "corner_radius" to "number",
+            "dark" to "object",
             "error_border_color" to "string",
             "error_text_color" to "string",
             "fill_color" to "string",
@@ -375,6 +376,13 @@ object BlockKeyTypes {
             "track_color" to "string",
             "valid_border_color" to "string",
             "valid_text_color" to "string",
+        ),
+        "FormFieldBlockStyleDark" to mapOf(
+            "background_color" to "string",
+            "border_color" to "string",
+            "focused_border_color" to "string",
+            "placeholder_color" to "string",
+            "text_color" to "string",
         ),
         "IconReference" to mapOf(
             "color" to "string",
@@ -473,6 +481,7 @@ object BlockKeyTypes {
             "letter_spacing" to "number",
             "line_height" to "number",
             "opacity" to "number",
+            "text_decoration" to "string",
             "text_gradient" to "any",
             "text_transform" to "string",
         ),
@@ -519,6 +528,9 @@ object BlockKeyTypes {
             "timeline_items" to "TimelineItemConfig",
             "title_style" to "TextStyleConfig",
             "visibility_condition" to "VisibilityCondition",
+        ),
+        "FormFieldBlockStyle" to mapOf(
+            "dark" to "FormFieldBlockStyleDark",
         ),
         "InputOption" to mapOf(
             "badge" to "InputOption.OptionBadge",
