@@ -2475,6 +2475,10 @@ internal fun RenderBlock(
             // and iOS draw them: a block carrying both shows its `block_style` fill over the container fill.
             // It was applied last (Compose: the innermost), so the container fill covered `block_style`.
             .applyBlockContainerStyle(block.field_config)
+            // A block with an authored height in points is a border box, as the console draws it: its background and
+            // padding fill the whole size (a 160 x 160 text tile is a 160 x 160 fill with the text inside the padding),
+            // instead of hugging the content at the top of the size.
+            .then(SizedBlockBorderBox.minHeight(if (block.type.startsWith("input_")) null else block.element_height)?.let { Modifier.heightIn(min = it.dp) } ?: Modifier)
             .applyBlockStyle(
                 // One background on a warning banner: its block_style styles the card, not a second layer.
                 if (block.type == "warning_banner") WarningBannerChrome.resolve(block).wrapper else block.block_style,
@@ -2620,6 +2624,11 @@ private fun Modifier.imageRatioBox(elementWidth: String?, height: Double?, aspec
         val p = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
         layout(constraints.maxWidth, h.coerceAtLeast(constraints.minHeight)) { p.place((constraints.maxWidth - w) / 2, 0) }
     }
+}
+
+/** A block's authored point height, which its styled box fills (border-box); null for any other height. */
+internal object SizedBlockBorderBox {
+    fun minHeight(elementHeight: String?): Float? = (parseSizeValue(elementHeight) as? SizeValue.Px)?.value?.takeIf { it > 0f }
 }
 
 internal object BlockMarginPlacement {
