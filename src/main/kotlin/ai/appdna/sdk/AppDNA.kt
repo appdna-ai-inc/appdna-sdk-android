@@ -739,6 +739,8 @@ object AppDNA {
             this.environment = environment
             this.options = options
             Log.level = options.logLevel
+            // reported on sdk_initialized / session_start; set before the first session starts.
+            ai.appdna.sdk.billing.BillingSetupReport.requestedProvider = options.billingProvider.type
             // Pin host-supplied icon for AppDNAMessagingService
             // / RichPushHandler. `0` keeps fallback resolution active.
             this.notificationIcon = options.notificationIcon
@@ -2697,7 +2699,7 @@ object AppDNA {
             // re-arm it. Together with `scope` reassign in shutdown() this
             // makes the SDK fully re-initializable.
             isConfiguring = false
-            tracker.track("sdk_initialized")
+            tracker.track("sdk_initialized", ai.appdna.sdk.billing.BillingSetupReport.properties())
             Log.info("SDK ready")
 
             val callbacks = ArrayList(readyCallbacks)

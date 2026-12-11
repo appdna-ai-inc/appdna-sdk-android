@@ -266,8 +266,7 @@ class EventPipelineFixtureTest {
             if (candidate.isDirectory) return candidate
             here = here?.parentFile
         }
-        val codespace = File("/workspaces/appdna-ai/packages/sdk-shared-fixtures")
-        if (codespace.isDirectory) return codespace
+        // No fallback to another checkout. Gradle sets APPDNA_SDK_FIXTURES_DIR to the tree under test.
         return null
     }
 }

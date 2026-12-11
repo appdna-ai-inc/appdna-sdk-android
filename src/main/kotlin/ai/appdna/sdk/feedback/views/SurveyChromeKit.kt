@@ -52,6 +52,10 @@ data class SurveyChrome(
     val accent: Color,
     /** "none" | "label" | "dot". */
     val requiredMarker: String = "none",
+    /** The question subtitle: 15sp regular in the derived INK-2 unless authored. */
+    val subtitleFontSize: Double = 15.0,
+    val subtitleColor: Color? = null,
+    val subtitleFontFamily: androidx.compose.ui.text.font.FontFamily? = null,
 ) {
     val surface: Color get() = SurfaceChrome.color(tokens.surface)
     val stroke: Color get() = SurfaceChrome.color(tokens.stroke)
@@ -80,6 +84,8 @@ object SurveyChromeTags {
     const val REQUIRED_LABEL = "appdna_survey_required_label"
     const val REQUIRED_DOT = "appdna_survey_required_dot"
     const val QUESTION = "appdna_survey_question"
+    const val QUESTION_SUBTITLE = "appdna_survey_question_subtitle"
+    const val THUMBNAIL = "appdna_survey_question_thumbnail"
 }
 
 /**
@@ -102,14 +108,47 @@ fun SurveyQuestionTitle(question: SurveyQuestion, style: TextStyle, bottomPaddin
         TextAlign.End, TextAlign.Right -> Alignment.End
         else -> Alignment.Start
     }
+    val thumbnail = question.imageUrl?.trim()?.takeIf {
+        it.isNotEmpty() && question.imagePosition == ai.appdna.sdk.feedback.SurveyQuestionImagePosition.TRAILING
+    }
+    if (thumbnail != null) {
+        // `image_position: trailing`: the question's image as a small rounded thumbnail beside the title, top-aligned.
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Box(Modifier.weight(1f)) { SurveyQuestionTitleColumn(question, resolved, horizontal, chrome, bottomPadding) }
+            Spacer(Modifier.width(12.dp))
+            ai.appdna.sdk.core.NetworkImage(
+                url = thumbnail,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(ai.appdna.sdk.feedback.SurveyQuestionImagePosition.THUMBNAIL_DP.dp)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                    .testTag(SurveyChromeTags.THUMBNAIL),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            )
+        }
+    } else {
+        SurveyQuestionTitleColumn(question, resolved, horizontal, chrome, bottomPadding)
+    }
+}
+
+@Composable
+private fun SurveyQuestionTitleColumn(
+    question: SurveyQuestion,
+    resolved: TextStyle,
+    horizontal: Alignment.Horizontal,
+    chrome: SurveyChrome,
+    bottomPadding: Int,
+) {
+    val align = resolved.textAlign
     Column(
         modifier = Modifier.fillMaxWidth().padding(bottom = bottomPadding.dp),
         horizontalAlignment = horizontal,
     ) {
         val dot = question.required && chrome.requiredMarker == "dot"
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
+            ai.appdna.sdk.core.RichText(
                 text = question.text,
+                linkColor = chrome.accent,
                 style = resolved,
                 // The survey's ink unless the question style authored a colour. Material's default content
                 // colour is black, which drew every question black on a dark survey.
@@ -126,6 +165,18 @@ fun SurveyQuestionTitle(question: SurveyQuestion, style: TextStyle, bottomPaddin
                         .testTag(SurveyChromeTags.REQUIRED_DOT),
                 )
             }
+        }
+        val subtitle = question.displaySubtitle
+        if (subtitle != null) {
+            ai.appdna.sdk.core.RichText(
+                text = subtitle,
+                linkColor = chrome.accent,
+                fontSize = chrome.subtitleFontSize.sp,
+                fontFamily = chrome.subtitleFontFamily,
+                color = chrome.subtitleColor ?: chrome.ink2,
+                textAlign = align,
+                modifier = Modifier.padding(top = 4.dp).testTag(SurveyChromeTags.QUESTION_SUBTITLE),
+            )
         }
         if (question.required && chrome.requiredMarker == "label") {
             Text(

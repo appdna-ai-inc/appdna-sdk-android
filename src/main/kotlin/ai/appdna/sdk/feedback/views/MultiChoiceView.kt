@@ -1,5 +1,7 @@
 package ai.appdna.sdk.feedback.views
 
+import ai.appdna.sdk.feedback.SurveySelectionLimit
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
@@ -36,6 +38,18 @@ fun MultiChoiceView(
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         SurveyQuestionTitle(question, questionTextStyle, bottomPadding = 16)
 
+        // chips / a 2-column grid when `choice_config.display_style` asks for one; rows otherwise.
+        if (question.choiceDisplayStyle != ai.appdna.sdk.feedback.SurveyChoiceDisplayStyle.ROWS) {
+            SurveyChoiceStyledOptions(
+                options = question.options ?: emptyList(),
+                style = question.choiceDisplayStyle,
+                multi = true,
+                isSelected = { it in selectedIds },
+                onTap = { id -> onAnswer(SurveyAnswer(question.id, SurveySelectionLimit.toggle(selectedIds, id, question.maxSelections))) },
+                centered = questionTextStyle.textAlign == TextAlign.Center,
+            )
+        } else {
+        // (no early return out of the Column lambda: that corrupts the composition's group structure)
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = SurveyOptionSpacing) {
         question.options?.forEach { option ->
             val isSelected = option.id in selectedIds
@@ -57,7 +71,8 @@ fun MultiChoiceView(
                                 value = isSelected,
                                 role = Role.Checkbox,
                                 onValueChange = { checked ->
-                                    val updated = if (checked) selectedIds + option.id else selectedIds - option.id
+                                    // past max_selections a tap is ignored.
+                                    val updated = SurveySelectionLimit.toggle(selectedIds, option.id, question.maxSelections)
                                     onAnswer(SurveyAnswer(question.id, updated))
                                 },
                             )
@@ -85,7 +100,8 @@ fun MultiChoiceView(
                         value = isSelected,
                         role = Role.Checkbox,
                         onValueChange = { checked ->
-                            val updated = if (checked) selectedIds + option.id else selectedIds - option.id
+                            // past max_selections a tap is ignored.
+                                    val updated = SurveySelectionLimit.toggle(selectedIds, option.id, question.maxSelections)
                             onAnswer(SurveyAnswer(question.id, updated))
                         },
                     ),
@@ -94,6 +110,7 @@ fun MultiChoiceView(
                     Text(option.text, color = chrome.ink, fontSize = 16.sp)
                 }
             }
+        }
         }
         }
     }

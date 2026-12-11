@@ -69,6 +69,7 @@ import ai.appdna.sdk.onboarding.ContentBlock
 import ai.appdna.sdk.core.TemplateContext
 import ai.appdna.sdk.core.TemplateEngine
 import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
@@ -280,6 +281,8 @@ class SharedFixtureTest(
             "multi_buttons_layout" -> runMultiButtonsLayout(action, spy)
             "compose_map_url" -> runComposeMapUrl(action, spy)
             "compose_cta_plan_name" -> runComposeCtaPlanName(action, spy)
+            // The REAL policy the Social Login renderer asks before drawing a provider.
+            "social_provider_drawn" -> runSocialProviderDrawn(action, spy)
             "select_item_placement" -> runSelectItemPlacement(action, spy)
             "receive_push" -> runReceivePush(action, spy)
             "tap_push" -> runTapPush(action, spy)
@@ -301,9 +304,13 @@ class SharedFixtureTest(
             "decode_polyline" -> runDecodePolyline(action, spy)
             // An in-app message's start_date / end_date, through the REAL MessageManager reader.
             "parse_window_date" -> runParseWindowDate(action, spy)
+            // a flow's and a paywall's dark appearance (DarkVariantFixtureDriver.kt).
+            "resolve_dark_variant" -> spy.state["results"] = DarkVariantFixtureDriver.run(action)
             // An in-app message CTA, through the REAL message parser and the link a tap opens.
             "decode_message_cta" -> runDecodeMessageCta(action, spy)
             "decode_message_hero" -> runDecodeMessageHero(action, spy)
+            // the design system's light/dark pairs.
+            "resolve_dark_pairs" -> runResolveDarkPairs(action, spy)
             "decode_pending_delivery" -> runDecodePendingDelivery(action, spy)
             // The ids the journey in-app message listener follows, through the REAL follow().
             "follow_pending_messages" -> {
@@ -349,6 +356,8 @@ class SharedFixtureTest(
             "resolve_warning_banner_ink" -> runWarningBannerInk(action, spy)
             "resolve_button_label_ink" -> runButtonLabelInk(action, spy)
             "resolve_row_fill" -> runRowFill(action, spy)
+            // The REAL RowChildWidth RowBlock lays each child out with.
+            "resolve_row_child_width" -> runRowChildWidth(action, spy)
             // An index read and its item / mega-doc reads, through the REAL RemoteConfigManager sections.
             "apply_config_index" -> runApplyConfigIndex(action, spy)
             "resolve_dropdown_field_ink" -> runDropdownFieldInk(action, spy)
@@ -360,6 +369,8 @@ class SharedFixtureTest(
             "measure_badge_placement" -> runBadgePlacement(action, spy)
             "resolve_text_input_border" -> runTextInputBorder(action, spy)
             "resolve_element_size" -> runElementSize(action, spy)
+            // The REAL rowPercentContainer a row hands its percentage children.
+            "resolve_row_percent_widths" -> runRowPercentWidths(action, spy)
             // the REAL SurfaceChrome.resolve every survey + message view draws with.
             "resolve_surface_chrome" -> runSurfaceChrome(action, spy)
             // Keys whose type depends on the element they sit on, through the real block and paywall decoders.
@@ -371,14 +382,27 @@ class SharedFixtureTest(
             // (SegmentedLabelWrapRenderTest proves the view draws it).
             "resolve_segmented_label" -> spy.state["max_lines"] = ai.appdna.sdk.onboarding.SEGMENTED_LABEL_MAX_LINES
             "measure_block_placement" -> runBlockPlacement(action, spy)
+            "measure_block_margin" -> runBlockMargin(action, spy)
             "parse_colour" -> runParseColour(action, spy)
             "unfold_blockquotes" -> runUnfoldBlockquotes(action, spy)
             "normalise_markdown" -> runUnfoldBlockquotes(action, spy)
             "resolve_shadow" -> runResolveShadow(action, spy)
             "resolve_header_inset" -> runHeaderCloseInset(action, spy)
+            "resolve_paywall_section_key_fallbacks" -> runPaywallSectionKeyFallbacks(action, spy)
+            "resolve_paywall_cta_button_element" -> runPaywallCtaButtonElement(action, spy)
+            "resolve_close_first_section" -> runCloseFirstSection(action, spy)
+            "resolve_paywall_rebuild_looks" -> runPaywallRebuildLooks(action, spy)
             "resolve_page_gradient" -> runPageGradient(action, spy)
             "resolve_default_text_colour" -> runDefaultTextColour(action, spy)
             "bottom_zone_overflows" -> runBottomZoneOverflows(action, spy)
+            "bottom_zone_degrade" -> runBottomZoneDegrade(action, spy)
+            "scroll_cue_visible" -> runPaywallScrollCue(action, spy)
+            "split_plan_price" -> runSplitPlanPrice(action, spy)
+            "resolve_plan_offer_colours" -> runPlanOfferColours(action, spy)
+            "resolve_unstyled_secondary_ink" -> runUnstyledSecondaryInk(action, spy)
+            "resolve_icon_grid_icon" -> runIconGridIcon(action, spy)
+            "resolve_testimonial_card" -> runTestimonialCard(action, spy)
+            "resolve_list_marker_ink" -> runListMarkerInk(action, spy)
             "resolve_element_container" -> runElementContainer(action, spy)
             "resolve_plan_period" -> runPlanPeriod(action, spy)
             "resolve_location_search" -> runLocationSearch(action, spy)
@@ -388,13 +412,52 @@ class SharedFixtureTest(
             "resolve_select_advance_confirm" -> runSelectAdvanceConfirm(action, spy)
             "resolve_cta_dependencies" -> runCtaDependencies(action, spy)
             "resolve_block_bleed" -> runBlockBleed(action, spy)
+            "resolve_block_look" -> runBlockLook(action, spy)
             "resolve_auto_advance_indicator" -> runAutoAdvanceIndicator(action, spy)
             "resolve_animated_image" -> runAnimatedImage(action, spy)
+            "resolve_social_proof_variants" -> runSocialProofVariants(action, spy)
+            "resolve_animated_loading_percent" -> runAnimatedLoadingPercent(action, spy)
+            "resolve_slider_headline" -> runSliderHeadline(action, spy)
+            "resolve_slider_headline_geometry" -> runSliderHeadlineGeometry(action, spy)
+            "resolve_slider_headline_thumb" -> runSliderHeadlineThumb(action, spy)
+            "resolve_input_trailing_button" -> runInputTrailingButton(action, spy)
+            "resolve_text_gradient" -> runTextGradient(action, spy)
+            "resolve_overlay_gradient" -> runOverlayGradient(action, spy)
+            "resolve_loading_progress_rows" -> runLoadingProgressRows(action, spy)
+            "resolve_measurement_ruler_labels" -> runMeasurementRulerLabels(action, spy)
+            "resolve_measurement_ruler_ticks" -> runMeasurementRulerTicks(action, spy)
+            "resolve_measurement_ruler_needle" -> runMeasurementRulerNeedle(action, spy)
+            "resolve_measurement_ruler_major_tick_color" -> runMeasurementRulerMajorTickColor(action, spy)
+            "resolve_chart" -> runChart(action, spy)
+            "resolve_chart_extras" -> runChartExtras(action, spy)
+            "resolve_chart_grid_top" -> runChartGridTop(action, spy)
+            "resolve_chart_stacked_pair" -> runChartStackedPair(action, spy)
+            "resolve_features_layout" -> runFeaturesLayout(action, spy)
+            "resolve_features_list_layout" -> runFeaturesListLayout(action, spy)
+            "resolve_image_phone_frame" -> runImagePhoneFrame(action, spy)
+            "resolve_header_badge" -> runHeaderBadge(action, spy)
+            "resolve_image_top_bleed" -> runImageTopBleed(action, spy)
             "resolve_store_price" -> runStorePrice(action, spy)
             "resolve_plan_savings" -> runPlanSavings(action, spy)
+            "resolve_plan_pack" -> runPlanPack(action, spy)
             "parse_blocks_leniently" -> runLenientBlocks(action, spy)
             "resolve_survey_choice_options" -> runSurveyChoiceOptions(action, spy)
             "resolve_survey_emoji_labels" -> runSurveyEmojiLabels(action, spy)
+            "resolve_survey_question_subtitle" -> runSurveyQuestionSubtitle(action, spy)
+            "resolve_survey_choice_display_style" -> runSurveyChoiceDisplayStyle(action, spy)
+            "resolve_survey_content_items" -> runSurveyContentItems(action, spy)
+            "resolve_survey_question_alignment" -> runSurveyQuestionAlignment(action, spy)
+            "resolve_survey_question_image_position" -> runSurveyQuestionImagePosition(action, spy)
+            "resolve_ruler_slider" -> runRulerSlider(action, spy)
+            "resolve_paywall_faq_section" -> runPaywallFaqSection(action, spy)
+            "resolve_paywall_plan_text" -> runPaywallPlanText(action, spy)
+            "resolve_paywall_purchase_elements" -> runPaywallPurchaseElements(action, spy)
+            "resolve_comparison_table_block" -> runComparisonTableBlock(action, spy)
+            "resolve_message_close_button_position" -> runMessageCloseButtonPosition(action, spy)
+            "resolve_survey_pages" -> runSurveyPages(action, spy)
+            "resolve_inline_rich_text" -> runInlineRichText(action, spy)
+            "resolve_surface_presentation" -> runSurfacePresentation(action, spy)
+            "resolve_message_content_blocks" -> runMessageContentBlocks(action, spy)
             "resolve_button_label_colour" -> runButtonLabelColour(action, spy)
             "resolve_surface_column" -> runSurfaceColumn(action, spy)
             "resolve_surface_layout" -> runSurfaceLayout(action, spy)
@@ -430,9 +493,18 @@ class SharedFixtureTest(
                 }
             }
             "resolve_survey_sentiment" -> runSurveySentiment(action, spy)
+            "resolve_survey_thank_you" -> runSurveyThankYou(action, spy)
             "resolve_likert_bounds" -> runLikertBounds(action, spy)
             "resolve_compact_picker_height" -> runCompactPickerHeight(action, spy)
+            "resolve_nav_back_glyph" -> runNavBackGlyph(action, spy)
+            "resolve_link_underline" -> runLinkUnderline(action, spy)
+            "resolve_number_wheel_rows" -> runNumberWheelRows(action, spy)
             "resolve_flow_background" -> runFlowBackground(action, spy)
+            "resolve_nav_chrome" -> runNavChrome(action, spy)
+            "resolve_calendar_month" -> runCalendarMonth(action, spy)
+            "resolve_toggle_label_style" -> runToggleLabelStyle(action, spy)
+            "resolve_step_presentation" -> runStepPresentation(action, spy)
+            "resolve_page_dot_widths" -> runPageDotWidths(action, spy)
             "resolve_guarantee_icon" -> runGuaranteeIcon(action, spy)
             "resolve_icon_name" -> runIconName(action, spy)
             "resolve_warning_banner_chrome" -> runWarningBannerChrome(action, spy)
@@ -480,12 +552,15 @@ class SharedFixtureTest(
             // (onboarding/GoogleAttributionFixtureDrivers.kt).
             "location_field_attribution" -> runLocationFieldAttribution(action, spy)
             "google_attribution_backdrop" -> runGoogleAttributionBackdrop(action, spy)
+            "status_bar_shade" -> runStatusBarScrim(action, spy)
             "markdown_links" -> runMarkdownLinks(action, spy)
             "onboarding_google_credit" -> runOnboardingGoogleCredit(action, spy)
             // The core rule every wrapper bridge's auth gate and decoder use.
             "bridge_step_advance_reply" -> runBridgeStepAdvanceReply(action, spy)
+            "advance_gate" -> runAdvanceGate(action, spy)
             // Billing — the REAL billing core, FakeBillingClient-driven.
             "billing_ownership" -> runBillingOwnership(action, spy)
+            "billing_setup_report" -> runBillingSetupReport(action, spy)
             "purchase_completion_plan" -> runPurchaseCompletionPlan(action, spy)
             "delivery_queue" -> runDeliveryQueue(action, spy)
             "decode_verify_reply" -> runDecodeVerifyReply(action, spy)
@@ -1510,6 +1585,10 @@ class SharedFixtureTest(
             spy.delegateCalls.add("onPaywallRestoreStarted" to mapOf("paywallId" to paywallId))
         }
 
+        override fun onPaywallRestoreFailed(paywallId: String, error: Throwable) {
+            spy.delegateCalls.add("onPaywallRestoreFailed" to mapOf("paywallId" to paywallId, "error" to error.message))
+        }
+
         override fun onPaywallRestoreCompleted(paywallId: String, productIds: List<String>) {
             spy.delegateCalls.add(
                 "onPaywallRestoreCompleted" to mapOf(
@@ -1597,7 +1676,124 @@ class SharedFixtureTest(
         spy.events += p.envelopes().map { it.toEventPair() }
     }
 
+    /** The fixture's host purchase controller, recording into `state.controller_calls`. */
+    private class FixturePurchaseController(private val spec: JSONObject, private val spy: Spy) :
+        ai.appdna.sdk.billing.AppDNAPurchaseController {
+        @Suppress("UNCHECKED_CAST")
+        private fun record(call: Map<String, Any?>) {
+            val calls = (spy.state["controller_calls"] as? MutableList<Map<String, Any?>>) ?: mutableListOf()
+            calls.add(call)
+            spy.state["controller_calls"] = calls
+        }
+
+        override suspend fun purchase(
+            activity: android.app.Activity,
+            productId: String,
+            context: ai.appdna.sdk.billing.AppDNAPurchaseContext,
+        ): ai.appdna.sdk.billing.AppDNAPurchaseOutcome {
+            record(mapOf("method" to "purchase", "product_id" to productId, "paywall_id" to context.paywallId))
+            val o = spec.optJSONObject("purchase_outcome") ?: JSONObject()
+            return when (o.optString("type")) {
+                "purchased" -> ai.appdna.sdk.billing.AppDNAPurchaseOutcome.Purchased(orderId = (if (o.isNull("transaction_id")) null else o.optString("transaction_id").takeIf { it.isNotEmpty() }))
+                "cancelled" -> ai.appdna.sdk.billing.AppDNAPurchaseOutcome.Cancelled
+                "pending" -> ai.appdna.sdk.billing.AppDNAPurchaseOutcome.Pending
+                else -> ai.appdna.sdk.billing.AppDNAPurchaseOutcome.Failed(Exception(o.optString("message", "provider error")))
+            }
+        }
+
+        override suspend fun restorePurchases(): ai.appdna.sdk.billing.AppDNARestoreOutcome {
+            record(mapOf("method" to "restorePurchases"))
+            val o = spec.optJSONObject("restore_outcome") ?: JSONObject()
+            return if (o.optString("type") == "restored") {
+                val ids = o.optJSONArray("product_ids") ?: JSONArray()
+                ai.appdna.sdk.billing.AppDNARestoreOutcome.Restored((0 until ids.length()).map { ids.getString(it) })
+            } else {
+                ai.appdna.sdk.billing.AppDNARestoreOutcome.Failed(Exception(o.optString("message", "provider error")))
+            }
+        }
+    }
+
+    private fun installFixtureController(spec: JSONObject, spy: Spy) {
+        val mgr = scenario?.mgr ?: unsupported("a purchase controller needs a billing manager")
+        spy.state["controller_calls"] = mutableListOf<Map<String, Any?>>()
+        val controller = FixturePurchaseController(spec, spy)
+        mgr.controllerSource = { controller }
+        val facts = spec.optJSONObject("store_facts")
+        mgr.controllerStoreFacts = { _, _ ->
+            facts?.let {
+                ai.appdna.sdk.billing.ControllerStoreFacts(
+                    priceMicros = if (it.has("price")) Math.round(it.getDouble("price") * 1_000_000) else null,
+                    currency = it.optStringOrNull("currency"),
+                    isSubscription = it.optBoolean("is_subscription", false),
+                )
+            }
+        }
+    }
+
+    /** REAL [ai.appdna.sdk.onboarding.AdvanceGate]: the ops the flow host performs, in order. */
+    private fun runAdvanceGate(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("advance_gate without action.cases")
+        val out = mutableListOf<String>()
+        for (i in 0 until cases.length()) {
+            val gate = ai.appdna.sdk.onboarding.AdvanceGate()
+            val tickets = mutableMapOf<String, ai.appdna.sdk.onboarding.AdvanceGate.Ticket>()
+            val ops = cases.getJSONObject(i).getJSONArray("ops")
+            for (j in 0 until ops.length()) {
+                val o = ops.getJSONObject(j)
+                when (o.getString("op")) {
+                    "begin" -> {
+                        val d = o.getJSONObject("data")
+                        val data: Map<String, Any> = d.keys().asSequence().associateWith { d.get(it) }
+                        val ticket = gate.begin("s", o.getInt("index"), data)
+                        if (ticket != null) tickets[o.getString("id")] = ticket
+                        out += if (ticket != null) "sent" else "dropped"
+                    }
+                    "answer" -> {
+                        val r = when (o.getString("result")) {
+                            "proceed" -> ai.appdna.sdk.onboarding.StepAdvanceResult.Proceed
+                            "block" -> ai.appdna.sdk.onboarding.StepAdvanceResult.Block("no")
+                            "stay" -> ai.appdna.sdk.onboarding.StepAdvanceResult.Stay()
+                            "unhandled" -> ai.appdna.sdk.onboarding.StepAdvanceResult.ProceedWithData(mapOf("__appdna_unhandled" to true))
+                            else -> unsupported("result ${o.getString("result")}")
+                        }
+                        val applied = gate.answered(tickets.getValue(o.getString("id")), r, o.getInt("index"))
+                        out += when {
+                            applied == null -> "ignored"
+                            ai.appdna.sdk.onboarding.EmailPairRule.isUnhandled(applied) -> "unhandled"
+                            else -> ai.appdna.sdk.onboarding.stepAdvanceResultName(applied)
+                        }
+                    }
+                    "left" -> gate.left()
+                    "finish" -> gate.finish()
+                    else -> unsupported("op ${o.getString("op")}")
+                }
+            }
+        }
+        spy.state["results"] = out
+    }
+
+    /** `restore_purchases` under a provider with a host controller: the REAL paywall restore path. */
+    private fun runRestoreUnderController(action: JSONObject, spy: Spy) {
+        val p = Pipeline(fixtureName).also { pipeline = it }
+        AppDNA.installEventTrackerForTest(p.tracker)
+        val provider = providerFrom(config!!.opt("billing_provider"))
+        scenario = ai.appdna.sdk.billing.BillingScenario(ctx, JSONObject(), ownsTransactions = false, nonOwningProvider = provider.type)
+        installFixtureController(sessionData.getJSONObject("purchase_controller"), spy)
+        AppDNA.billing.ownershipPolicy = ai.appdna.sdk.billing.BillingOwnership.policy(provider)
+        val manager = PaywallManager(
+            remoteConfigManager = RemoteConfigManager(null, p.storage, 3600L),
+            eventTracker = p.tracker,
+        )
+        manager.handleRestore(action.getString("paywall_id"), RecordingPaywallDelegate(spy))
+        repeat(10) { idle() }
+        spy.events += p.envelopes().map { it.toEventPair() }
+        AppDNA.billing.ownershipPolicy = ai.appdna.sdk.billing.BillingOwnershipPolicy.NotConfigured
+    }
+
     private fun runRestorePurchases(action: JSONObject, spy: Spy) {
+        if (config?.has("billing_provider") == true && sessionData.has("purchase_controller")) {
+            return runRestoreUnderController(action, spy)
+        }
         val p = Pipeline(fixtureName).also { pipeline = it }
         val paywallId = action.getString("paywall_id")
         val entitlements = sessionData.optJSONArray("available_entitlements")
@@ -2171,6 +2367,14 @@ class SharedFixtureTest(
         }
     }
 
+    private fun runSocialProviderDrawn(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("social_provider_drawn needs action.cases")
+        spy.state["drawn"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            ai.appdna.sdk.onboarding.socialProviderDrawn(c.getString("provider"), c.getBoolean("apple_sign_in_on_android"))
+        }
+    }
+
     /** The REAL `ItemPlacementResolver`, over configs from the REAL parsers. */
     private fun runSelectItemPlacement(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("select_item_placement needs action.cases")
@@ -2260,6 +2464,12 @@ class SharedFixtureTest(
                 spy.state["parsed_label_position"] = block.field_style?.label_position
                 spy.state["parsed_label_align"] = block.field_style?.label_align
                 spy.state["parsed_label_font_family"] = block.field_style?.label_font_family
+                // a mistyped field_style key costs that key, not the block.
+                spy.state["parsed_field_option_count"] = block.field_options?.size ?: 0
+                spy.state["parsed_field_font_weight"] = block.field_style?.font_weight
+                spy.state["parsed_field_border_width"] = block.field_style?.border_width?.toDouble()
+                spy.state["parsed_field_corner_radius"] = block.field_style?.corner_radius?.toDouble()
+                spy.state["parsed_field_background_color"] = block.field_style?.background_color
                 // Per-provider label size. Two providers, one with and one
                 // without, so an omitted size must decode as null rather than 0.
                 val provs = block.providers.orEmpty()
@@ -2796,6 +3006,325 @@ class SharedFixtureTest(
         }
     }
 
+    /**
+     * A survey question's subtitle and its survey-wide style, through the REAL `SurveyQuestion.fromMap`
+     * and `SurveyAppearance.fromMap` theme parse, and the `displaySubtitle` / `resolvedSubtitleFontSize`
+     * the renderer draws from. Each case resolves to `subtitle|size|colour`.
+     */
+    private fun runMessageContentBlocks(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_message_content_blocks without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            if (c.has("action")) return@map ai.appdna.sdk.messages.MessageBlockAction.resolve(c.getString("action")).value
+            // Deep conversion: Firestore hands the parser plain lists and maps, never org.json arrays.
+            fun plain(x: Any?): Any? = when (x) {
+                is org.json.JSONArray -> (0 until x.length()).map { plain(x.get(it)) }
+                is JSONObject -> x.keys().asSequence().associateWith { plain(x.get(it)) }
+                JSONObject.NULL -> null
+                else -> x
+            }
+            val msg = ai.appdna.sdk.messages.MessageConfigParser.parseSingleMessage(
+                mapOf("name" to "fixture", "message_type" to "modal", "content" to plain(c.getJSONObject("content"))!!,
+                    "trigger_rules" to mapOf("event" to "e")),
+            ) ?: error("message did not parse")
+            msg.content.content_blocks.joinToString(",") { it.id }
+        }
+    }
+
+    private fun runSurfacePresentation(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_surface_presentation without cases")
+        fun num(d: Double) = if (d == Math.rint(d)) d.toInt().toString() else d.toString()
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val raw = c.optJSONObject("value")?.let { jsonToMap(it) }
+            val r = ai.appdna.sdk.core.ResolvedSurfacePresentation.resolve(
+                ai.appdna.sdk.core.SurfacePresentationConfig.fromMap(raw), dismissible = c.optBoolean("dismissible", true))
+            listOf(r.style, r.height, "${r.blur}", r.backdropColor, num(r.backdropOpacity), num(r.cornerRadius),
+                "${r.grabHandle}", "${r.dragToDismiss}", "${r.tapBackdropToDismiss}").joinToString("|")
+        }
+    }
+
+    private fun runInlineRichText(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_inline_rich_text without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val s = cases.getJSONObject(i).optString("value")
+            "${ai.appdna.sdk.core.InlineRichText.has(s)}|${ai.appdna.sdk.core.InlineRichText.plain(s)}"
+        }
+    }
+
+    /** Several questions on one screen, through the REAL question decode and the [ai.appdna.sdk.feedback.SurveyPages] the screen uses. */
+    private fun runSurveyPages(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_survey_pages without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val arr = cases.getJSONObject(i).getJSONArray("questions")
+            val questions = (0 until arr.length()).map { j -> ai.appdna.sdk.feedback.SurveyQuestion.fromMap(jsonToMap(arr.getJSONObject(j))) }
+            val screens = ai.appdna.sdk.feedback.SurveyPages.starts(questions).map { s ->
+                val e = ai.appdna.sdk.feedback.SurveyPages.end(questions, s) - 1
+                if (e == s) "$s" else "$s-$e"
+            }
+            screens.joinToString("|") + ";" + questions.joinToString(",") { it.page?.toString() ?: "" }
+        }
+    }
+
+    private fun runSurveyQuestionSubtitle(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_survey_question_subtitle without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val question = ai.appdna.sdk.feedback.SurveyQuestion.fromMap(jsonToMap(c.getJSONObject("question")))
+            val appearance = ai.appdna.sdk.feedback.SurveyAppearance.fromMap(mapOf("theme" to jsonToMap(c.getJSONObject("theme"))))
+            val theme = appearance.theme ?: ai.appdna.sdk.feedback.SurveyTheme()
+            val size = theme.resolvedSubtitleFontSize
+            val sizeText = if (size == Math.rint(size)) size.toInt().toString() else size.toString()
+            "${question.displaySubtitle ?: ""}|$sizeText|${theme.subtitleColor ?: ""}"
+        }
+    }
+
+    /**
+     * a choice question's `choice_config.display_style` through the REAL `SurveyQuestion.fromMap` and the
+     * `choiceDisplayStyle` the choice views branch on. Each case resolves to `style|option count`.
+     */
+    private fun runSurveyChoiceDisplayStyle(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_survey_choice_display_style without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            // asMap: nested arrays become Lists, as Firestore hands them to fromMap (jsonToMap keeps JSONArray).
+            @Suppress("UNCHECKED_CAST")
+            val raw = cases.getJSONObject(i).getJSONObject("question").asMap().filterValues { it != null } as Map<String, Any>
+            val question = ai.appdna.sdk.feedback.SurveyQuestion.fromMap(raw)
+            "${question.choiceDisplayStyle.wire}|${question.options?.size ?: 0}"
+        }
+    }
+
+    /** A message's close-control corner through the REAL `MessageConfigParser.parseSingleMessage` and `closeButtonLeading`. */
+    private fun runMessageCloseButtonPosition(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_message_close_button_position without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            @Suppress("UNCHECKED_CAST")
+            val content = cases.getJSONObject(i).getJSONObject("content").asMap().filterValues { it != null } as Map<String, Any>
+            val cfg = ai.appdna.sdk.messages.MessageConfigParser.parseSingleMessage(mapOf("name" to "m", "message_type" to "modal", "content" to content, "trigger_rules" to mapOf("event" to "e")))
+            if (cfg?.content?.closeButtonLeading == true) "leading" else "trailing"
+        }
+    }
+
+    /** info items, the selection limit (through the real toggle) and the header bar, through the REAL decoders. */
+    private fun runSurveyContentItems(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_survey_content_items without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            if (c.has("appearance")) {
+                @Suppress("UNCHECKED_CAST")
+                val ap = ai.appdna.sdk.feedback.SurveyAppearance.fromMap(c.getJSONObject("appearance").asMap().filterValues { it != null } as Map<String, Any>)
+                "header:${ap.headerTitle ?: "-"}|${ap.headerBack}"
+            } else {
+                @Suppress("UNCHECKED_CAST")
+                val q = ai.appdna.sdk.feedback.SurveyQuestion.fromMap(c.getJSONObject("question").asMap().filterValues { it != null } as Map<String, Any>)
+                var picks = emptyList<String>()
+                val taps = c.optJSONArray("taps") ?: org.json.JSONArray()
+                for (t in 0 until taps.length()) picks = ai.appdna.sdk.feedback.SurveySelectionLimit.toggle(picks, taps.getString(t), q.maxSelections)
+                "${q.isInfo}|${q.maxSelections ?: "-"}|${picks.joinToString(",").ifEmpty { "-" }}|${q.selectionCaption ?: "-"}"
+            }
+        }
+    }
+
+    /** where a fitting question sits, through the REAL appearance decode and `SurveyQuestionAlignment`. */
+    private fun runSurveyQuestionAlignment(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_survey_question_alignment without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            @Suppress("UNCHECKED_CAST")
+            val ap = ai.appdna.sdk.feedback.SurveyAppearance.fromMap(cases.getJSONObject(i).getJSONObject("appearance").asMap().filterValues { it != null } as Map<String, Any>)
+            ai.appdna.sdk.feedback.SurveyQuestionAlignment.resolve(ap.headerTitle, ap.showProgress).wire
+        }
+    }
+
+    /** where a question's image is drawn, through the REAL question decode (`imagePosition`). */
+    private fun runSurveyQuestionImagePosition(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_survey_question_image_position without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            @Suppress("UNCHECKED_CAST")
+            val q = ai.appdna.sdk.feedback.SurveyQuestion.fromMap(cases.getJSONObject(i).getJSONObject("question").asMap().filterValues { it != null } as Map<String, Any>)
+            "${q.imagePosition.wire}|${q.imageUrl ?: "-"}"
+        }
+    }
+
+    /** a `comparison_table` content block: its field_config through `comparisonTableFromBlock` and the shared `PaywallComparisonTableStyle`. */
+    private fun runComparisonTableBlock(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_comparison_table_block without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            @Suppress("UNCHECKED_CAST")
+            val fc = cases.getJSONObject(i).getJSONObject("field_config").asMap().filterValues { it != null } as Map<String, Any>
+            val data = ai.appdna.sdk.paywalls.PaywallConfigParser.comparisonTableFromBlock(fc).data
+            val t = ai.appdna.sdk.paywalls.PaywallComparisonTableStyle.resolve(data, "#FFFFFF")
+            val hl = t.columns.withIndex().filter { it.value.highlighted }.map { it.index.toString() }
+            "${t.columns.joinToString(",") { it.label }}|${hl.joinToString(",")}|${data?.rows?.size ?: 0}|${t.columns.firstOrNull()?.checkHex ?: ""}"
+        }
+    }
+
+    /**
+     * `{{plan.*}}` text filled from one plan, through the real paywall PARSER (inside a `plans` section in
+     * `layout.sections`), the presenter's real store substitution and [ai.appdna.sdk.paywalls.PaywallPlanTokens.fill],
+     * the call the paywall's `loc` makes. `store_*` keys are what the store answered and are stripped.
+     */
+    private fun runPaywallPlanText(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_plan_text without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val v = cases.getJSONObject(i).getJSONObject("value")
+            val text = v.getString("text")
+            if (v.isNull("plan")) return@map ai.appdna.sdk.paywalls.PaywallPlanTokens.fill(text, null)
+            val p = v.getJSONObject("plan")
+            val id = p.optString("product_id")
+            val facts = mutableMapOf<String, ai.appdna.sdk.billing.StorePriceLookup.StoreFacts>()
+            if (p.has("store_price") || p.has("store_period") || p.has("store_trial") || p.has("store_amount")) {
+                facts[id] = ai.appdna.sdk.billing.StorePriceLookup.StoreFacts(
+                    price = if (p.has("store_price")) p.getString("store_price") else null,
+                    periodIso = if (p.has("store_period")) p.getString("store_period") else null,
+                    trialIso = if (p.has("store_trial")) p.getString("store_trial") else null,
+                    amount = if (p.has("store_amount")) p.getDouble("store_amount") else null,
+                )
+            }
+            val published = jsonToMap(p).filterKeys { !it.startsWith("store_") }
+            val doc = mapOf<String, Any>(
+                "layout" to mapOf("type" to "stack", "sections" to listOf(mapOf("type" to "plans", "config" to mapOf("plans" to listOf(published))))),
+            )
+            val config = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("fixture_paywall", doc)
+                ?: error("the paywall did not parse")
+            val plan = config.applyingStoreFacts(facts).sections.firstOrNull { it.type == "plans" }?.data?.plans?.firstOrNull()
+            ai.appdna.sdk.paywalls.PaywallPlanTokens.fill(text, plan)
+        }
+    }
+
+    /**
+     * the consent gate, the CTA subline and the timeline's icon discs, through the REAL
+     * `PaywallConfigParser.parseSinglePaywall` and [ai.appdna.sdk.paywalls.PaywallPurchaseElements], the rule the
+     * renderer's arms draw from.
+     */
+    private fun runPaywallPurchaseElements(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_purchase_elements without cases")
+        fun n(v: Number): String { val d = v.toDouble(); return if (d == Math.rint(d)) d.toLong().toString() else d.toString() }
+        val e = ai.appdna.sdk.paywalls.PaywallPurchaseElements
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val type = c.getString("type")
+            @Suppress("UNCHECKED_CAST")
+            val cfg = c.getJSONObject("config").asMap().filterValues { it != null } as Map<String, Any>
+            val doc = mutableMapOf<String, Any>("id" to "p", "name" to "p", "layout" to mapOf("type" to "stack", "sections" to listOf(mapOf("id" to "s", "type" to type, "config" to cfg))))
+            // a case's `dismiss` object rides on the document, decoded as the paywall's own.
+            c.optJSONObject("dismiss")?.let { doc["dismiss"] = it.asMap().filterValues { v -> v != null }.mapValues { kv -> kv.value!! } }
+            val parsed = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("p", doc)
+            val d = parsed?.sections?.firstOrNull()?.data
+            if (type == "pinned_overlays_body") return@map ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()).let { l -> "${e.pinnedOverlaysBody(l)}|${e.pinnedOverlayBackdrop(d, l, c.optString("page").takeIf { c.has("page") }) ?: ""}" }
+            if (type == "pinned_fade") return@map e.pinnedFade(d, ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))?.let { (hex, h) -> "$hex|${n(h)}" } ?: ""
+            if (type == "consent_ring") return@map ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()).let { l -> "${e.consentRingColor(l) ?: ""}|${n(e.consentRingWidth(l))}" }
+            if (type == "consent_look") return@map ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()).let { l -> "${e.consentCheckboxShape(l)}|${n(e.consentCheckboxSize(l))}|${e.consentDimsCta(l)}" }
+            if (type == "cta_disabled_look") return@map e.ctaDisabledLook(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))?.let { "${it.bg ?: ""}|${it.text ?: ""}" } ?: "none"
+            if (type == "dismiss_look") return@map "${e.dismissGlyphBackground(parsed?.dismiss?.glyph_background)}|${e.dismissGlyph(parsed?.dismiss?.glyph)}"
+            if (type == "segmented_look") {
+                val r = ai.appdna.sdk.paywalls.PaywallSegmentedLook.resolve(d, "#6366F1")
+                return@map "${r.custom}|${r.trackHex ?: ""}|${r.pillHex}@${n(r.pillAlpha)}|${r.selectedTextHex ?: ""}|${r.borderHex}"
+            }
+            if (type == "features_look") return@map "${e.featuresTitle(d) ?: ""}|${e.isChipsLayout(d)}"
+            if (type == "segmented") return@map "${d?.segmented?.show_selected_price != false}"
+            if (type == "segmented_width") return@map e.segmentedWidth(d)
+            if (type == "segmented_size") return@map e.segmentedSize(d).let { (h, f) -> "${h?.let { n(it) } ?: ""}|${f?.let { n(it) } ?: ""}" }
+            if (type == "timeline_inline") return@map "${e.timelineTitleInline(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))}"
+            if (type == "strike_position") return@map e.strikethroughPosition(d, ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))
+            if (type == "timeline_tail") return@map "${n(e.connectorTail(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull())))}|${e.connectorTailHex(d) ?: ""}"
+            if (type == "feature_chip_box") return@map e.featureChipBox(d?.item_font_size).let { b -> listOf(b.line, b.height, b.padV, b.padH, b.gap).joinToString("|") { x -> if (x % 1f == 0f) x.toInt().toString() else x.toString() } }
+            if (type == "plan_price_weight") return@map e.planPriceWeight(d?.plans?.firstOrNull())?.toString() ?: ""
+            if (type == "plan_label") return@map e.planLabelLook(d?.plans?.firstOrNull())?.let { lk -> "${lk.color ?: ""}|${lk.size?.let { n(it) } ?: ""}|${lk.weight ?: ""}" } ?: "none"
+            if (type == "segmented_padding") return@map e.segmentedPadding(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))?.let { n(it) } ?: ""
+            if (type == "segmented_weight") return@map e.segmentedFontWeight(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))?.toString() ?: ""
+            if (type == "timeline_subtitle_size") return@map n(e.timelineSubtitleSize(d))
+            if (type == "guarantee_look") {
+                val g = e.guaranteeLook(d, ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))
+                return@map "${if (g.inline) "inline" else "stacked"}|${g.symbol}|${n(g.iconSize)}|${g.iconHex}|${n(g.fontSize)}|${g.textHex ?: ""}"
+            }
+            if (type == "timeline_icon_style") return@map e.timelineIconStyle(d)
+            if (type == "footer_note_icon_style") return@map e.footerNoteIconStyle(d)
+            if (type == "footer_note_help") return@map e.footerNoteHelp(d)?.let { "${it.icon}|${it.colorHex ?: ""}|${it.url ?: ""}" } ?: "none"
+            if (type == "consent_gap") return@map e.consentGap(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))?.let { n(it) } ?: ""
+            if (type == "timeline_step_gap") return@map n(e.timelineStepGap(d))
+            if (type == "timeline_disc_ring") return@map d?.items?.firstOrNull()?.let { e.discRing(it, d) }?.let { (hex, w) -> "$hex|${n(w)}" } ?: "none"
+            if (type == "plans_indicator") {
+                val look = ai.appdna.sdk.paywalls.PaywallPlanIndicator.resolve(d) ?: return@map "none"
+                fun enc(p: ai.appdna.sdk.paywalls.PaywallPlanIndicator.Parts<String>) =
+                    listOf("disc" to p.disc, "ring" to p.ring, "dot" to p.dot, "check" to p.check).mapNotNull { (k, v) -> v?.let { "$k=$it" } }.joinToString(",")
+                return@map "${look.style}|${look.unselected}|${n(look.size)}|${n(look.ring)}|${n(look.dot)}|${enc(look.parts(true, "S", "U", "K"))}|${enc(look.parts(false, "S", "U", "K"))}"
+            }
+            if (type == "plans_radio") return@map e.radioColors(d).let { (sel, unsel) -> "${e.radioPosition(d)}|${sel ?: ""}|${unsel ?: ""}" }
+            if (type == "testimonial") return@map e.testimonialAuthorPill(d) ?: ""
+            if (type == "plans_carousel") return@map e.carouselCardLayout(d)
+            if (type == "scroll_cue_enabled") return@map "${ai.appdna.sdk.paywalls.PaywallScrollCue.enabled(if (c.has("scroll_cue")) c.getBoolean("scroll_cue") else null)}"
+            if (type == "header_wrap") return@map ai.appdna.sdk.paywalls.PaywallHeaderInset.textWrap(d?.text_wrap)
+            if (type == "header_top") return@map n(ai.appdna.sdk.paywalls.PaywallHeaderInset.topInset(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull())?.top_inset))
+            if (type == "stack_lift") return@map c.optString("section_type").let { st -> n(ai.appdna.sdk.paywalls.PaywallHeaderInset.stackLift(c.optString("previous_type"), st,
+                c.optDouble("previous_bottom", 0.0), c.optDouble("gap_between", 0.0), c.optDouble("top", 0.0),
+                if (st == "header") ai.appdna.sdk.paywalls.PaywallHeaderInset.topInset(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull())?.top_inset) else 0.0)) }
+            if (type == "header_stack_lift") return@map n(ai.appdna.sdk.paywalls.PaywallHeaderInset.stackedHeaderLift(c.optDouble("previous_bottom", 0.0), c.optDouble("gap_between", 0.0), c.optDouble("top", 0.0),
+                ai.appdna.sdk.paywalls.PaywallHeaderInset.topInset(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull())?.top_inset)))
+            if (type == "dismiss_square") return@map "${n(e.dismissCornerRadius(parsed?.dismiss?.glyph_corner_radius))}|${e.dismissFill(parsed?.dismiss?.glyph_bg_color) ?: ""}"
+            if (type == "cta_shadow") return@map e.ctaShadow(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))?.let { "${it.color}|${n(it.blur)}|${n(it.x)}|${n(it.y)}" } ?: ""
+            if (type == "cta_subtitle_position") return@map e.ctaSubtitlePosition(d)
+            if (type == "cta_height") return@map e.ctaHeight(d)?.let { n(it) } ?: ""
+            if (type == "cta_shape") return@map "${e.ctaShape(d)}|${n(e.ctaPointDepth(c.optDouble("width", 0.0).toFloat(), c.optDouble("height", 0.0).toFloat()))}"
+            if (type == "text_weight") return@map e.fontWeightValue(c.optString("font_weight").takeIf { c.has("font_weight") }, c.optInt("fallback", 400)).toString()
+            if (type == "cta_chunky_edge") return@map e.ctaChunkyEdge(d, c.optString("fill"), c.optBoolean("disabled", false))?.let { "${n(it.width)}|${it.color ?: ""}" } ?: ""
+            if (type == "text_link_text") return@map e.textLinkDismissText(c.optString("dismiss_text").takeIf { c.has("dismiss_text") })
+            if (type == "text_link_ink") return@map e.textLinkDismissInk(c.optString("dismiss_color").takeIf { c.has("dismiss_color") }, d).let { (k, hex) -> "$k|${hex ?: ""}" }
+            if (type == "grouped_check") {
+                val fill = d?.unselected_bg_color ?: "#FFFFFF"
+                return@map d?.selected_border_color?.takeIf { it.isNotBlank() }?.let {
+                    ai.appdna.sdk.paywalls.groupedCheckHex(it, d.selected_text_color, fill, ai.appdna.sdk.paywalls.PaywallTextDefaults.readableHex(fill))
+                } ?: "#6366F1"
+            }
+            if (type == "pinned_panel") return@map e.pinnedPanel(d)?.let { "${it.first}|${it.second.toInt()}" } ?: ""
+            if (type == "pinned_panel_inset") return@map e.pinnedPanelTopInset(d).toInt().toString()
+            if (type == "cta_restore") return@map "${e.restorePlacement(d)}|${e.hasFooterRow(d)}|${e.footerNoteText(d) ?: ""}"
+            if (type == "plans") return@map "${ai.appdna.sdk.paywalls.PaywallPlanBadge.cardPosition(d?.badge_position)}|${e.isTrailingStackedPrice(d?.price_layout)}"
+            if (type == "features") {
+                val named = c.optJSONArray("plan_features")?.let { a -> (0 until a.length()).map { a.getString(it) } }
+                val rows = e.planFeatureRows(d?.features.orEmpty(), d?.items, d?.plan_filter, named)
+                return@map rows.second.orEmpty().joinToString(",") { "${it.text ?: it.title ?: it.label}:${if (it.included == false) "out" else "in"}" }
+            }
+            if (type == "cta") {
+                val consent = e.consentText(d)
+                val enabled = e.ctaEnabled(isPurchasing = false, hasPlan = true, consentRequired = consent != null, consentGiven = c.optBoolean("consent_checked", false))
+                "${consent ?: ""}|$enabled|${e.ctaSubtitle(d) ?: ""}|${n(e.ctaSubtitleFontSize(d))}"
+            } else {
+                val stops = e.connectorStops(d)?.joinToString(",") { "${it.first}@${n(it.second)}" } ?: ""
+                val items = d?.items.orEmpty().joinToString(",") { "${e.discFillHex(it, d)}:${e.discIconHex(it)}" }
+                "${e.isIconDisc(d)}|${n(e.discSize(d))}|${n(e.connectorWidth(d))}|$stops|${e.connectorHex(d) ?: ""}|$items"
+            }
+        }
+    }
+
+    /** the paywall `faq` section through the REAL `PaywallConfigParser.parseSinglePaywall`: the rows the renderer draws. */
+    private fun runPaywallFaqSection(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_faq_section without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            @Suppress("UNCHECKED_CAST")
+            val cfg = cases.getJSONObject(i).getJSONObject("config").asMap().filterValues { it != null } as Map<String, Any>
+            val doc = mapOf<String, Any>("id" to "p", "name" to "p", "layout" to mapOf("type" to "stack", "sections" to listOf(mapOf("id" to "f", "type" to "faq", "config" to cfg))))
+            val section = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("p", doc)?.sections?.firstOrNull()
+            val d = section?.data
+            val rows = d?.faq_items.orEmpty()
+            "${rows.joinToString(" / ") { it.question }}|${rows.joinToString(" / ") { it.answer }}|${d?.expand_first?.toString() ?: ""}|${d?.question_color ?: ""}|${d?.answer_color ?: ""}"
+        }
+    }
+
+    /** the ruler-style `input_slider`: `slider_style` on a real ContentBlock, the drag → value map and the visible major ticks. */
+    private fun runRulerSlider(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_ruler_slider without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val fc = if (c.isNull("slider_style")) emptyMap<String, Any>() else mapOf<String, Any>("slider_style" to c.getString("slider_style"))
+            val block = ai.appdna.sdk.onboarding.ContentBlock(id = "r", type = "input_slider", field_config = fc)
+            val R = ai.appdna.sdk.onboarding.RulerSlider
+            val step = c.getDouble("step"); val s = if (step > 0) step else 1.0
+            val v = R.value(c.getDouble("start"), c.getDouble("dx"), c.getDouble("min"), c.getDouble("max"), step)
+            val ticks = R.majorTicks(v, c.getDouble("min"), c.getDouble("max"), step, c.getDouble("half_width"))
+            "${R.isRuler(block)}|${R.label(v, s)}|${ticks.joinToString(",") { R.label(it, s) }}"
+        }
+    }
+
     private fun runSurveyChoiceOptions(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_survey_choice_options without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
@@ -3043,6 +3572,27 @@ class SharedFixtureTest(
         }
     }
 
+
+    /**
+     * what a submitted survey says, and how long, through the REAL `SurveyThankYou` the survey screen calls.
+     */
+    private fun runSurveyThankYou(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_survey_thank_you without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val sentiment = ai.appdna.sdk.feedback.SurveySentiment.valueOf(c.getString("sentiment").uppercase())
+            val actions = c.optJSONObject("follow_up_actions")?.let { o ->
+                ai.appdna.sdk.feedback.SurveyFollowUpActions.fromMap(jsonToMap(o))
+            }
+            ai.appdna.sdk.feedback.SurveyThankYou.text(sentiment, actions, c.optStringOrNull("thank_you_text"))
+        }
+        val holds = action.optJSONArray("hold_cases")
+        if (holds != null) {
+            spy.state["holds_ms"] = (0 until holds.length()).map { i ->
+                ai.appdna.sdk.feedback.SurveyThankYou.holdMs(holds.getJSONObject(i).optBoolean("has_animation")).toInt()
+            }
+        }
+    }
 
     /**
      * WHICH follow-up branch a completed survey takes, through the REAL `SurveySentimentRule`.
@@ -3472,6 +4022,91 @@ class SharedFixtureTest(
         }
     }
 
+    /** A vertical number wheel's drum (height, end padding, row pitch), through the REAL `NumberWheelRows`. */
+    private fun runNumberWheelRows(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_number_wheel_rows without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val d = ai.appdna.sdk.onboarding.NumberWheelRows.resolve(
+                if (c.has("wheel_height")) c.getDouble("wheel_height") else null,
+                if (c.has("visible_items")) c.getInt("visible_items") else null,
+            )
+            listOf(d.height, d.padding, d.row ?: JSONObject.NULL)
+        }
+    }
+
+    /** How the back control draws an authored glyph, through the REAL `NavBackGlyph` the nav row calls. */
+    private fun runNavBackGlyph(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_nav_back_glyph without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            ai.appdna.sdk.onboarding.NavBackGlyph.resolve(cases.getJSONObject(i).optStringOrNull("icon"))
+        }
+    }
+
+    /**
+     * each case drawn through the REAL markdown function its renderer calls (onboarding
+     * `parseMarkdownToAnnotatedString`, paywall legal `buildAnnotatedStringWithLinks`), with the flag the REAL resolver
+     * returns from the REAL parse (`LinkUnderline` over the parsed block / section), then the drawn links, the links
+     * drawn underlined, and whether any non-link text is underlined counted.
+     */
+    private fun runLinkUnderline(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_link_underline without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val drawn = if (c.optString("surface") == "paywall_legal") {
+                @Suppress("UNCHECKED_CAST")
+                val cfg = jsonValueToKotlin(c.getJSONObject("config")) as Map<String, Any>
+                val pw = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall(
+                    "pw_link_underline",
+                    mapOf(
+                        "id" to "pw_link_underline", "name" to "Link underline", "type" to "custom", "version" to 1,
+                        "layout" to mapOf("sections" to emptyList<Any>()),
+                        "sections" to listOf(mapOf("id" to "legal_1", "type" to "legal", "data" to cfg)),
+                        "plans" to emptyList<Any>(), "cta" to emptyMap<String, Any>(),
+                    ),
+                ) ?: error("the paywall did not parse")
+                val legal = pw.sections.first { it.type == "legal" }
+                val data = legal.data ?: error("the legal section did not parse")
+                ai.appdna.sdk.paywalls.buildAnnotatedStringWithLinks(
+                    data.text ?: "", androidx.compose.ui.graphics.Color.Blue,
+                    ai.appdna.sdk.onboarding.LinkUnderline.resolveValue(legal.link_underline),
+                )
+            } else {
+                val type = c.optString("block_type", "rich_text")
+                val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                    mapOf(
+                        "id" to "fixture_step", "type" to "custom",
+                        "config" to mapOf(
+                            "content_blocks" to listOf(
+                                mapOf("id" to "lu", "type" to type, "field_config" to jsonToMap(c.optJSONObject("field_config") ?: JSONObject())),
+                            ),
+                        ),
+                    ),
+                ) ?: error("a step did not parse")
+                val block = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+                ai.appdna.sdk.onboarding.parseMarkdownToAnnotatedString(
+                    c.optString("markdown"), androidx.compose.ui.text.TextStyle.Default, androidx.compose.ui.graphics.Color.Blue,
+                    underlineMarkers = type == "rich_text",
+                    linkUnderline = ai.appdna.sdk.onboarding.LinkUnderline.resolve(block.field_config),
+                )
+            }
+            val underlined = BooleanArray(drawn.length)
+            drawn.spanStyles.forEach { r ->
+                if (r.item.textDecoration?.contains(androidx.compose.ui.text.style.TextDecoration.Underline) == true) {
+                    for (k in r.start until r.end) underlined[k] = true
+                }
+            }
+            val urls = drawn.getStringAnnotations("URL", 0, drawn.length)
+            val inLink = BooleanArray(drawn.length)
+            urls.forEach { a -> for (k in a.start until a.end) inLink[k] = true }
+            mapOf(
+                "links" to urls.size,
+                "underlined_links" to urls.count { a -> (a.start until a.end).any { underlined[it] } },
+                "underlined_plain" to drawn.text.indices.any { underlined[it] && !inLink[it] && !drawn.text[it].isWhitespace() },
+            )
+        }
+    }
+
     private fun runCompactPickerHeight(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_compact_picker_height without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
@@ -3536,6 +4171,39 @@ class SharedFixtureTest(
      * paywall keeps them. `store_*` keys are what Play answered and are stripped from the published plan.
      */
     @Suppress("UNCHECKED_CAST")
+    /**
+     * a pack plan's per-unit line and a `{price}` CTA, through the real paywall PARSER (inside a `plans` section in
+     * `layout.sections`), the presenter's real store substitution, and the `perUnitPrice` / [ai.appdna.sdk.paywalls.PlanPack]
+     * the card and the CTA draw from. `store_*` keys are what the store answered and are stripped from the published plan.
+     */
+    private fun runPlanPack(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_plan_pack without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val v = cases.getJSONObject(i).getJSONObject("value")
+            val p = v.getJSONObject("plan")
+            val id = p.optString("product_id")
+            val facts = mutableMapOf<String, ai.appdna.sdk.billing.StorePriceLookup.StoreFacts>()
+            if (p.has("store_price") || p.has("store_amount")) {
+                facts[id] = ai.appdna.sdk.billing.StorePriceLookup.StoreFacts(
+                    price = if (p.has("store_price")) p.getString("store_price") else null,
+                    periodIso = null,
+                    amount = if (p.has("store_amount")) p.getDouble("store_amount") else null,
+                )
+            }
+            val published = jsonToMap(p).filterKeys { !it.startsWith("store_") }
+            val doc = mapOf<String, Any>(
+                "layout" to mapOf("type" to "stack", "sections" to listOf(mapOf("type" to "plans", "config" to mapOf("plans" to listOf(published))))),
+            )
+            val config = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("fixture_paywall", doc)
+                ?: error("the paywall did not parse")
+            val plan = config.applyingStoreFacts(facts).sections.firstOrNull { it.type == "plans" }?.data?.plans?.firstOrNull()
+                ?: error("no plan drawn")
+            val line = ai.appdna.sdk.paywalls.PlanPack.perUnitLine(plan.perUnitPrice, plan.per_unit_format)
+            val cta = if (v.has("cta_text")) ai.appdna.sdk.paywalls.PlanPack.fillCtaPrice(v.getString("cta_text"), plan.displayPrice) else null
+            listOf(line, cta)
+        }
+    }
+
     private fun runPlanSavings(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_plan_savings without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
@@ -3683,6 +4351,495 @@ class SharedFixtureTest(
         }
     }
 
+    /**
+     * flows10 block looks ([ai.appdna.sdk.onboarding.BlockLooks]), each through the REAL block parse of a block of
+     * the case's `block_type` carrying the case's `field_config`, and the real resolver for the case's `look`.
+     */
+    private fun runBlockLook(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_block_look without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf(
+                    "id" to "fixture_step", "type" to "custom",
+                    "config" to mapOf(
+                        "content_blocks" to listOf(
+                            mapOf(
+                                "id" to "look",
+                                "type" to c.optString("block_type", "button"),
+                                "field_config" to jsonToMap(c.getJSONObject("field_config")),
+                                "text" to c.optString("text", ""),
+                                "field_options" to (c.optJSONArray("field_options")?.let { a -> (0 until a.length()).map { jsonToMap(a.getJSONObject(it)) } } ?: emptyList<Any>()),
+                                "providers" to (c.optJSONArray("providers")?.let { a -> (0 until a.length()).map { jsonToMap(a.getJSONObject(it)) } } ?: emptyList<Any>()),
+                            // a case's `row` carries the row's own keys (children, row_child_fill, …), merged in.
+                            ) + (c.optJSONObject("row")?.let { @Suppress("UNCHECKED_CAST") (jsonValueToKotlin(it) as Map<String, Any>) } ?: emptyMap()),
+                        ),
+                    ),
+                ),
+            ) ?: error("a step did not parse")
+            val block = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            val fc = block.field_config
+            when (val look = c.getString("look")) {
+                "button_icon" -> ai.appdna.sdk.onboarding.ButtonIconLook.resolve(fc)?.let { r ->
+                    mapOf(
+                        "present" to true, "library" to r.library, "name" to r.name, "color" to (r.color ?: "label"),
+                        "size" to r.size, "position" to if (r.trailing) "trailing" else "leading",
+                    )
+                } ?: mapOf("present" to false)
+                "chunky_edge_button", "chunky_edge_option" -> (
+                    if (look == "chunky_edge_button") ai.appdna.sdk.onboarding.ChunkyEdge.button(fc, c.optString("fill", ""), c.optBoolean("disabled", false))
+                    else ai.appdna.sdk.onboarding.ChunkyEdge.option(fc, c.optBoolean("selected", false))
+                    )?.let { r -> mapOf("present" to true, "width" to r.width, "color" to (r.color ?: "border")) }
+                    ?: mapOf("present" to false)
+                "speech_bubble" -> ai.appdna.sdk.onboarding.SpeechBubbleLook.resolve(fc).let { r ->
+                    mapOf(
+                        "tail" to r.tail, "tail_width" to r.tailWidth, "tail_length" to r.tailLength,
+                        "border_width" to r.borderWidth, "border_color" to r.borderColor,
+                        "font_size" to r.fontSize, "font_weight" to r.fontWeight,
+                        "color_runs" to ai.appdna.sdk.core.HeadingColorRuns.has(block.text ?: ""),
+                        "rich" to ai.appdna.sdk.onboarding.BubbleRuns.has(block.text ?: ""),
+                    )
+                }
+                "option_indicator" -> ai.appdna.sdk.onboarding.OptionIndicatorLook.resolve(fc).let { r ->
+                    mapOf(
+                        "indicator" to r.indicator, "box" to r.box, "box_radius" to r.boxRadius, "box_border" to r.boxBorder,
+                        "unselected_fill" to (r.unselectedFill ?: "none"),
+                    )
+                }
+                "option_extras" -> {
+                    val option = block.field_options?.firstOrNull()
+                    val cornerTab = option?.badge?.position == "corner_tab"
+                    ai.appdna.sdk.onboarding.OptionIconLook.resolve(option?.icon_ref, fc)?.let { r ->
+                        mapOf(
+                            "icon" to true, "library" to r.library, "name" to r.name, "color" to (r.color ?: "title"),
+                            "size" to r.size, "disc" to (r.disc ?: "none"), "corner_tab" to cornerTab,
+                        )
+                    } ?: mapOf("icon" to false, "corner_tab" to cornerTab)
+                }
+                "button_answer" -> ai.appdna.sdk.onboarding.ButtonAnswer.resolve(fc)?.let { (f, v) ->
+                    mapOf("present" to true, "field" to f, "value" to v)
+                } ?: mapOf("present" to false)
+                "row_child_fill" -> mapOf("child_fill" to ai.appdna.sdk.onboarding.RowChildFill.resolve(block))
+                "row_child_sizing" -> {
+                    val mode = ai.appdna.sdk.onboarding.RowChildSizing.mode(
+                        if (c.has("element_width")) c.getString("element_width") else null, c.optBoolean("child_fill", true),
+                    )
+                    mapOf("mode" to mode, "yields" to ai.appdna.sdk.onboarding.RowChildSizing.yieldsWidth(c.optString("child_type", ""), mode))
+                }
+                "social_layout" -> ai.appdna.sdk.onboarding.SocialLayoutLook.resolve(fc).let { r -> mapOf("icon_row" to r.iconRow, "size" to r.size) }
+                "cta_unmet_display" -> mapOf("display" to ai.appdna.sdk.onboarding.CtaUnmetDisplay.resolve(fc))
+                "cta_disabled_text" -> mapOf("ink" to (ai.appdna.sdk.onboarding.CtaDisabledInk.resolve(fc) ?: ""))
+                "button_underline" -> mapOf("underline" to ai.appdna.sdk.onboarding.ButtonUnderline.resolve(fc))
+                "button_shadow" -> ai.appdna.sdk.onboarding.ButtonShadowLook.resolve(fc)?.let { r ->
+                    mapOf("present" to true, "color" to r.color, "blur" to r.blur, "x" to r.x, "y" to r.y)
+                } ?: mapOf("present" to false)
+                "password_reveal_toggle" -> mapOf("toggle" to ai.appdna.sdk.onboarding.PasswordRevealToggle.resolve(fc))
+                "password_reveal_icon" -> ai.appdna.sdk.onboarding.PasswordRevealIconLook.resolve(fc).let { r -> mapOf("color" to (r.color ?: ""), "size" to (r.size ?: 0.0)) }
+                "grid_cell_vertical_alignment" -> mapOf("alignment" to ai.appdna.sdk.onboarding.GridCellVerticalAlignment.resolve(fc))
+                "calendar_month_type" -> mapOf("summary" to ai.appdna.sdk.onboarding.CalendarMonthLook.resolve(fc).summary)
+                "select_wheel" -> ai.appdna.sdk.onboarding.SelectWheelLook.resolve(block, block.field_options.orEmpty()).let { look ->
+                    mapOf("summary" to look.summary(look.startRow(null, fc?.get("default_value"))))
+                }
+                "carousel" -> ai.appdna.sdk.onboarding.CarouselLook.resolve(fc).let { r ->
+                    mapOf("peek" to r.peek, "spacing" to r.spacing, "indicators" to r.indicators)
+                }
+                "stack_place" -> mapOf("place" to (ai.appdna.sdk.onboarding.StackPlace.resolve(fc) ?: "inherit"))
+                "transform" -> ai.appdna.sdk.onboarding.BlockTransform.resolve(fc).let { r ->
+                    mapOf("rotation" to r.rotation, "offset_x" to r.offsetX, "offset_y" to r.offsetY)
+                }
+                "timeline" -> ai.appdna.sdk.onboarding.TimelineLook.resolve(fc).let { r ->
+                    mapOf(
+                        "cards" to r.cards, "card_color" to (r.cardColor ?: ""), "card_radius" to r.cardRadius,
+                        "current_border" to (r.currentBorderColor ?: ""), "line_width" to r.lineWidth,
+                    )
+                }
+                "row_padding" -> ai.appdna.sdk.onboarding.RowPaddingLook.resolve(fc).let { r -> mapOf("padding" to r.padding, "clip" to r.clip) }
+                "option_indicator_gap" -> ai.appdna.sdk.onboarding.OptionIndicatorGapLook.resolve(fc)?.let { g ->
+                    mapOf("present" to true, "gap" to g)
+                } ?: mapOf("present" to false)
+                "wheel_band_color" -> ai.appdna.sdk.onboarding.WheelBandColorLook.resolve(fc)?.let { mapOf("present" to true, "color" to it) }
+                    ?: mapOf("present" to false)
+                "wheel_layout" -> {
+                    val look = ai.appdna.sdk.onboarding.WheelLayoutLook.resolve(fc)
+                    val sizer = ai.appdna.sdk.onboarding.WheelLayoutLook.sizer(c.optString("column", ""))
+                    mapOf(
+                        "band" to (if (look.capsule) "capsule" else "rounded"),
+                        "band_radius" to ai.appdna.sdk.onboarding.WheelLayoutLook.bandRadius(look, c.optDouble("row", 38.0)),
+                        "packed" to look.packed, "gap" to look.gap, "sizer_present" to (sizer != null),
+                    ) + (sizer?.let { mapOf("sizer" to it) } ?: emptyMap())
+                }
+                "wheel_rows" -> ai.appdna.sdk.onboarding.WheelRowLook.resolve(fc).let { look ->
+                    mapOf(
+                        "selected_size_present" to (look.selectedFontSize != null), "vertical_only" to look.verticalOnly,
+                        "scale_x" to ai.appdna.sdk.onboarding.WheelRowLook.scaleX(look.verticalOnly, c.optDouble("scale", 1.0)),
+                    ) + (look.selectedFontSize?.let { mapOf("selected_size" to it) } ?: emptyMap())
+                }
+                "wheel_curve" -> {
+                    val h = ai.appdna.sdk.onboarding.WheelCurveLook.rowHeight(fc)
+                    val angle = ai.appdna.sdk.onboarding.WheelCurveLook.angle(fc)
+                    val t = ai.appdna.sdk.onboarding.WheelCurveLook.transform(c.optDouble("d", 0.0), c.optDouble("row", 38.0), angle)
+                    mapOf(
+                        "row_height_present" to (h != null), "angle" to angle, "offset" to Math.round(t.offset * 100) / 100.0,
+                        "scale" to Math.round(t.scale * 1000) / 1000.0, "visible" to t.visible,
+                    ) + (h?.let { mapOf("row_height" to it) } ?: emptyMap())
+                }
+                "radio_disc" -> ai.appdna.sdk.onboarding.RadioDiscLook.size(fc)?.let { s -> mapOf("present" to true, "size" to s) }
+                    ?: mapOf("present" to false)
+                "rating_align" -> mapOf("align" to ai.appdna.sdk.onboarding.RatingAlignLook.resolve(block.horizontal_align))
+                "date_wheel_weight" -> ai.appdna.sdk.onboarding.DateWheelWeightLook.resolve(fc)?.let { w ->
+                    mapOf("present" to true, "weight" to w)
+                } ?: mapOf("present" to false)
+                "agreement" -> ai.appdna.sdk.onboarding.AgreementLook.resolve(fc).let { r ->
+                    r.fontSize?.let { f -> mapOf("radius" to r.checkboxRadius, "font_present" to true, "font_size" to f) }
+                        ?: mapOf("radius" to r.checkboxRadius, "font_present" to false)
+                }
+                "radio_ring" -> ai.appdna.sdk.onboarding.RadioRingLook.resolve(fc)?.let { r ->
+                    mapOf("present" to true, "size" to r.size, "stroke" to r.stroke, "color" to r.color)
+                } ?: mapOf("present" to false)
+                "date_wheel_columns" -> ai.appdna.sdk.onboarding.DateWheelColumnsLook.resolve(fc).let { r ->
+                    mapOf("columns" to (r.order ?: emptyList()), "full_month_names" to r.fullMonthNames)
+                }
+                "segmented_bar" -> {
+                    val filled = block.filled_segments ?: 0
+                    val total = block.total_segments ?: 0
+                    val look = ai.appdna.sdk.onboarding.SegmentedBarLook.resolve(fc, block.progress_value, filled, total)
+                    val r4 = { v: Double -> Math.round(v * 10000.0) / 10000.0 }
+                    mapOf(
+                        "proportional" to look.proportional, "capsule" to look.capsule, "fraction" to r4(look.fraction),
+                        "fills" to (0 until total).map { r4(ai.appdna.sdk.onboarding.SegmentedBarLook.fill(look, it, total, filled)) },
+                    )
+                }
+                "segment_weights" -> {
+                    // The fixture JSON's arrays reach this runner as org.json arrays inside the map; a published config
+                    // reaches the parser as plain lists, so the block is parsed again with its field_config converted.
+                    @Suppress("UNCHECKED_CAST")
+                    val plainFc = jsonValueToKotlin(c.getJSONObject("field_config")) as Map<String, Any>
+                    val reparsed = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                        mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(
+                            mapOf<String, Any>("id" to "look", "type" to "progress_bar", "field_config" to plainFc) +
+                                (c.optJSONObject("row")?.let { @Suppress("UNCHECKED_CAST") (jsonValueToKotlin(it) as Map<String, Any>) } ?: emptyMap()),
+                        ))),
+                    )?.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+                    val w = ai.appdna.sdk.onboarding.SegmentedBarLook.weights(reparsed.field_config)
+                    val filled = block.filled_segments ?: 0
+                    val total = w?.size ?: (block.total_segments ?: 0)
+                    val look = ai.appdna.sdk.onboarding.SegmentedBarLook.resolve(fc, block.progress_value, filled, total)
+                    val r4 = { v: Double -> Math.round(v * 10000.0) / 10000.0 }
+                    fun n(d: Double): String = if (d == kotlin.math.floor(d)) d.toLong().toString() else d.toString()
+                    mapOf(
+                        "weights" to (w?.joinToString(",") { n(it) } ?: "none"),
+                        "fills" to (0 until total).map { r4(ai.appdna.sdk.onboarding.SegmentedBarLook.fill(look, it, total, filled, w)) },
+                    )
+                }
+                "social_icon_size" -> mapOf(
+                    "sizes" to block.providers.orEmpty().map { p ->
+                        ai.appdna.sdk.onboarding.SocialIconSizeLook.resolve(p.icon_size)
+                            ?.let { if (it == kotlin.math.floor(it)) it.toLong().toString() else it.toString() } ?: "none"
+                    },
+                )
+                "social_icon_spacing" -> mapOf(
+                    "spacings" to block.providers.orEmpty().map { p ->
+                        ai.appdna.sdk.onboarding.SocialIconSpacingLook.resolve(p.icon_spacing)
+                            ?.let { if (it == kotlin.math.floor(it)) it.toLong().toString() else it.toString() } ?: "none"
+                    },
+                )
+                "social_label_weight" -> mapOf(
+                    "weights" to block.providers.orEmpty().map { ai.appdna.sdk.onboarding.SocialLabelWeightLook.resolve(it.font_weight) },
+                )
+                "social_provider_icon" -> mapOf(
+                    "glyphs" to block.providers.orEmpty().map { ai.appdna.sdk.onboarding.SocialProviderGlyph.resolve(it.type, it.show_icon) },
+                )
+                "orbit_spacing" -> ai.appdna.sdk.onboarding.OrbitSpacing.resolve(fc).let { r -> mapOf("line_gap" to r.lineGap, "ring_opacity" to r.ringOpacity) }
+                "orbit" -> ai.appdna.sdk.onboarding.OrbitLook.resolve(fc).let { r -> mapOf("still" to r.still, "progress_line" to r.progressLine) }
+                "input_text_align" -> mapOf("align" to (ai.appdna.sdk.onboarding.InputTextAlign.resolve(fc) ?: "default"))
+                "input_text_transform" -> mapOf(
+                    "value" to ai.appdna.sdk.onboarding.InputTextTransform.apply(c.optString("text", ""), fc?.get("text_transform")),
+                )
+                "image_bleed" -> ai.appdna.sdk.onboarding.BlockFullBleed.resolve(
+                    ai.appdna.sdk.onboarding.ImageBleed.blockBleedConfig(block.type, fc),
+                    stepInset = c.optDouble("step_inset", 0.0), edgeTop = 0.0, edgeBottom = 0.0,
+                ).let { r -> mapOf("sides" to ai.appdna.sdk.onboarding.ImageBleed.sides(fc), "left" to r.left, "right" to r.right) }
+                "option_row" -> ai.appdna.sdk.onboarding.OptionRowLook.resolve(fc).let { r ->
+                    mapOf("trailing_flush_image" to r.trailingFlushImage, "flush_image_width" to r.flushImageWidth, "chevron" to r.chevron)
+                }
+                else -> error("unknown look $look")
+            }
+        }
+    }
+
+    /** award / stats / logos items, through the REAL block parse or the REAL paywall parse, and the real resolver. */
+    private fun runSocialProofVariants(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_social_proof_variants without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            @Suppress("UNCHECKED_CAST")
+            val config = c.getJSONObject("config").asMap().filterValues { it != null } as Map<String, Any>
+            val resolved = if (c.optString("surface") == "paywall") {
+                @Suppress("UNCHECKED_CAST")
+                val paywall = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall(
+                    "pw_sp",
+                    mapOf("id" to "pw_sp", "layout" to mapOf("type" to "stack", "sections" to listOf(mapOf("id" to "s1", "type" to "social_proof", "config" to config)))),
+                ) ?: throw AssertionError("[resolve_social_proof_variants] the paywall did not parse")
+                val section = paywall.sections.firstOrNull { it.type == "social_proof" } ?: throw AssertionError("the section was dropped")
+                ai.appdna.sdk.core.SocialProofVariants.resolve(section.data?.sub_type, section.data?.proof_items)
+            } else {
+                val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                    mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf(
+                        "content_blocks" to listOf(mapOf("id" to "sp", "type" to "social_proof", "field_config" to config)),
+                    )),
+                ) ?: error("a step did not parse")
+                val block = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+                check(block.type == "social_proof") { "the block type must parse as social_proof" }
+                ai.appdna.sdk.core.SocialProofVariants.resolve(block.field_config?.get("sub_type"), block.field_config?.get("proof_items"))
+            }
+            listOf(resolved?.variant, (resolved?.items ?: emptyList()).map { listOf(it.title, it.subtitle, it.imageUrl) })
+        }
+    }
+
+    /** flows10 — `ruler_labels` through the REAL block parse and [ai.appdna.sdk.onboarding.parseMeasurementConfig]. */
+    private fun runMeasurementRulerLabels(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_measurement_ruler_labels without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val extra = cases.getJSONObject(i).getJSONObject("extra").asMap().filterValues { it != null }.mapValues { it.value!! }
+            val block = mapOf<String, Any>("id" to "wp", "type" to "wheel_picker", "field_id" to "w",
+                "field_config" to (mapOf("measurement_type" to "weight", "measurement_style" to "ruler", "units" to listOf(mapOf("id" to "kg", "label" to "kg", "min" to 30, "max" to 200, "step" to 0.1, "decimals" to 1, "factor" to 1, "offset" to 0), mapOf("id" to "lb", "label" to "lb", "min" to 66, "max" to 441, "step" to 0.2, "decimals" to 1, "factor" to 2.20462, "offset" to 0))) + extra))
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("a step did not parse")
+            val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            val mc = ai.appdna.sdk.onboarding.parseMeasurementConfig(b) ?: error("measurement mode must resolve")
+            "${mc.rulerLabels}|${mc.unitTogglePill}|${mc.rulerFill ?: "none"}"
+        }
+    }
+
+    /** The ruler's major tick colour through the REAL block parse and parseMeasurementConfig. */
+    private fun runMeasurementRulerMajorTickColor(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_measurement_ruler_major_tick_color without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val extra = cases.getJSONObject(i).getJSONObject("extra").asMap().filterValues { it != null }.mapValues { it.value!! }
+            val block = mapOf<String, Any>("id" to "wp", "type" to "wheel_picker", "field_id" to "w",
+                "field_config" to (mapOf("measurement_type" to "weight", "measurement_style" to "ruler", "units" to listOf(mapOf("id" to "kg", "label" to "kg", "min" to 30, "max" to 200, "step" to 0.1, "decimals" to 1, "factor" to 1, "offset" to 0))) + extra))
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("a step did not parse")
+            val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            (ai.appdna.sdk.onboarding.parseMeasurementConfig(b) ?: error("measurement mode must resolve")).rulerMajorTickColor ?: "none"
+        }
+    }
+
+    /** the ruler's centre needle through the REAL block parse and parseMeasurementConfig. */
+    private fun runMeasurementRulerNeedle(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_measurement_ruler_needle without cases")
+        fun n(d: Double): String = if (d == kotlin.math.floor(d)) d.toLong().toString() else d.toString()
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val extra = cases.getJSONObject(i).getJSONObject("extra").asMap().filterValues { it != null }.mapValues { it.value!! }
+            val block = mapOf<String, Any>("id" to "wp", "type" to "wheel_picker", "field_id" to "w",
+                "field_config" to (mapOf("measurement_type" to "weight", "measurement_style" to "ruler", "units" to listOf(mapOf("id" to "kg", "label" to "kg", "min" to 30, "max" to 200, "step" to 0.1, "decimals" to 1, "factor" to 1, "offset" to 0))) + extra))
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("a step did not parse")
+            val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            val nd = (ai.appdna.sdk.onboarding.parseMeasurementConfig(b) ?: error("measurement mode must resolve")).rulerNeedle
+            "${nd.width?.let { n(it) } ?: "none"}|${nd.height?.let { n(it) } ?: "none"}"
+        }
+    }
+
+    /** the ruler's tick geometry and unit weight through the REAL block parse and parseMeasurementConfig. */
+    private fun runMeasurementRulerTicks(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_measurement_ruler_ticks without cases")
+        fun n(d: Double): String = if (d == kotlin.math.floor(d)) d.toLong().toString() else d.toString()
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val extra = cases.getJSONObject(i).getJSONObject("extra").asMap().filterValues { it != null }.mapValues { it.value!! }
+            val block = mapOf<String, Any>("id" to "wp", "type" to "wheel_picker", "field_id" to "w",
+                "field_config" to (mapOf("measurement_type" to "weight", "measurement_style" to "ruler", "units" to listOf(mapOf("id" to "kg", "label" to "kg", "min" to 30, "max" to 200, "step" to 0.1, "decimals" to 1, "factor" to 1, "offset" to 0))) + extra))
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("a step did not parse")
+            val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            val t = (ai.appdna.sdk.onboarding.parseMeasurementConfig(b) ?: error("measurement mode must resolve")).rulerTicks
+            "${n(t.width)}|${n(t.height)}|${n(t.majorHeight)}|${t.interval}|${t.spacing?.let { n(it) } ?: "none"}|${t.unitWeight}"
+        }
+    }
+
+    /** progress_rows through the REAL block parse and [ai.appdna.sdk.onboarding.LoadingRows]. */
+    private fun runLoadingProgressRows(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_loading_progress_rows without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val raw = c.getJSONArray("items")
+            val items = (0 until raw.length()).map { j -> raw.getJSONObject(j).asMap().filterValues { it != null }.mapValues { it.value!! } }
+            val block = mapOf<String, Any>("id" to "ld", "type" to "animated_loading", "loading_variant" to "progress_rows", "loading_items" to items)
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("a step did not parse")
+            val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            val R = ai.appdna.sdk.onboarding.LoadingRows
+            val fr = R.fractions(c.getDouble("progress"), R.durations(b.loading_items ?: emptyList()))
+            "${ai.appdna.sdk.onboarding.AnimatedLoadingVariant.resolve(b)}|${fr.joinToString(",") { R.percent(it) }}"
+        }
+    }
+
+    /** `overlay_gradient` on an image block and on a step's image background, through the REAL parse. */
+    private fun runOverlayGradient(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_overlay_gradient without cases")
+        fun fmt(v: Double): String {
+            val r = Math.round(v * 1000) / 1000.0
+            return java.math.BigDecimal.valueOf(if (r == 0.0) 0.0 else r).stripTrailingZeros().toPlainString()
+        }
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val og = c.optJSONObject("overlay_gradient")?.asMap()
+            val surface = c.optString("surface")
+            val raw: Any? = if (surface == "loading_bar") {
+                val fc = mutableMapOf<String, Any>()
+                og?.let { fc["loading_bar_gradient"] = it }
+                val block = mapOf<String, Any>("id" to "ld", "type" to "animated_loading", "loading_variant" to "linear", "field_config" to fc)
+                val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                    mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+                ) ?: error("a step did not parse")
+                step.config?.content_blocks?.firstOrNull()?.field_config?.get("loading_bar_gradient")
+            } else if (surface == "background") {
+                val bg = mutableMapOf<String, Any>("type" to "image", "image_url" to "https://cdn.example.com/bg.jpg")
+                og?.let { bg["overlay_gradient"] = it }
+                val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                    mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("background" to bg, "content_blocks" to emptyList<Any>())),
+                ) ?: error("a step did not parse")
+                step.config?.background?.overlay_gradient
+            } else {
+                val fc = mutableMapOf<String, Any>()
+                og?.let { fc["overlay_gradient"] = it }
+                val block = mapOf<String, Any>("id" to "im", "type" to "image", "image_url" to "https://cdn.example.com/a.jpg", "field_config" to fc)
+                val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                    mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+                ) ?: error("a step did not parse")
+                step.config?.content_blocks?.firstOrNull()?.field_config?.get("overlay_gradient")
+            }
+            val g = ai.appdna.sdk.core.TextGradient.resolve(raw, defaultAngle = if (surface == "loading_bar") 90.0 else 180.0)
+            if (g == null) "-" else "${fmt(g.angle)}|${g.stops.joinToString(",") { "${it.color}@${fmt(it.position)}@${fmt(it.opacity)}" }}"
+        }
+    }
+
+    /** flows10 — a heading's `style.text_gradient` through the REAL block parse and [ai.appdna.sdk.core.TextGradient]. */
+    private fun runTextGradient(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_text_gradient without cases")
+        fun fmt(v: Double): String {
+            val r = Math.round(v * 1000) / 1000.0
+            return java.math.BigDecimal.valueOf(if (r == 0.0) 0.0 else r).stripTrailingZeros().toPlainString()
+        }
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val style = mutableMapOf<String, Any>("font_size" to 40)
+            c.optJSONObject("text_gradient")?.let { style["text_gradient"] = it.asMap() }
+            val block = mapOf<String, Any>("id" to "hd", "type" to "heading", "text" to "Sample", "style" to style)
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("a step did not parse")
+            val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            val g = ai.appdna.sdk.core.TextGradient.resolve(b.style?.text_gradient)
+            if (g == null) "-" else {
+                val p = ai.appdna.sdk.core.TextGradient.points(g.angle)
+                "${fmt(g.angle)}|${g.stops.joinToString(",") { "${it.color}@${fmt(it.position)}" }}|${p.joinToString(",") { fmt(it) }}"
+            }
+        }
+    }
+
+    /** flows10 — a button inside an input_text field, through the REAL block parse and [ai.appdna.sdk.onboarding.InputTrailingButton]. */
+    private fun runInputTrailingButton(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_input_trailing_button without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val block = mapOf<String, Any>("id" to "tx", "type" to "input_text",
+                "field_config" to c.getJSONObject("field_config").asMap().filterValues { it != null }.mapValues { it.value!! })
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("a step did not parse")
+            val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            val T = ai.appdna.sdk.onboarding.InputTrailingButton
+            val r = T.resolve(b.field_config)
+            val enabled = T.enabled(c.getString("value"))
+            if (r == null) "-|$enabled" else "${r.text}|${r.action}|${r.bgHex}|${r.textHex}|$enabled"
+        }
+    }
+
+    /** flows10 — the input_slider headline style through the REAL block parse and [ai.appdna.sdk.onboarding.SliderHeadline]. */
+    private fun runSliderHeadline(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_slider_headline without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val block = mapOf<String, Any>("id" to "sl", "type" to "input_slider", "unit" to c.getString("unit"),
+                "field_config" to c.getJSONObject("field_config").asMap().filterValues { it != null }.mapValues { it.value!! })
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("a step did not parse")
+            val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            val H = ai.appdna.sdk.onboarding.SliderHeadline
+            val size = H.valueFontSize(b.field_config)
+            val sizeText = if (size == Math.floor(size)) size.toInt().toString() else size.toString()
+            val stops = H.stopIcons(b.field_config)
+            val active = H.activeStop(c.getDouble("value"), c.getDouble("min"), c.getDouble("max"), stops.size)
+            val op = H.inactiveOpacity(b.field_config)
+            val opText = if (op == Math.floor(op.toDouble()).toFloat()) op.toInt().toString() else op.toString()
+            "${H.isHeadline(b.field_config)}|$sizeText|${stops.size}|${stops.joinToString(",") { (if (it.library == "image") "img:" else "") + it.name }}|$active|${H.valueText(c.getDouble("value"), c.getDouble("step"), b.unit)}|$opText"
+        }
+    }
+
+    /** The headline slider's thumb size and drop shadow through the REAL block parse. */
+    private fun runSliderHeadlineThumb(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_slider_headline_thumb without cases")
+        fun n(d: Double): String = if (d == Math.floor(d)) d.toLong().toString() else d.toString()
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val block = mapOf<String, Any>("id" to "sl", "type" to "input_slider",
+                "field_config" to c.getJSONObject("field_config").asMap().filterValues { it != null }.mapValues { it.value!! })
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("a step did not parse")
+            val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            val H = ai.appdna.sdk.onboarding.SliderHeadline
+            val size = H.thumbSize(b.field_config)?.let { n(it.toDouble()) } ?: "none"
+            val sh = H.thumbShadow(b.field_config)?.let { "${it.color},${n(it.blur)},${n(it.x)},${n(it.y)}" } ?: "none"
+            "$size|$sh"
+        }
+    }
+
+    /** the headline slider's stop glyph box and track inset through the REAL block parse. */
+    private fun runSliderHeadlineGeometry(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_slider_headline_geometry without cases")
+        fun n(f: Float): String = if (f == Math.floor(f.toDouble()).toFloat()) f.toInt().toString() else f.toString()
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val block = mapOf<String, Any>("id" to "sl", "type" to "input_slider",
+                "field_config" to c.getJSONObject("field_config").asMap().filterValues { it != null }.mapValues { it.value!! })
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("a step did not parse")
+            val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            val H = ai.appdna.sdk.onboarding.SliderHeadline
+            "${n(H.stopSize(b.field_config))}|${n(H.trackInset(b.field_config))}"
+        }
+    }
+
+    /** flows10 — the animated_loading big percentage headline's order / size / colour, the message weight and the
+     *  headline text, through the REAL block parse and [ai.appdna.sdk.onboarding.LoadingPercent]. */
+    private fun runAnimatedLoadingPercent(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_animated_loading_percent without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val block = mutableMapOf<String, Any>("id" to "ld", "type" to "animated_loading", "loading_variant" to "linear",
+                "field_config" to c.getJSONObject("field_config").asMap().filterValues { it != null }.mapValues { it.value!! })
+            if (c.has("text_color")) block["text_color"] = c.getString("text_color")
+            if (c.has("loading_text_position")) block["loading_text_position"] = c.getString("loading_text_position")
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("a step did not parse")
+            val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            val L = ai.appdna.sdk.onboarding.LoadingPercent
+            val size = L.fontSize(b.field_config)
+            val sizeText = if (size == Math.floor(size)) size.toInt().toString() else size.toString()
+            "${L.order(b.field_config, b.loading_text_position).joinToString(",")}|$sizeText|${L.colorHex(b.field_config, b.text_color) ?: "-"}|${L.messageWeight(b.field_config)}|${L.text(c.getDouble("progress"))}"
+        }
+    }
+
     /** An animated_image strip's direction, speed, tile length and loop offset, through the REAL block parse. */
     private fun runAnimatedImage(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_animated_image without cases")
@@ -3706,6 +4863,194 @@ class SharedFixtureTest(
             val box = c.getJSONArray("block_size")
             val tile = m.tileLength(d, natural.getDouble(0), natural.getDouble(1), box.getDouble(0), box.getDouble(1))
             listOf(d, s, Math.round(tile * 1000).toDouble() / 1000, m.offset(d, s, tile, c.getDouble("elapsed_seconds")))
+        }
+    }
+
+    /** JSON as the Firestore decoder hands it over: arrays are Lists and objects Maps, all the way down (`jsonToMap` keeps arrays as JSONArray). */
+    private fun plainJson(x: Any?): Any? = when (x) {
+        is org.json.JSONArray -> (0 until x.length()).map { plainJson(x.get(it)) }
+        is JSONObject -> x.keys().asSequence().filter { x.get(it) != JSONObject.NULL }.associateWith { plainJson(x.get(it)) }
+        JSONObject.NULL -> null
+        else -> x
+    }
+
+    /** a chart block's type, readable points, highlight and scale, through the REAL block parse and ChartModel. */
+    private fun runChart(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_chart without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf(
+                    "id" to "fixture_step", "type" to "custom",
+                    "config" to mapOf(
+                        "content_blocks" to listOf(
+                            mapOf("id" to "chart", "type" to "chart", "field_config" to plainJson(c.getJSONObject("field_config"))),
+                        ),
+                    ),
+                ),
+            ) ?: error("a step did not parse")
+            val block = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            check(block.type == "chart") { "the block type parses as chart" }
+            val m = ai.appdna.sdk.core.ChartModel.from(block.field_config, block.height)
+            if (m == null) listOf("none", 0, -1, emptyList<Double>()) else listOf(m.type, m.fractions.size, m.highlightIndex, m.fractions) + listOfNotNull(m.compareFractions)
+        }
+    }
+
+    /** the chart's optional styling keys and per-point extras, through the REAL block parse and ChartModel. */
+    private fun runChartExtras(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_chart_extras without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf(
+                    "id" to "fixture_step", "type" to "custom",
+                    "config" to mapOf(
+                        "content_blocks" to listOf(
+                            mapOf("id" to "chart", "type" to "chart", "field_config" to plainJson(c.getJSONObject("field_config"))),
+                        ),
+                    ),
+                ),
+            ) ?: error("a step did not parse")
+            val block = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            val m = ai.appdna.sdk.core.ChartModel.from(block.field_config, block.height) ?: error("a case did not resolve to a chart")
+            listOf(m.barWidth, m.labelPosition, m.showPoints, m.showEndpoints, m.showGrid, m.highlightIcon, m.barTrackColor,
+                m.compareColor, m.seriesLabel, m.compareLabel, m.pointColors, m.valueLabels, m.valueLabelColors,
+                m.compareFill, m.compareFillOpacity, m.compareLabelOffsetX, m.compareLabelOffsetY, m.seriesBadgeText, m.seriesBadgeImageUrl,
+                m.seriesBadgeTextColor)
+        }
+    }
+
+    /** A chart's `grid_top_value` through the REAL block parse and ChartModel. */
+    private fun runChartGridTop(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_chart_grid_top without cases")
+        fun n(d: Double): String = if (d == kotlin.math.floor(d)) d.toLong().toString() else d.toString()
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(
+                    mapOf("id" to "chart", "type" to "chart", "field_config" to plainJson(c.getJSONObject("field_config"))),
+                ))),
+            ) ?: error("a step did not parse")
+            val block = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            n((ai.appdna.sdk.core.ChartModel.from(block.field_config, block.height) ?: error("a case did not resolve to a chart")).gridTop)
+        }
+    }
+
+    /**
+     * the before/after pair, through the REAL paywall parse (a `chart` section) and StackedPairModel; the same config
+     * as an onboarding chart block must resolve to the same pair.
+     */
+    private fun runChartStackedPair(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_chart_stacked_pair without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            @Suppress("UNCHECKED_CAST")
+            val fc = plainJson(c.getJSONObject("field_config")) as Map<String, Any?>
+            val pw = PaywallConfigParser.parsePaywalls(mapOf("p" to mapOf(
+                "id" to "p", "name" to "P", "layout" to mapOf("type" to "stack"),
+                "sections" to listOf(mapOf("type" to "chart", "id" to "s", "config" to fc)),
+            )))["p"] ?: error("the paywall did not parse")
+            val section = pw.sections.firstOrNull { it.type == "chart" } ?: error("the chart section did not parse")
+            val m = ai.appdna.sdk.core.StackedPairModel.from(section.config)
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf(
+                    "id" to "fixture_step", "type" to "custom",
+                    "config" to mapOf("content_blocks" to listOf(mapOf("id" to "chart", "type" to "chart", "field_config" to fc))),
+                ),
+            ) ?: error("a step did not parse")
+            val block = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            check(ai.appdna.sdk.core.StackedPairModel.from(block.field_config, block.height) == m) { "a chart block resolves to the same pair as the section" }
+            if (m == null) listOf(0) else listOf(
+                2,
+                m.panels.map { it.title }, m.panels.map { it.label }, m.panels.map { it.valueText },
+                m.panels.map { p -> p.days.map { it.label } },
+                m.panels.map { p -> p.days.map { d -> d.segments.map { it.fraction } } },
+                m.panels.map { p -> p.days.map { d -> d.segments.map { it.color } } },
+                m.panels.map { it.averageFraction },
+                m.titleColor, m.valueColor, m.labelColor, m.panelColor, m.averageColor, m.barWidth,
+                m.showGrid, m.showLabels, m.animate, m.height, m.accessibilityLabel,
+                m.panelsJoined, m.dividerColor, m.titleWeights, m.valueWeight, m.averageStyle,
+            )
+        }
+    }
+
+    /** a features section's columns and gap, through the REAL paywall parse and the renderer's resolver. */
+    private fun runFeaturesLayout(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_features_layout without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            @Suppress("UNCHECKED_CAST")
+            val cfg = plainJson(cases.getJSONObject(i).getJSONObject("config")) as Map<String, Any?>
+            val pw = PaywallConfigParser.parsePaywalls(mapOf("p" to mapOf(
+                "id" to "p", "name" to "P", "layout" to mapOf("type" to "stack"),
+                "sections" to listOf(mapOf("type" to "features", "id" to "f", "config" to cfg)),
+            )))["p"] ?: error("the paywall did not parse")
+            val section = pw.sections.firstOrNull { it.type == "features" } ?: error("the features section did not parse")
+            val (columns, gap) = ai.appdna.sdk.paywalls.PaywallPurchaseElements.featureLayout(section.data)
+            listOf(columns, gap.toDouble())
+        }
+    }
+
+    /** a features section's row layout, through the REAL paywall parse and the renderer's resolver. */
+    private fun runFeaturesListLayout(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_features_list_layout without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            @Suppress("UNCHECKED_CAST")
+            val cfg = plainJson(cases.getJSONObject(i).getJSONObject("config")) as Map<String, Any?>
+            val pw = PaywallConfigParser.parsePaywalls(mapOf("p" to mapOf(
+                "id" to "p", "name" to "P", "layout" to mapOf("type" to "stack"),
+                "sections" to listOf(mapOf("type" to "features", "id" to "f", "config" to cfg)),
+            )))["p"] ?: error("the paywall did not parse")
+            val section = pw.sections.firstOrNull { it.type == "features" } ?: error("the features section did not parse")
+            ai.appdna.sdk.paywalls.PaywallPurchaseElements.featuresListLayout(section.data)
+        }
+    }
+
+    /** how far a hero reaches up under the status bar, through the REAL paywall parse and the resolver. */
+    private fun runImageTopBleed(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_image_top_bleed without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            @Suppress("UNCHECKED_CAST")
+            val cfg = plainJson(c.getJSONObject("config")) as Map<String, Any?>
+            val pw = PaywallConfigParser.parsePaywalls(mapOf("p" to mapOf(
+                "id" to "p", "name" to "P", "layout" to mapOf("type" to "stack"),
+                "sections" to listOf(mapOf("type" to "image", "id" to "i", "config" to cfg)),
+            )))["p"] ?: error("the paywall did not parse")
+            val d = pw.sections.firstOrNull { it.type == "image" }?.data
+            ai.appdna.sdk.paywalls.PaywallImageTopBleed.resolve(d?.image_look?.bleed_top, c.getBoolean("first"), c.getDouble("layout_padding"), c.getDouble("status_inset"))
+        }
+    }
+
+    /** a header's tier badge, through the REAL paywall parse and the renderer's resolver. */
+    private fun runHeaderBadge(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_header_badge without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            @Suppress("UNCHECKED_CAST")
+            val cfg = plainJson(cases.getJSONObject(i).getJSONObject("config")) as Map<String, Any?>
+            val pw = PaywallConfigParser.parsePaywalls(mapOf("p" to mapOf(
+                "id" to "p", "name" to "P", "layout" to mapOf("type" to "stack"),
+                "sections" to listOf(mapOf("type" to "header", "id" to "h", "config" to cfg)),
+            )))["p"] ?: error("the paywall did not parse")
+            val b = ai.appdna.sdk.paywalls.PaywallHeaderBadge.resolve(pw.sections.firstOrNull { it.type == "header" }?.data)
+            if (b == null) "none"
+            else listOf(b.text, b.position, b.fontSize, b.italic, b.textColor, b.fill.kind, b.fill.colors, b.gap, b.padV, b.padH)
+        }
+    }
+
+    /** an image section's phone frame, through the REAL paywall parse and the renderer's resolver. */
+    private fun runImagePhoneFrame(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_image_phone_frame without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            @Suppress("UNCHECKED_CAST")
+            val cfg = plainJson(c.getJSONObject("config")) as Map<String, Any?>
+            val pw = PaywallConfigParser.parsePaywalls(mapOf("p" to mapOf(
+                "id" to "p", "name" to "P", "layout" to mapOf("type" to "stack"),
+                "sections" to listOf(mapOf("type" to "image", "id" to "i", "config" to cfg)),
+            )))["p"] ?: error("the paywall did not parse")
+            val d = pw.sections.firstOrNull { it.type == "image" }?.data
+            val f = ai.appdna.sdk.paywalls.PaywallPhoneFrame.resolve(d?.image_look?.image_frame, d?.image_look?.image_frame_width, d?.image_look?.image_frame_color, c.getDouble("column_width"))
+            if (f == null) "none" else listOf(f.width, f.bezel, f.outerRadius, f.screenRadius, f.pillWidth, f.pillHeight, f.color)
         }
     }
 
@@ -3738,6 +5083,98 @@ class SharedFixtureTest(
         }
     }
 
+    /** A list marker's colour and strength, through the REAL `ListMarkerInk.resolve`. */
+    private fun runListMarkerInk(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_list_marker_ink without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            fun opt(k: String): String? = if (c.isNull(k)) null else c.getString(k)
+            val m = ai.appdna.sdk.onboarding.ListMarkerInk.resolve(opt("style"), opt("text_color"), opt("check_color"))
+            mapOf("color" to (m.color ?: JSONObject.NULL), "alpha" to m.alpha)
+        }
+    }
+
+    /** An unstyled testimonial card's fill and stroke, through the REAL `PaywallTextDefaults.testimonialCard`. */
+    private fun runTestimonialCard(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_testimonial_card without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val t = ai.appdna.sdk.paywalls.PaywallTextDefaults.testimonialCard(if (c.isNull("value")) null else c.getString("value"))
+            mapOf("fill" to t.fill, "fill_alpha" to t.fillAlpha, "border" to t.border, "border_alpha" to t.borderAlpha)
+        }
+    }
+
+    /** How a plan row splits its price, through the REAL `PlanPriceLines.split`. */
+    private fun runSplitPlanPrice(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("split_plan_price without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val l = ai.appdna.sdk.paywalls.PlanPriceLines.split(if (c.isNull("value")) null else c.getString("value"))
+            mapOf("primary" to l.primary, "secondary" to (l.secondary ?: JSONObject.NULL))
+        }
+    }
+
+    /** The trial / savings line colours, through the REAL `PlanOfferColours.resolve`. */
+    private fun runPlanOfferColours(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_plan_offer_colours without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            fun opt(k: String): String? = if (c.isNull(k)) null else c.getString(k)
+            val r = ai.appdna.sdk.paywalls.PlanOfferColours.resolve(opt("trial_text_color"), opt("savings_text_color"), opt("accent") ?: "")
+            mapOf("trial" to r.trial, "savings" to r.savings)
+        }
+    }
+
+    /** The unstyled secondary ink by tone, through the REAL `UnstyledSecondaryInk.resolve`. */
+    private fun runUnstyledSecondaryInk(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_unstyled_secondary_ink without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val r = ai.appdna.sdk.onboarding.UnstyledSecondaryInk.resolve(cases.getJSONObject(i).optBoolean("on_dark", false))
+            mapOf("color" to r.hex, "alpha" to r.alpha)
+        }
+    }
+
+    /** What an icon-grid item's icon is, through the REAL `IconGridIcon.kind`. */
+    private fun runIconGridIcon(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_icon_grid_icon without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            ai.appdna.sdk.core.IconGridIcon.kind(if (c.isNull("value")) null else c.getString("value")) ?: JSONObject.NULL
+        }
+    }
+
+    /** Whether the overflow scroll cue is drawn, through the REAL `PaywallScrollCue.visible`. */
+    private fun runPaywallScrollCue(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("scroll_cue_visible without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            ai.appdna.sdk.paywalls.PaywallScrollCue.visible(cases.getJSONObject(i).getDouble("value"))
+        }
+    }
+
+    /**
+     * Which sections the pinned zone keeps at each degrade level, and how a level rises, through the
+     * REAL `PaywallBottomZone.pinnedIndices` and `nextLevel`.
+     */
+    private fun runBottomZoneDegrade(action: JSONObject, spy: Spy) {
+        val pinned = action.optJSONArray("pinned") ?: unsupported("bottom_zone_degrade without pinned")
+        val levels = action.optJSONArray("levels") ?: unsupported("bottom_zone_degrade without levels")
+        spy.state["pinned"] = (0 until pinned.length()).map { i ->
+            val o = pinned.getJSONObject(i)
+            val t = o.getJSONArray("types")
+            val z = o.getJSONArray("zones")
+            ai.appdna.sdk.paywalls.PaywallBottomZone.pinnedIndices(
+                (0 until t.length()).map { t.getString(it) },
+                (0 until z.length()).map { if (z.isNull(it)) null else z.getString(it) },
+                o.getInt("level"),
+            )
+        }
+        spy.state["levels"] = (0 until levels.length()).map { i ->
+            val o = levels.getJSONObject(i)
+            val v = o.getJSONArray("value")
+            ai.appdna.sdk.paywalls.PaywallBottomZone.nextLevel(o.getInt("level"), v.getDouble(0), v.getDouble(1))
+        }
+    }
+
     /**
      * The colour a paywall gives text nobody authored, through the REAL
      * `PaywallTextDefaults.readableHex`.
@@ -3766,12 +5203,117 @@ class SharedFixtureTest(
         }
     }
 
+    /** the plan card badge placement and the image bleed, through the real paywall parser and resolvers. */
+    private fun runPaywallRebuildLooks(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_rebuild_looks without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val v = cases.getJSONObject(i).getJSONObject("value")
+            if (v.has("image")) {
+                val doc = mapOf<String, Any>(
+                    "layout" to mapOf("type" to "stack", "sections" to listOf(mapOf("type" to "image", "config" to jsonToMap(v.getJSONObject("image"))))),
+                )
+                val config = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("fx", doc) ?: error("did not parse")
+                val d = config.sections.first().data
+                val r = ai.appdna.sdk.paywalls.PaywallImageBleed.resolve(d?.image_look?.bleed, d?.image_look?.fade_bottom, d?.corner_radius?.toDouble(), v.optDouble("layout_padding", 20.0))
+                fun n(x: Double) = if (x == Math.rint(x)) x.toInt().toString() else x.toString()
+                "image:${n(r.outdent)}|${n(r.cornerRadius)}|${r.fade}"
+            } else {
+                val raw = if (v.isNull("badge_position")) null else v.optString("badge_position")
+                "badge:${ai.appdna.sdk.paywalls.PaywallPlanBadge.cardPosition(raw)}"
+            }
+        }
+    }
+
+    /** whether the body reserves room for the close control, through the real dismiss model and rule. */
+    private fun runCloseFirstSection(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_close_first_section without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val v = cases.getJSONObject(i).getJSONObject("value")
+            val o = v.opt("dismiss").takeIf { it is JSONObject } as JSONObject?
+            val dismiss = o?.let {
+                ai.appdna.sdk.paywalls.PaywallDismiss(
+                    type = if (it.has("type")) it.getString("type") else "x_button",
+                    style = if (it.has("style")) it.getString("style") else null,
+                    allowed = if (it.has("allowed")) it.getBoolean("allowed") else true,
+                    delay_seconds = if (it.has("delay_seconds")) it.getInt("delay_seconds") else null,
+                    size = if (it.has("size")) it.getDouble("size").toFloat() else null,
+                )
+            }
+            val first = if (v.isNull("first")) null else v.optString("first")
+            ai.appdna.sdk.paywalls.PaywallHeaderInset.reservesTopForFirstSection(dismiss, first)
+        }
+    }
+
+    /**
+     * A spacer's `spacer_height ?: height ?: 24` and a testimonial's element text style ?: content-tab
+     * style, through the REAL paywall parse (`PaywallConfigParser.parseSinglePaywall`) and the REAL resolvers.
+     */
+    private fun runPaywallSectionKeyFallbacks(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_section_key_fallbacks without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val read = c.getString("read")
+            val section = mutableMapOf<String, Any>(
+                "id" to "s$i", "type" to (if (read == "spacer_height") "spacer" else "testimonial"),
+                "data" to jsonToMap(c.optJSONObject("data") ?: JSONObject()),
+            )
+            val elementKey = if (read == "author_font_size") "author_name" else "quote"
+            c.optJSONObject("element_text_style")?.let { es ->
+                section["style"] = mapOf("elements" to mapOf(elementKey to mapOf("text_style" to jsonToMap(es))))
+            }
+            val pw = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall(
+                "pw_key_fallbacks",
+                mapOf(
+                    "id" to "pw_key_fallbacks", "name" to "Key fallbacks",
+                    "background" to mapOf("type" to "color", "value" to "#FFFFFF"),
+                    "sections" to listOf(section),
+                    "cta" to mapOf("text" to "Continue"),
+                ),
+            ) ?: unsupported("paywall did not parse")
+            val s = pw.sections.first()
+            when (read) {
+                "spacer_height" -> ai.appdna.sdk.paywalls.PaywallSpacerHeight.resolve(s.data).toDouble()
+                "quote_font_size" -> ai.appdna.sdk.paywalls.PaywallTestimonialStyle.quote(s.style?.elements?.get("quote")?.text_style, s.data)?.font_size?.toDouble()
+                "author_font_size" -> ai.appdna.sdk.paywalls.PaywallTestimonialStyle.author(s.style?.elements?.get("author_name")?.text_style, s.data)?.font_size?.toDouble()
+                else -> unsupported("unknown read $read")
+            }
+        }
+    }
+
+    /**
+     * The CTA button's element style (`elements.button`, else `elements.button_text`), through the REAL paywall
+     * parser and the REAL accessor the CTA renderer reads (`SectionStyleConfig.ctaButton`).
+     */
+    private fun runPaywallCtaButtonElement(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_cta_button_element without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val section = mapOf(
+                "id" to "s$i", "type" to c.optString("section_type", "cta"),
+                "data" to emptyMap<String, Any>(),
+                "style" to mapOf("elements" to jsonToMap(c.optJSONObject("elements") ?: JSONObject())),
+            )
+            val pw = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall(
+                "pw_cta_button",
+                mapOf(
+                    "id" to "pw_cta_button", "name" to "CTA button",
+                    "background" to mapOf("type" to "color", "value" to "#FFFFFF"),
+                    "sections" to listOf(section),
+                    "cta" to mapOf("text" to "Continue"),
+                ),
+            ) ?: unsupported("paywall did not parse")
+            val el = pw.sections.first().style?.ctaButton ?: return@map null
+            listOf(el.text_style?.color, el.text_style?.font_size, el.elementContainer?.border?.width)
+        }
+    }
+
     private fun runHeaderCloseInset(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_header_inset without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
             val v = cases.getJSONObject(i).opt("value")
+            val first = cases.getJSONObject(i).optBoolean("first_section", true)
             if (v == null || v == JSONObject.NULL) {
-                ai.appdna.sdk.paywalls.PaywallHeaderInset.resolve(null)
+                ai.appdna.sdk.paywalls.PaywallHeaderInset.resolve(null, isFirstSection = first)
             } else {
                 val o = v as JSONObject
                 val dismiss = ai.appdna.sdk.paywalls.PaywallDismiss(
@@ -3781,7 +5323,7 @@ class SharedFixtureTest(
                     delay_seconds = if (o.has("delay_seconds")) o.getInt("delay_seconds") else null,
                     size = if (o.has("size")) o.getDouble("size").toFloat() else null,
                 )
-                ai.appdna.sdk.paywalls.PaywallHeaderInset.resolve(dismiss)
+                ai.appdna.sdk.paywalls.PaywallHeaderInset.resolve(dismiss, isFirstSection = first)
             }
         }
     }
@@ -3879,6 +5421,48 @@ class SharedFixtureTest(
         }
     }
 
+    /**
+     * the light/dark pairs a message and a survey draw: the REAL
+     * `MessageConfigParser.parseSingleMessage` → `MessageContent.resolved(isDark)`, and the REAL
+     * `SurveyAppearance.fromMap` → `resolveTheme(isDark)` (what SurveyActivity draws from).
+     */
+    private fun runResolveDarkPairs(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_dark_pairs without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val name = c.optString("name", "?")
+            when (c.optString("surface")) {
+                "in_app_message" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    val content = (c.optJSONObject("content") ?: unsupported("resolve_dark_pairs case without content"))
+                        .asMap().filterValues { it != null } as Map<String, Any>
+                    val msg = ai.appdna.sdk.messages.MessageConfigParser.parseSingleMessage(
+                        mapOf("name" to name, "message_type" to "modal", "content" to content, "trigger_rules" to mapOf("event" to "e")),
+                    ) ?: throw AssertionError("[resolve_dark_pairs] case $name: the message did not parse")
+                    fun colours(m: ai.appdna.sdk.messages.MessageContent) = mapOf(
+                        "background_color" to m.background_color, "text_color" to m.text_color,
+                        "button_color" to m.button_color, "button_text_color" to m.button_text_color,
+                    )
+                    mapOf("light" to colours(msg.content.resolved(isDark = false)), "dark" to colours(msg.content.resolved(isDark = true)))
+                }
+                "survey" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    val appearance = (c.optJSONObject("appearance") ?: unsupported("resolve_dark_pairs case without appearance"))
+                        .asMap().filterValues { it != null } as Map<String, Any>
+                    val a = ai.appdna.sdk.feedback.SurveyAppearance.fromMap(appearance)
+                    fun colours(t: ai.appdna.sdk.feedback.SurveyTheme?) = mapOf(
+                        "background_color" to t?.backgroundColor, "text_color" to t?.textColor, "accent_color" to t?.accentColor,
+                        "button_color" to t?.buttonColor, "button_text_color" to t?.buttonTextColor,
+                        "option_stroke_color" to t?.optionStrokeColor, "option_selected_color" to t?.optionSelectedColor,
+                        "progress_track_color" to t?.progressTrackColor, "progress_fill_color" to t?.progressFillColor,
+                    )
+                    mapOf("light" to colours(a.resolveTheme(isDark = false)), "dark" to colours(a.resolveTheme(isDark = true)))
+                }
+                else -> unsupported("resolve_dark_pairs case $name: unknown surface")
+            }
+        }
+    }
+
     /** The animated_loading variant, through the REAL step parser and the REAL `AnimatedLoadingVariant`. */
     /** An unregistered custom_view's fallback, through the REAL step parser and the REAL `CustomViewFallback`. */
     private fun runCustomViewFallback(action: JSONObject, spy: Spy) {
@@ -3927,6 +5511,22 @@ class SharedFixtureTest(
             ai.appdna.sdk.onboarding.ButtonLabelColour.label(
                 block.text_color, block.style?.color, block.variant ?: "primary", block.bg_color ?: "#6366F1",
             )
+        }
+    }
+
+    /** Each child of a row, through the REAL step parser and `RowChildWidth` (what RowBlock draws from). */
+    private fun runRowChildWidth(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_row_child_width without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            @Suppress("UNCHECKED_CAST")
+            val raw = (c.optJSONObject("block") ?: unsupported("resolve_row_child_width case without block")).asMap().filterValues { it != null } as Map<String, Any>
+            val step = mapOf("id" to "fixture_step", "type" to "custom", "content_blocks" to listOf(raw))
+            val row = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(step)?.config?.content_blocks?.firstOrNull()
+                ?: throw AssertionError("[resolve_row_child_width] the row did not parse")
+            (row.children ?: row.stack_children ?: emptyList()).map { ch ->
+                ai.appdna.sdk.onboarding.RowChildWidth.resolve(ch.type, ch.element_width, row.row_child_fill ?: true, row.block_style?.padding_left)
+            }
         }
     }
 
@@ -4227,6 +5827,68 @@ class SharedFixtureTest(
         assertTrue("[measure_block_placement] control: at least six authored-alignment controls were measured and read as authored ($controlsSeen)", controlsSeen >= 6)
     }
 
+    /**
+     * A block_style margin of either sign: the REAL step parser → the REAL `ContentBlockRendererView`, composed in a
+     * column `column_width` dp wide and `top_inset` below the top. Each case draws two text blocks, `a` then `t`; the top
+     * of each block's own text node is measured and compared with the same block in case `none`. Asserts `a_top_delta`
+     * and `t_top_delta` within `tolerance`.
+     */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    private fun runBlockMargin(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("measure_block_margin without cases")
+        val columnDp = action.optDouble("column_width", 393.0).toFloat()
+        val insetDp = action.optDouble("top_inset", 60.0).toFloat()
+        val tol = action.optDouble("tolerance", 1.0).toFloat()
+        val tops = linkedMapOf<String, Pair<Float, Float>?>()
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            val name = c.optString("name", "?")
+            val rawBlocks = c.optJSONArray("content_blocks") ?: unsupported("measure_block_margin case without content_blocks")
+            @Suppress("UNCHECKED_CAST")
+            val list = (0 until rawBlocks.length()).map { rawBlocks.getJSONObject(it).asMap().filterValues { v -> v != null } as Map<String, Any> }
+            val step = mapOf("id" to "fixture_step", "type" to "custom", "content_blocks" to list)
+            val blocks = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(step)?.config?.content_blocks
+            val texts = list.map { it["text"] as String }
+            tops[name] = try {
+                var r: Pair<Float, Float>? = null
+                androidx.compose.ui.test.runComposeUiTest {
+                    setContent {
+                        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(top = insetDp.dp).width(columnDp.dp)) {
+                            ai.appdna.sdk.onboarding.ContentBlockRendererView(blocks = blocks ?: emptyList(), onAction = {}, toggleValues = mutableMapOf())
+                        }
+                    }
+                    mainClock.advanceTimeBy(500)
+                    waitForIdle()
+                    fun top(t: String) = with(density) { onNode(androidx.compose.ui.test.hasText(t)).fetchSemanticsNode().boundsInRoot.top.toDp().value }
+                    r = top(texts[0]) to top(texts[1])
+                }
+                r
+            } catch (e: Throwable) {
+                println("[block-margin] $name error=${e.javaClass.simpleName}: ${e.message}")
+                null
+            }
+        }
+        val base = tops["none"] ?: throw AssertionError("[measure_block_margin] case none did not render")
+        val failures = mutableListOf<String>()
+        val results = mutableListOf<Map<String, Any?>>()
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            val name = c.optString("name", "?")
+            val e = c.optJSONObject("expect") ?: JSONObject()
+            val got = tops[name]
+            val da = got?.let { it.first - base.first }
+            val dt = got?.let { it.second - base.second }
+            println("[block-margin] $name a_top_delta=$da t_top_delta=$dt")
+            results += mapOf("name" to name, "a_top_delta" to da, "t_top_delta" to dt)
+            if (da == null || dt == null) { failures += "$name did not render"; continue }
+            if (kotlin.math.abs(da - e.optDouble("a_top_delta").toFloat()) > tol) failures += "$name a_top_delta expected=${e.optDouble("a_top_delta")} got=$da"
+            if (kotlin.math.abs(dt - e.optDouble("t_top_delta").toFloat()) > tol) failures += "$name t_top_delta expected=${e.optDouble("t_top_delta")} got=$dt"
+        }
+        spy.state["results"] = results
+        failures.forEach { println("[block-margin] FAIL $it") }
+        assertTrue("[measure_block_margin] ${failures.size} case(s) differ from the fixture: $failures", failures.isEmpty())
+    }
+
     /** A block's size: the REAL step parser (`sizeStr`) → the size grammar `parseSizeValue` that `applyRelativeSizing` draws. */
     @Suppress("UNCHECKED_CAST")
     private fun runSharedTypeKeys(action: JSONObject, spy: Spy) {
@@ -4253,6 +5915,21 @@ class SharedFixtureTest(
                 "rating" to d?.rating,
                 "review_count" to d?.review_count,
             )
+        }
+    }
+
+    private fun runRowPercentWidths(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_row_percent_widths without cases")
+        fun fmt(d: Double): String {
+            val r = kotlin.math.round(d * 10.0) / 10.0
+            return if (r == kotlin.math.floor(r)) r.toLong().toString() else r.toString()
+        }
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val fr = c.optJSONArray("fractions") ?: org.json.JSONArray()
+            val fractions = (0 until fr.length()).map { fr.getDouble(it).toFloat() }
+            val container = ai.appdna.sdk.onboarding.rowPercentContainer(c.optDouble("inner", 0.0).toFloat(), c.optDouble("reserved", 0.0).toFloat(), fractions.sum())
+            fractions.map { fmt((it * container).toDouble()) }
         }
     }
 
@@ -4443,12 +6120,14 @@ class SharedFixtureTest(
             @Suppress("UNCHECKED_CAST")
             val config = (c.optJSONObject("config") ?: unsupported("resolve_paywall_image_alt case without config"))
                 .asMap().filterValues { it != null } as Map<String, Any>
+            // `section_type: "header"` puts the config on a HEADER section (its image_url is the header image).
+            val type = c.optString("section_type", "image").ifEmpty { "image" }
             val paywall = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall(
                 "pw_alt_$name",
-                mapOf("id" to "pw_alt_$name", "layout" to mapOf("type" to "stack", "sections" to listOf(mapOf("id" to "s1", "type" to "image", "config" to config)))),
+                mapOf("id" to "pw_alt_$name", "layout" to mapOf("type" to "stack", "sections" to listOf(mapOf("id" to "s1", "type" to type, "config" to config)))),
             ) ?: throw AssertionError("[resolve_paywall_image_alt] case $name: the paywall did not parse")
-            val section = paywall.sections.firstOrNull { it.type == "image" }
-                ?: throw AssertionError("[resolve_paywall_image_alt] case $name: the image section was dropped")
+            val section = paywall.sections.firstOrNull { it.type == type }
+                ?: throw AssertionError("[resolve_paywall_image_alt] case $name: the $type section was dropped")
             ai.appdna.sdk.paywalls.PaywallImageAccessibility.label(section.data)
         }
     }
@@ -4475,6 +6154,18 @@ class SharedFixtureTest(
                 )
             }
             ai.appdna.sdk.paywalls.PostPurchaseFailureConfig.effective(authored, c.optString("error_type"))?.action
+        }
+        // and the message each case shows (null = the default / the authored one, unchanged).
+        spy.state["messages"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val authored = c.optJSONObject("authored")?.let { a ->
+                ai.appdna.sdk.paywalls.PostPurchaseFailureConfig(
+                    action = a.optString("action"),
+                    message = a.optString("message").takeIf { a.has("message") },
+                    retry_text = a.optString("retry_text").takeIf { a.has("retry_text") },
+                )
+            }
+            ai.appdna.sdk.paywalls.PostPurchaseFailureConfig.effective(authored, c.optString("error_type"))?.message
         }
     }
 
@@ -4897,6 +6588,88 @@ class SharedFixtureTest(
         }
     }
 
+    /** every step through the REAL flow parser and the REAL StepPresentation, plus its swipe decision. */
+    /** Each page_indicator block through the REAL step parser, then the REAL PageDotWidth for each of its dots. */
+    private fun runPageDotWidths(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_page_dot_widths without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            @Suppress("UNCHECKED_CAST")
+            val block = (cases.getJSONObject(i).optJSONObject("block") ?: unsupported("case without block")).asMap()
+                .filterValues { it != null } as Map<String, Any>
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "s", "type" to "custom", "layout" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("the step did not parse")
+            val b = step.config.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            (0 until (b.dot_count ?: 0)).joinToString(",") { d ->
+                val w = ai.appdna.sdk.onboarding.PageDotWidth.width(d == b.active_index, b.dot_size ?: 8.0, b.active_dot_width, b.inactive_dot_width)
+                if (w == kotlin.math.floor(w)) w.toLong().toString() else w.toString()
+            }
+        }
+    }
+
+    private fun runStepPresentation(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_step_presentation without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val flowJson = cases.getJSONObject(i).optJSONObject("flow") ?: unsupported("case without flow")
+            @Suppress("UNCHECKED_CAST")
+            val flow = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseFlowForTest(
+                flowJson.optString("id", "f"), flowJson.asMap().filterValues { it != null } as Map<String, Any>,
+            )
+            flow.steps.map { ai.appdna.sdk.onboarding.StepPresentation.resolve(flow.settings, it).summary }
+        }
+        val swipes = action.optJSONArray("swipe_cases") ?: unsupported("resolve_step_presentation without swipe_cases")
+        spy.state["swipe_results"] = (0 until swipes.length()).map { i ->
+            val c = swipes.getJSONObject(i)
+            ai.appdna.sdk.onboarding.StepPresentation.swipeDecision(
+                c.getDouble("dx"), c.getDouble("dy"), c.getBoolean("swipe"), c.getBoolean("can_go_back"),
+            ) ?: "none"
+        }
+    }
+
+    /** flows10 — each block through the REAL step parser, then the REAL [ai.appdna.sdk.onboarding.ToggleLabelStyle]. */
+    private fun runToggleLabelStyle(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_toggle_label_style without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            @Suppress("UNCHECKED_CAST")
+            val block = (cases.getJSONObject(i).optJSONObject("block") ?: unsupported("case without block")).asMap()
+                .filterValues { it != null } as Map<String, Any>
+            val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+                mapOf("id" to "s", "type" to "custom", "layout" to mapOf("content_blocks" to listOf(block))),
+            ) ?: error("the step did not parse")
+            val parsed = step.config.content_blocks?.firstOrNull() ?: error("the block did not parse")
+            ai.appdna.sdk.onboarding.ToggleLabelStyle.from(parsed.field_style).summary
+        }
+    }
+
+    /** flows10 — the REAL [ai.appdna.sdk.onboarding.CalendarMonthModel] the calendar block draws, at each arrow position. */
+    private fun runCalendarMonth(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_calendar_month without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val fc = c.optJSONObject("field_config")?.asMap()
+            val navs = c.optJSONArray("nav") ?: unsupported("resolve_calendar_month case without nav")
+            (0 until navs.length()).map { n -> ai.appdna.sdk.onboarding.CalendarMonthModel.resolve(fc, navs.getInt(n)).summary }.toList()
+        }
+    }
+
+    /**
+     * flows10 — the onboarding host's top chrome on every step, through the REAL flow parser and the REAL
+     * [ai.appdna.sdk.onboarding.NavChrome] resolver the host draws from.
+     */
+    private fun runNavChrome(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_nav_chrome without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val flowJson = cases.getJSONObject(i).optJSONObject("flow") ?: unsupported("resolve_nav_chrome case without flow")
+            @Suppress("UNCHECKED_CAST")
+            val flow = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseFlowForTest(
+                flowJson.optString("id", "f"), flowJson.asMap().filterValues { it != null } as Map<String, Any>,
+            )
+            flow.steps.mapIndexed { idx, step ->
+                ai.appdna.sdk.onboarding.NavChrome.resolve(flow.settings, step, idx, flow.steps.size).summary
+            }
+        }
+    }
+
     /** The REAL `countdownInitialSeconds` (the countdown block's `target_datetime` reader) at `action.now_ms`. */
     private fun runCountdownInitialSeconds(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("countdown_initial_seconds without cases")
@@ -5259,6 +7032,27 @@ class SharedFixtureTest(
             .googleAttributionBackdrop(cases.asList().map { it as Map<String, Any?> })
     }
 
+    /** `status_bar_scrim` — the REAL flow parser, then the REAL [ai.appdna.sdk.onboarding.StatusBarScrim] rule on its first step. */
+    @Suppress("UNCHECKED_CAST")
+    private fun runStatusBarScrim(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases")?.takeIf { it.length() > 0 } ?: unsupported("status_bar_shade without action.cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val flow = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseFlowForTest("f", c.getJSONObject("flow").asMap().filterValues { it != null } as Map<String, Any>)
+            val step = flow.steps.first()
+            mapOf(
+                "name" to c.getString("name"),
+                "shows" to ai.appdna.sdk.onboarding.StatusBarScrim.shows(
+                    authored = flow.settings.status_bar_scrim,
+                    background = step.config.background,
+                    isChat = step.type == ai.appdna.sdk.onboarding.OnboardingStep.StepType.INTERACTIVE_CHAT,
+                    chatBackground = step.config.chat_config?.style?.background_color,
+                    themeBackground = androidx.compose.ui.graphics.Color.White,
+                ),
+            )
+        }
+    }
+
     /** Runs [body] with the phone in the case's `device_zone` and the app in its `app_zone`, then puts both back. */
     private fun <T> withZones(c: JSONObject, body: (Long) -> T): T {
         val savedDefault = java.util.TimeZone.getDefault()
@@ -5281,6 +7075,8 @@ class SharedFixtureTest(
         spy.state["results"] = (0 until cases.length()).map { i ->
             val c = cases.getJSONObject(i)
             when (c.getString("op")) {
+                // An authored highlight colour draws a number wheel's band at the wheel band opacity (iOS: `DateWheelBand`).
+                "number_band" -> ai.appdna.sdk.onboarding.WheelBand.OPACITY
                 "columns" -> m.dateColumns(java.util.Locale.forLanguageTag(c.getString("locale")))
                 "days" -> m.daysInMonth(c.getInt("year"), c.getInt("month"))
                 "clamp" -> {
@@ -5329,6 +7125,23 @@ class SharedFixtureTest(
                             val (date, time) = c.getString("wall").split(" ")
                             val type = ai.appdna.sdk.onboarding.FormFieldType.valueOf(c.getString("type").uppercase())
                             ai.appdna.sdk.onboarding.formStepDateAnswer(type, date, time, ai.appdna.sdk.onboarding.AnswerTime.zone, nowMs)
+                        }
+                    }
+                }
+                // The looping hour and minute drums, through the labels and model the renderer draws its rows from.
+                "cyclic_rows", "cyclic_layout", "cyclic_recentre" -> {
+                    val cw = ai.appdna.sdk.onboarding.CyclicWheel
+                    val column = c.getString("column")
+                    val is24 = c.optInt("hour_cycle", 24) == 24
+                    val labels = if (column == "hour") m.hourLabels(is24) else cw.timeLabels(column)
+                    when (c.getString("op")) {
+                        "cyclic_layout" -> listOf(labels.size, cw.cycles(labels.size), cw.rowCount(labels.size))
+                        "cyclic_recentre" -> cw.recentred(c.getInt("row"), labels.size)
+                        else -> {
+                            val value = if (column == "minute") c.getInt("minute") else m.hourIndex(c.getInt("hour"), is24)
+                            val opening = cw.middleRow(value, labels.size)
+                            val radius = c.optInt("radius", 3)
+                            (opening - radius..opening + radius).map { labels[cw.valueIndex(it, labels.size)] }
                         }
                     }
                 }
@@ -5408,8 +7221,19 @@ class SharedFixtureTest(
     private fun fcmData(payload: JSONObject): Map<String, String> = payload.keys().asSequence().associateWith { k ->
         when (val v = payload.get(k)) {
             is JSONObject, is JSONArray -> v.toString()
+            // `{{fixture_image_url}}`: a real PNG this runner writes, so the push's image download is exercised
+            // (a fixture cannot name a network URL the JVM can reach).
+            "{{fixture_image_url}}" -> fixtureImageUrl()
             else -> v.toString()
         }
+    }
+
+    private fun fixtureImageUrl(): String {
+        val bmp = android.graphics.Bitmap.createBitmap(64, 32, android.graphics.Bitmap.Config.ARGB_8888)
+        bmp.eraseColor(android.graphics.Color.MAGENTA)
+        val f = java.io.File.createTempFile("fixture-push", ".png")
+        f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        return f.toURI().toString()
     }
 
     /**
@@ -5545,6 +7369,9 @@ class SharedFixtureTest(
                 shadowOf(nm).allNotifications.lastOrNull()?.let { n ->
                     spy.state["posted_title"] = n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
                     spy.state["posted_body"] = n.extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
+                    // The rich image: the expanded big picture and the collapsed thumbnail.
+                    spy.state["posted_big_picture"] = n.extras.get(android.app.Notification.EXTRA_PICTURE) != null
+                    spy.state["posted_thumbnail"] = n.getLargeIcon() != null
                 }
             }
             null -> {
@@ -5778,6 +7605,38 @@ class SharedFixtureTest(
     }
 
     /** The ownership policy, straight from the production seam. */
+    /**
+     * the purchase-setup report on session_start. REAL: the provider set exactly as `configure` sets it,
+     * the controller through the public `AppDNA.billing.setPurchaseController`, then a REAL `SessionManager` cold start.
+     */
+    private fun runBillingSetupReport(action: JSONObject, spy: Spy) {
+        val p = Pipeline(fixtureName).also { pipeline = it }
+        val provider = providerFrom(action.get("provider"))
+        val savedProvider = ai.appdna.sdk.billing.BillingSetupReport.requestedProvider
+        val savedController = AppDNA.billing.purchaseController
+        try {
+            ai.appdna.sdk.billing.BillingSetupReport.requestedProvider = provider.type
+            AppDNA.billing.setPurchaseController(
+                if (action.optBoolean("controller_set", false)) object : ai.appdna.sdk.billing.AppDNAPurchaseController {
+                    override suspend fun purchase(activity: android.app.Activity, productId: String, context: ai.appdna.sdk.billing.AppDNAPurchaseContext) =
+                        ai.appdna.sdk.billing.AppDNAPurchaseOutcome.Cancelled
+                    override suspend fun restorePurchases() = ai.appdna.sdk.billing.AppDNARestoreOutcome.Restored(emptyList())
+                } else null,
+            )
+            ai.appdna.sdk.core.SessionDataStore.initialize(ctx)
+            val store = ai.appdna.sdk.core.SessionDataStore.instance ?: unsupported("no SessionDataStore")
+            store.clearAll()
+            val sm = ai.appdna.sdk.core.SessionManager(ctx, p.tracker, store)
+            sm.start()
+            sm.stop()
+            idle()
+            spy.events += p.envelopes().map { it.toEventPair() }
+        } finally {
+            ai.appdna.sdk.billing.BillingSetupReport.requestedProvider = savedProvider
+            AppDNA.billing.setPurchaseController(savedController)
+        }
+    }
+
     private fun runBillingOwnership(action: JSONObject, spy: Spy) {
         val policy = ai.appdna.sdk.billing.BillingOwnership.policy(providerFrom(action.get("provider")))
         spy.state["policy"] = mapOf(
@@ -5801,7 +7660,9 @@ class SharedFixtureTest(
         val policy = ai.appdna.sdk.billing.BillingOwnership.policy(provider)
         if (policy.ownsTransactions) unsupported("fails_loudly with an owning provider")
         if (provider !is BillingProvider.None) {
-            scenario = ai.appdna.sdk.billing.BillingScenario(ctx, JSONObject(), ownsTransactions = false)
+            scenario = ai.appdna.sdk.billing.BillingScenario(ctx, JSONObject(), ownsTransactions = false, nonOwningProvider = provider.type)
+            // a host purchase controller, answered from the fixture; the manager stays REAL.
+            sessionData.optJSONObject("purchase_controller")?.let { installFixtureController(it, spy) }
         }
         AppDNA.billing.ownershipPolicy = policy
         val paywallId = action.getString("paywall_id")
@@ -6517,8 +8378,7 @@ class SharedFixtureTest(
                 if (candidate.isDirectory) return candidate
                 here = here?.parentFile
             }
-            val codespace = File("/workspaces/appdna-ai/packages/sdk-shared-fixtures")
-            if (codespace.isDirectory) return codespace
+            // No fallback to another checkout. Gradle sets APPDNA_SDK_FIXTURES_DIR to the tree under test.
             error("Could not locate packages/sdk-shared-fixtures. Set APPDNA_SDK_FIXTURES_DIR.")
         }
 

@@ -189,30 +189,19 @@ internal object AppDNANotificationPoster {
                 else NotificationCompat.PRIORITY_DEFAULT
             )
 
-        // Rich image via RichPushHandler for reliable download with timeout
-        data["image_url"]?.let { url ->
-            try {
-                val richBuilder = RichPushHandler.buildRichNotification(
-                    context = context,
-                    channelId = channelId,
-                    title = title,
-                    body = body,
-                    imageUrl = url,
-                    mediaType = data["media_type"],
-                    customSound = data["sound"],
+        // The image: fetched once (bounded, see RichPushHandler) and drawn twice — as the expanded big picture
+        // and as the collapsed thumbnail. It used to be read back out of a throwaway notification's extras, where
+        // the large icon is an `Icon` since API 23, so the Bitmap cast threw and every SDK-drawn push lost its
+        // thumbnail. An image that cannot be fetched leaves the text notification as it is (no empty picture frame).
+        data["image_url"]?.takeIf { it.isNotBlank() }?.let { url ->
+            RichPushHandler.fetchImage(url, data["media_type"])?.let { bitmap ->
+                builder.setStyle(
+                    NotificationCompat.BigPictureStyle()
+                        .bigPicture(bitmap)
+                        // Expanded: the picture replaces the thumbnail rather than repeating it.
+                        .bigLargeIcon(null as Bitmap?),
                 )
-                // Copy the style from the rich builder
-                val richNotification = richBuilder.build()
-                richNotification.extras?.let { extras ->
-                    builder.setStyle(NotificationCompat.BigPictureStyle().bigPicture(
-                        extras.getParcelable("android.picture") as? Bitmap
-                    ))
-                    extras.getParcelable<Bitmap>("android.largeIcon")?.let { icon ->
-                        builder.setLargeIcon(icon)
-                    }
-                }
-            } catch (e: Exception) {
-                Log.warning("Failed to download push image: ${e.message}")
+                builder.setLargeIcon(bitmap)
             }
         }
 

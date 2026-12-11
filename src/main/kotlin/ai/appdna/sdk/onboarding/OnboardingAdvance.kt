@@ -465,3 +465,16 @@ internal fun socialProviderActions(providerType: String): List<String> =
     } else {
         listOf("social_login:$providerType")
     }
+
+/**
+ * Whether a Social Login provider button is DRAWN on Android.
+ *
+ * Every provider is, except Apple, which is drawn only when the host set
+ * [ai.appdna.sdk.AppDNAOptions.appleSignInOnAndroid]: the SDK runs no sign-in itself, so the Apple
+ * button is only useful on Android when the app runs Apple's web flow on the tap. iOS draws it always.
+ *
+ * A hidden provider keeps its slot in the localisation index (`block.<id>.provider.<n>`), which the
+ * caller assigns over the FULL enabled list as iOS does, so the providers after it keep their strings.
+ */
+internal fun socialProviderDrawn(providerType: String, appleSignInOnAndroid: Boolean): Boolean =
+    providerType.trim().lowercase() != "apple" || appleSignInOnAndroid

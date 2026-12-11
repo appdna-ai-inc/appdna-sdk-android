@@ -4,6 +4,11 @@ import java.util.Calendar
 import java.util.GregorianCalendar
 import java.util.Locale
 
+/** The selection band of a wheel (date or number) is its highlight colour at this opacity, as on iOS (`DateWheelBand`). */
+internal object WheelBand {
+    const val OPACITY = 0.1
+}
+
 /** The date logic of the themed wheel: what exists and may be picked, the same rules iOS answers. */
 internal object DateWheelModel {
     data class Ymd(val year: Int, val month: Int, val day: Int) : Comparable<Ymd> {
@@ -25,6 +30,34 @@ internal object DateWheelModel {
         }
         return if (seen.size == 3) seen else listOf("month", "day", "year")
     }
+
+    /** A day row's label: unpadded, Latin digits, as iOS `ThemedDateWheel` numbers its days. */
+    fun dayLabel(day: Int): String = String.format(Locale.US, "%d", day)
+
+    /**
+     * Whether the time wheel is 24-hour: `time_format` "24h" → yes, any other authored value ("12h") → no, unset → the
+     * device's setting, as iOS `ThemedDateWheel.is24Hour` follows the locale.
+     */
+    fun is24Hour(timeFormat: String?, deviceIs24: Boolean): Boolean =
+        timeFormat?.trim()?.takeIf { it.isNotEmpty() }?.lowercase()?.let { it == "24h" } ?: deviceIs24
+
+    /** The hour rows: 00–23 for a 24-hour wheel; 12, 1 … 11 (one half of the day) for a 12-hour one, as iOS. */
+    fun hourLabels(is24: Boolean): List<String> =
+        if (is24) (0..23).map { String.format(Locale.US, "%02d", it) }
+        else (0..11).map { if (it == 0) "12" else String.format(Locale.US, "%d", it) }
+
+    /** The row [hour] (0–23) sits on. */
+    fun hourIndex(hour: Int, is24: Boolean): Int = if (is24) hour.coerceIn(0, 23) else hour.coerceIn(0, 23) % 12
+
+    /** The hour (0–23) a row picks: a 12-hour row stays in the half [currentHour] is in (the AM/PM drum moves it). */
+    fun hourAt(index: Int, currentHour: Int, is24: Boolean): Int =
+        if (is24) index.coerceIn(0, 23) else (if (currentHour >= 12) 12 else 0) + index.coerceIn(0, 11)
+
+    /** [hour] moved to the morning or the afternoon, the same on the clock face. */
+    fun withMeridiem(hour: Int, pm: Boolean): Int = hour.coerceIn(0, 23) % 12 + if (pm) 12 else 0
+
+    /** A date-and-time wheel draws its date wheel above its time wheel, as iOS stacks them. */
+    fun stacksTimeUnderDate(mode: String): Boolean = mode == "datetime" || mode == "date_time"
 
     fun daysInMonth(year: Int, month: Int): Int =
         GregorianCalendar(year, month - 1, 1).getActualMaximum(Calendar.DAY_OF_MONTH)
@@ -161,4 +194,45 @@ internal object DateWheelModel {
         if (maximum != null && result > maximum) result = maximum
         return result
     }
+}
+
+/**
+ * The hour and minute columns loop, as the system time wheel's do: their rows repeat, the wheel opens on the middle
+ * copy, and after each settle it moves silently back to the middle copy of the same value, so there are always rows
+ * above and below the band and scrolling past 59 or 23 wraps round. Year, month and day stay finite. iOS `CyclicWheel`.
+ */
+internal object CyclicWheel {
+    /** Rows a looping column holds at least, so no single fling can reach either end before the column recentres. */
+    const val MINIMUM_ROWS = 240
+
+    /** Copies of a [count]-row cycle: odd, so one sits in the middle, and at least three. */
+    fun cycles(count: Int): Int {
+        if (count <= 0) return 1
+        val n = maxOf(3, (MINIMUM_ROWS + count - 1) / count)
+        return if (n % 2 == 0) n + 1 else n
+    }
+
+    /** How many rows a looping column of [count] values draws. */
+    fun rowCount(count: Int): Int = count * cycles(count)
+
+    /** The index in one cycle that [row] shows. */
+    fun valueIndex(row: Int, count: Int): Int = if (count > 0) ((row % count) + count) % count else 0
+
+    /** The row of the middle copy that shows [valueIndex]: where a column opens. */
+    fun middleRow(valueIndex: Int, count: Int): Int = count * (cycles(count) / 2) + valueIndex
+
+    /** The middle copy of whatever [row] shows: the same value, drawn identically, with a full set of rows either side. */
+    fun recentred(row: Int, count: Int): Int = middleRow(valueIndex(row, count), count)
+
+    /** The row showing [valueIndex] nearest to [near], so a tapped row glides the short way into the band. */
+    fun nearestRow(valueIndex: Int, near: Int, count: Int): Int {
+        if (count <= 0) return 0
+        val base = near - valueIndex(near, count) + valueIndex
+        return listOf(base - count, base, base + count).filter { it in 0 until rowCount(count) }
+            .minByOrNull { kotlin.math.abs(it - near) } ?: middleRow(valueIndex, count)
+    }
+
+    /** One cycle of the hour (00-23) or minute (00-59) column's labels, as the wheel draws them. */
+    fun timeLabels(column: String): List<String> =
+        (0 until if (column == "hour") 24 else 60).map { String.format(Locale.US, "%02d", it) }
 }

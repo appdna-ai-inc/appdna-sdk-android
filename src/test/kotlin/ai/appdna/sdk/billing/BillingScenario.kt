@@ -27,6 +27,8 @@ internal class BillingScenario(
     emitsLifecycleEvents: Boolean = true,
     /** Everything the billing delegate saw, in order (a runner passes its own spy list). */
     val delegateLog: MutableList<Pair<String, Map<String, Any?>>> = mutableListOf(),
+    /** The non-owning provider's wire name (fixtures run Adapty as well as RevenueCat). */
+    nonOwningProvider: String = "revenueCat",
 ) {
     var currentUser: String? = setup.optStr("current_user_id")
     val verifyCalls = mutableListOf<String>()
@@ -44,7 +46,7 @@ internal class BillingScenario(
 
     val verifier = ReceiptVerifier(
         apiClient = null,
-        billingOwner = if (ownsTransactions) "sdk" else "revenueCat",
+        billingOwner = if (ownsTransactions) "sdk" else nonOwningProvider,
         post = { path, body ->
             if (path.endsWith("/billing/verify")) {
                 verifyGate?.invoke(JSONObject(body).getJSONObject("transaction").getString("token"))
@@ -61,7 +63,7 @@ internal class BillingScenario(
         ownsTransactions = ownsTransactions,
         emitsLifecycleEvents = emitsLifecycleEvents,
         billingClientFactory = BillingClientFactory { _, listener -> FakeBillingClient(listener).also { fake = it; seedPlay(it) } },
-        providerName = if (ownsTransactions) "storeKit2" else "revenueCat",
+        providerName = if (ownsTransactions) "storeKit2" else nonOwningProvider,
     )
     val ledger: PurchaseLedger get() = mgr.completion.ledger
 

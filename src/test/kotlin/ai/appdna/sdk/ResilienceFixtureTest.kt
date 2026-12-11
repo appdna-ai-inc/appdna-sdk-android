@@ -624,8 +624,9 @@ class ResilienceFixtureTest {
     }
 
     private fun loadResilienceFixtures(): List<Pair<String, JSONObject>> {
-        val dir = fixturesRoot()?.let { File(it, "resilience") } ?: return emptyList()
-        if (!dir.isDirectory) return emptyList()
+        // A missing fixture tree is a failure, never zero fixtures (which ran green with nothing asserted).
+        val dir = fixturesRoot()?.let { File(it, "resilience") } ?: error("Could not locate packages/sdk-shared-fixtures (set APPDNA_SDK_FIXTURES_DIR)")
+        if (!dir.isDirectory) error("No resilience fixtures in ${dir.path}")
         return dir.listFiles { f -> f.name.endsWith(".fixture.json") }
             .orEmpty()
             .sortedBy { it.path }
@@ -648,8 +649,7 @@ class ResilienceFixtureTest {
             if (candidate.isDirectory) return candidate
             here = here?.parentFile
         }
-        val codespace = File("/workspaces/appdna-ai/packages/sdk-shared-fixtures")
-        if (codespace.isDirectory) return codespace
+        // No fallback to another checkout. Gradle sets APPDNA_SDK_FIXTURES_DIR to the tree under test.
         return null
     }
 }

@@ -56,6 +56,8 @@ data class TextStyleConfig(
      * on the rendered string instead).
      */
     val text_transform: String? = null,
+    /** flows10 — `{ type, angle, stops: [{ color, position }] }`, read by [TextGradient.resolve] (heading / text blocks). */
+    val text_gradient: Map<String, Any?>? = null,
 )
 
 /**
@@ -89,6 +91,8 @@ data class BackgroundStyleConfig(
     // (StyleEngine.swift:393-425). Rive step backgrounds rendered transparent
     // on Android because the parser dropped the field.
     val rive_url: String? = null,
+    /** a gradient scrim over an image background, above `overlay` ([OverlayGradientScrim]). */
+    val overlay_gradient: Map<String, Any?>? = null,
 )
 
 data class GradientConfig(
@@ -181,7 +185,17 @@ data class ElementStyleConfig(
 data class SectionStyleConfig(
     val container: ElementStyleConfig? = null,
     val elements: Map<String, ElementStyleConfig>? = null,
-)
+) {
+    /**
+     * The CTA button's element style (`cta` and `sticky_footer` sections): `elements.button`, else
+     * `elements.button_text`. `button` is the key both SDKs, the paywall generator and the publisher use;
+     * the console's Style tab used to write `button_text`, so a paywall published before the console
+     * moved to `button` still carries its authored CTA style under that name. iOS
+     * `SectionStyleConfig.ctaButton`; shared fixture `paywall_cta_button_element_key`.
+     */
+    val ctaButton: ElementStyleConfig?
+        get() = elements?.get("button") ?: elements?.get("button_text")
+}
 
 data class AnimationConfig(
     val entry_animation: String? = null,
@@ -269,15 +283,6 @@ object StyleEngine {
         val shape = resolveShape(style)
 
         var mod = this
-        // Padding
-        style.padding?.let { p ->
-            mod = mod.padding(
-                start = (p.left ?: 0.0).dp,
-                top = (p.top ?: 0.0).dp,
-                end = (p.right ?: 0.0).dp,
-                bottom = (p.bottom ?: 0.0).dp,
-            )
-        }
         // Shadow — BEFORE the clip below, because a clip earlier in the chain cuts away
         // everything a later draw puts outside the shape, which is exactly where an offset,
         // blurred shadow lives. `applyBlockStyle` has always ordered it this way.
@@ -338,6 +343,18 @@ object StyleEngine {
                     shape,
                 )
             }
+        }
+        // Padding — INSIDE the background, clip and border, as iOS `applyContainerStyle` draws it
+        // (`.padding(...).background(...)`): the coloured card spans the padded box and the content sits the
+        // padding inside it. Ahead of the background (as it was) it inset the card and left the content
+        // touching the card's edge.
+        style.padding?.let { p ->
+            mod = mod.padding(
+                start = (p.left ?: 0.0).dp,
+                top = (p.top ?: 0.0).dp,
+                end = (p.right ?: 0.0).dp,
+                bottom = (p.bottom ?: 0.0).dp,
+            )
         }
         // Opacity
         style.opacity?.let { alpha ->

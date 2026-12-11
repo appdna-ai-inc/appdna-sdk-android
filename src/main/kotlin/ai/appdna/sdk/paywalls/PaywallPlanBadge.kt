@@ -34,6 +34,21 @@ internal object PaywallPlanBadge {
         else -> "card"
     }
 
+    /**
+     * where a plan CARD draws its badge, from the authored `badge_position` (the console writes hyphens).
+     * `top_left` / `top_center` / `top_right` straddle the top edge, `inline` sits beside the name, and `top_banner`
+     * is a strip the full width of the card across its top (the card's top radius, square bottom corners). Anything
+     * else is `top_right`. iOS `PaywallPlanBadge.cardPosition`; pinned by `dto_parsing/paywall_rebuild_looks`.
+     */
+    fun cardPosition(raw: String?): String = when (val p = (raw ?: "top_right").replace("-", "_").lowercase()) {
+        // `trailing`: in the name row at its trailing edge, inside the card (iOS / console same).
+        "top_left", "top_center", "top_right", "inline", "trailing", "top_banner", "bottom_banner" -> p
+        else -> "top_right"
+    }
+
+    /** Test tag on the `top_banner` strip. */
+    const val BANNER_TAG = "paywall.plan.badge_banner"
+
     /** Test tag on every badge these layouts draw, so a render test can count them. */
     const val TEST_TAG = "paywall.plan.badge"
 }

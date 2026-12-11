@@ -83,4 +83,32 @@ class BillingConnectionRaceTest {
         assertEquals("no dead waiter left behind", 0, mgr.pendingWaiterCount)
         scope.cancel()
     }
+    /**
+     * Play answers BILLING_UNAVAILABLE (a device or emulator without Play). A purchase waiting for the
+     * connection must get null at once, so the paywall shows its failure banner instead of spinning
+     * through the whole reconnect schedule. NEGATIVE CONTROL: without the BILLING_UNAVAILABLE release in
+     * `onBillingSetupFinished` the waiter stays parked after the setup answer — this test fails.
+     */
+    @Test fun `billing unavailable releases a waiting purchase at once`() {
+        val listener = PurchasesUpdatedListener { _, _ -> }
+        val fake = FakeBillingClient(listener).apply { holdSetup = true }
+        val mgr = BillingConnectionManager(ctx, listener) { _, _ -> fake }
+        mgr.initialize()
+        val held = fake.heldSetupListener!!
+        val scope = MainScope()
+        var got: BillingClient? = fake
+        var returned = false
+        scope.launch { got = mgr.awaitConnectedClient(); returned = true }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("parked until Play answers", false, returned)
+
+        held.onBillingSetupFinished(FakeBillingClient.result(BillingClient.BillingResponseCode.BILLING_UNAVAILABLE))
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals("the waiter resumed on Play's answer, not after the reconnects", true, returned)
+        assertNull(got)
+        assertEquals("no dead waiter left behind", 0, mgr.pendingWaiterCount)
+        scope.cancel()
+        mgr.destroy()
+    }
 }

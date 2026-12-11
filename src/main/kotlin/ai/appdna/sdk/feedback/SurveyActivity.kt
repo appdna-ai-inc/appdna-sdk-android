@@ -1,6 +1,11 @@
 package ai.appdna.sdk.feedback
 
 // Re-wrap interpolated options as ImmutableList for Compose stability.
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.IconButton
 import ai.appdna.sdk.core.authoredImageSemantics
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
@@ -21,6 +26,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.testTag
@@ -249,6 +255,12 @@ fun SurveyScreen(
     // setting when not supplied. Activity callers pass an explicit value so
     // the resolved theme matches the MaterialTheme color scheme they seeded.
     isDark: Boolean = isSystemInDarkTheme(),
+    /**
+     * A bottom sheet sizes to the question on screen: the survey takes its content's height and the question
+     * area scrolls only once the sheet's cap is reached. Full screen and the modal keep filling their window with the
+     * question centred.
+     */
+    fitContent: Boolean = false,
 ) {
     var currentIndex by remember { mutableIntStateOf(0) }
     // `survey_question_answered` once per question answered, not once per keystroke.
@@ -270,29 +282,9 @@ fun SurveyScreen(
         }
     }
 
-    // Register a back-handler so the Activity's
-    // OnBackPressedDispatcher can decrement question index instead of
-    // dismissing. Cleared on dispose so the handler doesn't survive
-    // SurveyScreen recompositions across surveys.
-    DisposableEffect(Unit) {
-        SurveyActivity.surveyBackHandler = {
-            if (currentIndex > 0) {
-                currentIndex--
-                true
-            } else {
-                false
-            }
-        }
-        // Expose live answered count so the
-        // Activity-level system-back dismiss callsite can pass the real
-        // count to SurveyResult.Dismissed instead of hardcoding 0.
-        SurveyActivity.surveyAnsweredCountProvider = { answers.size }
-        onDispose {
-            SurveyActivity.surveyBackHandler = null
-            SurveyActivity.surveyAnsweredCountProvider = null
-        }
-    }
     var showCompletion by remember { mutableStateOf(false) }
+    // The thank-you's text, chosen at submit from the respondent's branch (SurveyThankYou).
+    var completionText by remember { mutableStateOf<String?>(null) }
     val currentView = LocalView.current
     // 10 — coroutine scope for the
     // thank-you delay (mirrors iOS DispatchQueue.main.asyncAfter 2.5s
@@ -313,6 +305,38 @@ fun SurveyScreen(
             }
         }
     }
+
+    // Register a back-handler so the Activity's
+    // OnBackPressedDispatcher can decrement question index instead of
+    // dismissing. Cleared on dispose so the handler doesn't survive
+    // SurveyScreen recompositions across surveys.
+    DisposableEffect(Unit) {
+        SurveyActivity.surveyBackHandler = {
+            // Back to the first question of the previous screen (several questions can share one).
+            val first = SurveyPages.range(visibleQuestions, currentIndex).first
+            if (first > 0) {
+                currentIndex = SurveyPages.start(visibleQuestions, first - 1)
+                true
+            } else {
+                false
+            }
+        }
+        // Expose live answered count so the
+        // Activity-level system-back dismiss callsite can pass the real
+        // count to SurveyResult.Dismissed instead of hardcoding 0.
+        SurveyActivity.surveyAnsweredCountProvider = { answers.size }
+        onDispose {
+            SurveyActivity.surveyBackHandler = null
+            SurveyActivity.surveyAnsweredCountProvider = null
+        }
+    }
+    // The questions on this screen: `currentIndex` is a screen's first question, and consecutive visible questions
+    // with its page share the screen (SurveyPages). A question with no page is a screen of its own.
+    val pageRange: IntRange = if (currentIndex < visibleQuestions.size) SurveyPages.range(visibleQuestions, currentIndex)
+        else currentIndex until currentIndex
+    val pageStarts = SurveyPages.starts(visibleQuestions)
+    val pageNumber = (pageStarts.indexOfLast { it <= pageRange.first }.takeIf { it >= 0 } ?: 0) + 1
+    val pageCount = maxOf(1, pageStarts.size)
 
     // Resolve the theme for the current scheme.
     // In dark mode, fields set on `theme.dark` override the matching field
@@ -359,6 +383,9 @@ fun SurveyScreen(
             ink = textColor,
             accent = accentColor,
             requiredMarker = theme?.resolvedRequiredMarker ?: "none",
+            subtitleFontSize = theme?.resolvedSubtitleFontSize ?: 15.0,
+            subtitleColor = theme?.subtitleColor?.let { parseColor(it) },
+            subtitleFontFamily = fontFamily,
         )
     }
     val containerRadius = (config.appearance.cornerRadius ?: 0).dp
@@ -419,9 +446,10 @@ fun SurveyScreen(
         else -> FontWeight.SemiBold
     }
 
+    // Every required question on the screen is answered.
     val canAdvance = if (currentIndex < visibleQuestions.size) {
-        val q = visibleQuestions[currentIndex]
-        if (q.required) answers.containsKey(q.id) else true
+        // an info item is never required and never answered.
+        pageRange.all { i -> val q = visibleQuestions[i]; q.isInfo || !q.required || answers.containsKey(q.id) }
     } else false
 
     val customColors = MaterialTheme.colorScheme.copy(
@@ -445,12 +473,20 @@ fun SurveyScreen(
     androidx.compose.runtime.CompositionLocalProvider(ai.appdna.sdk.feedback.views.LocalSurveyChrome provides chrome) {
     Column(
         modifier = Modifier
-            .fillMaxSize()
+            .then(if (fitContent) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
             // IME insets so keyboard pushes content up; safe
             // drawing keeps content out of system bars while the survey
             // itself paints the background edge-to-edge.
             .imePadding()
-            .safeDrawingPadding()
+            // A bottom sheet is not under the status bar: only its bottom and sides keep clear of the system bars. The
+            // full safe-drawing padding put a status-bar-tall empty band between the grab handle and the progress bar.
+            .then(
+                if (fitContent) Modifier.windowInsetsPadding(
+                    androidx.compose.foundation.layout.WindowInsets.safeDrawing.only(
+                        androidx.compose.foundation.layout.WindowInsetsSides.Bottom + androidx.compose.foundation.layout.WindowInsetsSides.Horizontal,
+                    ),
+                ) else Modifier.safeDrawingPadding(),
+            )
             .clip(RoundedCornerShape(topStart = containerRadius, topEnd = containerRadius))
             // Prefer gradient brush when
             // theme.gradient is configured; falls back to bgColor.
@@ -459,7 +495,8 @@ fun SurveyScreen(
                 if (brush != null) mod.background(brush) else mod.background(bgColor)
             }
             .applyBlurBackdrop(theme?.blurBackdrop)
-            .padding(24.dp)
+            // In a sheet the progress bar sits just under the grab handle, as on iOS.
+            .padding(start = 24.dp, end = 24.dp, bottom = 24.dp, top = if (fitContent) 12.dp else 24.dp)
             // The survey stays ONE centred column, `min(width, 560)`, on a wide window
             // (a tablet, an unfolded foldable): one question at a time, whose answer controls (the
             // 0–10 row, stars, choices) read at phone proportions, and nothing to put beside it.
@@ -494,6 +531,30 @@ fun SurveyScreen(
             return@Column
         }
 
+        // the optional header bar: Back, the title, ✕ (iOS `surveyHeader`).
+        val headerTitle = config.appearance.headerTitle
+        val headerDrawsBack = headerTitle != null && config.appearance.headerBack
+        if (headerTitle != null && !showCompletion) {
+            Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(bottom = 8.dp).testTag("appdna_survey_header")) {
+                Text(
+                    headerTitle, color = textColor, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 48.dp).semantics { heading() },
+                )
+                if (headerDrawsBack && pageRange.first > 0) {
+                    IconButton(
+                        onClick = { currentIndex = SurveyPages.start(visibleQuestions, pageRange.first - 1) },
+                        modifier = Modifier.align(Alignment.CenterStart).testTag("appdna_survey_header_back"),
+                    ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = textColor) }
+                }
+                if (config.appearance.dismissAllowed) {
+                    IconButton(
+                        onClick = { onDismiss(answers.size) },
+                        modifier = Modifier.align(Alignment.CenterEnd).testTag("appdna_survey_header_close"),
+                    ) { Icon(Icons.Filled.Close, contentDescription = "Close", tint = textColor) }
+                }
+            }
+        }
+
         // Progress
         // Hide the whole question UI (progress + question + nav + "Not now") once the
         // thank-you celebration starts, matching iOS SurveyRenderer's `if showThankYou {..} else {..}`.
@@ -506,7 +567,7 @@ fun SurveyScreen(
             // each recomposition — bar snapped instantly between segments
             // while iOS smoothly fills. Onboarding ProgressBar already
             // uses the same pattern at OnboardingActivity.kt:~1167.
-            val targetProgress = (currentIndex + 1).toFloat() / visibleQuestions.size
+            val targetProgress = pageNumber.toFloat() / pageCount
             val animatedProgress by androidx.compose.animation.core.animateFloatAsState(
                 targetValue = targetProgress,
                 animationSpec = androidx.compose.animation.core.tween(durationMillis = 300),
@@ -527,10 +588,12 @@ fun SurveyScreen(
             )
         }
 
-        // The question on screen, left forward (Next / Submit): its typed answer is tracked now, once.
+        // The questions on screen, left forward (Next / Submit): each typed answer is tracked now, once.
         fun trackLeaving() {
-            val leaving = visibleQuestions.getOrNull(currentIndex) ?: return
-            answerEvents.leaving(leaving.id)?.let { e -> onQuestionAnswered?.invoke(e.questionId, e.type, e.answer) }
+            for (i in pageRange) {
+                val leaving = visibleQuestions.getOrNull(i) ?: continue
+                answerEvents.leaving(leaving.id)?.let { e -> onQuestionAnswered?.invoke(e.questionId, e.type, e.answer) }
+            }
         }
 
         // The question SCROLLS, and the navigation below it stays pinned. The question used to sit between two
@@ -539,20 +602,29 @@ fun SurveyScreen(
         // could not be finished. It takes the room the spacers took, is centred in it while it fits (as before), and
         // scrolls once it does not.
         androidx.compose.foundation.layout.BoxWithConstraints(
-            modifier = Modifier.weight(1f).fillMaxWidth().testTag("appdna_survey_question_area"),
+            modifier = Modifier.weight(1f, fill = !fitContent).fillMaxWidth().testTag("appdna_survey_question_area"),
         ) {
-        val questionAreaMinHeight = maxHeight
+        // A fitted sheet has no room to centre in: the question takes its own height.
+        val questionAreaMinHeight = if (fitContent) 0.dp else maxHeight
+        // Under a header / progress bar a question that fits starts at the top; otherwise it is centred.
+        val questionAlignment = SurveyQuestionAlignment.resolve(config.appearance.headerTitle, config.appearance.showProgress)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .heightIn(min = questionAreaMinHeight),
-            verticalArrangement = Arrangement.Center,
+                .heightIn(min = questionAreaMinHeight)
+                .padding(top = if (questionAlignment == SurveyQuestionAlignment.TOP) 8.dp else 0.dp)
+                .testTag("appdna_survey_question_column_${questionAlignment.wire}"),
+            verticalArrangement = if (questionAlignment == SurveyQuestionAlignment.TOP) Arrangement.Top else Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
         // Current question
         if (currentIndex < visibleQuestions.size && !showCompletion) {
-            val question = visibleQuestions[currentIndex]
+        // Every question on the screen, in order, 28dp apart (one question: exactly the single-question layout).
+        for ((k, qi) in pageRange.withIndex()) {
+            val question = visibleQuestions[qi]
+            if (k > 0) Spacer(Modifier.height(28.dp))
+            androidx.compose.runtime.key(question.id) {
             val answer = answers[question.id]
 
             val onAnswer: (SurveyAnswer) -> Unit = { ans ->
@@ -585,7 +657,9 @@ fun SurveyScreen(
 
             // Render question.imageUrl
             // (iOS SurveyRenderer.swift:193-197 MediaImageView maxHeight 140).
-            if (!question.imageUrl.isNullOrBlank()) {
+            // Above the question unless it is drawn beside the title (SurveyQuestionTitle) or the item is an info item,
+            // which draws its own image.
+            if (!question.imageUrl.isNullOrBlank() && question.imagePosition == SurveyQuestionImagePosition.TOP && !question.isInfo) {
                 NetworkImage(
                     url = question.imageUrl,
                     contentDescription = null,
@@ -602,6 +676,7 @@ fun SurveyScreen(
             val te = ai.appdna.sdk.core.TemplateEngine
             val q = question.copy(
                 text = te.interpolate(question.text, tCtx),
+                subtitle = question.subtitle?.let { te.interpolate(it, tCtx) },
                 npsConfig = question.npsConfig?.copy(
                     lowLabel = question.npsConfig.lowLabel?.let { te.interpolate(it, tCtx) },
                     highLabel = question.npsConfig.highLabel?.let { te.interpolate(it, tCtx) }
@@ -638,7 +713,11 @@ fun SurveyScreen(
                 // `scale` (legacy alias) so older console payloads still
                 // render on newer SDKs.
                 "likert", "scale" -> LikertQuestionView(q, answer, onAnswer, questionTextStyle)
+                // static content on the screen: no answer.
+                "info" -> ai.appdna.sdk.feedback.views.SurveyInfoItemView(q)
             }
+            } // end key
+        } // end the screen's questions
         }
         }
         }
@@ -646,13 +725,29 @@ fun SurveyScreen(
         // Navigation
         if (!showCompletion) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            // A fitted sheet has no centring room above the buttons, so the last option needs its own gap (16 dp, the
+            // rhythm between options); it sat flush against Back / Next.
+            modifier = Modifier.fillMaxWidth().padding(top = if (fitContent) 16.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (currentIndex > 0) {
+            // the selection counter beside the CTA ("Choose up to 3  2/3").
+            pageRange.map { visibleQuestions[it] }.firstOrNull { it.type == "multi_choice" && it.maxSelections != null }?.let { limited ->
+                val max = limited.maxSelections ?: 0
+                @Suppress("UNCHECKED_CAST")
+                val n = (answers[limited.id]?.answer as? List<*>)?.size ?: 0
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(end = 12.dp).testTag("appdna_survey_selection_counter"),
+                ) {
+                    limited.selectionCaption?.let { Text(it, color = chrome.ink2, fontSize = 13.sp, maxLines = 2, modifier = Modifier.padding(end = 6.dp)) }
+                    Text("$n/$max", color = if (n >= max) accentColor else textColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            if (pageRange.first > 0 && !headerDrawsBack) {
                 val backCd = stringResource(R.string.appdna_a11y_survey_back)
                 TextButton(
-                    onClick = { currentIndex-- },
+                    // To the first question of the previous screen.
+                    onClick = { currentIndex = SurveyPages.start(visibleQuestions, pageRange.first - 1) },
                     // Explicit a11y label so TalkBack
                     // announces "Previous question" instead of just "Back".
                     modifier = Modifier.semantics { contentDescription = backCd },
@@ -664,7 +759,7 @@ fun SurveyScreen(
             // ONE primary CTA filling the row — `ctaHeight` tall (52dp default,
             // `cta_height` 44…72), 14dp radius, 17sp semibold, and 40% opacity while disabled (the CTA
             // is disabled until a required question is answered, which is why no marker is needed).
-            val isLast = currentIndex >= visibleQuestions.size - 1
+            val isLast = pageRange.last + 1 >= visibleQuestions.size
                 val submitOnClick: () -> Unit = {
                         trackLeaving()
                         // Haptic on submit
@@ -682,38 +777,29 @@ fun SurveyScreen(
                             )
                         }
                         val allAnswers = visibleQuestions.mapNotNull { answers[it.id] }
-                        // 10 — defer
-                        // onComplete by 2.5s when a thank-you Lottie or
-                        // particle/confetti effect is configured. Mirrors
-                        // iOS SurveyRenderer.swift:372-386 which waits
-                        // 2.5s before dismissing so the celebration
-                        // actually renders. Without this, calling
-                        // onComplete synchronously triggers cleanup() →
-                        // finish() and the Lottie/confetti UI never gets
-                        // a frame. No thank-you configured → immediate
-                        // dispatch (preserves prior behavior).
-                        val hasThankYou = config.appearance.thankyouLottieUrl != null
+                        // EVERY submit holds a thank-you before the survey closes. Completing in the same
+                        // frame as `showCompletion = true` finished the Activity before the thank-you was ever
+                        // drawn, so a survey with no thank-you animation closed with no acknowledgement at all.
+                        val hasAnimation = config.appearance.thankyouLottieUrl != null
                             || config.appearance.thankyouParticleEffect != null
-                        if (hasThankYou) {
-                            completionScope.launch {
-                                kotlinx.coroutines.delay(2500)
-                                onComplete(allAnswers)
-                            }
-                        } else {
+                        completionText = SurveyThankYou.text(config, allAnswers, config.appearance.thankYouText)
+                        completionScope.launch {
+                            kotlinx.coroutines.delay(SurveyThankYou.holdMs(hasAnimation))
                             onComplete(allAnswers)
                         }
                 }
             val nextOnClick: () -> Unit = {
                 HapticEngine.triggerIfEnabled(currentView, config.appearance.haptic?.triggers?.on_step_advance, config.appearance.haptic)
                 trackLeaving()
-                currentIndex++
+                // To the first question after this screen.
+                currentIndex = SurveyPages.end(visibleQuestions, pageRange.first)
             }
             val ctaCd = stringResource(if (isLast) R.string.appdna_a11y_survey_submit else R.string.appdna_a11y_survey_next)
             val ctaShape = RoundedCornerShape(ai.appdna.sdk.generated.RenderDefaults.surfaceCtaRadius.dp)
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = if (currentIndex > 0) 8.dp else 0.dp)
+                    .padding(start = if (pageRange.first > 0) 8.dp else 0.dp)
                     .height(chrome.tokens.ctaHeight.dp)
                     .alpha(if (canAdvance) 1f else ai.appdna.sdk.generated.RenderDefaults.surfaceDisabledOpacityPct / 100f)
                     .clip(ctaShape)
@@ -736,7 +822,7 @@ fun SurveyScreen(
         } // end if (!showCompletion) — hide the nav Row during the thank-you celebration
 
         // Dismiss
-        if (config.appearance.dismissAllowed && !showCompletion) {
+        if (config.appearance.dismissAllowed && !showCompletion && headerTitle == null) {
             val dismissCd = stringResource(R.string.appdna_a11y_survey_dismiss)
             TextButton(
                 onClick = { onDismiss(answers.size) },
@@ -777,10 +863,19 @@ fun SurveyScreen(
                         height = 140f,
                     )
                 )
+            } else {
+                // No authored animation: a check in the survey's accent, so the thank-you reads as done (iOS: the same).
+                Spacer(Modifier.height(24.dp))
+                androidx.compose.material3.Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Filled.CheckCircle,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(44.dp),
+                )
             }
             val thankCtx = ai.appdna.sdk.core.TemplateEngine.buildContext(ai.appdna.sdk.core.TemplateSurface.OTHER)
             val thankText = ai.appdna.sdk.core.TemplateEngine.interpolate(
-                config.appearance.thankYouText ?: "Thank you!", thankCtx
+                completionText ?: config.appearance.thankYouText ?: SurveyThankYou.DEFAULT_TEXT, thankCtx
             )
             Text(
                 text = thankText,
@@ -790,7 +885,8 @@ fun SurveyScreen(
                     fontWeight = FontWeight.Bold,
                     color = textColor,
                 ),
-                modifier = Modifier.padding(top = 12.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.padding(top = 12.dp, bottom = 24.dp),
             )
         } // Column
         } // AnimatedVisibility
@@ -854,13 +950,21 @@ fun BottomSheetSurveyWrapper(
     ) {
         // While the keyboard is up the sheet sits ABOVE it (the wrapper is padded for the IME below) and takes the room
         // that is left, so the field and Submit / Back / Not now stay visible; a tap there no longer lands on a key.
-        val imeUp = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+        // The keyboard is up when it takes room at the bottom. `isImeVisible` reads true where no inset has ever been
+        // dispatched (a host that is not edge to edge, a test window), which would pin the sheet at 95% for good.
+        val imeUp = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
         Column(
             modifier = Modifier
                 // The sheet is centred and no wider than the survey column plus its padding.
                 .widthIn(max = (ai.appdna.sdk.core.SurfaceColumn.MAX_WIDTH + 48f).dp)
                 .fillMaxWidth()
-                .fillMaxHeight(if (imeUp) 0.95f else 0.6f)
+                // The sheet takes the question's own height, up to 90% of the window. A fixed 60% sheet cut a
+                // five-option question with no sign that it scrolled, and left an empty band under a short one. The
+                // wrap comes BEFORE the clip and the fill, so the rounded top sits on the content.
+                .then(
+                    if (imeUp) Modifier.fillMaxHeight(0.95f)
+                    else Modifier.fillMaxHeight(SURVEY_SHEET_MAX_FRACTION).wrapContentHeight(Alignment.Bottom),
+                )
                 .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                 .background(
                     theme?.backgroundColor?.let { parseColor(it) }
@@ -884,10 +988,14 @@ fun BottomSheetSurveyWrapper(
                 onDismiss = onDismiss,
                 onQuestionAnswered = onQuestionAnswered,
                 isDark = isDark,
+                fitContent = !imeUp,
             )
         }
     }
 }
+
+/** The tallest a bottom-sheet survey grows before its question scrolls (iOS: the sheet's maximum detent). */
+internal const val SURVEY_SHEET_MAX_FRACTION = 0.9f
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

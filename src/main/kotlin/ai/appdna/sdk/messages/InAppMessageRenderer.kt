@@ -225,7 +225,7 @@ private fun BannerMessageView(
                         // Text content
                         Column(modifier = Modifier.weight(1f)) {
                             content.title?.let {
-                                Text(
+                                ai.appdna.sdk.core.RichText(
                                     text = it,
                                     // 11 M-35
                                     // — apply title_font_size + font_family
@@ -245,7 +245,7 @@ private fun BannerMessageView(
                                 )
                             }
                             content.body?.let {
-                                Text(
+                                ai.appdna.sdk.core.RichText(
                                     text = it,
                                     fontSize = (content.body_font_size ?: 12.0).sp,
                                     // A line height that scales with the size: the theme's default is shorter than a large title, so wrapped lines overlapped.
@@ -348,7 +348,23 @@ private fun ModalMessageView(
     onCTATap: () -> Unit,
     onDismiss: () -> Unit,
     dismissUnlocked: Boolean = true,
+    /** Inside `PresentedSurface`: no backdrop of its own, and the card fills the sheet / card it is drawn in. */
+    bare: Boolean = false,
 ) {
+    // A modal authored as a bottom sheet or a card on its own backdrop draws inside PresentedSurface.
+    if (!bare) {
+        val presented = content.presentation?.style?.let {
+            ai.appdna.sdk.core.ResolvedSurfacePresentation.resolve(content.presentation, dismissible = MessageDismissPolicy.of(content).allowed)
+        }?.takeIf { !it.isFullscreen }
+        if (presented != null) {
+            ai.appdna.sdk.core.PresentedSurface(
+                presentation = presented,
+                onDismiss = { if (dismissUnlocked) onDismiss() },
+                fill = content.background_color?.let { StyleEngine.parseColor(it) } ?: Color.White,
+            ) { ModalMessageView(content, onCTATap, onDismiss, dismissUnlocked, bare = true) }
+            return
+        }
+    }
     val textColor = content.text_color?.let { StyleEngine.parseColor(it) } ?: Color.Unspecified
     val buttonColor = content.button_color?.let { StyleEngine.parseColor(it) } ?: Color(0xFF6366F1)
     // Fall back to MaterialTheme.surface so dark
@@ -373,7 +389,7 @@ private fun ModalMessageView(
     // Backdrop
     val backdropInteractionSource = remember { MutableInteractionSource() }
     Box(
-        modifier = Modifier
+        modifier = if (bare) Modifier.fillMaxWidth() else Modifier
             .fillMaxSize()
             .then(
                 // Blur backdrop for glassmorphism
@@ -402,14 +418,16 @@ private fun ModalMessageView(
     ) {
         // Modal card
         Card(
-            modifier = Modifier
+            modifier = if (bare) Modifier.fillMaxWidth() else Modifier
                 // The card is at most the surface column (560dp) wide, centred, so it does
                 // not stretch across a tablet or an unfolded foldable.
                 .widthIn(max = (SurfaceColumn.MAX_WIDTH + 64f).dp)
                 .fillMaxWidth()
-                .padding(horizontal = 32.dp)
+                // 24dp clear of the screen's top and bottom once the card is as tall as the room (a card that
+                // fits is centred, so this moves nothing).
+                .padding(horizontal = 32.dp, vertical = 24.dp)
                 .clickable(enabled = false, onClick = {}), // Prevent click-through
-            shape = RoundedCornerShape(cornerRadius.dp),
+            shape = RoundedCornerShape(if (bare) 0.dp else cornerRadius.dp),
             colors = CardDefaults.cardColors(containerColor = bgColor),
         ) {
             // the hero is edge-to-edge at the top of the card (clipped by the card's
@@ -420,6 +438,19 @@ private fun ModalMessageView(
             val pad = ai.appdna.sdk.generated.RenderDefaults.messageModalPadding
             Box {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            /*
+             * The hero and copy SCROLL and the buttons stay pinned at the card's foot. The card used to be one column,
+             * so a message taller than the room (a long body, or content blocks) grew past the screen or the sheet and
+             * its CTA was cut off with nothing to scroll. `weight(1f, fill = false)` gives the copy only the height it
+             * needs while it fits (exactly the old card) and the rest of the room, scrolling, once it does not.
+             */
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .testTag(MessageChromeTags.COPY_AREA),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 // Hero: a Lottie, then a Rive, then a video, then the image (MessageHeroMedia); a blank URL is no hero.
                 if (modalHero != null) Box(Modifier.fillMaxWidth().testTag(MessageChromeTags.HERO)) {
                     when (modalHero.kind) {
@@ -474,7 +505,7 @@ private fun ModalMessageView(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(pad.dp),
+                        .padding(start = pad.dp, end = pad.dp, top = pad.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                 // Title — with no hero the ✕ sits in the corner beside it, so the title keeps clear of it.
@@ -483,7 +514,7 @@ private fun ModalMessageView(
                     // With no hero the ✕ (44dp, 6dp in from the corner) reaches 26dp into the 24dp padding,
                     // so the title keeps 28dp clear on both sides (symmetric: it stays centred).
                     Box(Modifier.padding(horizontal = if (modalHero == null) 28.dp else 0.dp)) {
-                    Text(
+                    ai.appdna.sdk.core.RichText(
                         text = it,
                         fontSize = titleSize.sp,
                         // A line height that scales with the size: the theme's default is shorter than a large title, so wrapped lines overlapped.
@@ -503,7 +534,7 @@ private fun ModalMessageView(
                 // Body
                 content.body?.let {
                     val bodySize = content.body_font_size ?: ai.appdna.sdk.generated.RenderDefaults.messageBodyFontSize.toDouble()
-                    Text(
+                    ai.appdna.sdk.core.RichText(
                         text = it,
                         fontSize = bodySize.sp,
                         lineHeight = (bodySize * 1.3).sp,
@@ -515,6 +546,21 @@ private fun ModalMessageView(
                     )
                 }
 
+                // Content blocks: feature rows, badges, images, side-by-side buttons, a legal line.
+                if (content.content_blocks.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    MessageBlocksView(content.content_blocks, onCTATap, onDismiss)
+                }
+                } // end copy
+            } // end scrolling hero + copy
+
+                // The buttons, pinned under the copy: the same padding the one column had, split at the CTA.
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = pad.dp, end = pad.dp, bottom = pad.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                 // CTA button with optional icon
                 content.cta_text?.let { ctaText ->
                     Spacer(modifier = Modifier.height(24.dp))
@@ -551,7 +597,7 @@ private fun ModalMessageView(
                 onClick = onDismiss,
                 enabled = dismissUnlocked,
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
+                    .align(if (content.closeButtonLeading) Alignment.TopStart else Alignment.TopEnd)
                     .padding(6.dp)
                     .messageDismissControl(dismissUnlocked),
             )
@@ -689,13 +735,30 @@ private fun FullscreenMessageView(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Spacer(modifier = Modifier.weight(1f))
-
+            /*
+             * The copy SCROLLS and the CTA stays pinned at the foot. The copy used to sit between two `weight(1f)`
+             * spacers, so a message taller than the screen (a long body, or content blocks under it) pushed the CTA
+             * off the bottom with nothing to scroll: the message could not be acted on. The copy now takes the room
+             * the spacers took, is centred in it while it fits (exactly the old layout), and scrolls once it does not.
+             */
+            androidx.compose.foundation.layout.BoxWithConstraints(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            ) {
+            val copyAreaMinHeight = maxHeight
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(MessageChromeTags.COPY_AREA)
+                    .verticalScroll(rememberScrollState())
+                    .heightIn(min = copyAreaMinHeight),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
             if (!split) FullscreenMessageHero(content)
 
             // Title
             content.title?.let {
-                Text(
+                ai.appdna.sdk.core.RichText(
                     text = it,
                     // 11 M-35
                     // Fullscreen title 34sp matches iOS FullscreenView
@@ -718,7 +781,7 @@ private fun FullscreenMessageView(
 
             // Body
             content.body?.let {
-                Text(
+                ai.appdna.sdk.core.RichText(
                     text = it,
                     // Fullscreen body 17sp matches iOS FullscreenView
                     // .swift:73 `.body` font (.body = 17pt). Was 16.
@@ -733,7 +796,13 @@ private fun FullscreenMessageView(
                 )
             }
 
-            Spacer(modifier = Modifier.weight(1f))
+            // Content blocks: feature rows, badges, images, side-by-side buttons, a legal line.
+            if (content.content_blocks.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Box(Modifier.padding(horizontal = 24.dp)) { MessageBlocksView(content.content_blocks, onCTATap, onDismiss) }
+            }
+            } // end copy column
+            } // end copy area
 
             // the CTA is anchored to the bottom (above the navigation bar inset),
             // `ctaHeight` tall, `button_corner_radius` (default 14), 17sp semibold; secondary / dismiss are
@@ -775,7 +844,7 @@ private fun FullscreenMessageView(
             onClick = onDismiss,
             enabled = dismissUnlocked,
             modifier = Modifier
-                .align(Alignment.TopEnd)
+                .align(if (content.closeButtonLeading) Alignment.TopStart else Alignment.TopEnd)
                 .statusBarsPadding()
                 .padding(8.dp)
                 .messageDismissControl(dismissUnlocked),
@@ -880,7 +949,7 @@ private fun TooltipMessageView(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(
+                            ai.appdna.sdk.core.RichText(
                                 text = it,
                                 // Tooltip title default 15sp matches
                                 // iOS TooltipView.swift:44 `.subheadline.bold`
@@ -931,7 +1000,7 @@ private fun TooltipMessageView(
                     // multilineTextAlignment → leading); centering the
                     // tooltip body diverged from iOS card.
                     content.body?.let {
-                        Text(
+                        ai.appdna.sdk.core.RichText(
                             text = it,
                             fontSize = (content.body_font_size ?: 12.0).sp,
                             // A line height that scales with the size: the theme's default is shorter than a large title, so wrapped lines overlapped.
@@ -1008,5 +1077,52 @@ private fun TooltipMessageView(
             )
         }
         } // AnimatedVisibility — entry transition
+    }
+}
+
+
+/**
+ * A message's `content_blocks`, drawn by the same block renderer onboarding steps and screens use. A block button's
+ * action maps onto the message ([MessageBlockAction]): `next` / `continue` runs the message's primary action,
+ * `dismiss` / `skip` / `close` closes it; a `link` is opened by the block renderer itself and keeps the message open.
+ */
+@Composable
+internal fun MessageBlocksView(blocks: List<ai.appdna.sdk.onboarding.ContentBlock>, onCTATap: () -> Unit, onDismiss: () -> Unit) {
+    val toggleValues = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+    val inputValues = remember { androidx.compose.runtime.mutableStateMapOf<String, Any>() }
+    // Centred, as the message's title and body are and as iOS's VStack places them: a badge or a hugging block sits
+    // in the middle of the card, not against its leading edge (the release-2 walk showed the badge left on Android).
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        for (block in blocks) {
+            ai.appdna.sdk.onboarding.RenderBlock(
+                block = block,
+                onAction = { action ->
+                    when (MessageBlockAction.resolve(action)) {
+                        MessageBlockAction.PRIMARY -> onCTATap()
+                        MessageBlockAction.DISMISS -> onDismiss()
+                        MessageBlockAction.LINK, MessageBlockAction.IGNORED -> Unit
+                    }
+                },
+                toggleValues = toggleValues,
+                inputValues = inputValues,
+            )
+        }
+    }
+}
+
+/** How a block action resolves inside a message. Mirror of iOS `MessageBlockAction`; pinned by `message_content_blocks`. */
+enum class MessageBlockAction(val value: String) {
+    PRIMARY("primary"), DISMISS("dismiss"), LINK("link"), IGNORED("ignored");
+    companion object {
+        fun resolve(action: String): MessageBlockAction = when (action) {
+            "next", "continue" -> PRIMARY
+            "dismiss", "skip", "close" -> DISMISS
+            "link", "open_url" -> LINK
+            else -> IGNORED
+        }
     }
 }
