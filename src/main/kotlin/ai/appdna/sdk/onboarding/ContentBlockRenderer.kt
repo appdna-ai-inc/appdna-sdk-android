@@ -495,14 +495,8 @@ val LocalStepContentPadding = androidx.compose.runtime.staticCompositionLocalOf<
 val LocalZoneBlockSpacing = androidx.compose.runtime.staticCompositionLocalOf<Double?> { null }
 
 internal fun mapBlockAlignment(horizontal: String?, vertical: String?): Alignment {
-    // `leading` / `trailing` (what generated and hand-authored flows write; iOS and the console read them) and `start` /
-    // `end` name the same sides as `left` / `right`. They fell through to centre, so under placement rules 2 a leading
-    // rating in a review card's first cell sat in the middle of the cell.
-    val h = when (horizontal?.trim()?.lowercase()) {
-        "left", "leading", "start" -> Alignment.Start
-        "right", "trailing", "end" -> Alignment.End
-        else -> Alignment.CenterHorizontally
-    }
+    // One vocabulary with the rating's own stars: `left` / `leading` / `start`, `right` / `trailing` / `end`, else centred.
+    val h = RatingAlignLook.horizontal(horizontal)
     val v = when (vertical) {
         "top" -> Alignment.Top
         "bottom" -> Alignment.Bottom
@@ -3373,8 +3367,11 @@ private fun ImageBlock(block: ContentBlock) {
     // A small authored width (≤40px) is a leading/card icon. The authored 15px renders too
     // tiny to read; the old unconstrained path rendered it ~half the card wide then CLIPPED it. Render
     // it at a legible SQUARE (floor 32dp, never above the authored size for genuinely-larger images)
-    // with Fit so it's prominent yet never cropped or clipped. Larger fixed widths use the value as-is.
-    val iconSize = explicitW?.let { if (it <= 40f) maxOf(it, block.height?.toFloat() ?: it, 32f) else null }
+    // with Fit so it's prominent yet never cropped or clipped. The 32dp floor is for widths under 32; a width of 32 or
+    // more is drawn as authored, with the authored height as its cap (unset, a width up to 40 is capped at its square).
+    val iconSize = explicitW?.let { if (it < 32f) maxOf(it, block.height?.toFloat() ?: it, 32f) else if (it <= 40f && block.height == null) it else null }
+    // A fixed width with no authored `image_fit` is contained; an authored one is honoured, as on iOS and the console.
+    val fittedScale = if (explicitW != null && block.image_fit.isNullOrBlank()) androidx.compose.ui.layout.ContentScale.Fit else contentScale
     val imgWidthMod = when {
         iconSize != null -> Modifier.width(iconSize.dp)
         explicitW != null -> Modifier.width(explicitW.dp)
@@ -3386,7 +3383,8 @@ private fun ImageBlock(block: ContentBlock) {
     // photo in a 120 x 120 circle tile shrank to a 39-high strip and the tile to a pill.
     val fixedBox = ImageBlockBox.fixed(explicitW, iconSize, block.height)
     val imgHeightMod = if (fixedBox) Modifier.height(imgHeightMax) else Modifier.heightIn(max = imgHeightMax)
-    val fixedScale = if (fixedBox || aspectRatio != null) contentScale else if (explicitW != null) androidx.compose.ui.layout.ContentScale.Fit else contentScale
+    // #2939: an authored `image_fit` wins at a fixed width too (`fittedScale`); unset keeps the forced Fit.
+    val fixedScale = if (fixedBox || aspectRatio != null) contentScale else fittedScale
     // `phone` stays the THICK mockup so flows authored before this release are untouched;
     // `phone_thin` is the same shape with a narrower bezel, expressed as the same three numbers the
     // preview and iOS use so "thin" cannot come to mean something different on each surface.
@@ -9328,6 +9326,7 @@ private fun RowBlock(
     // Editor writes `spacing` (preview reads `spacing`); `gap` is the legacy/imported
     // key. Read spacing first so authored row gap isn't lost on-device.
     val rowGap = (block.spacing ?: block.gap ?: 8.0).dp
+    val spacingAuthored = (block.spacing ?: block.gap) != null
     val direction = block.row_direction ?: "horizontal"
     val distribution = block.row_distribution ?: "start"
     // unset, an icon / small mark + text row is content-sized (`RowChildFill`).
@@ -9417,7 +9416,16 @@ private fun RowBlock(
             }
             Column(
                 modifier = modifier.then(baseMod),
-                verticalArrangement = if (rowGap.value > 0 && distribution == "start") Arrangement.spacedBy(rowGap) else vArrangement,
+                // An authored spacing is kept whatever the distribution, except under a `space_*` that distributes
+                // (a row that does not fill), as iOS draws it. Unset, only `start` takes the default gap, as before.
+                verticalArrangement = when {
+                    rowGap.value > 0 && distribution == "start" -> Arrangement.spacedBy(rowGap)
+                    !spacingAuthored || rowGap.value <= 0 -> vArrangement
+                    distribution == "center" -> Arrangement.spacedBy(rowGap, Alignment.CenterVertically)
+                    distribution == "end" -> Arrangement.spacedBy(rowGap, Alignment.Bottom)
+                    childFill -> Arrangement.spacedBy(rowGap)
+                    else -> vArrangement
+                },
                 horizontalAlignment = hAlignment,
             ) {
                 LeadingIconSlot()
@@ -9457,6 +9465,16 @@ private fun RowBlock(
                 "space-around", "space_around" -> Arrangement.SpaceAround
                 "space-evenly", "space_evenly" -> Arrangement.SpaceEvenly
                 else -> Arrangement.spacedBy(rowGap)
+            }.let { base ->
+                // An authored spacing is kept under `center` / `end`, and where the children take the whole row (a ratio
+                // row, or filling columns), so a `space_*` has nothing left to distribute. Unset is as before.
+                when {
+                    distribution == "start" || !spacingAuthored || rowGap.value <= 0 -> base
+                    distribution == "center" -> Arrangement.spacedBy(rowGap, Alignment.CenterHorizontally)
+                    distribution == "end" -> Arrangement.spacedBy(rowGap, Alignment.End)
+                    ratios.isNotEmpty() || childBlocks.any { RowChildSizing.mode(it.element_width, childFill) == "fill" } -> Arrangement.spacedBy(rowGap)
+                    else -> base
+                }
             }
             val vAlignment = when (block.align_items) {
                 "top" -> Alignment.Top
@@ -9503,7 +9521,7 @@ private fun RowBlock(
                 // a fixed-width child is drawn wrap-content with a 12dp start inset (below)
                 ((parseSizeValue(c.element_width) as? SizeValue.Px)?.let { it.value + RowChildWidth.startInset(block.block_style?.padding_left) } ?: 0f).toDouble()
             }.toFloat() + (if (leadingIcon != null) leadingIconBgSize.value else 0f) +
-                (if (distribution == "start") rowGap.value * maxOf(0, childBlocks.size - 1 + (if (leadingIcon != null) 1 else 0)) else 0f)
+                (if (distribution == "start" || (spacingAuthored && (distribution == "center" || distribution == "end"))) rowGap.value * maxOf(0, childBlocks.size - 1 + (if (leadingIcon != null) 1 else 0)) else 0f)
             androidx.compose.foundation.layout.BoxWithConstraints(modifier = modifier.then(baseMod)) {
             val pctContainer = if (pctFractions.isEmpty()) 0f else rowPercentContainer(maxWidth.value, pctReserved, pctFractions.sum())
             Row(

@@ -72,4 +72,33 @@ class RatingAlignRenderTest {
     @Test fun theControlUnsetKeepsThemCentred() {
         assertEquals(24f + (342f - 116f) / 2f, firstStarLeft(PlacementRules.LEGACY, emptyMap()), 1f)
     }
+
+    /** `leading` / `start` are `left`, `trailing` / `end` are `right`: the block itself moves, not only its stars inside it. */
+    @Test fun leadingPutsTheBlockAtTheLeadingEdgeUnderRules2() {
+        assertEquals(24f, firstStarLeft(2, mapOf("horizontal_align" to "leading")), 1f)
+    }
+
+    @Test fun startPutsTheBlockAtTheLeadingEdgeUnderRules2() {
+        assertEquals(24f, firstStarLeft(2, mapOf("horizontal_align" to "start")), 1f)
+    }
+
+    @Test fun trailingPutsTheBlockAtTheTrailingEdgeUnderRules2() {
+        assertEquals(390f - 24f - 116f, firstStarLeft(2, mapOf("horizontal_align" to "trailing")), 1f)
+    }
+
+    @Test fun endPutsTheBlockAtTheTrailingEdgeUnderRules2() {
+        assertEquals(390f - 24f - 116f, firstStarLeft(2, mapOf("horizontal_align" to "end")), 1f)
+    }
+
+    @Test fun theControlAnUnknownWordStaysCentred() {
+        assertEquals(24f + (342f - 116f) / 2f, firstStarLeft(2, mapOf("horizontal_align" to "middle")), 1f)
+    }
+
+    @Test fun theControlUnsetStaysCentredUnderRules2() {
+        assertEquals(24f + (342f - 116f) / 2f, firstStarLeft(2, emptyMap()), 1f)
+    }
+
+    @Test fun theControlCenterStaysCentred() {
+        assertEquals(24f + (342f - 116f) / 2f, firstStarLeft(2, mapOf("horizontal_align" to "center")), 1f)
+    }
 }
