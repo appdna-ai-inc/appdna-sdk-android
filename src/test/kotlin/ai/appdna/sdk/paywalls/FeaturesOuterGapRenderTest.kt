@@ -32,7 +32,8 @@ class FeaturesOuterGapRenderTest {
             "sections" to listOf(
                 mapOf("id" to "h", "type" to "header", "config" to mapOf("title" to "A title")),
                 mapOf("id" to "f", "type" to "features", "config" to cfg),
-                mapOf("id" to "i", "type" to "image", "config" to mapOf("height" to 100)),
+                // the reference below the list: an image box (an image without a URL draws no box; this one never loads here).
+                mapOf("id" to "i", "type" to "image", "config" to mapOf("height" to 100, "image_url" to "https://example.invalid/ref.png")),
             ), "cta" to mapOf("text" to "Continue"))) ?: error("paywall did not parse")
         val st = current
         if (st == null) {

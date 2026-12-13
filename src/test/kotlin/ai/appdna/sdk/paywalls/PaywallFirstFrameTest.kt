@@ -59,9 +59,12 @@ class PaywallFirstFrameTest {
     }
 
     private fun standard(extra: Map<String, Any> = emptyMap(), ctaData: Map<String, Any> = emptyMap()) = show(parse(listOf(header, plans(), cta(ctaData)), extra))
-    private fun ctaNode() = compose.onNode(hasClickAction() and hasText("Continue"))
+    // the CTA's label carries the selected plan's name ("Continue · Annual"), so match its start.
+    private fun ctaNode() = compose.onNode(hasClickAction() and hasText("Continue", substring = true))
     private fun close() = compose.onNodeWithContentDescription("Close paywall", useUnmergedTree = true)
-    private fun planNode(label: String) = compose.onNode(hasClickAction() and (hasText(label, substring = true) or hasAnyDescendant(hasText(label))))
+    // a plan card, not the CTA (whose label also names the selected plan).
+    private fun planNode(label: String) = compose.onNode(hasClickAction() and !hasText("Continue", substring = true) and
+        (hasText(label, substring = true) or hasAnyDescendant(hasText(label))))
 
     @Test fun `the default plan is selected`() { standard(); planNode("Annual").assertIsSelected() }
 

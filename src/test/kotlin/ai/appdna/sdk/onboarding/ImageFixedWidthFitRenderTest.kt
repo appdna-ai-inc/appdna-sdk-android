@@ -35,6 +35,22 @@ import java.io.File
 class ImageFixedWidthFitRenderTest {
     @get:Rule val compose = createComposeRule()
 
+    // A synchronous loader (as ImageTileSizeRenderTest): the real one decodes on a background dispatcher, which on a
+    // loaded machine missed the draw loop's ~4 s budget ("the picture never loaded").
+    @org.junit.Before fun syncLoader() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val loader = coil.ImageLoader.Builder(context).dispatcher(kotlinx.coroutines.Dispatchers.Unconfined).allowHardware(false).crossfade(false).build()
+        coil.Coil.setImageLoader(loader)
+        ai.appdna.sdk.core.AppDNAImageLoader::class.java.getDeclaredField("instance").apply { isAccessible = true }
+            .set(ai.appdna.sdk.core.AppDNAImageLoader, loader)
+    }
+
+    @org.junit.After fun resetLoader() {
+        ai.appdna.sdk.core.AppDNAImageLoader::class.java.getDeclaredField("instance").apply { isAccessible = true }
+            .set(ai.appdna.sdk.core.AppDNAImageLoader, null)
+        coil.Coil.reset()
+    }
+
     private fun picture(w: Int = 200, h: Int = 100): String {
         val f = File.createTempFile("pic", ".png")
         val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
