@@ -128,11 +128,10 @@ object PaywallSectionBox {
      */
     fun androidEdge(i: Input): Box = when (i.type) {
         "header" -> Box(PaywallHeaderInset.topInset(i.topInset), 0.0)
-        "features" -> when {
-            i.layoutType == "chips" -> ZERO
-            !i.title.isNullOrBlank() -> Box(0.0, 6.0)
-            else -> Box(6.0, 6.0)
-        }
+        // a features list's gap is only BETWEEN its rows (the list gives back the half gap above the first row and
+        // below the last), so it draws nothing at its edges and the wrapper is the console's whole box. It counted a fixed
+        // 6 / 6 here, which under-counted any gap but the default 12.
+        "features" -> ZERO
         "plans" -> when (i.layoutType ?: "vertical_stack") {
             "vertical_stack", "stack" -> Box(0.0, 12.0)
             "radio_list", "accordion", "grid", "mini_cards", "single_hero", "product_as_cta", "comparison_table", "timeline_reveal" -> Box(6.0, 6.0)
