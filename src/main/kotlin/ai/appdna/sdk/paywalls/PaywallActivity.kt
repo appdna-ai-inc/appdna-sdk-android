@@ -1079,6 +1079,12 @@ fun PaywallScreen(
                     toggleStates = toggleStates,
                     onDismiss = { triggerDismiss() },
                     onRestore = onRestore,
+                    selectedPlanId = selectedPlanId,
+                    onPromoCodeSubmit = onPromoCodeSubmit,
+                    promoCode = promoCode,
+                    promoState = promoState,
+                    onPromoCodeChange = { promoCode = it },
+                    onPromoStateChange = { promoState = it },
                 )
             },
         ) { paywallSplit ->
@@ -1499,11 +1505,13 @@ fun PaywallScreen(
                             onAction(PaywallAction.PLAN_CHANGED)
                             HapticEngine.triggerIfEnabled(currentView, config.haptic?.triggers?.on_plan_select, config.haptic)
                         },
-                        onCTATap = {},
+                        // A `product_as_cta` plan buys on the tap wherever its section sits (#2928).
+                        onCTATap = { purchaseSelectedPlan() },
                         onRestore = {},
                         onDismiss = { triggerDismiss() },
                         loc = ::loc,
                         toggleStates = toggleStates,
+                        onPromoCodeSubmit = onPromoCodeSubmit,
                         promoCode = promoCode,
                         promoState = promoState,
                         onPromoCodeChange = { promoCode = it },
@@ -2023,6 +2031,12 @@ private fun PaywallPitchPane(
     toggleStates: MutableMap<String, Boolean>,
     onDismiss: () -> Unit,
     onRestore: () -> Unit,
+    selectedPlanId: String?,
+    onPromoCodeSubmit: ((String, (Boolean) -> Unit) -> Unit)?,
+    promoCode: String,
+    promoState: String,
+    onPromoCodeChange: (String) -> Unit,
+    onPromoStateChange: (String) -> Unit,
 ) {
     androidx.compose.foundation.lazy.LazyColumn(
         modifier = Modifier
@@ -2037,7 +2051,7 @@ private fun PaywallPitchPane(
         ) { idx, section ->
             val pitchLift = PaywallHeaderInset.outerLift(section, sections.getOrNull(idx - 1), (config.layout.spacing ?: 16f).toDouble())
             if (pitchLift > 0.0) Spacer(modifier = Modifier.height(pitchLift.dp))
-            val pitchPlaced = PaywallSectionBox.androidPlaced(section, config.layout.spacing?.toDouble(), heroTop = false, drawsNothing = PaywallPurchaseElements.planBoundEmpty(section, config, null))
+            val pitchPlaced = PaywallSectionBox.androidPlaced(section, config.layout.spacing?.toDouble(), heroTop = false, drawsNothing = PaywallPurchaseElements.planBoundEmpty(section, config, selectedPlanId))
             val pitchBox = pitchPlaced.wrapper
             Box(Modifier.padding(top = pitchBox.top.dp, bottom = pitchBox.bottom.dp)) {
             PaywallSectionView(
@@ -2045,7 +2059,7 @@ private fun PaywallPitchPane(
                 config = config,
                 headerCloseInset = headerCloseInset,
                 headerTopInset = PaywallHeaderInset.stackedTopInset(section, sections.getOrNull(idx - 1), (config.layout.spacing ?: 16f).toDouble()).dp,
-                selectedPlanId = null,
+                selectedPlanId = selectedPlanId,
                 isPurchasing = false,
                 onPlanSelect = {},
                 onCTATap = {},
@@ -2053,10 +2067,11 @@ private fun PaywallPitchPane(
                 onDismiss = onDismiss,
                 loc = loc,
                 toggleStates = toggleStates,
-                promoCode = "",
-                promoState = "idle",
-                onPromoCodeChange = {},
-                onPromoStateChange = {},
+                onPromoCodeSubmit = onPromoCodeSubmit,
+                promoCode = promoCode,
+                promoState = promoState,
+                onPromoCodeChange = onPromoCodeChange,
+                onPromoStateChange = onPromoStateChange,
             )
             }
         }
