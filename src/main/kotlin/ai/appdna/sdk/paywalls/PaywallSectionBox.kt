@@ -172,6 +172,10 @@ object PaywallSectionBox {
     private fun paints(c: ai.appdna.sdk.core.ElementStyleConfig): Boolean =
         c.background != null || (c.border?.width ?: 0.0) > 0.0 || c.shadow != null
 
+    /** A container that adds room and draws nothing: no fill, border, shadow, rounding or fading. */
+    fun onlyPads(c: ai.appdna.sdk.core.ElementStyleConfig): Boolean =
+        !paints(c) && c.corner_radius == null && c.opacity == null
+
     /**
      * The section's box drawn INSIDE its container, as the console draws the box padding and the container's
      * background / border / shadow on one element. [androidWrapper] pads OUTSIDE the section composable, where

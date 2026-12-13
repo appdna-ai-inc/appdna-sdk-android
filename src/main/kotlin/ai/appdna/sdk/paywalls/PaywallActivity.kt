@@ -5295,7 +5295,15 @@ internal fun PaywallSectionView(
             val consentLine = PaywallPurchaseElements.consentText(section.data)
             val ownConsent = remember { mutableStateOf(false) }
             val consentState = LocalPaywallConsent.current ?: ownConsent
-            Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
+            // The section's own container (padding, background, border) is around everything the section draws, as the
+            // console draws it. A padding-only container adds room and nothing else: no clip, so a button's glow keeps its spread.
+            Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().run { with(StyleEngine) {
+                section.style?.container?.let { c ->
+                    c.takeIf { PaywallSectionBox.onlyPads(it) }?.padding?.let { p ->
+                        padding(start = maxOf(0.0, p.left ?: 0.0).dp, top = maxOf(0.0, p.top ?: 0.0).dp, end = maxOf(0.0, p.right ?: 0.0).dp, bottom = maxOf(0.0, p.bottom ?: 0.0).dp)
+                    } ?: applyContainerStyle(c)
+                } ?: this@run
+            } }) {
                 if (showRestoreLink && restorePosition == "above") {
                     RestoreLink()
                     Spacer(Modifier.height(restoreGap))
@@ -5378,7 +5386,8 @@ internal fun PaywallSectionView(
                             else Modifier.height(ctaHeight),
                         )
                         .ctaAnimation(config.animation?.cta_animation)
-                        .run { with(StyleEngine) { applyContainerStyle(section.style?.container) } }
+                        // The SECTION's container is on the section's column, not here: its padding was taken out of the button's
+                        // own height (a 48 button with 12.5 of section padding drew 19.5 tall).
                         // unfaded when the unticked consent is the one thing gating it and the author said so.
                         // BEFORE `.background(…)`: `alpha` is a layer over what is drawn after it in the chain,
                         // so placed after the fill it faded the label and left the face solid (iOS fades the whole
