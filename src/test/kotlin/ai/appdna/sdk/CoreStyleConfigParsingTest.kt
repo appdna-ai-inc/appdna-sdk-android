@@ -716,8 +716,9 @@ class CoreStyleConfigParsingTest {
         assertEquals("#FFFFFF", stops[1].color)
     }
 
+    /** No position is kept as unset, not 0: nothing drew the old 0, and drawn as 0 it would stack a later stop on the first. */
     @Test
-    fun gradientStopConfig_missingPositionDefaultsToZero() {
+    fun gradientStopConfig_missingPositionTakesTheEvenSpread() {
         val style = parsePaywallWithSectionStyle(mapOf(
             "container" to mapOf(
                 "background" to mapOf(
@@ -725,14 +726,15 @@ class CoreStyleConfigParsingTest {
                     "gradient" to mapOf(
                         "type" to "linear",
                         "stops" to listOf(
-                            mapOf("color" to "#FF0000"),
+                            mapOf("color" to "#FF0000"), mapOf("color" to "#00FF00"), mapOf("color" to "#0000FF"),
                         ),
                     ),
                 ),
             ),
         ))
         val stops = style!!.container!!.background!!.gradient!!.stops!!
-        assertEquals(0.0, stops[0].position, 0.001)
+        assertTrue("unset, so it can be told apart from an authored 0", stops.all { it.position.isNaN() })
+        assertEquals(listOf(0f, 0.5f, 1f), ai.appdna.sdk.core.BackgroundGradient.locations(stops.map { it.position }))
     }
 
     // -----------------------------------------------------------------------
