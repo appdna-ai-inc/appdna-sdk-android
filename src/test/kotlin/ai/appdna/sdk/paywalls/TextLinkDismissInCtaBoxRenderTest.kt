@@ -29,7 +29,7 @@ class TextLinkDismissInCtaBoxRenderTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun theDismissSitsEightUnderTheButtonAndDismisses() {
-        var dismissed = false
+        val reasons = mutableListOf<DismissReason>()
         val plans = listOf(mapOf("id" to "a", "product_id" to "app.synthetic.annual", "label" to "Plus", "price_display" to "\$0.00",
             "use_store_price" to false, "is_default" to true))
         val doc = mapOf<String, Any>("id" to "pw_tl", "name" to "tl", "background" to mapOf("type" to "color", "value" to "#FFFFFF"),
@@ -43,7 +43,7 @@ class TextLinkDismissInCtaBoxRenderTest {
             "dismiss" to mapOf("allowed" to true, "style" to "text_link", "text" to "NO THANKS", "color" to "#3C4BFF", "font_weight" to "bold", "delay_seconds" to 0))
         val cfg = PaywallConfigParser.parseSinglePaywall("pw_tl", doc) ?: error("no parse")
         compose.mainClock.autoAdvance = false
-        compose.setContent { PaywallScreen(config = cfg, onPlanSelected = { _, _ -> }, onRestore = {}, onDismiss = { dismissed = true }) }
+        compose.setContent { PaywallScreen(config = cfg, onPlanSelected = { _, _ -> }, onRestore = {}, onDismiss = { reasons += it }) }
         compose.mainClock.advanceTimeBy(5_000)
         compose.waitForIdle()
         val button = compose.onNode(hasClickAction() and hasText("TRY IT FREE", substring = true)).getUnclippedBoundsInRoot()
@@ -54,6 +54,6 @@ class TextLinkDismissInCtaBoxRenderTest {
         assertEquals("8 under the button, inside the CTA box", 8f, gap, 1.5f)
         compose.onNodeWithTag(PaywallPurchaseElements.TAG_TEXT_LINK_DISMISS, useUnmergedTree = true).performClick()
         compose.mainClock.advanceTimeBy(1_000)
-        assertTrue("a tap on the dismiss leaves the paywall", dismissed)
+        assertEquals("a tap on the dismiss leaves the paywall once, as a plain dismissal", listOf(DismissReason.DISMISSED), reasons)
     }
 }
