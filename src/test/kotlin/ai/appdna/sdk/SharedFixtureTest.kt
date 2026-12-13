@@ -714,6 +714,8 @@ class SharedFixtureTest(
             "track_events_with_observer" -> runEventObserver(action, spy)
             // content_version / content_source_id on every surface event (ContentStampFixtureDriver).
             "emit_surface_events" -> runEmitSurfaceEvents(action, spy)
+            // The paywall's separate Back button (PaywallBackFixtureDriver).
+            "tap_paywall_back" -> runTapPaywallBack(action, spy)
             // WHICH copy of content_blocks the real parser resolves, per step shape.
             "resolve_content_blocks" -> runResolveContentBlocks(action, spy)
             "countdown_initial_seconds" -> runCountdownInitialSeconds(action, spy)
@@ -788,6 +790,22 @@ class SharedFixtureTest(
             spy.events += all.drop(seen).map { it.toEventPair() }.filter { it.first in names }
             seen = all.size
         }
+    }
+
+    /** `tap_paywall_back`: the REAL manager and bridge emit and route; the driver only taps Back. */
+    private fun runTapPaywallBack(action: JSONObject, spy: Spy) {
+        val p = Pipeline(fixtureName).also { pipeline = it }
+        AppDNA.installEventTrackerForTest(p.tracker)
+        val cfg = (config ?: unsupported("tap_paywall_back without setup.config")).asMap()
+            .filterValues { it != null }.mapValues { it.value!! }
+        val driver = PaywallBackFixtureDriver(ctx, p.tracker) { unsupported(it) }
+        val state = driver.drive(action, cfg) { name, args -> spy.delegateCalls.add(name to args) }
+        spy.state.putAll(state)
+        if (action.optString("presented_by", "host") == "host") {
+            spy.state["paywall_dismissed"] = spy.delegateCalls.any { it.first == "onPaywallDismissed" }
+        }
+        // Only the paywall's own events are part of this contract.
+        spy.events += p.envelopes().map { it.toEventPair() }.filter { it.first.startsWith("paywall_") }
     }
 
     // ---------------------------------------------------------------------------------------------

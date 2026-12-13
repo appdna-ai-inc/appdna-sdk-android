@@ -6,6 +6,16 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (source-breaking)
+- **The paywall's Back button (`dismiss.back`) is its own action, not the close.** A Back tap emits `paywall_back`
+  (no `paywall_close`), calls the new `AppDNAPaywallDelegate.onPaywallBack(paywallId)` before `onPaywallDismissed`, and
+  TalkBack announces the chevron and arrow as "Back" (it said "Close paywall"); a text link is announced by its visible text. Shown on its own the paywall still closes; shown from an
+  onboarding flow it returns the user to the step that opened it instead of taking the flow's `on_dismiss_target`, and
+  that step's back arrow still leads where it did. `DismissReason` gains `BACK` (wire value `"back"`): **an exhaustive
+  `when` over `DismissReason` without `else` no longer compiles** until it handles `BACK`. `onPaywallBack` has a default
+  empty body, so existing listeners compile unchanged. The close control, including its `back_button` (chevron) style,
+  and the system Back gesture are unchanged and still report a close.
+
 ### Added
 - `AppDNADeepLinkDelegate.shouldOpen(url, params)` (optional, default `true`): veto a link before it is delivered, for
   every link. The native SDK never asked it before (the generated interface declared it and nothing called it).

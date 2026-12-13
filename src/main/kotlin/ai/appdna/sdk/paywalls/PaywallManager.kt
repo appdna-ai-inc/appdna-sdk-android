@@ -313,13 +313,24 @@ internal class PaywallManager(
                 listener?.onPaywallPresented(paywallId = id)
             },
             onDismiss = { reason ->
-                eventTracker.track(
-                    "paywall_close",
-                    mapOf(
-                        "paywall_id" to id,
-                        "dismiss_reason" to reason.value,
-                    ) + config.contentStamp,
-                )
+                // The Back button is not the close: `paywall_back` and NOT `paywall_close`, so analytics no
+                // longer count it as a close, and `onPaywallBack` BEFORE the dismissal, so an onboarding
+                // bridge knows to return to its step rather than take the dismiss route.
+                if (reason == DismissReason.BACK) {
+                    eventTracker.track(
+                        "paywall_back",
+                        mapOf("paywall_id" to id) + config.contentStamp,
+                    )
+                    listener?.onPaywallBack(paywallId = id)
+                } else {
+                    eventTracker.track(
+                        "paywall_close",
+                        mapOf(
+                            "paywall_id" to id,
+                            "dismiss_reason" to reason.value,
+                        ) + config.contentStamp,
+                    )
+                }
                 listener?.onPaywallDismissed(paywallId = id)
             },
             /*

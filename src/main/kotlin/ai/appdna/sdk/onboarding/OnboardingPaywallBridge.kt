@@ -43,12 +43,17 @@ internal class OnboardingPaywallBridge(
     private val onPurchased: () -> Unit,
     private val onFailed: () -> Unit,
     private val onDismissedWithoutPurchase: () -> Unit,
+    // The paywall's Back button: the user returns to the step that opened the paywall instead of the
+    // dismiss route. Defaulted so a caller that predates Back keeps compiling.
+    private val onBack: () -> Unit = {},
 ) : AppDNAPaywallDelegate {
 
     // Per-instance routing state. These flags drive the dismissal
     // outcome decision in [onPaywallDismissed].
     @Volatile private var didPurchase = false
     @Volatile private var didFail = false
+    // The paywall's Back button was tapped: the dismissal that follows returns to the step.
+    @Volatile private var didGoBack = false
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -105,10 +110,21 @@ internal class OnboardingPaywallBridge(
         onFailed()
     }
 
+    // The paywall reports Back BEFORE its dismissal, so the dismissal below knows not to take the
+    // dismiss route.
+    override fun onPaywallBack(paywallId: String) {
+        forwardOnMain { it.onPaywallBack(paywallId) }
+        didGoBack = true
+    }
+
     override fun onPaywallDismissed(paywallId: String) {
         forwardOnMain { it.onPaywallDismissed(paywallId) }
         if (didPurchase) {
             onPurchased()
+        } else if (didGoBack) {
+            // Back is not the close: the user returns to the step that opened the paywall, whatever
+            // `on_dismiss_target` says.
+            onBack()
         } else {
             // Failed-then-dismissed is treated as a dismiss for routing
             // purposes — the user closed the paywall without paying,
