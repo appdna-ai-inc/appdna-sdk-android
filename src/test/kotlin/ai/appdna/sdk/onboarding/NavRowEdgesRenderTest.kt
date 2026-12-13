@@ -3,6 +3,7 @@ package ai.appdna.sdk.onboarding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -81,6 +82,16 @@ class NavRowEdgesRenderTest {
         assertEquals("the track starts at 60", 60f, e.track!!.first.toFloat(), 1.5f)
         val pillStart = 393 - e.pill.first
         assertEquals("and ends 8 before the pill", (pillStart + 8).toFloat(), e.track.second.toFloat(), 1.5f)
+    }
+
+    /** Back, the bar and a Skip link on the second step: the link ends 16 from the edge and the track 8 before it. */
+    @Test fun backBarAndSkip() {
+        val e = edges(mapOf("nav_accessory" to mapOf("type" to "skip", "text" to "Skip", "text_color" to "#0000FF")), second = true, name = "back-bar-skip")
+        val skip = compose.onNodeWithText("Skip", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        println("[nav-row] skip box ${skip.left}..${skip.right}")
+        assertEquals("the link ends 16 from the edge", 16f, 393f - skip.right.value, 0.6f)
+        assertEquals("the track starts at 60", 60f, e.track!!.first.toFloat(), 1.5f)
+        assertEquals("and ends 8 before the link", 393f - skip.left.value + 8f, e.track.second.toFloat(), 1.5f)
     }
 
     /** CONTROL: a close button keeps its slot: 8 of inset, its 44, and 8 beside the bar. */
