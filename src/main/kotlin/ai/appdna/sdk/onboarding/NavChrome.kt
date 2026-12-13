@@ -49,6 +49,8 @@ internal data class NavChrome(
     val backOnFirst: Boolean = false,
     val backDiscColor: String?,
     val backDiscSize: Double,
+    /** The back arrow's / chevron's line thickness (`icon_stroke_width`); null draws it as before. */
+    val backStroke: Double? = null,
     val accessory: Accessory?,
     val logoUrl: String?,
     val logoHeight: Double,
@@ -182,6 +184,7 @@ internal data class NavChrome(
                 background_color = own?.background_color ?: fb?.background_color,
                 background_size = own?.background_size ?: fb?.background_size,
                 show_on_first = own?.show_on_first ?: fb?.show_on_first,
+                icon_stroke_width = own?.icon_stroke_width ?: fb?.icon_stroke_width,
             )
             return NavChrome(
                 placement = if (p == "nav_row" || p == "below_nav") p else "top",
@@ -194,6 +197,7 @@ internal data class NavChrome(
                 backOnFirst = bbs.show_on_first == true,
                 backDiscColor = nonBlank(bbs.background_color),
                 backDiscSize = positive(bbs.background_size, DEFAULT_BACK_DISC_SIZE),
+                backStroke = NavBackGlyph.stroke(bbs.icon_stroke_width),
                 accessory = resolveAccessory(step?.nav_accessory ?: settings.nav_accessory, stepIndex, totalSteps),
                 logoUrl = if (step?.hide_nav_logo == true) null else nonBlank(settings.nav_logo_url),
                 logoHeight = positive(settings.nav_logo_height, DEFAULT_LOGO_HEIGHT),
@@ -244,9 +248,9 @@ internal fun NavBackFace(chrome: NavChrome, glyph: String, color: Color, size: T
                     .clip(CircleShape)
                     .background(StyleEngine.parseColor(disc)),
                 contentAlignment = Alignment.Center,
-            ) { NavGlyph(glyph, color, size) }
+            ) { NavGlyph(glyph, color, size, chrome.backStroke) }
         } else {
-            NavGlyph(glyph, color, size)
+            NavGlyph(glyph, color, size, chrome.backStroke)
         }
         chrome.backLabel?.let { label ->
             Text(

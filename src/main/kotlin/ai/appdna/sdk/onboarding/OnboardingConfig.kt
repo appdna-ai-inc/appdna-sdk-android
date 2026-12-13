@@ -143,6 +143,8 @@ data class BackButtonStyle(
     val background_size: Double? = null,
     /** Draw the back control on a step with nothing to go back to (the flow's first); a tap there closes the flow. */
     val show_on_first: Boolean? = null,
+    /** The arrow's / chevron's line thickness in points (0.5-6). Null or out of range draws it as before. */
+    val icon_stroke_width: Double? = null,
 )
 
 /**
@@ -1574,6 +1576,7 @@ internal object OnboardingConfigParser {
             background_color = b.str(SURFACE, path, "background_color"),
             background_size = (b.num(SURFACE, path, "background_size"))?.toDouble(),
             show_on_first = b.bool(SURFACE, path, "show_on_first"),
+            icon_stroke_width = (b.num(SURFACE, path, "icon_stroke_width"))?.toDouble(),
         )
     }
 

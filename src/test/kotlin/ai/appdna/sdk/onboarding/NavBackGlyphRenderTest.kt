@@ -82,4 +82,39 @@ class NavBackGlyphRenderTest {
         assertTrue("CONTROL: the text arrow is narrower than the vector one ($text vs $vector)", text < vector)
         assertTrue("any other glyph stays text", NavBackGlyph.resolve("Back") == "text")
     }
+
+    private data class Ink(val width: Float, val height: Float, val shaft: Float, val arm: Float)
+
+    /** The red ink's box, its thickness up and down near its right end (an arrow's shaft), and its run across at a quarter of its height (a 45 degree arm: thickness x 1.41). */
+    private fun ink(): Ink {
+        val path = "build/tmp/nav-back-glyph/${shot++}-ink.png"
+        java.io.File(path).parentFile?.mkdirs()
+        compose.onRoot().captureRoboImage(path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
+        val img = android.graphics.BitmapFactory.decodeFile(path) ?: error("no frame at $path")
+        fun cover(x: Int, y: Int): Float = 1f - ((img.getPixel(x, y) shr 8) and 0xFF) / 255f   // red on white: how much of the pixel is ink
+        var l = Int.MAX_VALUE; var r = -1; var t = Int.MAX_VALUE; var b = -1
+        for (y in 0 until img.height) for (x in 0 until img.width) if (cover(x, y) > 0.5f) { l = minOf(l, x); r = maxOf(r, x); t = minOf(t, y); b = maxOf(b, y) }
+        val d = 4f
+        val shaftX = r - (r - l) / 6
+        val quarterY = t + (b - t) / 4
+        return Ink((r - l + 1) / d, (b - t + 1) / d, (0 until img.height).map { cover(shaftX, it) }.sum() / d, (0 until img.width).map { cover(it, quarterY) }.sum() / d)
+    }
+
+    @Config(sdk = [34], qualifiers = "w390dp-h844dp-xxxhdpi")
+    @Test fun `a line thickness is drawn on the arrow and the chevron, and unset keeps both`() {
+        val shown = mutableStateOf<Pair<String, Double?>>("\u2190" to null)
+        compose.setContent { Box(Modifier.fillMaxSize().background(Color.White).padding(24.dp)) { NavGlyph(shown.value.first, Color.Red, 24.sp, shown.value.second) } }
+        fun at(glyph: String, stroke: Double?): Ink { shown.value = glyph to stroke; compose.waitForIdle(); return ink().also { println("[nav-back-stroke] $glyph $stroke -> $it") } }
+        assertEquals("CONTROL: unset, the arrow's shaft is 2 at 24", 2f, at("\u2190", null).shaft, 0.15f)
+        val thin = at("\u2190", 1.2)
+        assertEquals("the shaft is 1.2 thick", 1.2f, thin.shaft, 0.15f)
+        val chevron = at("\u2039", 1.4)
+        assertEquals("the chevron is icon_size high", 24f, chevron.height, 0.6f)
+        assertEquals("two 45 degree arms: (24 - 1.4) / 2 + 1.4 wide", 12.7f, chevron.width, 0.6f)
+        assertEquals("and 1.4 thick", 1.4f * 1.414f, chevron.arm, 0.25f)
+        assertEquals("a thicker one", 3f * 1.414f, at("\u2039", 3.0).arm, 0.3f)
+        val text = at("\u2039", null)
+        assertTrue("CONTROL: unset, the chevron is the font's character, not the drawn one (${text.height})", text.height < 20f)
+        assertEquals("the same as a thickness out of range", text, at("\u2039", 9.0))
+    }
 }
