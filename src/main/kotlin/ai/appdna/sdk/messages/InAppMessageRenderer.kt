@@ -227,6 +227,8 @@ private fun BannerMessageView(
                             content.title?.let {
                                 ai.appdna.sdk.core.RichText(
                                     text = it,
+                                    // #2704 — `text_wrap: "balance"`: the title wraps balanced (`LineBreak.Heading`), as iOS `BalancedWrap`.
+                                    style = androidx.compose.material3.LocalTextStyle.current.merge(ai.appdna.sdk.core.TextWrap.style(content.text_wrap)),
                                     // 11 M-35
                                     // — apply title_font_size + font_family
                                     // (parsed but previously ignored).
@@ -516,6 +518,8 @@ private fun ModalMessageView(
                     Box(Modifier.padding(horizontal = if (modalHero == null) 28.dp else 0.dp)) {
                     ai.appdna.sdk.core.RichText(
                         text = it,
+                        // #2704 — `text_wrap: "balance"`: the title wraps balanced (`LineBreak.Heading`), as iOS `BalancedWrap`.
+                        style = androidx.compose.material3.LocalTextStyle.current.merge(ai.appdna.sdk.core.TextWrap.style(content.text_wrap)),
                         fontSize = titleSize.sp,
                         // A line height that scales with the size: the theme's default is shorter than a large title, so wrapped lines overlapped.
                         lineHeight = (titleSize * 1.2).sp,
@@ -760,6 +764,8 @@ private fun FullscreenMessageView(
             content.title?.let {
                 ai.appdna.sdk.core.RichText(
                     text = it,
+                    // #2704 — `text_wrap: "balance"`: the title wraps balanced (`LineBreak.Heading`), as iOS `BalancedWrap`.
+                    style = androidx.compose.material3.LocalTextStyle.current.merge(ai.appdna.sdk.core.TextWrap.style(content.text_wrap)),
                     // 11 M-35
                     // Fullscreen title 34sp matches iOS FullscreenView
                     // .swift:64 `.largeTitle.bold` (.largeTitle = 34pt).
@@ -951,6 +957,8 @@ private fun TooltipMessageView(
                         ) {
                             ai.appdna.sdk.core.RichText(
                                 text = it,
+                                // #2704 — `text_wrap: "balance"`: the title wraps balanced (`LineBreak.Heading`), as iOS `BalancedWrap`.
+                                style = androidx.compose.material3.LocalTextStyle.current.merge(ai.appdna.sdk.core.TextWrap.style(content.text_wrap)),
                                 // Tooltip title default 15sp matches
                                 // iOS TooltipView.swift:44 `.subheadline.bold`
                                 // (.subheadline = 15pt). Was 14.

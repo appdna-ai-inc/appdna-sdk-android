@@ -722,6 +722,7 @@ data class SurveyAppearance(
                     inputTextColor = raw["input_text_color"] as? String,
                     inputPlaceholderColor = raw["input_placeholder_color"] as? String,
                     inputCornerRadius = (raw["input_corner_radius"] as? Number)?.toDouble(),
+                    textWrap = raw["text_wrap"] as? String,
                 )
             }
 
@@ -885,6 +886,8 @@ data class SurveyTheme(
     val inputTextColor: String? = null,
     val inputPlaceholderColor: String? = null,
     val inputCornerRadius: Double? = null,
+    /** #2704 — the question titles' line breaks: `balance` wraps them balanced ([ai.appdna.sdk.core.TextWrap]). */
+    val textWrap: String? = null,
 ) : ai.appdna.sdk.core.SparseMergeable<SurveyTheme> {
     /** The question subtitle's size: the authored size clamped to 10..24, else 15. */
     val resolvedSubtitleFontSize: Double
@@ -933,6 +936,7 @@ data class SurveyTheme(
         inputTextColor = inputTextColor ?: baseline.inputTextColor,
         inputPlaceholderColor = inputPlaceholderColor ?: baseline.inputPlaceholderColor,
         inputCornerRadius = inputCornerRadius ?: baseline.inputCornerRadius,
+        textWrap = textWrap ?: baseline.textWrap,
     )
 }
 

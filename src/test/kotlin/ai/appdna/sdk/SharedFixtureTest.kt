@@ -632,6 +632,7 @@ class SharedFixtureTest(
             "resolve_paywall_purchase_elements" -> runPaywallPurchaseElements(action, spy)
             "resolve_comparison_table_block" -> runComparisonTableBlock(action, spy)
             "resolve_message_close_button_position" -> runMessageCloseButtonPosition(action, spy)
+            "resolve_text_wrap" -> runTextWrap(action, spy)
             "resolve_survey_pages" -> runSurveyPages(action, spy)
             "resolve_inline_rich_text" -> runInlineRichText(action, spy)
             "resolve_surface_presentation" -> runSurfacePresentation(action, spy)
@@ -3396,6 +3397,25 @@ class SharedFixtureTest(
     }
 
     /** A message's close-control corner through the REAL `MessageConfigParser.parseSingleMessage` and `closeButtonLeading`. */
+    /** #2704 — `text_wrap` on each surface, through the REAL decoders and the shared [ai.appdna.sdk.core.TextWrap] rule. */
+    private fun runTextWrap(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_text_wrap without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            @Suppress("UNCHECKED_CAST")
+            val config = c.getJSONObject("config").asMap().filterValues { it != null } as Map<String, Any>
+            val raw: String? = when (c.getString("surface")) {
+                "onboarding_heading" -> ai.appdna.sdk.onboarding.OnboardingConfigParser.decodeRawBlock(config).field_config?.get("text_wrap") as? String
+                "survey_theme" -> ai.appdna.sdk.feedback.SurveyAppearance.fromMap(mapOf("theme" to config)).resolveTheme(false)?.textWrap
+                "message_content" -> ai.appdna.sdk.messages.MessageConfigParser.parseSingleMessage(
+                    mapOf("name" to "m", "message_type" to "modal", "content" to config, "trigger_rules" to mapOf("event" to "e")),
+                )?.content?.text_wrap
+                else -> unsupported("resolve_text_wrap surface")
+            }
+            ai.appdna.sdk.core.TextWrap.resolve(raw)
+        }
+    }
+
     private fun runMessageCloseButtonPosition(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_message_close_button_position without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
