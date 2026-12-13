@@ -243,6 +243,7 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade alone was drawn before, with no chevron, and on a colour page only; the chevron now shows on an image page too.
 
 ### Fixed
+- A `text_link` dismiss ("No thanks") under a CTA section is drawn 8 dp below the button, inside the section, on a 14 / 20 line, as the console previews it. It was a 48 dp row below the section's box, so on a tall screen it sat far under the button.
 - A background gradient (an onboarding step, a survey and its button, a styled container) draws each colour at its stop's `position`, a percentage as the console writes it; the positions were ignored and the colours spread evenly. A stop with no position takes the even spread. A gradient at any angle spans the box it is drawn in: at an angle other than 0, 90, 180 or 270 a step's or a survey's ran over a fixed length instead.
 - A paywall page gradient draws every stop where it is authored. `position` is a percentage, as the console writes it and iOS reads it; it was read as a fraction, so every stop past the first landed at the end and only the first two colours were drawn, stretched over the page.
 - A paywall CTA label with no `cta_font_weight` draws bold (700), as the console preview draws it; it drew semibold.

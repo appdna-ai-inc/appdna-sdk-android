@@ -180,6 +180,9 @@ internal object PaywallPurchaseElements {
         else -> fallback
     }
     const val TEXT_LINK_DISMISS_WEIGHT = 400
+    /** The `text_link` dismiss inside the CTA section: 8 under the button, on a 20 line (the console's text-sm `<p>`, margin-top 8). */
+    const val TEXT_LINK_DISMISS_GAP = 8f
+    const val TEXT_LINK_DISMISS_LINE = 20f
 
     /**
      * the `cta` section button's outline: `pointed` (trimmed, any case) is a hexagon whose ends are points at half
