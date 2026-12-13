@@ -1317,6 +1317,17 @@ internal object PaywallSegmentContents {
 
     fun isFull(cfg: PaywallSectionData?): Boolean = cfg?.segmented?.segment_contents?.trim()?.lowercase() == "full"
 
+    /**
+     * #3299 — the trial and savings colours of an UNSELECTED segment: the authored ones, else read off the track the
+     * segment sits on (`unselected_bg_color`, else the page's readable ink at 8% over the page), as a plan card's are
+     * (`PlanOfferColours`, #2913). Console `segmentOfferColours`, iOS `PaywallSegmentContents.offer`.
+     */
+    fun offer(cfg: PaywallSectionData?, accentHex: String, pageBackgroundHex: String?): PlanOfferColours.Colours {
+        val track = cfg?.unselected_bg_color?.trim()?.takeIf { it.isNotEmpty() }
+            ?: PaywallTextDefaults.composite(PaywallTextDefaults.readableHex(pageBackgroundHex), pageBackgroundHex, 0.08)
+        return PlanOfferColours.resolve(cfg?.trial_text_color, cfg?.savings_text_color, accentHex, track, pageBackgroundHex)
+    }
+
     fun parts(cfg: PaywallSectionData?, plan: PaywallPlan, index: Int, loc: (String, String) -> String = { _, v -> v }): List<Part> {
         fun has(s: String?) = s?.takeIf { it.isNotBlank() }
         val out = mutableListOf(Part("name", loc("plan.$index.name", plan.displayName)))
@@ -1356,8 +1367,10 @@ internal fun PaywallSegmentedFullRow(
     val ink = StyleEngine.parseColor(inkHex)
     val fillHex = nb(cfg?.selected_bg_color) ?: accentHex
     val onFill = nb(cfg?.selected_text_color)?.let { StyleEngine.parseColor(it) } ?: PaywallTextDefaults.readable(fillHex)
-    val trial = StyleEngine.parseColor(nb(cfg?.trial_text_color) ?: accentHex)
-    val savings = StyleEngine.parseColor(nb(cfg?.savings_text_color) ?: "#22C55E")
+    // #3299: an unselected segment's trial / savings lines are read off the track they sit on (`PaywallSegmentContents.offer`).
+    val offer = PaywallSegmentContents.offer(cfg, accentHex, pageBackgroundHex)
+    val trial = StyleEngine.parseColor(offer.trial)
+    val savings = StyleEngine.parseColor(offer.savings)
     val strike = StyleEngine.parseColor(nb(cfg?.strikethrough_color) ?: "#9CA3AF")
     val track = RoundedCornerShape(12.dp)
     val seg = RoundedCornerShape(9.dp)
