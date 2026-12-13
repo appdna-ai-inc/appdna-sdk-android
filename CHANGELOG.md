@@ -242,6 +242,7 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade alone was drawn before, with no chevron, and on a colour page only; the chevron now shows on an image page too.
 
 ### Fixed
+- A `single_hero` plans section heroes the authored default plan (`is_default`), as iOS and the console draw it, and lists the other plans under "More options" in their order; it always heroed the first plan (#2887).
 - A paywall features list's gap (`feature_gap`, default 12) is only between its rows, as on iOS: half of it was also left above the first row and below the last (#2959).
 - A server-driven screen's CTA footer (`cta_footer` / `sticky_footer`) authored in the console drew no button: the
   console wrote `text` and colours at the top of the section and the SDK read only `primary_button`. A top-level

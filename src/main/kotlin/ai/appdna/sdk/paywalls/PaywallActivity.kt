@@ -4379,10 +4379,13 @@ internal fun PaywallSectionView(
                         // only the hero (first) plan; collapse remaining
                         // plans under an expandable "More options" toggle so
                         // the funnel defaults to the highlighted plan.
-                        plans.firstOrNull()?.let { hero ->
+                        // #2887: the hero is the authored DEFAULT plan (else the first), as iOS and the console draw it;
+                        // the others go under "More options" in their order. It was always the first plan.
+                        val heroIdx = plans.indexOfFirst { it.is_default == true }.takeIf { it >= 0 } ?: 0
+                        plans.getOrNull(heroIdx)?.let { hero ->
                             PlanCard(
                                 plan = hero,
-                                planIdx = 0,
+                                planIdx = heroIdx,
                                 modifier = Modifier.fillMaxWidth().padding(vertical = cardGap / 2),
                             )
                         }
@@ -4405,10 +4408,11 @@ internal fun PaywallSectionView(
                             }
                             androidx.compose.animation.AnimatedVisibility(visible = isHeroExpanded) {
                                 Column(modifier = Modifier.fillMaxWidth()) {
-                                    plans.drop(1).forEachIndexed { idx, plan ->
+                                    plans.forEachIndexed { idx, plan ->
+                                        if (idx == heroIdx) return@forEachIndexed
                                         PlanCard(
                                             plan = plan,
-                                            planIdx = idx + 1,
+                                            planIdx = idx,
                                             modifier = Modifier.fillMaxWidth().padding(vertical = cardGap / 4),
                                         )
                                     }
