@@ -1,7 +1,7 @@
 package ai.appdna.sdk.onboarding
 
 /**
- * SPEC-571 (#2864) — the `sign_in` button action: hand a returning user to the app's own sign-in.
+ * the `sign_in` button action: hand a returning user to the app's own sign-in.
  *
  * A press asks the host ([AppDNAOnboardingDelegate.onSignInRequested], default `false`) and then, through [decide]:
  *   - [Outcome.Host]: the host took the user to its sign-in. The flow closes; `onOnboardingDismissed` is not called.

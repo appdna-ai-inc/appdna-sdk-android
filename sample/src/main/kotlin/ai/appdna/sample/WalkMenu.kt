@@ -98,7 +98,7 @@ internal object WalkMenu {
             "set_push_token" -> { AppDNA.setPushToken(item.value); WalkLog.note("setPushToken(${item.value.take(12)}…)") }
             // The `appleSignInOnAndroid` option is read at configure, so this stores the choice for the NEXT launch
             // (SampleApp reads it); the walk relaunches the app after tapping it.
-            // SPEC-571: how the walk host answers `onSignInRequested` — "host" takes the user to its own sign-in screen,
+            // how the walk host answers `onSignInRequested` — "host" takes the user to its own sign-in screen,
             // anything else declines (the SDK opens the in-flow sign-in step or ends the flow as a dismiss).
             "sign_in_answer" -> {
                 WalkLog.signInAnswer = item.value
@@ -157,11 +157,11 @@ internal object WalkLog : ai.appdna.sdk.generated.AppDNALifecycleDelegate, AppDN
         }
     }
 
-    /** SPEC-571 walk: the menu's `sign_in_answer` item; "host" answers true. */
+    /** Walk: the menu's `sign_in_answer` item; "host" answers true. */
     @Volatile var signInAnswer: String = "decline"
 
     /**
-     * SPEC-571 — "I already have an account". A synthetic host: answering true, it shows its own sign-in screen (the deep
+     * "I already have an account". A synthetic host: answering true, it shows its own sign-in screen (the deep
      * link screen, `appdnasample://sign-in`); declining, the SDK decides.
      */
     override suspend fun onSignInRequested(flowId: String, stepId: String): Boolean {

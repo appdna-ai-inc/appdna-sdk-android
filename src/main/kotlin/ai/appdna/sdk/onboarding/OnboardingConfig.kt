@@ -1284,7 +1284,7 @@ interface AppDNAOnboardingDelegate {
     // Observe-only result callback after the permission is resolved (host, status, or prompt).
     fun onPermissionResult(flowId: String, stepId: String, permissionType: String, granted: Boolean) {}
 
-    // SPEC-571: a `sign_in` button ("I already have an account") was pressed. Return `true` when your app takes the
+    // a `sign_in` button ("I already have an account") was pressed. Return `true` when your app takes the
     // user to its own sign-in: the SDK closes the flow and does not call `onOnboardingDismissed`. Return `false` (the
     // default) and the SDK opens the in-flow sign-in step the button names, or else ends the flow as a dismiss.
     suspend fun onSignInRequested(flowId: String, stepId: String): Boolean = false

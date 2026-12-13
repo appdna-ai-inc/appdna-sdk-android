@@ -82,7 +82,7 @@ internal class OnboardingViewModel : ViewModel() {
     var onFlowDismissed: ((String, Int) -> Unit)? = null
         private set
 
-    /** SPEC-571 — the flow ended from a `sign_in` press (lastStepId, lastStepIndex, hostTookIt). */
+    /** the flow ended from a `sign_in` press (lastStepId, lastStepIndex, hostTookIt). */
     var onSignInExit: ((String, Int, Boolean) -> Unit)? = null
         private set
 

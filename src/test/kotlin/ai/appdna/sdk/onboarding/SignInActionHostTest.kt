@@ -18,7 +18,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * SPEC-571 (#2864) — a `sign_in` press through the real parser and the real flow host: the app is asked once, and the
+ * a `sign_in` press through the real parser and the real flow host: the app is asked once, and the
  * flow closes (host took it), opens the named in-flow step, or ends as a dismiss. Nothing on the step is required.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -133,7 +133,7 @@ class SignInActionHostTest {
     @Test
     fun `RED CONTROL a host that does not implement the method is a decline, never a walk into onboarding`() {
         val run = press(flow("sign_in"), object : AppDNAOnboardingDelegate {})
-        assertFalse("the #2864 defect: the link walked into the name step", exists("Name screen"))
+        assertFalse("the old defect: the link walked into the name step", exists("Name screen"))
         assertTrue(exists("In-flow sign-in screen"))
         assertEquals(emptyList<Triple<String, Int, Boolean>>(), run.exits)
     }

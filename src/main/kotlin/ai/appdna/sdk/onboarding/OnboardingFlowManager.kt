@@ -243,7 +243,7 @@ internal class OnboardingFlowManager(
                 ) + flow.contentStamp)
                 listener()?.onOnboardingDismissed(flowId = flow.id, atStep = lastStepIndex)
             },
-            // SPEC-571: a `sign_in` press ends the flow. The exit is counted as a dismissal with `reason: sign_in`; the
+            // a `sign_in` press ends the flow. The exit is counted as a dismissal with `reason: sign_in`; the
             // host hears `onOnboardingDismissed` only when it did not take the user to its own sign-in.
             onSignInExit = { lastStepId, lastStepIndex, hostTookIt ->
                 eventTracker.track("onboarding_flow_dismissed", mapOf(

@@ -7713,7 +7713,7 @@ class SharedFixtureTest(
     }
 
     /**
-     * SPEC-571 — REAL `SignInRequest.submission` (what the renderer hands up) → `isRequest` → `decide`, the calls the
+     * REAL `SignInRequest.submission` (what the renderer hands up) → `isRequest` → `decide`, the calls the
      * flow host makes for a `sign_in` press, with the host's answer and the delegate's presence scripted per case.
      */
     private fun runSignInDecision(action: JSONObject, spy: Spy) {
@@ -7742,7 +7742,7 @@ class SharedFixtureTest(
         spy.state["target_step_ids"] = targets
     }
 
-    /** SPEC-571 — REAL `SignInRequest.decodeBridgeReply`, the one decoder the Flutter and RN bridges call. */
+    /** REAL `SignInRequest.decodeBridgeReply`, the one decoder the Flutter and RN bridges call. */
     private fun runDecodeSignInReply(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("decode_sign_in_reply without action.cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
