@@ -9447,9 +9447,11 @@ private fun RowBlock(
                 // Placement rules 2: a child with no `horizontal_align` that is narrower than the row (a constrained width,
                 // or a block that hugs its content) is centred in it, as iOS centres it. `row_child_fill`'s full-width
                 // box used to swallow a 60% width entirely and left a hugging child at the start.
+                // A constrained width keeps its width with a `horizontal_align` too, placed by the row's `align_items`, as the
+                // console and iOS draw it (a 36-wide drag handle was drawn across the whole sheet).
                 val centreChildren = PlacementRules.centres(LocalPlacementRules.current)
                 childBlocks.forEach { child ->
-                    val sized = centreChildren && child.horizontal_align == null && PlacementRules.isConstrainedWidth(child.element_width)
+                    val sized = centreChildren && PlacementRules.isConstrainedWidth(child.element_width)
                     val childMod = if (childFill && !sized) Modifier.fillMaxWidth() else Modifier
                     val overflowMod = if (child.overflow == "visible") childMod.zIndex(1f) else childMod
                     // Apply per-child element_width/element_height (mirrors iOS + preview applyRelativeSizing); skip height for input_* like the top-level renderer.
