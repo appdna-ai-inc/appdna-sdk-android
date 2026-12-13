@@ -188,6 +188,11 @@ data class BlockStyle(
     val margin_left: Double? = null,
     val margin_right: Double? = null,
     val opacity: Double? = null,
+    // A published copy carries a negative margin here and 0 under `margin_*` (an older SDK cannot lay out a negative one).
+    val signed_margin_top: Double? = null,
+    val signed_margin_bottom: Double? = null,
+    val signed_margin_left: Double? = null,
+    val signed_margin_right: Double? = null,
 )
 
 /** Shadow definition for block_style. */
@@ -253,10 +258,11 @@ fun Modifier.applyBlockStyle(style: BlockStyle?, clipContent: Boolean = true, in
     // negative value (it threw on a mixed-sign margin and an all-negative one was dropped), so this is the same layout
     // padding does, without the sign check: see [blockMargin].
     // a sized block's vertical margins are drawn by its sizing box ([BlockMarginPlacement]); the side margins stay here.
-    val mTop = if (includeVerticalMargin) style.margin_top ?: 0.0 else 0.0
-    val mBottom = if (includeVerticalMargin) style.margin_bottom ?: 0.0 else 0.0
-    val mLeft = style.margin_left ?: 0.0
-    val mRight = style.margin_right ?: 0.0
+    // #2904: the published `signed_margin_*` (a mixed-sign margin's negative side) is drawn in place of `margin_*`.
+    val mTop = if (includeVerticalMargin) style.signed_margin_top ?: style.margin_top ?: 0.0 else 0.0
+    val mBottom = if (includeVerticalMargin) style.signed_margin_bottom ?: style.margin_bottom ?: 0.0 else 0.0
+    val mLeft = style.signed_margin_left ?: style.margin_left ?: 0.0
+    val mRight = style.signed_margin_right ?: style.margin_right ?: 0.0
     if (mTop != 0.0 || mBottom != 0.0 || mLeft != 0.0 || mRight != 0.0) {
         mod = mod.then(Modifier.blockMargin(top = mTop.dp, bottom = mBottom.dp, start = mLeft.dp, end = mRight.dp))
     }
