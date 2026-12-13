@@ -14,8 +14,12 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
+import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -113,6 +117,35 @@ class BlockLooksRenderTest {
         fun h(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot().let { it.bottom - it.top }.value
         assertEquals("the button grows by the edge", 6f, h("appdna_block_chunky") - h("appdna_block_plain"), 0.6f)
         assertEquals("the option card grows by the edge", 4f, h("appdna_block_sel") - h("appdna_block_sel0"), 0.6f)
+    }
+
+    /**
+     * `bubble_corner_radius`, read off pixels: how far in the fill starts 3 under the bubble's top, for a circle of that radius
+     * (16 unset: 6.7; 30: 16.9; 0: 0). Four lines of copy, so half the bubble's height does not cap the 30.
+     */
+    @Test
+    fun aBubblesCornerRadiusIsDrawnAndUnsetKeeps16() {
+        fun bubble(id: String, color: String, radius: Int?) = mapOf(
+            "id" to id, "type" to "speech_bubble", "text" to "One\nTwo\nThree\nFour", "bg_color" to color,
+            "field_config" to (if (radius == null) emptyMap() else mapOf("bubble_corner_radius" to radius)),
+        )
+        show(blocks(bubble("a", "#0000FF", null), bubble("b", "#FF0000", 30), bubble("c", "#00FF00", 0)))
+        val path = "build/bubble-corner.png"
+        java.io.File(path).delete()
+        compose.onRoot().captureRoboImage(path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
+        val b = android.graphics.BitmapFactory.decodeFile(path) ?: error("no frame")
+        val scale = b.width / 390f
+        fun inset(rgb: Int): Float {
+            fun left(y: Int) = (0 until b.width).firstOrNull { b.getPixel(it, y) and 0xFFFFFF == rgb }
+            val top = (0 until b.height).first { left(it) != null }
+            val edge = (0 until b.height).mapNotNull { left(it) }.min()
+            return (left(top + (3 * scale).toInt())!! - edge) / scale
+        }
+        val got = listOf(0x0000FF, 0xFF0000, 0x00FF00).map { inset(it) }
+        println("[bubble-corner] unset/30/0 -> $got")
+        assertEquals("unset keeps 16", 6.7f, got[0], 1.2f)
+        assertEquals("30 is drawn", 16.9f, got[1], 1.5f)
+        assertEquals("0 is square", 0f, got[2], 0.6f)
     }
 
     @Test
