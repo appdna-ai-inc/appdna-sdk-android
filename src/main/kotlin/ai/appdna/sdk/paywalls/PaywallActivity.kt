@@ -1511,6 +1511,49 @@ fun PaywallScreen(
                     )
                 }
             }
+            // The `text_link` dismiss ("No thanks") sits INSIDE the CTA section's box, 8 under the button, as the console draws
+            // it (a 14 / 20 line); it was a 48 dp row below the section's box, ~45 dp further down.
+            val textLinkDismissCd = stringResource(R.string.appdna_a11y_paywall_dismiss)
+            val textLinkDismiss: @Composable (Boolean) -> Unit = { inCtaBox ->
+                val ink = PaywallPurchaseElements.textLinkDismissInk(config.dismiss?.color, ctaSection?.data).let { (kind, hex) ->
+                    when (kind) {
+                        "authored" -> StyleEngine.parseColor(hex!!)
+                        "panel" -> PaywallTextDefaults.readable(hex).copy(alpha = 0.6f)
+                        else -> PaywallTextDefaults.readable(config.pageBackgroundHex()).copy(alpha = 0.6f)
+                    }
+                }
+                val label = loc("dismiss.text", PaywallPurchaseElements.textLinkDismissText(config.dismiss?.text))
+                // the authored weight (a bold "NO THANKS"); unset normal, as before.
+                val weight = FontWeight(PaywallPurchaseElements.fontWeightValue(config.dismiss?.font_weight, PaywallPurchaseElements.TEXT_LINK_DISMISS_WEIGHT))
+                if (inCtaBox) {
+                    // 8 under the button, a 14 / 20 line, as the console's `<p class="text-sm" style="margin-top: 8">`.
+                    // The touch target still reaches 48 dp: Compose hit-tests a small clickable at the minimum touch size.
+                    Text(
+                        text = label, color = ink, fontSize = 14.sp, fontWeight = weight,
+                        textAlign = TextAlign.Center,
+                        style = TextStyle(lineHeight = PaywallPurchaseElements.TEXT_LINK_DISMISS_LINE.sp,
+                            lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                                androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+                                androidx.compose.ui.text.style.LineHeightStyle.Trim.None)),
+                        modifier = Modifier
+                            .padding(top = PaywallPurchaseElements.TEXT_LINK_DISMISS_GAP.dp)
+                            .fillMaxWidth()
+                            .testTag(PaywallPurchaseElements.TAG_TEXT_LINK_DISMISS)
+                            .semantics { contentDescription = textLinkDismissCd; role = Role.Button }
+                            .clickable { triggerDismiss() },
+                    )
+                } else {
+                    TextButton(
+                        onClick = { triggerDismiss() },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag(PaywallPurchaseElements.TAG_TEXT_LINK_DISMISS)
+                            .semantics { contentDescription = textLinkDismissCd },
+                    ) { Text(text = label, color = ink, fontSize = 14.sp, fontWeight = weight) }
+                }
+            }
+            val textLinkInCta = ctaSection != null && showDismiss &&
+                PaywallPurchaseElements.drawsTextLinkDismiss(config.dismiss?.style ?: config.dismiss?.type, config)
             ctaSection?.let { cta ->
                 // The CTA's own box (16 / 16 unless a container replaces it), as the console's pinned group draws it.
                 val ctaPlaced = PaywallSectionBox.androidPlaced(cta, config.layout.spacing?.toDouble(), heroTop = false, drawsNothing = PaywallPurchaseElements.planBoundEmpty(cta, config, selectedPlanId))
@@ -1542,6 +1585,7 @@ fun PaywallScreen(
                         onPromoCodeChange = { promoCode = it },
                         onPromoStateChange = { promoState = it },
                     )
+                    if (textLinkInCta) textLinkDismiss(true)
                 }
             }
 
@@ -1603,33 +1647,10 @@ fun PaywallScreen(
                     loc = ::loc,
                 )
             }
-            // The `text_link` dismiss ("No thanks"), the LAST row of the pinned group: it was a floating overlay at
-            // the screen's bottom, drawn over the CTA zone; and a CTA section that already offers a dismiss button
-            // gets no second one (iOS + the console draw the same).
-            if (showDismiss && PaywallPurchaseElements.drawsTextLinkDismiss(config.dismiss?.style ?: config.dismiss?.type, config)) {
-                val dismissCd = stringResource(R.string.appdna_a11y_paywall_dismiss)
-                TextButton(
-                    onClick = { triggerDismiss() },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag(PaywallPurchaseElements.TAG_TEXT_LINK_DISMISS)
-                        .semantics { contentDescription = dismissCd },
-                ) {
-                    Text(
-                        text = loc("dismiss.text", PaywallPurchaseElements.textLinkDismissText(config.dismiss?.text)),
-                        // The authored dismiss colour; else read off the pinned panel it sits on; else off the page.
-                        color = PaywallPurchaseElements.textLinkDismissInk(config.dismiss?.color, ctaSection?.data).let { (kind, hex) ->
-                            when (kind) {
-                                "authored" -> StyleEngine.parseColor(hex!!)
-                                "panel" -> PaywallTextDefaults.readable(hex).copy(alpha = 0.6f)
-                                else -> PaywallTextDefaults.readable(config.pageBackgroundHex()).copy(alpha = 0.6f)
-                            }
-                        },
-                        fontSize = 14.sp,
-                        // the authored weight (a bold "NO THANKS"); unset normal, as before.
-                        fontWeight = FontWeight(PaywallPurchaseElements.fontWeightValue(config.dismiss?.font_weight, PaywallPurchaseElements.TEXT_LINK_DISMISS_WEIGHT)),
-                    )
-                }
+            // Without a CTA section the `text_link` dismiss stays the LAST row of the pinned group; a CTA section that already
+            // offers a dismiss button gets no second one (iOS + the console draw the same).
+            if (!textLinkInCta && showDismiss && PaywallPurchaseElements.drawsTextLinkDismiss(config.dismiss?.style ?: config.dismiss?.type, config)) {
+                textLinkDismiss(false)
             }
             } // end pinned bottom group (footer_padding wrapper)
         }
