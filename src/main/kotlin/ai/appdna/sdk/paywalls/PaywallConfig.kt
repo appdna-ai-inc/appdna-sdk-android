@@ -743,6 +743,9 @@ data class PaywallPlanIndicatorLook(
     val radio_style: String? = null,
     val radio_unselected_style: String? = null,
     val radio_size: Float? = null,
+    /** the plan cards' border widths ([PlanBorderWidth]); unset = each plan style's own (2 selected, 1 not). */
+    val selected_border_width: Float? = null,
+    val unselected_border_width: Float? = null,
 )
 
 /** `segmented_toggle` plan style. */
@@ -2278,6 +2281,8 @@ internal object PaywallConfigParser {
                     radio_style = d.str(SURFACE, path, "radio_style"),
                     radio_unselected_style = d.str(SURFACE, path, "radio_unselected_style"),
                     radio_size = d.num(SURFACE, path, "radio_size")?.toFloat(),
+                    selected_border_width = d.num(SURFACE, path, "selected_border_width")?.toFloat(),
+                    unselected_border_width = d.num(SURFACE, path, "unselected_border_width")?.toFloat(),
                 ),
                 segmented = PaywallSegmentedToggleLook(
                     show_selected_price = d.bool(SURFACE, path, "show_selected_price"),

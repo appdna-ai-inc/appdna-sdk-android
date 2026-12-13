@@ -576,6 +576,7 @@ class SharedFixtureTest(
             "resolve_paywall_container_radius" -> runPaywallContainerRadius(action, spy)
             "resolve_close_first_section" -> runCloseFirstSection(action, spy)
             "resolve_close_geometry" -> runCloseGeometry(action, spy)
+            "resolve_plan_border_width" -> runPlanBorderWidth(action, spy)
             "resolve_paywall_rebuild_looks" -> runPaywallRebuildLooks(action, spy)
             "resolve_page_gradient" -> runPageGradient(action, spy)
             "resolve_default_text_colour" -> runDefaultTextColour(action, spy)
@@ -5637,6 +5638,18 @@ class SharedFixtureTest(
                 val raw = if (v.isNull("badge_position")) null else v.optString("badge_position")
                 "badge:${ai.appdna.sdk.paywalls.PaywallPlanBadge.cardPosition(raw)}"
             }
+        }
+    }
+
+    /** The plan cards' border widths through the REAL parser and the REAL resolver. */
+    private fun runPlanBorderWidth(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_plan_border_width without cases")
+        fun fmt(v: Float): String = if (v == kotlin.math.floor(v)) v.toInt().toString() else v.toString()
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val value = jsonToMap(cases.getJSONObject(i).getJSONObject("value"))
+            val data = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("p", mapOf("sections" to
+                listOf(mapOf("id" to "p", "type" to "plans", "data" to value))))!!.sections.first().data
+            "${fmt(ai.appdna.sdk.paywalls.PlanBorderWidth.width(data, true))}/${fmt(ai.appdna.sdk.paywalls.PlanBorderWidth.width(data, false))}"
         }
     }
 

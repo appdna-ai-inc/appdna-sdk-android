@@ -6,6 +6,10 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
+import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -32,7 +36,7 @@ class PlanCardBorderBoxRenderTest {
 
     private val radio = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
 
-    private fun heights(display: String, padding: Int): Pair<Float, Float> {
+    private fun heights(display: String, padding: Int, extra: Map<String, Any> = emptyMap()): Pair<Float, Float> {
         val plans = listOf(
             mapOf("id" to "a", "product_id" to "app.synthetic.a", "label" to "Alpha", "price_display" to "\$5", "use_store_price" to false, "is_default" to true),
             mapOf("id" to "b", "product_id" to "app.synthetic.b", "label" to "Bravo", "price_display" to "\$5", "use_store_price" to false, "is_default" to false),
@@ -40,7 +44,7 @@ class PlanCardBorderBoxRenderTest {
         val doc = mapOf<String, Any>("id" to "pw_bb", "name" to "bb", "background" to mapOf("type" to "color", "value" to "#FFFFFF"),
             "layout" to mapOf("type" to "stack", "spacing" to 16),
             "sections" to listOf(mapOf("id" to "p", "type" to "plans", "data" to mapOf("plans" to plans, "plan_display_style" to display,
-                "card_padding" to padding, "selected_border_color" to "#00AA00", "unselected_border_color" to "#00AA00"))),
+                "card_padding" to padding, "selected_border_color" to "#00AA00", "unselected_border_color" to "#00AA00") + extra)),
             "cta" to mapOf("text" to "Continue"))
         val cfg = PaywallConfigParser.parseSinglePaywall("pw_bb", doc) ?: error("no parse")
         val first = shown.value == null
@@ -67,5 +71,35 @@ class PlanCardBorderBoxRenderTest {
         val (a, _) = heights("vertical_stack", 12)
         val (b, _) = heights("vertical_stack", 20)
         assertEquals("8 more padding on both sides", 16f, b - a, 0.6f)
+    }
+
+    /** The run of border-coloured pixels down the middle of a card's top edge, in dp (mdpi), for each card. */
+    private fun topEdges(): List<Int> {
+        val path = "build/tmp/plan-border/${System.nanoTime()}.png"
+        java.io.File(path).parentFile?.mkdirs()
+        compose.onRoot().captureRoboImage(path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
+        val b = android.graphics.BitmapFactory.decodeFile(path) ?: error("no frame")
+        return listOf("Alpha", "Bravo").map { name ->
+            val box = compose.onNode(radio and hasText(name, substring = true)).getUnclippedBoundsInRoot()
+            val x = ((box.left + box.right).value / 2).toInt()
+            (box.top.value.toInt() - 2..box.top.value.toInt() + 14).count { y -> b.getPixel(x, y) and 0xFFFFFF == 0x00AA00 }
+        }
+    }
+
+    /** `selected_border_width` / `unselected_border_width`: drawn at the authored width on both cards, outside the padding. */
+    @Test fun authoredWidthsAreDrawnOutsideThePadding() {
+        for (display in listOf("vertical_stack", "radio_list")) {
+            val (a0, b0) = heights(display, 12)
+            val unset = topEdges()
+            val (a1, b1) = heights(display, 12, mapOf("selected_border_width" to 5, "unselected_border_width" to 3))
+            val set = topEdges()
+            println("[plan-border] $display unset=$unset set=$set heights $a0/$b0 -> $a1/$b1")
+            assertEquals("CONTROL $display: 2 selected, 1 not", listOf(2, 1), unset)
+            assertEquals("$display: the authored widths", listOf(5, 3), set)
+        }
+        val (a0, b0) = heights("vertical_stack", 12)
+        val (a1, b1) = heights("vertical_stack", 12, mapOf("selected_border_width" to 5, "unselected_border_width" to 3))
+        assertEquals("3 more on both sides", 6f, a1 - a0, 0.6f)
+        assertEquals("2 more on both sides", 4f, b1 - b0, 0.6f)
     }
 }

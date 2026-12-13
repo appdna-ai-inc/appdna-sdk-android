@@ -1175,6 +1175,9 @@ internal const val NAME_ROW_INHERITED_LINE = 1.5f
 /** The selected card's border width, kept OUTSIDE the card's padding on every card (the console's border-box card). */
 internal const val NAME_ROW_BORDER_BOX = 2f
 
+/** The band every `name_row` card keeps for its border: the selected card's width, or the wider authored one. */
+internal fun nameRowBorderBox(cfg: PaywallSectionData?): Float = maxOf(PlanBorderWidth.authored(cfg, true) ?: NAME_ROW_BORDER_BOX, PlanBorderWidth.authored(cfg, false) ?: 0f)
+
 /** The name's line multiple: 1.15 with no `label` text style, the authored `line_height` when it sets one, else 1.5. */
 internal fun nameRowNameLine(labelStyled: Boolean, labelLineHeight: Double?): Float = when {
     !labelStyled -> NAME_ROW_NAME_LINE
@@ -1208,11 +1211,11 @@ internal fun PaywallNameRowPlanCard(
             .testTag(TAG_CAROUSEL_NAME_ROW)
             .clip(shape)
             .background(fill, shape)
-            .border(if (selected) 2.dp else 1.dp, border, shape)
+            .then(PlanBorderWidth.border(PlanBorderWidth.width(cfg, selected), border, shape))
             .clickable(onClick = onClick)
             // the border sits OUTSIDE the padding (2 + padding + content + padding + 2), as the console's border-box card;
             // the selected card's 2 on every card, so a 1 dp unselected border keeps the same box.
-            .padding(NAME_ROW_BORDER_BOX.dp)
+            .padding(nameRowBorderBox(cfg).dp)
             .padding((cfg?.card_padding ?: 16f).dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

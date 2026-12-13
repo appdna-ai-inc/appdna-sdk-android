@@ -3335,8 +3335,8 @@ internal fun PaywallSectionView(
                         .planSelectionAnimation(config.animation?.plan_selection_animation, isSelected)
                         .then(
                             when {
-                                isSelected -> Modifier.border(2.dp, selectedBorderColor, cardShape)
-                                unselectedBorder != null -> Modifier.border(1.dp, unselectedBorder, cardShape)
+                                isSelected -> PlanBorderWidth.border(PlanBorderWidth.width(section.data, true), selectedBorderColor, cardShape)
+                                unselectedBorder != null -> PlanBorderWidth.border(PlanBorderWidth.width(section.data, false), unselectedBorder, cardShape)
                                 else -> Modifier
                             }
                         )
@@ -3357,7 +3357,7 @@ internal fun PaywallSectionView(
                     ),
                 ) {
                   // the border sits OUTSIDE card_padding (the console's border-box card): 2 selected, 1 when a border is drawn.
-                  Column(modifier = Modifier.fillMaxWidth().padding(PlanCardBorderBox.inset(isSelected, drawn = isSelected || unselectedBorder != null).dp)) {
+                  Column(modifier = Modifier.fillMaxWidth().padding(PlanCardBorderBox.inset(isSelected, drawn = isSelected || unselectedBorder != null, data = section.data).dp)) {
                     if (badgeIsBanner && !badgeIsBottomBanner) PaywallPlanBadge.text(plan.badge)?.let { BadgeBanner(loc("plan.$planIdx.badge", it)) }
                     // The content and, in its own trailing column, the selection circle: the name wraps
                     // before it reaches the circle, as on iOS and the vertical stack.
@@ -4139,8 +4139,10 @@ internal fun PaywallSectionView(
                                     .padding(vertical = cardGap / 2)
                                     .clip(cardShape)
                                     .background(rowFill, cardShape)
-                                    .border(if (isSelected) 2.dp else 1.dp, rowBorder, cardShape)
+                                    .then(PlanBorderWidth.border(PlanBorderWidth.width(section.data, isSelected), rowBorder, cardShape))
                                     .clickable { onPlanSelect(plan.id) }
+                                    // an authored width is drawn outside the padding; unset, the padding is as it was.
+                                    .padding((PlanBorderWidth.authored(section.data, isSelected) ?: 0f).dp)
                                     .padding(cardPad),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -4221,7 +4223,10 @@ internal fun PaywallSectionView(
                                     .padding(vertical = cardGap / 2)
                                     .planSelectionAnimation(config.animation?.plan_selection_animation, isSelected)
                                     .then(
-                                        if (isSelected) Modifier.border(2.dp, ai.appdna.sdk.AppDNA.brandAccentColor(), cardShape) else Modifier
+                                        if (isSelected) PlanBorderWidth.border(PlanBorderWidth.width(section.data, true), ai.appdna.sdk.AppDNA.brandAccentColor(), cardShape)
+                                        // an unselected row has no border unless its width is authored.
+                                        else PlanBorderWidth.border(PlanBorderWidth.authored(section.data, false) ?: 0f,
+                                            section.data?.unselected_border_color?.let { parseHexColor(it) } ?: Color.Gray.copy(alpha = 0.3f), cardShape)
                                     )
                                     .then(if (cardHeight != null) Modifier.heightIn(min = cardHeight) else Modifier)
                                     .clickable { onPlanSelect(plan.id) },
@@ -4236,7 +4241,7 @@ internal fun PaywallSectionView(
                                     containerColor = if (isSelected) selectedPlanTileFill(customSelectedBg, selectedTileHex) else (unselectedBgColor ?: unselectedTileHex?.let { StyleEngine.parseColor(it) } ?: Color.White.copy(alpha = 0.1f))  // no flat page → the 10% wash, not white
                                 ),
                             ) {
-                                Column(modifier = Modifier.padding(cardPad)) {
+                                Column(modifier = Modifier.padding((PlanBorderWidth.authored(section.data, isSelected) ?: 0f).dp).padding(cardPad)) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -4749,8 +4754,7 @@ internal fun PaywallSectionView(
                                         .planSelectionAnimation(config.animation?.plan_selection_animation, isSelected)
                                         .then(
                                             // iOS: 2dp selected (authored color) / 1dp subtle unselected.
-                                            if (isSelected) Modifier.border(2.dp, selBorder, cardShape)
-                                            else Modifier.border(1.dp, unselBorder, cardShape)
+                                            PlanBorderWidth.border(PlanBorderWidth.width(section.data, isSelected), if (isSelected) selBorder else unselBorder, cardShape)
                                         )
                                         .semantics(mergeDescendants = true) {
                                             role = Role.RadioButton
@@ -4775,7 +4779,7 @@ internal fun PaywallSectionView(
                                 ) {
                                     // the border sits OUTSIDE card_padding, as the console's border-box card draws it (border +
                                     // card_padding + content + card_padding + border; 2 selected, 1 not). `.border` draws in this band.
-                                    Column(modifier = Modifier.fillMaxWidth().padding(PlanCardBorderBox.inset(isSelected).dp)) {
+                                    Column(modifier = Modifier.fillMaxWidth().padding(PlanCardBorderBox.inset(isSelected, data = section.data).dp)) {
                                     if (badgeIsBanner && !badgeIsBottomBanner) PaywallPlanBadge.text(plan.badge)?.let { BadgeBanner(loc("plan.$planIdx.badge", it)) }
                                     // Plan image, full-width at the card top (iOS
                                     // PlanCard.swift:75). Dropped on the DEFAULT layout like
@@ -8195,5 +8199,22 @@ internal fun PlanSubtitleText(text: String, struck: String?, struckColor: Color,
 
 /** A plan card's border band, kept OUTSIDE its card_padding as the console's border-box card draws it. iOS `PlanCard`. */
 internal object PlanCardBorderBox {
-    fun inset(selected: Boolean, drawn: Boolean = true): Float = if (!drawn) 0f else if (selected) 2f else 1f
+    fun inset(selected: Boolean, drawn: Boolean = true, data: PaywallSectionData? = null): Float =
+        if (!drawn) 0f else PlanBorderWidth.width(data, selected)
+}
+
+/**
+ * A plan card's border width: `selected_border_width` / `unselected_border_width` on the plans section (clamped 0-8), else
+ * 2 on the selected card and 1 on the others. iOS / console same; fixture `dto_parsing/paywall_plan_border_width`.
+ */
+internal object PlanBorderWidth {
+    fun authored(data: PaywallSectionData?, selected: Boolean): Float? =
+        (if (selected) data?.plan_indicator?.selected_border_width else data?.plan_indicator?.unselected_border_width)
+            ?.takeIf { it.isFinite() }?.coerceIn(0f, 8f)
+
+    fun width(data: PaywallSectionData?, selected: Boolean): Float = authored(data, selected) ?: if (selected) 2f else 1f
+
+    /** Compose draws a 0dp border as a hairline, so a width of 0 draws none. */
+    fun border(width: Float, color: Color, shape: androidx.compose.ui.graphics.Shape): Modifier =
+        if (width > 0f) Modifier.border(width.dp, color, shape) else Modifier
 }
