@@ -1312,12 +1312,12 @@ fun PaywallScreen(
                     .fillMaxSize()
                     // a `bleed_top` hero first takes the top padding (the list clips above its own top).
                     .padding(
-                        start = (config.layout.padding ?: 20f).dp, end = (config.layout.padding ?: 20f).dp,
-                        bottom = if (overlaysBody) 0.dp else (config.layout.padding ?: 20f).dp,
-                        top = if (heroBleedsTop && !paywallSplit) 0.dp else (config.layout.padding ?: 20f).dp,
+                        start = (config.layout.padding ?: PAYWALL_PAGE_PADDING).dp, end = (config.layout.padding ?: PAYWALL_PAGE_PADDING).dp,
+                        bottom = if (overlaysBody) 0.dp else (config.layout.padding ?: PAYWALL_PAGE_PADDING).dp,
+                        top = if (heroBleedsTop && !paywallSplit) 0.dp else (config.layout.padding ?: PAYWALL_PAGE_PADDING).dp,
                     ),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                    bottom = if (overlaysBody) underPinnedDp + (config.layout.padding ?: 20f).dp else 0.dp,
+                    bottom = if (overlaysBody) underPinnedDp + (config.layout.padding ?: PAYWALL_PAGE_PADDING).dp else 0.dp,
                 ),
             ) {
                 // the close control floats over the top corner; when the first section does not own the top
@@ -1328,7 +1328,7 @@ fun PaywallScreen(
                         val bodyBelowStatusBar = fullscreenPresentation && !(heroBleedsTop && !paywallSplit)
                         // The status bar is added at layout, not read here in composition: `bodyCloseReserve`
                         // with no status inset, then the bar's height when the body is not already below it.
-                        val reserve = (PaywallHeaderInset.closeControlBottom(config.dismiss) + 8 - (config.layout.padding ?: 20f).toDouble()).dp
+                        val reserve = (PaywallHeaderInset.closeControlBottom(config.dismiss) + 8 - (config.layout.padding ?: PAYWALL_PAGE_PADDING).toDouble()).dp
                         val reserveInset = if (bodyBelowStatusBar) WindowInsets(0) else WindowInsets.statusBars
                         Spacer(Modifier.heightWithTopInset(reserve, reserveInset).testTag(PAYWALL_CLOSE_RESERVE_TAG))
                     }
@@ -1483,7 +1483,7 @@ fun PaywallScreen(
                 val pinnedLift = PaywallHeaderInset.outerLift(pinned, bottomZoneSections.getOrNull(n - 1), (config.layout.spacing ?: 16f).toDouble())
                 val pinnedPlaced = PaywallSectionBox.androidPlaced(pinned, config.layout.spacing?.toDouble(), heroTop = false, drawsNothing = PaywallPurchaseElements.planBoundEmpty(pinned, config, selectedPlanId))
                 val pinnedBox = pinnedPlaced.wrapper
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = (config.layout.padding ?: 20f).dp).padding(top = pinnedLift.dp)
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = (config.layout.padding ?: PAYWALL_PAGE_PADDING).dp).padding(top = pinnedLift.dp)
                     .padding(top = pinnedBox.top.dp, bottom = pinnedBox.bottom.dp)) {
                     PaywallSectionView(
                         section = pinnedPlaced.section,
@@ -1561,7 +1561,7 @@ fun PaywallScreen(
                 // The CTA's own box (16 / 16 unless a container replaces it), as the console's pinned group draws it.
                 val ctaPlaced = PaywallSectionBox.androidPlaced(cta, config.layout.spacing?.toDouble(), heroTop = false, drawsNothing = PaywallPurchaseElements.planBoundEmpty(cta, config, selectedPlanId))
                 val ctaBox = ctaPlaced.wrapper
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = (config.layout.padding ?: 20f).dp)
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = (config.layout.padding ?: PAYWALL_PAGE_PADDING).dp)
                     .padding(top = ctaBox.top.dp, bottom = ctaBox.bottom.dp)) {
                     PaywallSectionView(
                         section = ctaPlaced.section,
@@ -1601,7 +1601,7 @@ fun PaywallScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = (config.layout.padding ?: 20f).dp)
+                        .padding(horizontal = (config.layout.padding ?: PAYWALL_PAGE_PADDING).dp)
                         // The pinned legal (Terms & Conditions) is the BOTTOM-most
                         // element; without the nav-bar inset it rendered under the gesture bar
                         // and was clipped/invisible (iOS shows it under Restore). Clear the bar.
@@ -2116,7 +2116,7 @@ private fun PaywallPitchPane(
         modifier = Modifier
             .fillMaxSize()
             .testTag("appdna_split_lead")
-            .padding((config.layout.padding ?: 20f).dp),
+            .padding((config.layout.padding ?: PAYWALL_PAGE_PADDING).dp),
         verticalArrangement = Arrangement.Center,
     ) {
         itemsIndexed(
@@ -8095,7 +8095,7 @@ internal fun selectedPlanTileFill(customSelectedBg: Color?, selectedTileHex: Str
         ?: ai.appdna.sdk.AppDNA.brandAccentColor().copy(alpha = 0.1f)
 
 /** the page's side padding (`layout.padding`, default 20), which a bleeding image section cancels. */
-internal fun pagePaddingOf(config: PaywallConfig): Double = (config.layout.padding ?: 20f).toDouble()
+internal fun pagePaddingOf(config: PaywallConfig): Double = (config.layout.padding ?: PAYWALL_PAGE_PADDING).toDouble()
 
 /** Test tag on the `minimal` testimonial's attribution line ("— name"), drawn on its own line under the quote. */
 /** A paywall header's title, as the header arm has always drawn it (lifted out so the header's `inline` badge can sit beside it). */

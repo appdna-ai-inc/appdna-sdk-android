@@ -201,3 +201,8 @@ object PaywallSectionSpacing {
     fun below(type: String?, nextType: String?, spacing: Double): Double = PaywallSectionBox.GAP
 }
 
+/**
+ * The paywall page's own padding in dp, around the body on every side and beside the pinned group, when `layout.padding` is
+ * unset. iOS `PaywallPage.defaultPadding`, console `PAYWALL_LAYOUT_PADDING`: one figure on the three surfaces.
+ */
+internal const val PAYWALL_PAGE_PADDING = 24f
