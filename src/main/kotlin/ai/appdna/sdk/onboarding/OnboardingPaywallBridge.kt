@@ -162,7 +162,12 @@ internal class OnboardingPaywallBridge(
     }
 
     override fun onPostPurchaseDeepLink(paywallId: String, url: String) {
-        forwardOnMain { it.onPostPurchaseDeepLink(paywallId, url) }
+        // The HOST's paywall delegate decides, not this bridge — with none, the link goes to the router.
+        val deliver = {
+            val host = try { AppDNA.paywall.listener } catch (_: Throwable) { null }
+            ai.appdna.sdk.paywalls.PostPurchaseLink.deliver(paywallId, url, host)
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) deliver() else android.os.Handler(Looper.getMainLooper()).post { deliver() }
     }
 
     override fun onPostPurchaseNextStep(paywallId: String) {

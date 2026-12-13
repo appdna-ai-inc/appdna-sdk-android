@@ -129,6 +129,7 @@ internal object WalkLog : ai.appdna.sdk.generated.AppDNALifecycleDelegate, AppDN
 
     fun install(context: android.content.Context? = null) {
         connectivity = context?.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+        appContext = context?.applicationContext
         AppDNA.setLifecycleDelegate(this)
         AppDNA.deepLinks.setDelegate(this)
         AppDNA.onboarding.setDelegate(this)
@@ -247,9 +248,31 @@ internal object WalkLog : ai.appdna.sdk.generated.AppDNALifecycleDelegate, AppDN
             else ai.appdna.sdk.onboarding.InputValidationResult.Valid()
     }
 
+    /** Deep-link walks: how the link reached the host (`delegate` / `system`) and its `appdna_source`. */
+    val deepLinkVia = mutableStateOf("")
+    private var appContext: android.content.Context? = null
+
     override fun onDeepLinkReceived(url: String, params: Map<String, String>) {
-        note("deep link received: $url")
-        main.post { deepLink.value = url }
+        val source = params["appdna_source"] ?: "-"
+        note("deep link received: $url source=$source")
+        android.util.Log.i("AppDNA-E2E", "AppDNA-E2E deeplink via=delegate source=$source url=$url")
+        main.post { deepLink.value = url; deepLinkVia.value = "via=delegate source=$source"; bringHostToFront() }
+    }
+
+    /** Deep-link walks: the OS handed the host a link of its own scheme (the router's fallback with no delegate). */
+    fun openedBySystem(url: String) {
+        note("opened by the system: $url")
+        android.util.Log.i("AppDNA-E2E", "AppDNA-E2E deeplink via=system url=$url")
+        main.post { deepLink.value = url; deepLinkVia.value = "via=system source=-" }
+    }
+
+    /** The host "navigates": its own screen comes over whatever AppDNA surface is up (an onboarding flow). */
+    private fun bringHostToFront() {
+        val ctx = appContext ?: return
+        runCatching {
+            ctx.startActivity(android.content.Intent(ctx, MainActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        }
     }
 }
 
@@ -267,6 +290,7 @@ internal fun WalkMenuScreen(activity: ComponentActivity?, title: String, items: 
             val uri = android.net.Uri.parse(link)
             Text("${uri.host ?: ""}${uri.path ?: ""}", style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Monospace)
             Text(link, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+            Text(WalkLog.deepLinkVia.value, fontFamily = FontFamily.Monospace)
             Button(modifier = Modifier.fillMaxWidth(), onClick = { WalkLog.deepLink.value = null }) { Text("Back to the menu") }
         } else {
             // An if / else, not an early `return@Column`: leaving an inline composable lambda early on recomposition

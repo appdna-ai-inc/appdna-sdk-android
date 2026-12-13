@@ -103,6 +103,16 @@ android {
         manifestPlaceholders["appdnaWalkMenu"] =
             (project.findProperty("appdnaWalkMenu") as String?) ?: ""
         /*
+         * A DEVICE-WALK build that must complete a purchase without Play (an emulator has no account): `stub`
+         * configures `billingProvider = RevenueCat` and hands the SDK a purchase controller that answers
+         * `Purchased`, exactly as a RevenueCat host's controller would. Everything after the store (the
+         * paywall's success handling, post-purchase routing, events) is the SDK's real code. Empty by default.
+         *
+         *     ./gradlew :sample:assembleDebug -PappdnaWalkPurchase=stub
+         */
+        manifestPlaceholders["appdnaWalkPurchase"] =
+            (project.findProperty("appdnaWalkPurchase") as String?) ?: ""
+        /*
          * Whether the sample's OWN FirebaseMessagingService (SampleMessagingService, which forwards to AppDNA) is
          * enabled. `false` leaves the SDK's AppDNAMessagingService as the service FCM delivers to — the delivery
          * walk's "SDK draws data-only messages" leg:

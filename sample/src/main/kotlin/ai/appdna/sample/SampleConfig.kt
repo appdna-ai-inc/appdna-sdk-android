@@ -23,6 +23,9 @@ internal object SampleConfig {
 
     fun walkMenu(context: Context): String? = meta(context, "ai.appdna.sample.WALK_MENU")
 
+    /** `stub` in a device-walk build that buys through [WalkPurchaseStub] (see sample/build.gradle.kts). */
+    fun walkPurchase(context: Context): String? = meta(context, "ai.appdna.sample.WALK_PURCHASE")
+
     /**
      * Whether this sample says it runs Sign in with Apple on Android (`AppDNAOptions.appleSignInOnAndroid`).
      * The sample runs no sign-in, so it is off unless a device walk turns it on (walk menu `apple_on_android`)

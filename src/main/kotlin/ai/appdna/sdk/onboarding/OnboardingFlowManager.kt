@@ -225,13 +225,19 @@ internal class OnboardingFlowManager(
                     // The delegate hears of the completion once the flow's activity is off the screen.
                     afterClose = { block -> OnboardingSurfaceClosed.afterClose(block) },
                     // Scheme-checked before the OS sees it — the URL comes from remote config.
+                    // An app link goes to the host's deep-link delegate first, else the OS; a web page opens
+                    // with the system. Scheme-checked before the OS sees it.
                     openRoute = { raw ->
-                        ai.appdna.sdk.core.URLSafety.sanitized(raw, activity)?.let { uri ->
-                            try {
-                                activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
-                                true
-                            } catch (_: Exception) { false }
-                        } ?: false
+                        if (ai.appdna.sdk.core.ConfigLink.isAppLink(raw)) {
+                            AppDNA.deepLinks.route(raw, "onboarding"); true
+                        } else {
+                            ai.appdna.sdk.core.URLSafety.sanitized(raw, activity)?.let { uri ->
+                                try {
+                                    activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
+                                    true
+                                } catch (_: Exception) { false }
+                            } ?: false
+                        }
                     },
                 )
             },

@@ -7,6 +7,18 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `AppDNADeepLinkDelegate.shouldOpen(url, params)` (optional, default `true`): veto a link before it is delivered, for
+  every link. The native SDK never asked it before (the generated interface declared it and nothing called it).
+- Links to screens in your own app, the same on every surface. A push `deep_link` / URL, an in-app message
+  "Open a screen in your app" CTA, an onboarding link or after-onboarding link, a paywall link or post-purchase link and
+  an AppDNA screen's deep link now go to your `AppDNADeepLinkDelegate` first, with `appdna_source` (`push`,
+  `in_app_message`, `onboarding`, `paywall`, `screen`) in `params`; with no delegate the system opens the link, so a link
+  in your app's own URL scheme comes back into the app. Before, a push link went only to the delegate (lost without one)
+  and every other surface only to the system. `deep_link_handled` carries the same `source`. A paywall's post-purchase
+  link is unchanged when you set a paywall delegate (`onPostPurchaseDeepLink` only); with no paywall delegate it now
+  goes through the deep-link delegate / system instead of being lost. It never goes to both. See Deep links → Opening
+  screens in your app.
+- A paywall CTA or restore control whose action is `link` opens `cta_url` / `restore_url` (it had no link to open).
 - In dark appearance, a paywall or onboarding step with no page background (drawn on the system page) gets a dark value only where an authored colour would not read on the system's dark page: text below 4.5:1 is lifted (hue kept), a button fill within 1.5:1 becomes a light button with a readable label, a vanishing border gets a visible one. Colours on their own fill and colours that already read are untouched; your own dark colours win; light appearance is unchanged.
 - In-app messages in dark appearance draw a dark surface: a colour with no `content.dark` value gets a dark default (a light background becomes `#1C1C1E`, text that would not read becomes the readable light ink, a button that would vanish becomes `#F5F5F7`, a label that would not read on its button becomes the readable ink on it). A `content.dark` value still wins. A message whose background is already dark is unchanged; light appearance is unchanged.
 - Content blocks inside an in-app message take their dark colours too: each block's own `dark` map is merged over it, then a colour that would not work on the dark message gets a derived one (near-neutral text becomes the matching light grey, coloured text keeps its hue and is lightened until it reads 4.5:1, a label is judged on its own fill, a light fill becomes `#2C2C2E`, an invisible stroke `#48484A`, a vanishing button `#F5F5F7`).
@@ -214,6 +226,14 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade alone was drawn before, with no chevron, and on a colour page only; the chevron now shows on an image page too.
 
 ### Fixed
+- A server-driven screen's CTA footer (`cta_footer` / `sticky_footer`) authored in the console drew no button: the
+  console wrote `text` and colours at the top of the section and the SDK read only `primary_button`. A top-level
+  `text` now draws as a `next` button, and the main button's `bg_color` / `text_color` / `corner_radius` are drawn.
+- A deep link that arrives before your deep-link delegate is set (a push that cold-launched the app, routed right after
+  `configure`) is held and delivered once when you set the delegate; a link an AppDNA surface routed falls back to the
+  system after about 2 seconds with no delegate. It used to be lost, and `deep_link_handled` was recorded anyway.
+- An onboarding link to a screen in your app (`exampleapp://…`) was sent to the browser (the Custom Tab pinned the browser
+  package). It now goes to your deep-link delegate (or the system opens it in your app).
 - A paywall's first frame is the paywall: the default plan is selected, the CTA enabled, the close (and Back) control there when it has no authored delay, and the content below the status bar (a `bleed_top` hero reaches under it, and the room kept for the close control counts it). It was painted with no selection, a faded CTA, no close and content under the bar, then corrected, which showed on a slow open. An authored close delay, entry animation or consent line is unchanged (#2923).
 - A `Restore Purchases` link in a paywall `legal` row pinned to the bottom zone (`zone: "bottom"`) and placed above the CTA section restores when tapped. It did nothing before; below the CTA, in the body and on iOS it already restored (#2920).
 - A paywall section does the same thing wherever it sits: a one-tap `product_as_cta` plan in a section pinned to the bottom zone (`zone: "bottom"`) buys when tapped, and a promo code typed in a pinned `promo_input`, or in one in the leading pane of a wide window, is sent to the delegate. The plan was only selected, and the code refused, before. In that leading pane a `plan_filter` features list follows the selected plan (#2928).

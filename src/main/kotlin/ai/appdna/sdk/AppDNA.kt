@@ -937,6 +937,10 @@ object AppDNA {
                 id?.anonId to id?.userId
             }
             push.manager = this.pushTokenManager
+            // Links an SDK surface routes from here (a push that launched the app) wait a short grace for the
+            // host's deep-link delegate before they fall back to the OS, which opens them with this context.
+            deepLinks.appContext = context.applicationContext
+            deepLinks.configuredAt = System.currentTimeMillis()
 
             // The FCM token is fetched by the bootstrap, right after the SDK's own "appdna" FirebaseApp
             // exists (see performBootstrap). Fetching it here ran before that app was created, so the

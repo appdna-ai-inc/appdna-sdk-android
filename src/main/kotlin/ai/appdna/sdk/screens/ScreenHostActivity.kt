@@ -462,7 +462,8 @@ private fun ScreenHostBody(
                     is SectionAction.Navigate -> { onDismiss(); ScreenManager.shared.showScreen(action.screenId) }
                     is SectionAction.OpenURL -> openUri(action.url)
                     is SectionAction.OpenWebview -> openUri(action.url)
-                    is SectionAction.DeepLink -> openUri(action.url)
+                    // The host's deep-link delegate first, else the OS (scheme-checked there).
+                    is SectionAction.DeepLink -> AppDNA.deepLinks.route(action.url, "screen")
                     is SectionAction.OpenAppSettings -> {
                         try {
                             activityContext.startActivity(

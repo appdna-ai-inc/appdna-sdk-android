@@ -614,9 +614,7 @@ internal class PaywallManager(
                     delay(delayMs)
                     PaywallActivity.dismissCurrent(suppressDismissCallback = true)
                     listener?.onPaywallDismissed(paywallId = paywallId)
-                    config.deep_link_url?.let { url ->
-                        listener?.onPostPurchaseDeepLink(paywallId = paywallId, url = url)
-                    }
+                    config.deep_link_url?.let { url -> PostPurchaseLink.deliver(paywallId, url, listener) }
                 }
                 "next_step" -> {
                     delay(delayMs)
@@ -833,5 +831,18 @@ internal class PaywallManager(
             d?.items?.forEach { item -> addIfHttp(item.icon) }
         }
         return urls.distinct()
+    }
+}
+
+/**
+ * Where a paywall's post-purchase link goes. ONE destination, never two, so nothing navigates twice:
+ * - a paywall delegate is set → `onPostPurchaseDeepLink` ONLY (the contract every existing integrator relies on);
+ * - no paywall delegate → the deep-link router: the host's `AppDNADeepLinkDelegate` with `appdna_source = paywall`, else
+ *   the system. Before this, the link was simply lost when no paywall delegate was set.
+ */
+internal object PostPurchaseLink {
+    fun deliver(paywallId: String, url: String, delegate: AppDNAPaywallDelegate?) {
+        if (delegate != null) delegate.onPostPurchaseDeepLink(paywallId = paywallId, url = url)
+        else AppDNA.deepLinks.route(url, "paywall")
     }
 }

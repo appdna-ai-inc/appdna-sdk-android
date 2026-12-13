@@ -49,6 +49,10 @@
         <meta-data
             android:name="ai.appdna.sample.WALK_MENU"
             android:value="${appdnaWalkMenu}" />
+        <!-- A device-walk build's purchase stub, `-PappdnaWalkPurchase=stub` (see sample/build.gradle.kts). Empty by default. -->
+        <meta-data
+            android:name="ai.appdna.sample.WALK_PURCHASE"
+            android:value="${appdnaWalkPurchase}" />
 
         <activity
             android:name=".MainActivity"

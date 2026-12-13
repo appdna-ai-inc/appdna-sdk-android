@@ -152,15 +152,8 @@ fun AppDNAScreenSlot(name: String) {
                                     } catch (_: Throwable) { /* best-effort */ }
                                 }
                             }
-                            is SectionAction.DeepLink -> {
-                                ai.appdna.sdk.core.URLSafety.sanitized(action.url, activityContext)?.let { uri ->
-                                    try {
-                                        val intent = Intent(Intent.ACTION_VIEW, uri)
-                                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        activityContext.startActivity(intent)
-                                    } catch (_: Throwable) { /* best-effort */ }
-                                }
-                            }
+                            // The host's deep-link delegate first, else the OS (scheme-checked there).
+                            is SectionAction.DeepLink -> AppDNA.deepLinks.route(action.url, "screen")
                             is SectionAction.ShowScreen -> ScreenManager.shared.showScreen(action.id)
                             is SectionAction.ShowPaywall -> action.id?.let { AppDNA.showPaywall(it) }
                             is SectionAction.ShowSurvey -> action.id?.let { AppDNA.showSurvey(it) }

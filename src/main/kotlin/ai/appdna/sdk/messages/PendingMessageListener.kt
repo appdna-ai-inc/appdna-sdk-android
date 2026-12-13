@@ -333,6 +333,10 @@ internal class PendingMessageListener(
 
         Handler(Looper.getMainLooper()).post {
             try {
+                // The CTA's onMessageAction (#2767) waits for the message to be gone, as MessageManager's does (#3001):
+                // a host that starts a screen from it starts it over its own activity, not over the closing message.
+                var tapped: CTAAction? = null
+                var wasTapped = false
                 // Kept on screen across a recreation of the host's activity (a fold, a rotation).
                 InAppMessageDialog.show(
                     activity,
@@ -346,6 +350,7 @@ internal class PendingMessageListener(
                                 "source" to "pending_messages",
                             ),
                         )
+                        if (!wasTapped) { wasTapped = true; tapped = config.content.cta_action }
                         handleCTAAction(onActivity, config.content.cta_action)
                     },
                     onDismiss = {
@@ -357,7 +362,10 @@ internal class PendingMessageListener(
                             ),
                         )
                     },
-                    onClosed = onClosed,
+                    onClosed = {
+                        if (wasTapped) notifyHostOfCTA(messageId, tapped)
+                        onClosed()
+                    },
                 )
                 onShown(true)
             } catch (err: Throwable) {
@@ -402,6 +410,22 @@ internal class PendingMessageListener(
     }
 
     internal companion object {
+        /**
+         * The host's `onMessageAction` for a CTA tap on a journey-delivered message, exactly as [MessageManager]
+         * calls it for a message shown by its trigger: the action type (`dismiss` when none) and `{"url": ...}` when the
+         * action carries a link. [post] puts it on the main thread (a seam for tests).
+         */
+        fun notifyHostOfCTA(
+            messageId: String,
+            action: CTAAction?,
+            post: (() -> Unit) -> Unit = { work -> Handler(Looper.getMainLooper()).post { work() } },
+        ) {
+            val ctaType = action?.type ?: "dismiss"
+            val ctaData: Map<String, Any>? = action?.url?.let { mapOf("url" to it) }
+            val host = ai.appdna.sdk.AppDNA.inAppMessages.delegate
+            post { host?.onMessageAction(messageId, ctaType, ctaData) }
+        }
+
         /** How many times a delivery that could not be drawn (no activity yet, at a cold launch) is retried. */
         internal const val MAX_PRESENT_ATTEMPTS = 5
 

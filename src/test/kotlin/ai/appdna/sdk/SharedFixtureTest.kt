@@ -214,6 +214,7 @@ class SharedFixtureTest(
         ai.appdna.sdk.integrations.PushTapRouter.routeSink = null
         ai.appdna.sdk.integrations.PushSoundChannels.rawResourceId = { c, key -> c.resources.getIdentifier(key, "raw", c.packageName) }
         AppDNA.deepLinks.setDelegate(null)
+        AppDNA.deepLinks.resetPendingForTesting()
         AppDNA.deepLinks.track = { name, props -> AppDNA.track(name, props) }
         ctx.getSharedPreferences("ai.appdna.sdk.msg_freq", Context.MODE_PRIVATE).edit().clear().commit()
     }
@@ -273,6 +274,10 @@ class SharedFixtureTest(
             "restore_purchases" -> runRestorePurchases(action, spy)
             "show_message" -> runShowMessage(action, spy)
             "tap_link" -> runTapLink(action, spy)
+            "open_config_link" -> runOpenConfigLink(action, spy)
+            "open_deep_link" -> runOpenDeepLink(action, spy)
+            "post_purchase_link" -> runPostPurchaseLink(action, spy)
+            "resolve_cta_footer" -> runResolveCtaFooter(action, spy)
             "pick_measurement" -> runPickMeasurement(action, spy)
             "interpolate_template" -> runInterpolateTemplate(action, spy)
             "fetch_remote_config" -> runFetchRemoteConfig(action, spy)
@@ -2060,6 +2065,88 @@ class SharedFixtureTest(
         val freqPrefs = ctx.getSharedPreferences("ai.appdna.sdk.msg_freq", Context.MODE_PRIVATE)
         spy.state["frequency_recorded"] = freqPrefs.all.keys.any { it.contains(messageId) } ||
             !MessageFrequencyTracker(ctx).canShow(messageId, "once")
+    }
+
+    /**
+     * REAL: [ai.appdna.sdk.core.ConfigLink.isAppLink] (the decision `InAppLinks.open` makes before anything else: an
+     * app link goes to the deep-link router, ), [ai.appdna.sdk.core.URLSafety.sanitized] and
+     * [ai.appdna.sdk.core.InAppLinks.isWebPage], the decision `InAppLinks.intentFor` makes before it builds a Custom
+     * Tab. Each `host_schemes` entry is declared on an activity of THIS package, as a host
+     * app's manifest does.
+     */
+    private fun runOpenConfigLink(action: JSONObject, spy: Spy) {
+        val raw = action.getString("url")
+        val schemes = action.optJSONArray("host_schemes")?.asList()?.map { it.toString() } ?: emptyList()
+        val pm = org.robolectric.Shadows.shadowOf(ctx.packageManager)
+        val host = android.content.ComponentName(ctx.packageName, "${ctx.packageName}.HostActivity")
+        pm.addActivityIfNotPresent(host)
+        for (scheme in schemes) {
+            pm.addIntentFilterForActivity(host, android.content.IntentFilter(android.content.Intent.ACTION_VIEW).apply {
+                addCategory(android.content.Intent.CATEGORY_DEFAULT); addCategory(android.content.Intent.CATEGORY_BROWSABLE); addDataScheme(scheme)
+            })
+        }
+        val uri = ai.appdna.sdk.core.URLSafety.sanitized(raw, ctx)
+        spy.state["opened_via"] = when {
+            ai.appdna.sdk.core.ConfigLink.isAppLink(raw) -> "app"
+            uri == null -> "refused"
+            ai.appdna.sdk.core.InAppLinks.isWebPage(uri) -> "in_app_browser"
+            else -> "system"
+        }
+    }
+
+    /** REAL: a fresh [DeepLinksModule]: `handleURL`, then `setDelegate` when the host sets it after the link arrived. */
+    private fun runOpenDeepLink(action: JSONObject, spy: Spy) {
+        val url = action.getString("url")
+        val module = DeepLinksModule()
+        var handled = 0
+        module.track = { name, _ -> if (name == "deep_link_handled") handled++ }
+        val urls = mutableListOf<String>()
+        module.handleURL(url)
+        when (action.optString("delegate")) {
+            "set_after" -> module.setDelegate(object : AppDNADeepLinkDelegate {
+                override fun shouldOpen(url: String, params: Map<String, String>) = action.optBoolean("should_open", true)
+                override fun onDeepLinkReceived(url: String, params: Map<String, String>) { urls += url }
+            })
+            "never" -> Unit
+            else -> unsupported("open_deep_link: delegate must be set_after or never")
+        }
+        spy.state["delivered_urls"] = urls
+        spy.state["deep_link_handled_count"] = handled
+        spy.state["held"] = module.pendingCount
+    }
+
+    /** REAL: [ai.appdna.sdk.paywalls.PostPurchaseLink.deliver] (what the paywall manager and the onboarding bridge call) against the REAL router. */
+    private fun runPostPurchaseLink(action: JSONObject, spy: Spy) {
+        val url = action.getString("url")
+        val paywallUrls = mutableListOf<String>()
+        val linkUrls = mutableListOf<String>()
+        var source: String? = null
+        val paywall = object : ai.appdna.sdk.paywalls.AppDNAPaywallDelegate {
+            override fun onPostPurchaseDeepLink(paywallId: String, url: String) { paywallUrls += url }
+        }
+        AppDNA.deepLinks.track = { _, _ -> }
+        AppDNA.deepLinks.setDelegate(object : AppDNADeepLinkDelegate {
+            override fun onDeepLinkReceived(url: String, params: Map<String, String>) { linkUrls += url; source = params["appdna_source"] }
+        })
+        ai.appdna.sdk.paywalls.PostPurchaseLink.deliver("pw_fixture", url, if (action.optBoolean("paywall_delegate")) paywall else null)
+        AppDNA.deepLinks.setDelegate(null)
+        spy.state["paywall_delegate_urls"] = paywallUrls
+        spy.state["deep_link_urls"] = linkUrls
+        source?.let { spy.state["deep_link_source"] = it }
+    }
+
+    /** REAL: [ai.appdna.sdk.screens.sections.CTAFooterModel.resolve], the one call the CTA footer renderer makes. */
+    private fun runResolveCtaFooter(action: JSONObject, spy: Spy) {
+        @Suppress("UNCHECKED_CAST")
+        val data = (action.optJSONObject("data") ?: JSONObject()).asMap() as Map<String, Any?>
+        val m = ai.appdna.sdk.screens.sections.CTAFooterModel.resolve(data)
+        fun enc(b: ai.appdna.sdk.screens.sections.CTAFooterModel.Button?): Any = b?.let {
+            mapOf("text" to it.text, "action" to it.action, "action_value" to (it.actionValue ?: "none"),
+                "bg_color" to (it.bgColor ?: "none"), "text_color" to (it.textColor ?: "none"), "corner_radius" to it.cornerRadius)
+        } ?: "none"
+        spy.state["primary"] = enc(m.primary)
+        spy.state["secondary"] = enc(m.secondary)
+        spy.state["disclaimer"] = m.disclaimer ?: "none"
     }
 
     private fun runTapLink(action: JSONObject, spy: Spy) {

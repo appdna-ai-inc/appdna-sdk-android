@@ -623,6 +623,9 @@ data class PaywallSectionData(
      */
     val cta_action: String? = null,
     val restore_action: String? = null,
+    /** The link the CTA / the restore link opens when its action is `link`. */
+    val cta_url: String? = null,
+    val restore_url: String? = null,
     /** Additional buttons, rendered under the CTA in authored order. */
     val extra_buttons: List<PaywallExtraButton>? = null,
 
@@ -2170,6 +2173,8 @@ internal object PaywallConfigParser {
                 // Authored button actions and extra buttons.
                 cta_action = d.str(SURFACE, path, "cta_action"),
                 restore_action = d.str(SURFACE, path, "restore_action"),
+                cta_url = d.str(SURFACE, path, "cta_url"),
+                restore_url = d.str(SURFACE, path, "restore_url"),
                 extra_buttons = (d.list(SURFACE, path, "extra_buttons"))?.mapNotNull { raw ->
                     @Suppress("UNCHECKED_CAST")
                     val m = raw as? Map<String, Any?> ?: return@mapNotNull null
