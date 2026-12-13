@@ -89,7 +89,9 @@ class NavRowEdgesRenderTest {
         val e = edges(mapOf("nav_accessory" to mapOf("type" to "skip", "text" to "Skip", "text_color" to "#0000FF")), second = true, name = "back-bar-skip")
         val skip = compose.onNodeWithText("Skip", useUnmergedTree = true).getUnclippedBoundsInRoot()
         println("[nav-row] skip box ${skip.left}..${skip.right}")
-        assertEquals("the link ends 16 from the edge", 16f, 393f - skip.right.value, 0.6f)
+        // the touch box carries the slot's own 8; the word inside it ends 16 from the edge (its ink up to 2 before that)
+        assertEquals("the touch box ends 8 from the edge", 8f, 393f - skip.right.value, 0.6f)
+        assertEquals("the word ends 16 from the edge", 17f, e.pill!!.second.toFloat(), 1.5f)
         assertEquals("the track starts at 60", 60f, e.track!!.first.toFloat(), 1.5f)
         assertEquals("and ends 8 before the link", 393f - skip.left.value + 8f, e.track.second.toFloat(), 1.5f)
     }
