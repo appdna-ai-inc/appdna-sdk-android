@@ -3260,6 +3260,8 @@ internal fun PaywallSectionView(
                         containerColor = if (isSelected) selectedBg else unselectedBg,
                     ),
                 ) {
+                  // the border sits OUTSIDE card_padding (the console's border-box card): 2 selected, 1 when a border is drawn.
+                  Column(modifier = Modifier.fillMaxWidth().padding(PlanCardBorderBox.inset(isSelected, drawn = isSelected || unselectedBorder != null).dp)) {
                     if (badgeIsBanner && !badgeIsBottomBanner) PaywallPlanBadge.text(plan.badge)?.let { BadgeBanner(loc("plan.$planIdx.badge", it)) }
                     // The content and, in its own trailing column, the selection circle: the name wraps
                     // before it reaches the circle, as on iOS and the vertical stack.
@@ -3677,6 +3679,7 @@ internal fun PaywallSectionView(
                         BottomBadgeBanner(loc("plan.$planIdx.badge", it), resolvedTextColor,
                             (if (isSelected) selectedBorderColor else (unselectedBorder ?: Color.Gray.copy(alpha = 0.3f))).copy(alpha = 0.6f))
                     }
+                  }
                 }
                         // The badge straddles the card's top edge, half above and half on it. A sibling of
                         // the Card, because the Card clips its content to its shape. iOS `PlanCard` overlays
@@ -4664,7 +4667,9 @@ internal fun PaywallSectionView(
                                             else (unselectedBgColor ?: cardUnselectedFill)
                                     )
                                 ) {
-                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                    // the border sits OUTSIDE card_padding, as the console's border-box card draws it (border +
+                                    // card_padding + content + card_padding + border; 2 selected, 1 not). `.border` draws in this band.
+                                    Column(modifier = Modifier.fillMaxWidth().padding(PlanCardBorderBox.inset(isSelected).dp)) {
                                     if (badgeIsBanner && !badgeIsBottomBanner) PaywallPlanBadge.text(plan.badge)?.let { BadgeBanner(loc("plan.$planIdx.badge", it)) }
                                     // Plan image, full-width at the card top (iOS
                                     // PlanCard.swift:75). Dropped on the DEFAULT layout like
@@ -8073,3 +8078,7 @@ internal fun PlanSubtitleText(text: String, struck: String?, struckColor: Color,
     else Text(text = line, style = LocalTextStyle.current.merge(style), modifier = width.testTag(PaywallPurchaseElements.TAG_STRUCK_INLINE))
 }
 
+/** A plan card's border band, kept OUTSIDE its card_padding as the console's border-box card draws it. iOS `PlanCard`. */
+internal object PlanCardBorderBox {
+    fun inset(selected: Boolean, drawn: Boolean = true): Float = if (!drawn) 0f else if (selected) 2f else 1f
+}
