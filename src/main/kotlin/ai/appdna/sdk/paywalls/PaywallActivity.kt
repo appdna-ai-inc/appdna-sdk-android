@@ -1587,8 +1587,9 @@ fun PaywallScreen(
                         promoState = promoState,
                         onPromoCodeChange = { promoCode = it },
                         onPromoStateChange = { promoState = it },
+                        // inside the section's container, before the footer row, as the console draws it
+                        ctaTextLink = if (textLinkInCta) ({ textLinkDismiss(true) }) else null,
                     )
-                    if (textLinkInCta) textLinkDismiss(true)
                 }
             }
 
@@ -2412,6 +2413,8 @@ internal fun PaywallSectionView(
     promoState: String = "idle",
     onPromoCodeChange: (String) -> Unit = {},
     onPromoStateChange: (String) -> Unit = {},
+    /** The `text_link` dismiss of a CTA section, drawn inside it: under the button and Restore, above the footer row. */
+    ctaTextLink: (@Composable () -> Unit)? = null,
     /**
      * The width the floating dismiss control occupies in the top corner, reserved on BOTH
      * sides of the header so centred text stays centred.
@@ -5295,15 +5298,8 @@ internal fun PaywallSectionView(
             val consentLine = PaywallPurchaseElements.consentText(section.data)
             val ownConsent = remember { mutableStateOf(false) }
             val consentState = LocalPaywallConsent.current ?: ownConsent
-            // The section's own container (padding, background, border) is around everything the section draws, as the
-            // console draws it. A padding-only container adds room and nothing else: no clip, so a button's glow keeps its spread.
-            Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().run { with(StyleEngine) {
-                section.style?.container?.let { c ->
-                    c.takeIf { PaywallSectionBox.onlyPads(it) }?.padding?.let { p ->
-                        padding(start = maxOf(0.0, p.left ?: 0.0).dp, top = maxOf(0.0, p.top ?: 0.0).dp, end = maxOf(0.0, p.right ?: 0.0).dp, bottom = maxOf(0.0, p.bottom ?: 0.0).dp)
-                    } ?: applyContainerStyle(c)
-                } ?: this@run
-            } }) {
+            // The section's own container (padding, background, border) is around everything the section draws, as the console draws it.
+            Column(modifier = PaywallSectionBox.around(Modifier.fillMaxWidth().navigationBarsPadding(), section.style?.container, clips = false)) {
                 if (showRestoreLink && restorePosition == "above") {
                     RestoreLink()
                     Spacer(Modifier.height(restoreGap))
@@ -5577,6 +5573,7 @@ internal fun PaywallSectionView(
                     Spacer(Modifier.height(restoreGap))
                     RestoreLink()
                 }
+                ctaTextLink?.invoke()
                 // The row under the CTA: a note chip on the left, and Restore on the right with `footer_row`.
                 if (PaywallPurchaseElements.hasFooterRow(section.data)) {
                     Spacer(Modifier.height(restoreGap))
@@ -5945,8 +5942,7 @@ internal fun PaywallSectionView(
             // the image as a phone's screen in a device frame, the device cut at the section's foot.
             val sectionHeight = (section.data?.height ?: 240f).dp
             androidx.compose.foundation.layout.BoxWithConstraints(
-                modifier = Modifier.fillMaxWidth().height(sectionHeight).clipToBounds()
-                    .run { with(StyleEngine) { applyContainerStyle(section.style?.container) } },
+                modifier = PaywallSectionBox.around(Modifier.fillMaxWidth(), section.style?.container).height(sectionHeight).clipToBounds(),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 val f = PaywallPhoneFrame.resolve(section.data?.image_look?.image_frame, section.data?.image_look?.image_frame_width,
@@ -6013,6 +6009,8 @@ internal fun PaywallSectionView(
                         } else Modifier,
                     )
                     .fillMaxWidth()
+                    // outside the picture's own height: after it, the padding came out of the picture (a 27 tall one with 16 + 13 was gone).
+                    .let { PaywallSectionBox.around(it, section.style?.container) }
                     .then(heightMod)
                     .testTag(PaywallImageTopBleed.HERO_TAG),
             ) {
@@ -6025,8 +6023,7 @@ internal fun PaywallSectionView(
                         .fillMaxWidth()
                         .then(heightMod)
                         .clip(RoundedCornerShape(bleed.cornerRadius.dp))
-                        .then(Modifier.authoredImageSemantics(PaywallImageAccessibility.label(section.data)))
-                        .run { with(StyleEngine) { applyContainerStyle(section.style?.container) } },
+                        .then(Modifier.authoredImageSemantics(PaywallImageAccessibility.label(section.data))),
                     contentScale = PaywallImageFit.scale(section.data?.image_look?.image_fit),
                 )
                 if (bleed.fade) {
@@ -6043,7 +6040,7 @@ internal fun PaywallSectionView(
             }
         }
         "spacer" -> {
-            Spacer(modifier = Modifier.height(PaywallSpacerHeight.resolve(section.data).dp).run { with(StyleEngine) { applyContainerStyle(section.style?.container) } })
+            Spacer(modifier = PaywallSectionBox.around(Modifier, section.style?.container).height(PaywallSpacerHeight.resolve(section.data).dp))
         }
         // Lottie section
         "lottie" -> {
