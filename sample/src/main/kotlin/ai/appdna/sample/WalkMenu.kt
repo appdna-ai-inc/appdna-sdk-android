@@ -4,7 +4,7 @@
 // the code. A walk build instead carries its menu in the merged manifest (`-PappdnaWalkMenu=<base64>`,
 // see build.gradle.kts): base64 of {"title", "items": [{"title", "kind", "value"}]}, where kind is one
 // of flow, default_flow, placement, paywall, survey, survey_placement, screen, track, identify, reset, push, set_push_token,
-// apple_on_android. Empty by default, so a stock build opens
+// apple_on_android, sign_in_answer. Empty by default, so a stock build opens
 // on the demo screen exactly as before. 🔴 This module is mirrored to the PUBLIC SDK repo: no key, id or
 // URL is committed here — the values are supplied by whoever builds the walk.
 package ai.appdna.sample
@@ -98,6 +98,12 @@ internal object WalkMenu {
             "set_push_token" -> { AppDNA.setPushToken(item.value); WalkLog.note("setPushToken(${item.value.take(12)}…)") }
             // The `appleSignInOnAndroid` option is read at configure, so this stores the choice for the NEXT launch
             // (SampleApp reads it); the walk relaunches the app after tapping it.
+            // how the walk host answers `onSignInRequested` — "host" takes the user to its own sign-in screen,
+            // anything else declines (the SDK opens the in-flow sign-in step or ends the flow as a dismiss).
+            "sign_in_answer" -> {
+                WalkLog.signInAnswer = item.value
+                WalkLog.note("onSignInRequested will answer ${if (item.value == "host") "true (host sign-in)" else "false (decline)"}")
+            }
             "apple_on_android" -> {
                 val on = item.value == "true"
                 SampleConfig.setAppleSignInOnAndroid(activity, on)
@@ -122,7 +128,7 @@ internal object WalkLog : ai.appdna.sdk.generated.AppDNALifecycleDelegate, AppDN
     val deepLink = mutableStateOf<String?>(null)
     private val main = Handler(Looper.getMainLooper())
     private val clock = SimpleDateFormat("HH:mm:ss", Locale.US)
-    private val keys = listOf("flow_id", "paywall_id", "survey_id", "product_id", "placement", "step_id", "experiment_id", "variant", "error", "reason", "url", "responses")
+    private val keys = listOf("flow_id", "paywall_id", "survey_id", "product_id", "placement", "step_id", "experiment_id", "variant", "error", "reason", "url", "responses", "outcome", "block_id")
 
     /** Read by the test validator: a real backend check fails without a network, so it gives no answer then. */
     private var connectivity: android.net.ConnectivityManager? = null
@@ -146,6 +152,26 @@ internal object WalkLog : ai.appdna.sdk.generated.AppDNALifecycleDelegate, AppDN
     override fun onEventTracked(name: String, properties: Map<String, Any?>) {
         val detail = keys.mapNotNull { k -> properties[k]?.let { "$k=$it" } }.joinToString(" ")
         note(if (detail.isEmpty()) name else "$name $detail")
+        // a walk reads the sign-in events' properties from logcat, not only from the on-screen log.
+        if (name == "onboarding_sign_in_requested" || name == "onboarding_flow_dismissed") {
+            android.util.Log.i("AppDNA-E2E", "AppDNA-E2E event $name $detail")
+        }
+    }
+
+    /** Walk: the menu's `sign_in_answer` item; "host" answers true. */
+    @Volatile var signInAnswer: String = "decline"
+
+    /**
+     * "I already have an account". A synthetic host: answering true, it shows its own sign-in screen (the deep
+     * link screen, `appdnasample://sign-in`); declining, the SDK decides.
+     */
+    override suspend fun onSignInRequested(flowId: String, stepId: String): Boolean {
+        val answer = signInAnswer == "host"
+        val line = "sign-in requested flow=$flowId step=$stepId answer=$answer"
+        note(line)
+        android.util.Log.i("AppDNA-E2E", "AppDNA-E2E $line")
+        if (answer) main.post { deepLink.value = "appdnasample://sign-in" }
+        return answer
     }
 
     // The onboarding callbacks a walk has to READ, not infer: the step on screen (a timed advance is clocked
@@ -158,6 +184,7 @@ internal object WalkLog : ai.appdna.sdk.generated.AppDNALifecycleDelegate, AppDN
     /** walk: a dismissed flow is read back, so a walk can tell "closed" from "completed". */
     override fun onOnboardingDismissed(flowId: String, atStep: Int) {
         note("onboarding dismissed flow=$flowId at_step=$atStep")
+        android.util.Log.i("AppDNA-E2E", "AppDNA-E2E onboarding dismissed flow=$flowId at_step=$atStep")
     }
 
     /** The sign-in walk's flows: only these get the synthetic sign-in handler below. */
