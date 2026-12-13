@@ -300,16 +300,62 @@ data class ChartModel(
         }
 }
 
+/**
+ * A smooth line's segments as cubic control points: a monotone cubic (Fritsch-Carlson tangents) through the points. It never
+ * rises above or falls below the two values it runs between, is flat only at a real turning point or along a level run, and
+ * draws two points as a straight line. iOS `ChartCurve`, console `chartCurve`; fixture `dto_parsing/chart_line_curve`.
+ */
+internal object ChartCurve {
+    data class Segment(val c1: Offset, val c2: Offset)
+
+    fun segments(pts: List<Offset>): List<Segment> {
+        val n = pts.size
+        if (n < 2) return emptyList()
+        val slope = FloatArray(n - 1) { i ->
+            val dx = pts[i + 1].x - pts[i].x
+            if (dx == 0f) 0f else (pts[i + 1].y - pts[i].y) / dx
+        }
+        val m = FloatArray(n) { i ->
+            when {
+                i == 0 -> slope[0]
+                i == n - 1 -> slope[n - 2]
+                slope[i - 1] * slope[i] <= 0f -> 0f
+                else -> (slope[i - 1] + slope[i]) / 2f
+            }
+        }
+        for (i in slope.indices) {
+            val d = slope[i]
+            if (d == 0f) {
+                m[i] = 0f
+                m[i + 1] = 0f
+                continue
+            }
+            val a = m[i] / d
+            val b = m[i + 1] / d
+            val s = a * a + b * b
+            if (s > 9f) {
+                val t = 3f / kotlin.math.sqrt(s)
+                m[i] = t * a * d
+                m[i + 1] = t * b * d
+            }
+        }
+        return slope.indices.map { i ->
+            val h = (pts[i + 1].x - pts[i].x) / 3f
+            Segment(Offset(pts[i].x + h, pts[i].y + m[i] * h), Offset(pts[i + 1].x - h, pts[i + 1].y - m[i + 1] * h))
+        }
+    }
+}
+
 internal fun chartLinePath(pts: List<Offset>, smooth: Boolean, scale: Float): Path {
     val p = Path()
     if (pts.isEmpty()) return p
     p.moveTo(pts[0].x * scale, pts[0].y * scale)
+    val curve = if (smooth) ChartCurve.segments(pts) else emptyList()
     for (i in 1 until pts.size) {
-        val a = pts[i - 1]
         val b = pts[i]
         if (smooth) {
-            val mx = (a.x + b.x) / 2
-            p.cubicTo(mx * scale, a.y * scale, mx * scale, b.y * scale, b.x * scale, b.y * scale)
+            val s = curve[i - 1]
+            p.cubicTo(s.c1.x * scale, s.c1.y * scale, s.c2.x * scale, s.c2.y * scale, b.x * scale, b.y * scale)
         } else {
             p.lineTo(b.x * scale, b.y * scale)
         }

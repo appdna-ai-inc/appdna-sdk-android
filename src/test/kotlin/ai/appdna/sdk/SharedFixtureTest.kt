@@ -617,6 +617,7 @@ class SharedFixtureTest(
             "resolve_measurement_ruler_major_tick_color" -> runMeasurementRulerMajorTickColor(action, spy)
             "resolve_chart" -> runChart(action, spy)
             "resolve_chart_extras" -> runChartExtras(action, spy)
+            "resolve_chart_line_curve" -> runChartLineCurve(action, spy)
             "resolve_chart_grid_top" -> runChartGridTop(action, spy)
             "resolve_chart_stacked_pair" -> runChartStackedPair(action, spy)
             "resolve_features_layout" -> runFeaturesLayout(action, spy)
@@ -5286,6 +5287,19 @@ class SharedFixtureTest(
             check(block.type == "chart") { "the block type parses as chart" }
             val m = ai.appdna.sdk.core.ChartModel.from(block.field_config, block.height)
             if (m == null) listOf("none", 0, -1, emptyList<Double>()) else listOf(m.type, m.fractions.size, m.highlightIndex, m.fractions) + listOfNotNull(m.compareFractions)
+        }
+    }
+
+    private fun runChartLineCurve(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_chart_line_curve without cases")
+        fun fmt(v: Float): String {
+            val r = Math.round(v * 10) / 10.0
+            return if (r == kotlin.math.floor(r)) r.toLong().toString() else r.toString()
+        }
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val raw = cases.getJSONObject(i).getJSONArray("points")
+            val pts = (0 until raw.length()).map { k -> raw.getJSONArray(k).let { androidx.compose.ui.geometry.Offset(it.getDouble(0).toFloat(), it.getDouble(1).toFloat()) } }
+            ai.appdna.sdk.core.ChartCurve.segments(pts).map { s -> listOf(s.c1.x, s.c1.y, s.c2.x, s.c2.y).joinToString(",") { fmt(it) } }
         }
     }
 
