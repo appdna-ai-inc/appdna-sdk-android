@@ -1,5 +1,7 @@
 package ai.appdna.sdk.paywalls
 
+import androidx.compose.ui.Modifier
+
 /**
  * Paywall sections stack edge to edge, and each draws the console's own box around its content.
  *
@@ -171,6 +173,14 @@ object PaywallSectionBox {
     /** Whether a container paints something its box should be inside of: a background, a visible border or a shadow. */
     private fun paints(c: ai.appdna.sdk.core.ElementStyleConfig): Boolean =
         c.background != null || (c.border?.width ?: 0.0) > 0.0 || c.shadow != null
+
+    /**
+     * A section's container around a content of a FIXED size (a CTA's button, an image): it goes on the box outside that
+     * size, never after it, where its padding is taken out of the content. [clips] cuts the content to the container's
+     * corners (a rounded image); a CTA section never does, so its button's glow keeps its spread, as on the console.
+     */
+    fun around(modifier: Modifier, c: ai.appdna.sdk.core.ElementStyleConfig?, clips: Boolean = true): Modifier =
+        with(ai.appdna.sdk.core.StyleEngine) { modifier.applyContainerStyle(c, clips) }
 
     /**
      * The section's box drawn INSIDE its container, as the console draws the box padding and the container's

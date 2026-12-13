@@ -298,7 +298,10 @@ object StyleEngine {
     /**
      * Apply ElementStyleConfig as Modifier extensions.
      */
-    fun Modifier.applyContainerStyle(style: ElementStyleConfig?): Modifier {
+    fun Modifier.applyContainerStyle(style: ElementStyleConfig?): Modifier = applyContainerStyle(style, clips = true)
+
+    /** [clips] false: the fill, border and padding are drawn and nothing inside is cut, so a child's glow keeps its spread (the console clips nothing). */
+    fun Modifier.applyContainerStyle(style: ElementStyleConfig?, clips: Boolean): Modifier {
         if (style == null) return this
 
         // Per-corner radius support
@@ -327,7 +330,7 @@ object StyleEngine {
             }
         }
         // Clip
-        mod = mod.clip(shape)
+        if (clips) mod = mod.clip(shape)
         // Border
         style.border?.let { b ->
             if ((b.width ?: 0.0) > 0) {
