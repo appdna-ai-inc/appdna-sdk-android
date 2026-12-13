@@ -2641,7 +2641,8 @@ internal object BlockMarginPlacement {
 
     fun outsideSize(width: String?, height: String?, style: BlockStyle?): Boolean {
         if (style == null) return false
-        val hasMargin = (style.margin_top ?: 0.0) != 0.0 || (style.margin_bottom ?: 0.0) != 0.0
+        // #2904: a published mixed-sign margin's negative side is `signed_margin_*` (with 0 under `margin_*`): the drawn value.
+        val hasMargin = (style.signed_margin_top ?: style.margin_top ?: 0.0) != 0.0 || (style.signed_margin_bottom ?: style.margin_bottom ?: 0.0) != 0.0
         return hasMargin && (parseSizeValue(width) is SizeValue.Px || parseSizeValue(height) is SizeValue.Px)
     }
 
@@ -2651,7 +2652,8 @@ internal object BlockMarginPlacement {
      * The side margins never collapse, so they stay inside the authored width. Fixture `resolve_block_margin_placement`.
      */
     fun outside(height: String?, style: BlockStyle): Pair<Double, Double> =
-        (style.margin_top ?: 0.0) to (if (parseSizeValue(height) is SizeValue.Px) 0.0 else style.margin_bottom ?: 0.0)
+        (style.signed_margin_top ?: style.margin_top ?: 0.0) to
+            (if (parseSizeValue(height) is SizeValue.Px) 0.0 else style.signed_margin_bottom ?: style.margin_bottom ?: 0.0)
 }
 
 @Composable
