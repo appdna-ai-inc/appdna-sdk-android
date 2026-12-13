@@ -2501,9 +2501,7 @@ internal object OnboardingConfigParser {
                 // `action: "open_sheet"`'s target, the id of a sheet on the same step. Folded here
                 // for the same 255-arg reason. Read by `ContentBlock.sheetId`.
                 val sheetId = bm.str(SURFACE, path, "sheet_id")
-                // An image's legacy top-level `aspect_ratio` (the console now writes field_config.aspect_ratio, which wins).
-                val aspectTop = if (bm.str(SURFACE, path, "type") == "image") bm.str(SURFACE, path, "aspect_ratio") else null
-                if (aspectTop == null && labelFormat == null && customLabel == null && videoControls == null &&
+                if (labelFormat == null && customLabel == null && videoControls == null &&
                     particleColor == null && particleOpacity == null && particleSpeed == null &&
                     timerVariant == null && labelPlacement == null && loadingTextAlign == null &&
                     wheelLineColor == null && wheelLineStrokeWidth == null &&
@@ -2542,7 +2540,6 @@ internal object OnboardingConfigParser {
                     if (authSuccessLink != null) merged["auth_success_link"] = authSuccessLink
                     if (shareUrl != null) merged.putIfAbsent("share_url", shareUrl)
                     if (sheetId != null) merged.putIfAbsent(StepSheets.SHEET_ID_KEY, sheetId)
-                    if (aspectTop != null) merged.putIfAbsent("aspect_ratio", aspectTop)
                     merged
                 }
             },
