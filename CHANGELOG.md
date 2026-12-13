@@ -243,6 +243,7 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade alone was drawn before, with no chevron, and on a colour page only; the chevron now shows on an image page too.
 
 ### Fixed
+- A date or time wheel's rows off the band draw an authored text colour at 55% opacity, as iOS and the console preview do; they drew at full strength, as bright as the band's row.
 - An onboarding flow that does not set `settings.block_spacing` draws no gap above a `spacer` or a `divider` again (their own height or margin is the space), as iOS and the console preview do. Since `block_spacing` was added, every spacer and divider in such a flow had an extra 12 dp above it. A flow that sets `block_spacing` is unchanged: the value is every gap.
 - A `segmented_toggle` with `segment_contents: "full"`: an unselected segment's unauthored savings and trial lines are read off the control's track, as a plan card's are, so they reach 4.5:1 there; the savings line was `#22C55E` on any track (2.3:1 on a light one) and the trial line the plain accent.
 - A `single_hero` plans section heroes the authored default plan (`is_default`), as iOS and the console draw it, and lists the other plans under "More options" in their order; it always heroed the first plan.
