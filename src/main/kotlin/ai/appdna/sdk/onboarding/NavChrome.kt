@@ -358,7 +358,11 @@ internal data class StepPresentation(
     /** the bottom zone floats over the scrolling content (which runs on under it), and the fade behind it. */
     val bottomZoneFloats: Boolean = false,
     val bottomZoneFade: Fade? = null,
+    /** the bottom zone's top edge (a step's own `bottom_zone_edge`, else the flow's): null draws nothing. */
+    val bottomZoneEdge: ZoneEdge? = null,
 ) {
+    /** [line] along the edge, [shade] above it, [fill] from the edge down; the first block sits [topPadding] below. */
+    data class ZoneEdge(val line: NavLine?, val shade: Fade?, val fill: String?, val topPadding: Double)
     data class NavLine(val color: String, val thickness: Double)
     data class Fade(val color: String, val height: Double)
     data class Sheet(val backdropColor: String, val topInset: Double, val cornerRadius: Double, val peek: Boolean, val peekColor: String?)
@@ -371,7 +375,10 @@ internal data class StepPresentation(
             val b = headerBand?.let { "${it.color}@${fmt(it.bottomPadding)}" } ?: "-"
             val d = navDivider?.let { "|navdiv:${it.color}@${fmt(it.thickness)}" } ?: ""
             val fl = if (bottomZoneFloats) "|float" + (bottomZoneFade?.let { ":${it.color}@${fmt(it.height)}" } ?: "") else ""
-            return "swipe:${if (swipeAdvances) 1 else 0}|sheet:$s|band:$b${if (contentOnNavRow) "|onnav" else ""}$d$fl"
+            val e = bottomZoneEdge?.let { z ->
+                "|edge:${z.line?.let { "${it.color}@${fmt(it.thickness)}" } ?: "-"}/${z.shade?.let { "${it.color}@${fmt(it.height)}" } ?: "-"}/${z.fill ?: "-"}/pad:${fmt(z.topPadding)}"
+            } ?: ""
+            return "swipe:${if (swipeAdvances) 1 else 0}|sheet:$s|band:$b${if (contentOnNavRow) "|onnav" else ""}$d$fl$e"
         }
 
     companion object {
@@ -384,12 +391,32 @@ internal data class StepPresentation(
         const val MAX_DIVIDER_THICKNESS = 8.0
         const val DEFAULT_FADE_HEIGHT = 48.0
         const val MAX_FADE_HEIGHT = 300.0
+        const val DEFAULT_SHADE_HEIGHT = 12.0
+        const val MAX_SHADE_HEIGHT = 100.0
+        const val DEFAULT_EDGE_PADDING = 12.0
+        const val MAX_EDGE_PADDING = 80.0
         /** A swipe must travel this far (dp), mostly sideways, to count. */
         const val SWIPE_MIN_DISTANCE = 60.0
         const val SWIPE_DOMINANCE = 1.5
 
         private fun nonBlank(s: String?): String? = s?.takeIf { it.isNotBlank() }
         private fun nonNegative(v: Double?, fallback: Double): Double = if (v != null && v.isFinite() && v >= 0) v else fallback
+
+        private fun inRange(v: Double?, min: Double, max: Double, fallback: Double): Double =
+            if (v != null && v.isFinite() && v in min..max) v else fallback
+
+        /** Any one of the three colours turns the edge on; `hidden` or no colour draws nothing and adds no gap. */
+        fun zoneEdge(settings: OnboardingSettings, step: OnboardingStep?): ZoneEdge? {
+            val e = step?.bottom_zone_edge ?: settings.bottom_zone_edge ?: return null
+            if (e.hidden == true) return null
+            val line = nonBlank(e.line_color)?.let {
+                NavLine(it, inRange(e.line_thickness, MIN_DIVIDER_THICKNESS, MAX_DIVIDER_THICKNESS, DEFAULT_DIVIDER_THICKNESS))
+            }
+            val shade = nonBlank(e.shade_color)?.let { Fade(it, inRange(e.shade_height, 1.0, MAX_SHADE_HEIGHT, DEFAULT_SHADE_HEIGHT)) }
+            val fill = nonBlank(e.fill_color)
+            if (line == null && shade == null && fill == null) return null
+            return ZoneEdge(line, shade, fill, inRange(e.top_padding, 0.0, MAX_EDGE_PADDING, DEFAULT_EDGE_PADDING))
+        }
 
         fun resolve(settings: OnboardingSettings, step: OnboardingStep?): StepPresentation {
             val sheet = step?.page_sheet
@@ -415,6 +442,7 @@ internal data class StepPresentation(
                 contentOnNavRow = step?.content_on_nav_row == true,
                 navDivider = dividerColor?.let { NavLine(it, dividerThickness) },
                 bottomZoneFloats = floats,
+                bottomZoneEdge = zoneEdge(settings, step),
                 bottomZoneFade = if (floats) nonBlank(step?.bottom_zone_fade?.color)?.let { c ->
                     Fade(c, step?.bottom_zone_fade?.height?.takeIf { it.isFinite() && it in 0.0..MAX_FADE_HEIGHT } ?: DEFAULT_FADE_HEIGHT)
                 } else null,

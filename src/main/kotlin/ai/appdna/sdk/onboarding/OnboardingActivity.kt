@@ -38,6 +38,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -4067,6 +4068,8 @@ internal fun ThreeZoneBlockLayout(
                         val h = with(density) { coords.size.height.toDp() }
                         if (h != measuredBottomHeight) measuredBottomHeight = h
                     }
+                    // the zone's top edge (`bottom_zone_edge`): its fill, the line along it and the shade above it.
+                    .then(stepPresentation?.bottomZoneEdge?.let { Modifier.bottomZoneEdge(it, split) } ?: Modifier)
                     .padding(horizontal = horizontalPadding)
                     // No extra bottom pad: the CTA sits right above the nav/gesture
                     // safe-area inset (the parent's safeDrawingPadding already insets it), matching
@@ -5875,6 +5878,33 @@ internal fun Modifier.pullUnder(px: Int): Modifier = this.then(
         layout(placeable.width, h) { placeable.place(0, -grow) }
     },
 )
+
+/**
+ * The bottom zone's top edge: a fill from the edge to the screen's bottom (behind the gesture bar), a line along the edge
+ * and a shade above it, each across the screen's width ([split]: the pane's). Drawn behind the zone's blocks and over the
+ * scrolling content, taking no height; the first block sits `topPadding` below the edge. iOS / console same.
+ */
+@androidx.compose.runtime.Composable
+internal fun Modifier.bottomZoneEdge(edge: StepPresentation.ZoneEdge, split: Boolean): Modifier {
+    val foot = WindowInsets.safeDrawing.getBottom(LocalDensity.current).toFloat()
+    val fill = edge.fill?.let { ai.appdna.sdk.core.StyleEngine.parseColor(it) }
+    val line = edge.line?.let { ai.appdna.sdk.core.StyleEngine.parseColor(it.color) }
+    val shade = edge.shade?.let { ai.appdna.sdk.core.StyleEngine.parseColor(it.color) }
+    return this
+        .drawBehind {
+            // The column is at most 560dp wide on a wide window: reach past it to the screen's edges.
+            val gutter = if (split) 0f else 600.dp.toPx()
+            val w = size.width + gutter * 2
+            fun band(top: Float, height: Float) = androidx.compose.ui.geometry.Offset(-gutter, top) to androidx.compose.ui.geometry.Size(w, height)
+            fill?.let { c -> band(0f, size.height + foot).let { (o, s) -> drawRect(c, o, s) } }
+            shade?.let { c ->
+                val h = edge.shade.height.dp.toPx()
+                band(-h, h).let { (o, s) -> drawRect(Brush.verticalGradient(listOf(c.copy(alpha = 0f), c), startY = -h, endY = 0f), o, s) }
+            }
+            line?.let { c -> band(0f, edge.line.thickness.dp.toPx()).let { (o, s) -> drawRect(c, o, s) } }
+        }
+        .padding(top = edge.topPadding.dp)
+}
 
 /** the fade behind a floating bottom zone, for tests. */
 internal const val BOTTOM_ZONE_FADE_TAG = "appdna_onboarding_bottom_zone_fade"

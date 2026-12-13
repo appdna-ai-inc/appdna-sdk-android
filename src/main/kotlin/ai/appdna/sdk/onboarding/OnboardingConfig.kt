@@ -208,6 +208,22 @@ data class BottomZoneFade(
     val height: Double? = null,
 )
 
+/**
+ * the top edge of the bottom zone ([StepPresentation.bottomZoneEdge]): a line, a shade above it and the zone's fill;
+ * flow-wide in settings, or a step's own, where `hidden: true` removes the flow's.
+ */
+@Immutable
+@androidx.annotation.Keep
+data class BottomZoneEdge(
+    val line_color: String? = null,
+    val line_thickness: Double? = null,
+    val shade_color: String? = null,
+    val shade_height: Double? = null,
+    val fill_color: String? = null,
+    val top_padding: Double? = null,
+    val hidden: Boolean? = null,
+)
+
 /** a hairline at the foot of the chrome ([StepPresentation.navDivider]); a step's `hidden: true` removes the flow's. */
 @Immutable
 @androidx.annotation.Keep
@@ -271,6 +287,7 @@ data class OnboardingSettings(
     val header_band: HeaderBand? = null,
     /** a hairline under the chrome on every step that does not author its own. */
     val nav_divider: NavDivider? = null,
+    val bottom_zone_edge: BottomZoneEdge? = null,
     /**
      * Whether Android shades the top of a photo or dark step behind the status bar ([StatusBarScrim]). Null or true
      * keeps the shade Android has always drawn; false draws the step's background to the top edge with nothing over
@@ -416,6 +433,7 @@ data class OnboardingStep(
     val header_band: HeaderBand? = null,
     /** this step's own nav divider (root → layout → config); `hidden: true` removes the flow's here. */
     val nav_divider: NavDivider? = null,
+    val bottom_zone_edge: BottomZoneEdge? = null,
     val swipe_advances: Boolean? = null,
     /** This step's own `back_button_style` (overrides the flow's key by key) and `hide_nav_logo`. Root → layout → config. */
     val back_button_style: BackButtonStyle? = null,
@@ -1436,6 +1454,7 @@ internal object OnboardingConfigParser {
             nav_title = parseNavTitle(settingsMap.objMap(SURFACE, docPath, "nav_title"), "settings.nav_title"),
             header_band = parseHeaderBand(settingsMap.objMap(SURFACE, docPath, "header_band"), "settings.header_band"),
             nav_divider = parseNavDivider(settingsMap.objMap(SURFACE, docPath, "nav_divider"), "settings.nav_divider"),
+            bottom_zone_edge = parseBottomZoneEdge(settingsMap.objMap(SURFACE, docPath, "bottom_zone_edge"), "settings.bottom_zone_edge"),
             status_bar_scrim = settingsMap.bool(SURFACE, "settings", "status_bar_scrim"),
             sign_in_test_mode = settingsMap.bool(SURFACE, "settings", "sign_in_test_mode"),
         )
@@ -1580,6 +1599,18 @@ internal object OnboardingConfigParser {
             color = d.str(SURFACE, path, "color"),
             thickness = (d.num(SURFACE, path, "thickness"))?.toDouble(),
             hidden = d.bool(SURFACE, path, "hidden"),
+        )
+    }
+
+    private fun parseBottomZoneEdge(m: Map<String, Any>?, path: String): BottomZoneEdge? = m?.let { e ->
+        BottomZoneEdge(
+            line_color = e.str(SURFACE, path, "line_color"),
+            line_thickness = e.num(SURFACE, path, "line_thickness")?.toDouble(),
+            shade_color = e.str(SURFACE, path, "shade_color"),
+            shade_height = e.num(SURFACE, path, "shade_height")?.toDouble(),
+            fill_color = e.str(SURFACE, path, "fill_color"),
+            top_padding = e.num(SURFACE, path, "top_padding")?.toDouble(),
+            hidden = e.bool(SURFACE, path, "hidden"),
         )
     }
 
@@ -1937,6 +1968,7 @@ internal object OnboardingConfigParser {
             page_sheet = parsePageSheet(stepObj(map, path, "page_sheet"), "$path.page_sheet"),
             header_band = parseHeaderBand(stepObj(map, path, "header_band"), "$path.header_band"),
             nav_divider = parseNavDivider(stepObj(map, path, "nav_divider"), "$path.nav_divider"),
+            bottom_zone_edge = parseBottomZoneEdge(stepObj(map, path, "bottom_zone_edge"), "$path.bottom_zone_edge"),
             back_button_style = parseBackButtonStyle(stepObj(map, path, "back_button_style"), "$path.back_button_style"),
             hide_nav_logo = map.bool(SURFACE, path, "hide_nav_logo")
                 ?: map.objMap(SURFACE, path, "layout")?.bool(SURFACE, "$path.layout", "hide_nav_logo")
