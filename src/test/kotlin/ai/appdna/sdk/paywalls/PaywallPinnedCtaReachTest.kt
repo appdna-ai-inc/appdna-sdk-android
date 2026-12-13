@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2662's bar on Android, the same as iOS `PaywallPinnedCtaScrollTests`: on an image or a video page whose body is taller
+ * The bar on Android, the same as iOS `PaywallPinnedCtaScrollTests`: on an image or a video page whose body is taller
  * than the room above the pinned group (a guarantee row and the CTA, both `zone: bottom`), touch swipes scroll the body,
  * its LAST section (wrapped chips) ends whole above the pinned group once scrolled to the end, a swipe back brings the
  * top back, and the CTA still buys. A colour page is the control. Real touch input on the real `PaywallScreen`.
