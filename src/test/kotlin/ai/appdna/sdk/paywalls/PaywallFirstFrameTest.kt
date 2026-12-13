@@ -150,7 +150,9 @@ class PaywallFirstFrameTest {
         compose.runOnUiThread {
             val insets = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, 40, 0, 0))
                 .setVisible(WindowInsetsCompat.Type.statusBars(), true).build()
-            ViewCompat.dispatchApplyWindowInsets(compose.activity.window.decorView, insets)
+            // To the ComposeView itself: under Robolectric a dispatch to the decor view never reaches Compose (measured:
+            // status bar 0 in composition), while this one does (40).
+            ViewCompat.dispatchApplyWindowInsets(compose.activity.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0), insets)
         }
     }
 
@@ -159,13 +161,13 @@ class PaywallFirstFrameTest {
 
     @Test fun `the body starts below the status bar`() {
         showUnderStatusBar(parse(listOf(image(), plans(), cta())))
-        assertEquals("the status bar + the page's 20dp padding", 60f, hero().top.value, 1f)
+        assertEquals("the status bar + the page's 20dp padding + the image section's 16dp box", 76f, hero().top.value, 1f)
     }
 
     @Test fun `control - and is still there once it recomposes`() {
         showUnderStatusBar(parse(listOf(image(), plans(), cta())))
         compose.mainClock.advanceTimeBy(1_000)
-        assertEquals(60f, hero().top.value, 1f)
+        assertEquals(76f, hero().top.value, 1f)
     }
 
     @Test fun `a bleed_top hero reaches up under the status bar`() {

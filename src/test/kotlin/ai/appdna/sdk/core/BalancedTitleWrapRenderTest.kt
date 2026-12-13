@@ -50,7 +50,7 @@ class BalancedTitleWrapRenderTest {
 
     private val title = "Take control of every dollar"
 
-    private var width by mutableStateOf(380.dp)
+    private var width by mutableStateOf(640.dp)
     private var balanced by mutableStateOf(false)
 
     private fun layout(): TextLayoutResult {
@@ -66,14 +66,16 @@ class BalancedTitleWrapRenderTest {
     /** Finds the greedy orphan, then balances the same title at the same width. */
     private fun assertBalances(label: String) {
         var found = false
-        var w = 380
+        // From 640 down: a modal message title keeps clear of the close control on both sides, so its one-line to
+        // two-line step (where the greedy orphan appears) sits above 380 dp.
+        var w = 640
         while (w >= 160 && !found) {
             width = w.dp
             balanced = false
             val greedy = layout()
             if (greedy.lineCount == 2 && greedy.lineWidth(1) < greedy.lineWidth(0) * 0.4f) found = true else w -= 6
         }
-        if (!found) fail("harness: no width between 160 and 380 dp gave the $label a greedy orphan, so the control cannot be shown")
+        if (!found) fail("harness: no width between 160 and 640 dp gave the $label a greedy orphan, so the control cannot be shown")
         val greedy = layout()
         balanced = true
         val even = layout()
