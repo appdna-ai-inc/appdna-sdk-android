@@ -736,6 +736,12 @@ internal fun pageGradientFractions(angleDegrees: Double): List<Float> {
     return listOf((0.5 - dx / 2).toFloat(), (0.5 - dy / 2).toFloat(), (0.5 + dx / 2).toFloat(), (0.5 + dy / 2).toFloat())
 }
 
+/**
+ * A page gradient stop's place along the gradient, 0..1. The console writes `position` as a percentage and iOS divides by
+ * 100; read as a fraction, every stop past the first clamped to the end, so only the first two colours were drawn.
+ */
+internal fun pageGradientStopFraction(position: Double?): Float = ((position ?: 0.0) / 100.0).coerceIn(0.0, 1.0).toFloat()
+
 fun resolveWeight(w: String?, fallback: FontWeight): FontWeight = when (w?.lowercase()) {
     "normal", "regular" -> FontWeight.Normal
     "medium" -> FontWeight.Medium
@@ -2090,8 +2096,7 @@ private fun PaywallBackground(background: PaywallBackground?) {
                 stops != null && stops.size >= 2 -> {
                     val colorStopList = stops.mapNotNull { stop ->
                         val c = stop.color ?: return@mapNotNull null
-                        val pos = stop.position?.toFloat() ?: 0f
-                        pos to parseHexColor(c)
+                        pageGradientStopFraction(stop.position) to parseHexColor(c)
                     }.toTypedArray()
                     if (colorStopList.size >= 2) {
                         // iOS uses UnitPoint (0..1 FRACTIONS). Compose

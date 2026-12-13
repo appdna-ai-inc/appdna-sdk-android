@@ -32,15 +32,15 @@ class PageGradientAngleTest {
     @Before
     fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
 
-    private fun paywall(angle: Int): PaywallConfig = PaywallConfigParser.parseSinglePaywall(
+    private val twoStops = listOf("#FF0000" to 0, "#0000FF" to 100)
+
+    private fun paywall(angle: Int, stops: List<Pair<String, Int>> = twoStops): PaywallConfig = PaywallConfigParser.parseSinglePaywall(
         "pw_angle",
         mapOf(
             "id" to "pw_angle", "name" to "Synthetic angle paywall",
             "layout" to mapOf("type" to "stack", "background" to mapOf(
                 "type" to "gradient",
-                "gradient" to mapOf("type" to "linear", "angle" to angle, "stops" to listOf(
-                    mapOf("color" to "#FF0000", "position" to 0), mapOf("color" to "#0000FF", "position" to 100),
-                )),
+                "gradient" to mapOf("type" to "linear", "angle" to angle, "stops" to stops.map { mapOf("color" to it.first, "position" to it.second) }),
             )),
             "sections" to emptyList<Any>(),
             "plans" to emptyList<Any>(),
@@ -49,17 +49,20 @@ class PageGradientAngleTest {
 
     /** Red minus blue at a point given as fractions of the frame: > 0 is the first stop's side. */
     private fun redness(angle: Int): (Double, Double) -> Int {
-        compose.setContent { PaywallScreen(config = paywall(angle), onPlanSelected = { _, _ -> }, onRestore = {}, onDismiss = {}) }
+        val pixel = frame("a$angle", paywall(angle))
+        return { fx, fy -> pixel(fx, fy).let { android.graphics.Color.red(it) - android.graphics.Color.blue(it) } }
+    }
+
+    /** The drawn page's colour at a point given as fractions of the frame. */
+    private fun frame(name: String, config: PaywallConfig): (Double, Double) -> Int {
+        compose.setContent { PaywallScreen(config = config, onPlanSelected = { _, _ -> }, onRestore = {}, onDismiss = {}) }
         compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
-        val path = "build/tmp/page-gradient-angle/a$angle.png"
+        val path = "build/tmp/page-gradient-angle/$name.png"
         File(path).parentFile?.mkdirs()
         compose.onRoot().captureRoboImage(path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
         val bmp = android.graphics.BitmapFactory.decodeFile(path) ?: error("no frame")
-        return { fx, fy ->
-            val c = bmp.getPixel((fx * (bmp.width - 1)).toInt(), (fy * (bmp.height - 1)).toInt())
-            android.graphics.Color.red(c) - android.graphics.Color.blue(c)
-        }
+        return { fx, fy -> bmp.getPixel((fx * (bmp.width - 1)).toInt(), (fy * (bmp.height - 1)).toInt()) }
     }
 
     @Test
@@ -77,6 +80,19 @@ class PageGradientAngleTest {
         println("[page-gradient] 90 left=${r(0.1, 0.5)} right=${r(0.9, 0.5)} top=${r(0.02, 0.15)} bottom=${r(0.02, 0.85)}")
         assertTrue("the first stop (red) is on the left: ${r(0.1, 0.5)}", r(0.1, 0.5) > 100)
         assertTrue("the last stop (blue) is on the right: ${r(0.9, 0.5)}", r(0.9, 0.5) < -100)
+    }
+
+    /** A hard edge at 40 %, then a third colour: positions are percentages. NEGATIVE CONTROL: `position` read as a fraction. */
+    @Test
+    fun `a stop between the ends is drawn where it is authored`() {
+        val at = frame("stops", paywall(180, listOf("#FF0000" to 0, "#FF0000" to 40, "#00FF00" to 40, "#0000FF" to 100)))
+        fun hex(fy: Double) = String.format("#%06X", at(0.02, fy) and 0xFFFFFF)
+        println("[page-gradient] stops 35%=${hex(0.35)} 45%=${hex(0.45)} 95%=${hex(0.95)}")
+        assertEquals("above the edge: the first colour", "#FF0000", hex(0.35))
+        val below = at(0.02, 0.45)
+        assertTrue("just under the edge: green, not red: ${hex(0.45)}", android.graphics.Color.green(below) > 200 && android.graphics.Color.red(below) < 20)
+        val foot = at(0.02, 0.95)
+        assertTrue("near the foot: the last colour: ${hex(0.95)}", android.graphics.Color.blue(foot) > 200 && android.graphics.Color.red(foot) < 20)
     }
 
     @Test
