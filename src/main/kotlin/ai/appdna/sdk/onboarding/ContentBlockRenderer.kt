@@ -491,7 +491,7 @@ val LocalPlacementRules = androidx.compose.runtime.staticCompositionLocalOf { Pl
  */
 val LocalStepContentPadding = androidx.compose.runtime.staticCompositionLocalOf<Double?> { null }
 
-/** the flow's zone block gap (`settings.block_spacing`, resolved); the step's zone stacks pass it on. Null = 12. */
+/** the flow's AUTHORED zone block gap (`settings.block_spacing`); the step's zone stacks pass it on. Null = unset: 12 between blocks, none above a spacer or a divider. */
 val LocalZoneBlockSpacing = androidx.compose.runtime.staticCompositionLocalOf<Double?> { null }
 
 internal fun mapBlockAlignment(horizontal: String?, vertical: String?): Alignment {

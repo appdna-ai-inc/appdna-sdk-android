@@ -293,6 +293,14 @@ data class OnboardingSettings(
     /** the authored screen padding, or null (the step's responsive inset). A negative or non-finite value is unset. */
     fun resolvedContentPadding(): Double? = content_padding?.takeIf { it.isFinite() && it >= 0.0 }
 
+    /**
+     * the AUTHORED zone gap (`block_spacing`), or null when the flow does not set it. This, not [resolvedBlockSpacing], is
+     * what a step's blocks receive: a set value is every gap, spacers and dividers included, while unset keeps no gap above
+     * a spacer or a divider (StepBlockGap). iOS passes the authored optional and the console preview's gap is undefined
+     * when unset; passing the resolved 12 put an extra 12 above every spacer and divider of every flow.
+     */
+    fun authoredBlockSpacing(): Double? = block_spacing?.takeIf { it.isFinite() && it >= 0.0 }
+
     /** the gap between a zone's top-level blocks: `block_spacing`, else 12 (what shipped). */
     fun resolvedBlockSpacing(): Double = block_spacing?.takeIf { it.isFinite() && it >= 0.0 } ?: 12.0
 }
