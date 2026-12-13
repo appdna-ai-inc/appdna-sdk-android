@@ -4782,7 +4782,7 @@ class SharedFixtureTest(
                     mapOf(
                         "tail" to r.tail, "tail_width" to r.tailWidth, "tail_length" to r.tailLength,
                         "border_width" to r.borderWidth, "border_color" to r.borderColor,
-                        "font_size" to r.fontSize, "font_weight" to r.fontWeight,
+                        "font_size" to r.fontSize, "font_weight" to r.fontWeight, "corner_radius" to r.cornerRadius,
                         "color_runs" to ai.appdna.sdk.core.HeadingColorRuns.has(block.text ?: ""),
                         "rich" to ai.appdna.sdk.onboarding.BubbleRuns.has(block.text ?: ""),
                     )

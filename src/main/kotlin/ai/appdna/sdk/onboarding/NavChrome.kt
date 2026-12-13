@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -488,6 +489,12 @@ internal data class StepPresentation(
  */
 internal object ProgressBarInset {
     const val HORIZONTAL = 16.0
+
+    /** Beside a bar drawn in the nav row (`progress_placement: nav_row`), whatever its style: the console's 8. */
+    const val IN_NAV_ROW = 8.0
+
+    fun horizontal(style: String?, inNavRow: Boolean): Double = if (inNavRow) IN_NAV_ROW else horizontal(style)
+
     fun horizontal(style: String?): Double = when (style?.lowercase()) {
         "none", "fraction" -> 0.0
         else -> HORIZONTAL
@@ -506,3 +513,16 @@ internal object PageDotWidth {
  * fade). Provided by the host around each step; null (a step drawn on its own) keeps the zone ending the content.
  */
 internal val LocalStepPresentation = androidx.compose.runtime.staticCompositionLocalOf<StepPresentation?> { null }
+
+/**
+ * A control at either end of the nav row: it takes 44dp of the row, as on iOS and in the console, while its touch target
+ * stays Material's 48dp, centred on it. A wider control (a labelled Back) keeps its own width.
+ */
+internal fun Modifier.navRowSlot(): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val touch = 48.dp.roundToPx()
+    val width = if (placeable.width <= touch) minOf(placeable.width, NAV_ROW_SLOT_DP.dp.roundToPx()) else placeable.width
+    layout(width, placeable.height) { placeable.place((width - placeable.width) / 2, 0) }
+}
+
+internal const val NAV_ROW_SLOT_DP = 44

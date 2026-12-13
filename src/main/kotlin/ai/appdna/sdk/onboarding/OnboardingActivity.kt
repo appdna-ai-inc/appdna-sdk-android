@@ -1904,7 +1904,7 @@ internal fun OnboardingFlowHost(
                             // 8→16dp matching
                             // iOS OnboardingRenderer.swift:203 .padding(.horizontal)
                             // (system default 16pt).
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = ProgressBarInset.horizontal(flow.settings.progress_style).dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = ProgressBarInset.horizontal(flow.settings.progress_style, navChrome.placement == "nav_row").dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                         ) {
                             for (i in 1..totalSteps) {
@@ -1932,7 +1932,7 @@ internal fun OnboardingFlowHost(
                         Row(
                             // 8→16dp matching
                             // iOS OnboardingRenderer.swift:215 .padding(.horizontal).
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = ProgressBarInset.horizontal(flow.settings.progress_style).dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = ProgressBarInset.horizontal(flow.settings.progress_style, navChrome.placement == "nav_row").dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             for (i in 1..totalSteps) {
@@ -1986,7 +1986,7 @@ internal fun OnboardingFlowHost(
                         // optional multi-color gradient. Extracted so it's snapshot-testable.
                         // Inset 16 each side as iOS and the console draw it (it ran edge to edge).
                         ContinuousProgressBar(
-                            modifier = Modifier.padding(horizontal = ProgressBarInset.horizontal(flow.settings.progress_style).dp)
+                            modifier = Modifier.padding(horizontal = ProgressBarInset.horizontal(flow.settings.progress_style, navChrome.placement == "nav_row").dp)
                                 .testTag("onboarding.progress_track"),
                             progress = animatedProgress,
                             color = flashedProgressColor,
@@ -2102,6 +2102,7 @@ internal fun OnboardingFlowHost(
                         // 40dp face, so the same tap target (48dp minimum) is drawn around the wider face instead.
                         Box(
                             modifier = Modifier
+                                .navRowSlot()
                                 .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                 .clickable(enabled = !isProcessing) { stepBack() }
                                 .semantics { contentDescription = backCd },
@@ -2116,7 +2117,7 @@ internal fun OnboardingFlowHost(
                         // Back arrow rendered as Text glyph
                         // (no semantic icon); attach contentDescription so
                         // TalkBack announces purpose.
-                        modifier = Modifier.semantics { contentDescription = backCd },
+                        modifier = Modifier.navRowSlot().semantics { contentDescription = backCd },
                     ) {
                         NavGlyph(bbStyle?.icon ?: "\u2190", backIconColor, backIconSize)
                     }
@@ -2136,7 +2137,7 @@ internal fun OnboardingFlowHost(
                             }
                         },
                         enabled = !isProcessing,
-                        modifier = Modifier.semantics { contentDescription = leadCloseCd },
+                        modifier = Modifier.navRowSlot().semantics { contentDescription = leadCloseCd },
                     ) {
                         // The same affordance in the other corner: the authored dismiss style
                         // when one is set, the back control's look when it is not.
@@ -2151,6 +2152,7 @@ internal fun OnboardingFlowHost(
                     val firstBackCd = stringResource(R.string.appdna_a11y_onboarding_back)
                     Box(
                         modifier = Modifier
+                            .navRowSlot()
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             .clickable(enabled = !isProcessing) {
                                 HapticEngine.triggerIfEnabled(hostView, hapticConfig?.triggers?.on_button_tap, hapticConfig)
@@ -2163,13 +2165,14 @@ internal fun OnboardingFlowHost(
                         NavBackFace(navChrome, bbStyle?.icon ?: "\u2190", backIconColor, backIconSize)
                     }
                 } else {
-                    Spacer(Modifier.size(48.dp))
+                    // the start keeps its slot without a control; its height keeps the row's.
+                    Spacer(Modifier.width(NAV_ROW_SLOT_DP.dp).height(48.dp))
                 }
 
                 // flows10 — the bar inside the nav row when `progress_placement: nav_row`; else the gap as before.
                 if (showsProgressBar && navChrome.placement == "nav_row") {
-                    // 12dp either side so the bar never touches the back label or the accessory (iOS pads the bar 16).
-                    Box(Modifier.weight(1f).padding(horizontal = 12.dp)) { progressBarContent(Modifier.fillMaxWidth()) }
+                    // The bar brings its own 8 on either side (`ProgressBarInset.IN_NAV_ROW`), as iOS and the console.
+                    Box(Modifier.weight(1f)) { progressBarContent(Modifier.fillMaxWidth()) }
                 } else if (navChrome.accessory != null) {
                     Spacer(Modifier.weight(1f))
                 }
@@ -2192,9 +2195,8 @@ internal fun OnboardingFlowHost(
                 // Gate dismiss X on
                 // `flow.settings.dismiss_allowed`. iOS suppresses dismiss
                 // when set false (e.g. mandatory onboarding flows).
-                if (!navDismissAllowed || leadingIsClose) {
-                    Spacer(Modifier.size(48.dp))
-                } else {
+                // Without one nothing stands in for it: the bar or the accessory runs to the row's own end.
+                if (navDismissAllowed && !leadingIsClose) {
                 val dismissCd = stringResource(R.string.appdna_a11y_onboarding_close)
                 IconButton(
                     onClick = {
@@ -2210,7 +2212,7 @@ internal fun OnboardingFlowHost(
                     enabled = !isProcessing,
                     // Close X is a Text glyph with no
                     // semantic label by default.
-                    modifier = Modifier.semantics { contentDescription = dismissCd },
+                    modifier = Modifier.navRowSlot().semantics { contentDescription = dismissCd },
                 ) {
                     DismissGlyph(style = dismissStyle, onDark = chromeOnDark)
                 }

@@ -143,8 +143,8 @@ internal fun androidx.compose.ui.Modifier.chunkyBottomEdge(
  * A speech bubble's look (`speech_bubble`). `bubble_tail`: `left` / `center` / `right` put the tail under the bubble as
  * before; `leading` puts it on the bubble's leading side, vertically centred, pointing at a mascot drawn to its left.
  * `bubble_border_width` (0–8) and `bubble_border_color` (default `#E5E5E5`) outline the bubble and its tail;
- * `bubble_font_size` (8–48, default 15) and `bubble_font_weight` (100–900, default 500) set the copy. Mirrors iOS
- * `SpeechBubbleLook`.
+ * `bubble_font_size` (8–48, default 15) and `bubble_font_weight` (100–900, default 500) set the copy;
+ * `bubble_corner_radius` (0–40, default 16) rounds the bubble. Mirrors iOS `SpeechBubbleLook`.
  */
 internal object SpeechBubbleLook {
     data class Resolved(
@@ -155,7 +155,11 @@ internal object SpeechBubbleLook {
         val borderColor: String,
         val fontSize: Double,
         val fontWeight: Int,
-    )
+        val cornerRadius: Double,
+    ) {
+        /** How far from the side a tail under the bubble starts: 24, or past a larger corner, so it hangs from the straight edge. */
+        val tailInset: Double get() = maxOf(24.0, cornerRadius)
+    }
 
     fun resolve(fc: Map<String, Any?>?): Resolved {
         val rawTail = fc?.get("bubble_tail") as? String
@@ -170,6 +174,7 @@ internal object SpeechBubbleLook {
             borderColor = BlockLooks.string(fc?.get("bubble_border_color")) ?: "#E5E5E5",
             fontSize = BlockLooks.number(fc?.get("bubble_font_size"))?.let { BlockLooks.clamp(it, 8.0, 48.0) } ?: 15.0,
             fontWeight = weight,
+            cornerRadius = BlockLooks.number(fc?.get("bubble_corner_radius"))?.let { BlockLooks.clamp(it, 0.0, 40.0) } ?: 16.0,
         )
     }
 }

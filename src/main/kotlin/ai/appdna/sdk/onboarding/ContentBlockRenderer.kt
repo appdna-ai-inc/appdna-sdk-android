@@ -4346,7 +4346,7 @@ private fun SpeechBubbleBlock(block: ContentBlock, loc: ((String, String) -> Str
     // A `[word](color:HEX)` run colours that word and a `**bold**` run bolds it (`BubbleRuns`); other text draws as before.
     val annotated = if (BubbleRuns.has(text)) parseMarkdownToAnnotatedString(text, style, textColor)
         else androidx.compose.ui.text.AnnotatedString(text)
-    val bubbleShape = RoundedCornerShape(16.dp)
+    val bubbleShape = RoundedCornerShape(look.cornerRadius.dp)
     val bubble: @Composable (Modifier) -> Unit = { m ->
         Box(
             modifier = m
@@ -4397,7 +4397,7 @@ private fun SpeechBubbleBlock(block: ContentBlock, loc: ((String, String) -> Str
                                 else -> Alignment.TopStart
                             },
                         )
-                        .padding(start = if (tailPos == "left") 24.dp else 0.dp, end = if (tailPos == "right") 24.dp else 0.dp)
+                        .padding(start = if (tailPos == "left") look.tailInset.dp else 0.dp, end = if (tailPos == "right") look.tailInset.dp else 0.dp)
                         .testTag("appdna_bubble_tail_${block.id}"),
                 )
             }
