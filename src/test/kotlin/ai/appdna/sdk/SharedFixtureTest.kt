@@ -4930,6 +4930,13 @@ class SharedFixtureTest(
                             ?.let { if (it == kotlin.math.floor(it)) it.toLong().toString() else it.toString() } ?: "none"
                     },
                 )
+                "social_icon_column" -> {
+                    fun n(d: Double): String = if (d == kotlin.math.floor(d)) d.toLong().toString() else d.toString()
+                    val column = ai.appdna.sdk.onboarding.SocialIconColumn.resolve(block.providers.orEmpty()) { p ->
+                        p.type == "google" && ai.appdna.sdk.core.GoogleMarkChip.isNeeded(buttonStyle = "filled", backgroundHex = p.bg_color, iconStyle = p.icon_style)
+                    }
+                    mapOf("column" to (column?.let { "${n(it.width)}|${it.gap?.let(::n) ?: "-"}" } ?: "none"))
+                }
                 "social_icon_spacing" -> mapOf(
                     "spacings" to block.providers.orEmpty().map { p ->
                         ai.appdna.sdk.onboarding.SocialIconSpacingLook.resolve(p.icon_spacing)

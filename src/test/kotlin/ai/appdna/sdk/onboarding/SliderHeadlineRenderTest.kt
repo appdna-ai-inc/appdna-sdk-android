@@ -179,8 +179,8 @@ class SliderHeadlineRenderTest {
         assertEquals(1f, SliderHeadline.inactiveOpacity(mapOf("stop_icon_inactive_opacity" to 3)), 0f)
     }
 
-    /** The slider's own box overhangs its drawn track by half of Material's 20dp thumb on each side. */
-    private val THUMB_HALF = 10f
+    /** The slider's own box overhangs its drawn track by half of Material's 20dp thumb, less the track's 2dp round cap, on each side. */
+    private val THUMB_HALF = 8f
 
     // `stop_icon_size` sizes each stop's box (+8) and `slider_track_inset` insets the track from each side while
     // the stop row keeps the full width (red before: fixed 40dp boxes, a full-width track). Control: unset keeps both.

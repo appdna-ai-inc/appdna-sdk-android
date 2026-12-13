@@ -5541,6 +5541,20 @@ private fun SocialLoginBlock(
     val socialLayout = SocialLayoutLook.resolve(block.field_config)
     val iconOnly = socialLayout.iconRow
 
+    // Left-aligned labels share one icon column, so they line up whatever each glyph's own width is.
+    val iconColumn: SocialIconColumn? = if (textAlign == "leading" && !iconOnly) {
+        SocialIconColumn.resolve(providers.filter { socialProviderDrawn(it.type, ai.appdna.sdk.AppDNA.options.appleSignInOnAndroid) }) { p ->
+            p.type == "google" && p.icon_style != "monochrome_light" && p.icon_style != "monochrome_dark" && ai.appdna.sdk.core.GoogleMarkChip.isNeeded(
+                buttonStyle = buttonStyle,
+                backgroundHex = p.bg_color?.takeIf { it.isNotEmpty() } ?: ai.appdna.sdk.core.SocialBrandDefaults.backgroundHex(
+                    type = p.type, style = "filled", blockAccent = block.accent_color, blockBg = block.bg_color,
+                    brandAccent = ai.appdna.sdk.AppDNA.brandAccentHex,
+                ),
+                iconStyle = p.icon_style,
+            )
+        }
+    } else null
+
     // Match iOS ContentBlockRendererView.swift:684-715
     // `email_login_placement: "below_inputs"`: pull the email provider
     // out of the array, render it FIRST, insert a clear spacer of
@@ -5704,7 +5718,9 @@ private fun SocialLoginBlock(
             val glyphSize: Double? = SocialIconSizeLook.resolve(provider.icon_size)
             // The provider's own glyph-to-label space; null keeps 8 (the Facebook mark's 10). No label, no space.
             val glyphGap: Double? = if (iconOnly) null else SocialIconSpacingLook.resolve(provider.icon_spacing)
-            val glyphGapDp = (glyphGap ?: 8.0).dp
+            // In the icon column the space follows the column, not the glyph.
+            val labelGap: Double = glyphGap ?: iconColumn?.gap ?: 8.0
+            val glyphGapDp = if (iconColumn != null) 0.dp else (glyphGap ?: 8.0).dp
             val providerIconFontSize = glyphSize?.sp ?: when (provider.type) {
                 "facebook" -> 20.sp
                 else -> 18.sp
@@ -5757,6 +5773,7 @@ private fun SocialLoginBlock(
                     val customIcon = provider.icon_url
                     // `show_icon` — false hides the glyph, true gives email its envelope. iOS + console parity.
                     val glyph = SocialProviderGlyph.resolve(provider.type, provider.show_icon)
+                    val drawGlyph: @Composable () -> Unit = {
                     if (provider.show_icon == false) {
                         // No glyph, not even a custom icon_url.
                     } else if (!customIcon.isNullOrBlank()) {
@@ -5798,7 +5815,7 @@ private fun SocialLoginBlock(
                                 .size(glyphSize?.dp ?: ai.appdna.sdk.core.FacebookMark.SIZE_DP.dp)
                                 .testTag("social_login_facebook_mark_${variant.key}"),
                         )
-                        Spacer(Modifier.width(glyphGap?.dp ?: ai.appdna.sdk.core.FacebookMark.SPACING_DP.dp))
+                        Spacer(Modifier.width(if (iconColumn != null) 0.dp else glyphGap?.dp ?: ai.appdna.sdk.core.FacebookMark.SPACING_DP.dp))
                     } else if (provider.type == "google" && monoIconColor == null) {
                         /*
                          * THE OFFICIAL MARK, not a letter.
@@ -5858,7 +5875,7 @@ private fun SocialLoginBlock(
                             contentDescription = null,
                             colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(providerIconColor),
                             modifier = Modifier
-                                .size(ai.appdna.sdk.core.AppleMark.SIZE_DP.dp)
+                                .size(glyphSize?.dp ?: ai.appdna.sdk.core.AppleMark.SIZE_DP.dp)
                                 .testTag("social_login_apple_mark"),
                         )
                         Spacer(Modifier.width(glyphGapDp))
@@ -5872,6 +5889,11 @@ private fun SocialLoginBlock(
                     } else if (providerIcon.isNotBlank()) {
                         Text(providerIcon, fontSize = providerIconFontSize, fontWeight = providerIconFontWeight, modifier = Modifier.padding(end = glyphGapDp).testTag("social_login_glyph_text"), color = providerIconColor)
                     }
+                    }
+                    if (iconColumn != null) {
+                        Box(Modifier.width(iconColumn.width.dp).testTag("social_login_icon_slot"), contentAlignment = Alignment.Center) { drawGlyph() }
+                        Spacer(Modifier.width(labelGap.dp))
+                    } else drawGlyph()
                     // Explicit 17sp matches
                     // iOS .body.weight(.semibold) (ContentBlockRendererView.swift:759).
                     // Material Button content defaults to labelLarge=14sp.

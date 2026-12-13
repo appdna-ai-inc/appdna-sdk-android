@@ -1005,3 +1005,38 @@ internal object StepBlockGap {
         return if (type == "spacer" || type == "divider") 0f else GAP
     }
 }
+
+/**
+ * The fixed icon column of a left-aligned sign-in block (`button_text_align: "leading"`): as wide as its widest drawn glyph,
+ * so every label starts on one line. Each glyph sits centred in it, and a button with no glyph leaves it empty. [gap] is the
+ * space to the label for a provider that sets no `icon_spacing`: 10 when a Facebook mark is in the block (its clear space),
+ * else null and this surface keeps its own. iOS `SocialIconColumn`, console `resolveSocialIconColumn`; fixture
+ * `dto_parsing/social_icon_column`.
+ */
+internal data class SocialIconColumn(val width: Double, val gap: Double?) {
+    companion object {
+        /** A sign-in button's glyph width in dp; null when it draws none. [chip] = the white disc a coloured Google mark sits on. */
+        private fun glyphWidth(p: SocialProvider, chip: Boolean): Double? {
+            if (p.show_icon == false) return null
+            val size = SocialIconSizeLook.resolve(p.icon_size)
+            if (!p.icon_url.isNullOrBlank()) return size ?: 20.0
+            return when (p.type.trim().lowercase()) {
+                "facebook" -> size ?: 20.0
+                "google" -> (size ?: 18.0) + (if (chip) 6.0 else 0.0)
+                "apple" -> size ?: 18.0
+                "email" -> if (p.show_icon == true) size ?: 20.0 else null
+                else -> null
+            }
+        }
+
+        /** Null = no button draws a glyph, so there is no column. */
+        fun resolve(providers: List<SocialProvider>, chip: (SocialProvider) -> Boolean): SocialIconColumn? {
+            val width = providers.mapNotNull { glyphWidth(it, chip(it)) }.maxOrNull() ?: return null
+            val meta = providers.any {
+                it.type.trim().lowercase() == "facebook" && glyphWidth(it, false) != null && it.icon_url.isNullOrBlank() &&
+                    SocialIconSpacingLook.resolve(it.icon_spacing) == null
+            }
+            return SocialIconColumn(width, if (meta) 10.0 else null)
+        }
+    }
+}

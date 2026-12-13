@@ -34,11 +34,12 @@ object SliderHeadline {
     /**
      * Draws the slider as the console does: the track takes [TRACK_HEIGHT] of layout and runs the row's full width, the thumb
      * overhangs it at both ends and above and below, and the touch area stays [TOUCH_HEIGHT] (or the thumb) tall around it.
-     * Material insets its track by half the thumb, so the slider is measured that much wider on each side.
+     * Material insets its track by half the thumb and its round caps reach 2dp back out, so the slider is measured the
+     * difference wider on each side.
      */
     fun Modifier.headlineTrack(thumbSize: Float?): Modifier = layout { measurable, constraints ->
         val touch = maxOf(TOUCH_HEIGHT, thumbSize ?: 0f).dp.roundToPx()
-        val overhang = ((thumbSize ?: MATERIAL_THUMB) / 2f).dp.roundToPx()
+        val overhang = ((thumbSize ?: MATERIAL_THUMB) / 2f - TRACK_HEIGHT / 2f).dp.roundToPx()
         val width = constraints.maxWidth
         val placeable = measurable.measure(Constraints.fixed(width + overhang * 2, touch))
         val track = TRACK_HEIGHT.dp.roundToPx()
