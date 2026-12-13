@@ -1507,7 +1507,8 @@ fun PaywallScreen(
                         },
                         // A `product_as_cta` plan buys on the tap wherever its section sits (#2928).
                         onCTATap = { purchaseSelectedPlan() },
-                        onRestore = {},
+                        // A Restore link in a legal row pinned ABOVE the CTA is drawn here, not by the pinned-legal loop (#2920).
+                        onRestore = onRestore,
                         onDismiss = { triggerDismiss() },
                         loc = ::loc,
                         toggleStates = toggleStates,
