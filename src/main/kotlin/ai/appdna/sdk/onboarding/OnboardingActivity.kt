@@ -400,9 +400,8 @@ class OnboardingActivity : ComponentActivity() {
                 CompositionLocalProvider(
                     LocalStepDrafts provides viewModel.stepDrafts,
                     LocalPlacementRules provides PlacementRules.of(drawn.settings.placement_rules),
-                    // the design system's spacing: the step inset and the zone block gap.
-                    LocalStepContentPadding provides drawn.settings.resolvedContentPadding(),
-                    LocalZoneBlockSpacing provides drawn.settings.resolvedBlockSpacing(),
+                    // the design system's spacing (the step inset and the zone block gap): FlowDesignSpacing, below.
+                    *FlowDesignSpacing.locals(drawn.settings),
                     // every event a step emits carries the flow's content (chat, sheets,
                     // permissions, widget pins and remote validation read it from here).
                     ai.appdna.sdk.core.LocalContentStamp provides flow.contentStamp,
@@ -5950,3 +5949,14 @@ internal fun Modifier.pullUnder(px: Int): Modifier = this.then(
 
 /** the fade behind a floating bottom zone, for tests. */
 internal const val BOTTOM_ZONE_FADE_TAG = "appdna_onboarding_bottom_zone_fade"
+
+/**
+ * The design system's spacing locals a flow's steps read: the step inset (`content_padding`) and the zone block gap
+ * (`block_spacing`), both AUTHORED values or null. The activity provides exactly these; render tests use the same call.
+ */
+internal object FlowDesignSpacing {
+    fun locals(settings: OnboardingSettings): Array<androidx.compose.runtime.ProvidedValue<*>> = arrayOf(
+        LocalStepContentPadding provides settings.resolvedContentPadding(),
+        LocalZoneBlockSpacing provides settings.authoredBlockSpacing(),
+    )
+}
