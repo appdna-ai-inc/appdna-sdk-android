@@ -3773,6 +3773,8 @@ internal fun PaywallSectionView(
                                     imageUrl = p.image_url, icon = p.icon, selected = p.id == selectedPlanId,
                                     cfg = section.data, pageHex = config.pageBackgroundHex(),
                                     nameSize = section.style?.elements?.get("label")?.text_style?.font_size?.toFloat(),
+                                    nameLine = section.style?.elements?.get("label")?.text_style.let { ls ->
+                                        nameRowNameLine(labelStyled = ls != null, labelLineHeight = ls?.line_height) },
                                     onClick = { onPlanSelect(p.id) },
                                 )
                             } else {

@@ -1161,6 +1161,24 @@ internal fun PaywallSegmentedCapsule(
 /** The name_row card name's line, as a multiple of its size: the console's `lineHeight: 1.15` on that span. */
 internal const val NAME_ROW_NAME_LINE = 1.15f
 
+/**
+ * The page's inherited line (CSS `line-height: 1.5`), which the name takes on the console once the section styles its
+ * `label`: the console spreads the label's text style over the span's own 1.15, and an unauthored `line_height` arrives
+ * as undefined, so the span inherits the page's 1.5 (26 -> 39). An authored `line_height` wins. iOS
+ * `PaywallNameRowPlanCard.nameLineMultiple`.
+ */
+internal const val NAME_ROW_INHERITED_LINE = 1.5f
+
+/** The selected card's border width, kept OUTSIDE the card's padding on every card (the console's border-box card). */
+internal const val NAME_ROW_BORDER_BOX = 2f
+
+/** The name's line multiple: 1.15 with no `label` text style, the authored `line_height` when it sets one, else 1.5. */
+internal fun nameRowNameLine(labelStyled: Boolean, labelLineHeight: Double?): Float = when {
+    !labelStyled -> NAME_ROW_NAME_LINE
+    labelLineHeight != null && labelLineHeight > 0 -> labelLineHeight.toFloat()
+    else -> NAME_ROW_INHERITED_LINE
+}
+
 /** Test tag on each `name_row` carousel card. */
 internal const val TAG_CAROUSEL_NAME_ROW = "appdna_paywall_carousel_name_row"
 
@@ -1172,6 +1190,7 @@ internal const val TAG_CAROUSEL_NAME_ROW = "appdna_paywall_carousel_name_row"
 internal fun PaywallNameRowPlanCard(
     name: String, description: String?, imageUrl: String?, icon: String?, selected: Boolean,
     cfg: PaywallSectionData?, pageHex: String?, nameSize: Float?, onClick: () -> Unit,
+    nameLine: Float = NAME_ROW_NAME_LINE,
 ) {
     val pageInk = PaywallTextDefaults.readable(pageHex)
     val ink = if (selected) cfg?.selected_text_color?.takeIf { it.isNotBlank() }?.let { StyleEngine.parseColor(it) } ?: pageInk else pageInk
@@ -1188,6 +1207,9 @@ internal fun PaywallNameRowPlanCard(
             .background(fill, shape)
             .border(if (selected) 2.dp else 1.dp, border, shape)
             .clickable(onClick = onClick)
+            // the border sits OUTSIDE the padding (2 + padding + content + padding + 2), as the console's border-box card;
+            // the selected card's 2 on every card, so a 1 dp unselected border keeps the same box.
+            .padding(NAME_ROW_BORDER_BOX.dp)
             .padding((cfg?.card_padding ?: 16f).dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1200,7 +1222,7 @@ internal fun PaywallNameRowPlanCard(
             // the console's own line for the name (`lineHeight: 1.15`), centred as CSS centres it, not the font's natural
             // line (~1.19); the description on the page's inherited 1.5 (13 -> 19.5), not Material's 24sp body line.
             Text(text = name, color = ink, fontSize = (nameSize ?: 26f).sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                style = TextStyle(lineHeight = NAME_ROW_NAME_LINE.em,
+                style = TextStyle(lineHeight = nameLine.em,
                     lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
                         androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
                         androidx.compose.ui.text.style.LineHeightStyle.Trim.None)))
