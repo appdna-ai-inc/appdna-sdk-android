@@ -42,7 +42,8 @@ class CenterZoneFillRenderTest {
                      zoneKey: String = "vertical_align", lastMarginBottom: Int = 0): Gaps {
         fun text(id: String, words: String, zone: String?) = buildMap<String, Any> {
             put("id", id); put("type", "text"); put("text", words); zone?.let { put(zoneKey, it) }
-            put("style", mapOf("font_size" to 20) + if (lastMarginBottom > 0 && id == "r${rows - 1}") mapOf("margin_bottom" to lastMarginBottom) else emptyMap())
+            put("style", mapOf("font_size" to 20))
+            if (lastMarginBottom > 0 && id == "r${rows - 1}") put("block_style", mapOf("margin_bottom" to lastMarginBottom))
         }
         val layout = buildMap<String, Any> {
             put("content_blocks", (if (title) listOf(text("t", "Title", null)) else emptyList()) + (0 until rows).map { text("r$it", "Row $it", "center") } +
