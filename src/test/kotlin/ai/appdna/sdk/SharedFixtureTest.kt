@@ -576,6 +576,7 @@ class SharedFixtureTest(
             "resolve_paywall_container_radius" -> runPaywallContainerRadius(action, spy)
             "resolve_close_first_section" -> runCloseFirstSection(action, spy)
             "resolve_close_geometry" -> runCloseGeometry(action, spy)
+            "resolve_text_decoration" -> runTextDecoration(action, spy)
             "resolve_plan_border_width" -> runPlanBorderWidth(action, spy)
             "resolve_paywall_rebuild_looks" -> runPaywallRebuildLooks(action, spy)
             "resolve_page_gradient" -> runPageGradient(action, spy)
@@ -5663,6 +5664,20 @@ class SharedFixtureTest(
                 val raw = if (v.isNull("badge_position")) null else v.optString("badge_position")
                 "badge:${ai.appdna.sdk.paywalls.PaywallPlanBadge.cardPosition(raw)}"
             }
+        }
+    }
+
+    /** `text_decoration` through the REAL onboarding text style parser and the REAL resolver. */
+    private fun runTextDecoration(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_text_decoration without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val raw = cases.getJSONObject(i).opt("value").takeIf { it != JSONObject.NULL }
+            val style = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseTextStyleConfig(mapOf<String, Any>("font_size" to 20) + (raw?.let { mapOf("text_decoration" to it) } ?: emptyMap()))
+            val d = ai.appdna.sdk.core.StyleEngine.textDecoration(style.text_decoration)
+            listOfNotNull(
+                "underline".takeIf { d?.contains(androidx.compose.ui.text.style.TextDecoration.Underline) == true },
+                "strike".takeIf { d?.contains(androidx.compose.ui.text.style.TextDecoration.LineThrough) == true },
+            ).joinToString("+").ifEmpty { "-" }
         }
     }
 

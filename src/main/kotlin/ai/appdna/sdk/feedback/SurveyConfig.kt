@@ -757,6 +757,7 @@ data class SurveyAppearance(
                 line_height = (data["line_height"] as? Number)?.toDouble(),
                 letter_spacing = (data["letter_spacing"] as? Number)?.toDouble(),
                 opacity = (data["opacity"] as? Number)?.toDouble(),
+                text_decoration = data["text_decoration"] as? String,
             )
         }
 
