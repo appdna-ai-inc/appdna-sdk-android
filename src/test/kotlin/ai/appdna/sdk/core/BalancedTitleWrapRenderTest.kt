@@ -52,6 +52,7 @@ class BalancedTitleWrapRenderTest {
 
     private var width by mutableStateOf(640.dp)
     private var balanced by mutableStateOf(false)
+    private var titleSize by mutableStateOf(28)
 
     private fun layout(): TextLayoutResult {
         compose.waitForIdle()
@@ -63,11 +64,9 @@ class BalancedTitleWrapRenderTest {
 
     private fun TextLayoutResult.lineWidth(i: Int) = getLineRight(i) - getLineLeft(i)
 
-    /** Finds the greedy orphan, then balances the same title at the same width. */
+    /** Finds the greedy orphan by width, else (a surface that caps its width) by the title size, then balances it. */
     private fun assertBalances(label: String) {
         var found = false
-        // From 640 down: a modal message title keeps clear of the close control on both sides, so its one-line to
-        // two-line step (where the greedy orphan appears) sits above 380 dp.
         var w = 640
         while (w >= 160 && !found) {
             width = w.dp
@@ -75,7 +74,16 @@ class BalancedTitleWrapRenderTest {
             val greedy = layout()
             if (greedy.lineCount == 2 && greedy.lineWidth(1) < greedy.lineWidth(0) * 0.4f) found = true else w -= 6
         }
-        if (!found) fail("harness: no width between 160 and 640 dp gave the $label a greedy orphan, so the control cannot be shown")
+        // A modal message caps its own width and keeps its title clear of the close control, so a wider host changes
+        // nothing there (measured: the same two even lines from 380 dp up). Its title size moves the break instead.
+        var size = 40
+        if (!found) { width = 380.dp; while (size >= 16 && !found) {
+            titleSize = size
+            balanced = false
+            val greedy = layout()
+            if (greedy.lineCount == 2 && greedy.lineWidth(1) < greedy.lineWidth(0) * 0.4f) found = true else size -= 1
+        } }
+        if (!found) fail("harness: no width (160-640 dp) or title size (16-40) gave the $label a greedy orphan, so the control cannot be shown")
         val greedy = layout()
         balanced = true
         val even = layout()
@@ -106,7 +114,7 @@ class BalancedTitleWrapRenderTest {
 
     @Test fun `a modal message title balances its two lines`() {
         compose.setContent {
-            val content = mutableMapOf<String, Any>("title" to title, "title_font_size" to 28, "background_color" to "#FFFFFF",
+            val content = mutableMapOf<String, Any>("title" to title, "title_font_size" to titleSize, "background_color" to "#FFFFFF",
                 "text_color" to "#000000", "dismiss_allowed" to false)
             if (balanced) content["text_wrap"] = "balance"
             val cfg = MessageConfigParser.parseSingleMessage(mapOf("name" to "m", "message_type" to "modal", "content" to content,

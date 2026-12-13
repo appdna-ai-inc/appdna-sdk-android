@@ -185,10 +185,12 @@ class PaywallFirstFrameTest {
 
     @Test fun `the room kept for the close control counts the status bar`() {
         showUnderStatusBar(parse(listOf(plans(), cta())))
-        val first = compose.onNodeWithTag(PAYWALL_CLOSE_RESERVE_TAG).getUnclippedBoundsInRoot().let { (it.bottom - it.top).value }
+        // Full screen the body already starts below the bar (its top padding), so the reserve's BOTTOM is where the bar
+        // shows: the 40dp bar + the reserve, on the first frame as after it settles.
+        val first = compose.onNodeWithTag(PAYWALL_CLOSE_RESERVE_TAG).getUnclippedBoundsInRoot().bottom.value
         compose.mainClock.advanceTimeBy(1_000)
-        val settled = compose.onNodeWithTag(PAYWALL_CLOSE_RESERVE_TAG).getUnclippedBoundsInRoot().let { (it.bottom - it.top).value }
-        assertTrue("control: the settled reserve counts the 40dp bar ($settled)", settled > 80f)
+        val settled = compose.onNodeWithTag(PAYWALL_CLOSE_RESERVE_TAG).getUnclippedBoundsInRoot().bottom.value
+        assertTrue("control: the settled reserve ends below the 40dp bar + its own room ($settled)", settled > 80f)
         assertEquals(settled, first, 1f)
     }
 
