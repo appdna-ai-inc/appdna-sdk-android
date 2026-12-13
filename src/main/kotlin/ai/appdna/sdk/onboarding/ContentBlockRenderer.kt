@@ -14363,7 +14363,8 @@ private fun FormInputSliderBlock(
                 ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1")
             val ink = MaterialTheme.colorScheme.onSurface
             Column(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                // 6 here + the column's 6 = the console's 12 from the stops to the track.
+                modifier = Modifier.fillMaxWidth().padding(bottom = (SliderHeadline.TRACK_GAP - 6f).dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -14494,11 +14495,10 @@ private fun FormInputSliderBlock(
             colors = sliderColors,
             // a headline slider's track (and thumb) inset from each side; the stop row keeps the full width.
             modifier = Modifier.fillMaxWidth()
-                // A headline slider is iOS's 31pt tall, as the console spaces it. Material's 48dp
-                // touch minimum set the stop icons ~60dp above the track and the stop labels ~40dp below (iOS ~40 / ~28).
-                .let { m -> if (SliderHeadline.isHeadline(block.field_config)) m.height(maxOf(SliderHeadline.TRACK_ROW_HEIGHT, customThumbSize ?: 0f).dp) else m }
                 .padding(horizontal = (if (SliderHeadline.isHeadline(block.field_config)) SliderHeadline.trackInset(block.field_config) else 0f).dp)
-                .testTag("slider.track"),
+                .testTag("slider.track")
+                // A headline slider's track takes only its own 4dp of layout, the thumb and the touch area overhang it.
+                .then(if (SliderHeadline.isHeadline(block.field_config)) with(SliderHeadline) { Modifier.headlineTrack(customThumbSize ?: customThumbShadow?.let { 24f }) } else Modifier),
         )
     }
 

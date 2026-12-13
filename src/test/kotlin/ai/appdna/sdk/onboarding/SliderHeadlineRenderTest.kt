@@ -179,6 +179,9 @@ class SliderHeadlineRenderTest {
         assertEquals(1f, SliderHeadline.inactiveOpacity(mapOf("stop_icon_inactive_opacity" to 3)), 0f)
     }
 
+    /** The slider's own box overhangs its drawn track by half of Material's 20dp thumb on each side. */
+    private val THUMB_HALF = 10f
+
     // `stop_icon_size` sizes each stop's box (+8) and `slider_track_inset` insets the track from each side while
     // the stop row keeps the full width (red before: fixed 40dp boxes, a full-width track). Control: unset keeps both.
     @Test fun stopIconSizeAndTrackInsetAreDrawn() {
@@ -188,8 +191,8 @@ class SliderHeadlineRenderTest {
         val stops = compose.onAllNodesWithTag("slider.stop", useUnmergedTree = true)
         val left = stops[0].getUnclippedBoundsInRoot(); val right = stops[1].getUnclippedBoundsInRoot()
         val t = compose.onNodeWithTag("slider.track", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertTrue("track starts 25dp inside the stop row: ${t.left - left.left}", kotlin.math.abs((t.left - left.left).value - 25f) < 1f)
-        assertTrue("track ends 25dp inside the stop row: ${right.right - t.right}", kotlin.math.abs((right.right - t.right).value - 25f) < 1f)
+        assertTrue("track starts 25dp inside the stop row: ${t.left - left.left}", kotlin.math.abs((t.left - left.left).value + THUMB_HALF - 25f) < 1f)
+        assertTrue("track ends 25dp inside the stop row: ${right.right - t.right}", kotlin.math.abs((right.right - t.right).value + THUMB_HALF - 25f) < 1f)
     }
 
     @Test fun controlUnsetKeepsTodaysStopsAndTrack() {
@@ -198,7 +201,7 @@ class SliderHeadlineRenderTest {
         assertTrue("stop box 40dp: ${a.right - a.left}", kotlin.math.abs((a.right - a.left).value - 40f) < 1f)
         val left = compose.onAllNodesWithTag("slider.stop", useUnmergedTree = true)[0].getUnclippedBoundsInRoot()
         val t = compose.onNodeWithTag("slider.track", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertTrue("track spans the row: ${t.left - left.left}", kotlin.math.abs((t.left - left.left).value) < 1f)
+        assertTrue("track spans the row: ${t.left - left.left}", kotlin.math.abs((t.left - left.left).value + THUMB_HALF) < 1f)
     }
 
     // The headline slider's own thumb: `slider_thumb_size` draws a circular 28dp thumb, and a shadow colour lays a dark halo

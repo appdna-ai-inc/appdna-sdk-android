@@ -1,5 +1,9 @@
 package ai.appdna.sdk.onboarding
 
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
 import ai.appdna.sdk.core.IconReference
 import ai.appdna.sdk.core.isEmojiGlyph
 import kotlin.math.floor
@@ -18,8 +22,28 @@ object SliderHeadline {
     const val DEFAULT_SIZE = 36.0
     const val STOP_ICON_SIZE = 32f
     const val INACTIVE_OPACITY = 0.35f
-    /** a headline slider's height: iOS's 31pt slider (Material's 48dp touch minimum spaced the stops and labels apart). */
-    const val TRACK_ROW_HEIGHT = 31f
+    /** the layout height of a headline slider's track, as the console lays it out: the track itself. The thumb overhangs it. */
+    const val TRACK_HEIGHT = 4f
+    /** the space between the row above the track and the track (`space-y-3` in the console). */
+    const val TRACK_GAP = 12f
+    /** the touch area's least height, centred on the track and taking no layout. */
+    const val TOUCH_HEIGHT = 48f
+    /** Material's own thumb, drawn when no thumb look is authored. */
+    private const val MATERIAL_THUMB = 20f
+
+    /**
+     * Draws the slider as the console does: the track takes [TRACK_HEIGHT] of layout and runs the row's full width, the thumb
+     * overhangs it at both ends and above and below, and the touch area stays [TOUCH_HEIGHT] (or the thumb) tall around it.
+     * Material insets its track by half the thumb, so the slider is measured that much wider on each side.
+     */
+    fun Modifier.headlineTrack(thumbSize: Float?): Modifier = layout { measurable, constraints ->
+        val touch = maxOf(TOUCH_HEIGHT, thumbSize ?: 0f).dp.roundToPx()
+        val overhang = ((thumbSize ?: MATERIAL_THUMB) / 2f).dp.roundToPx()
+        val width = constraints.maxWidth
+        val placeable = measurable.measure(Constraints.fixed(width + overhang * 2, touch))
+        val track = TRACK_HEIGHT.dp.roundToPx()
+        layout(width, track) { placeable.place(-overhang, (track - touch) / 2) }
+    }
 
     fun isHeadline(fc: Map<String, Any?>?): Boolean = fc?.get("slider_style") == "headline"
 
