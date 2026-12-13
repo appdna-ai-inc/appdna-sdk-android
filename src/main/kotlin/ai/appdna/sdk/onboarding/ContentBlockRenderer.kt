@@ -258,7 +258,7 @@ fun Modifier.applyBlockStyle(style: BlockStyle?, clipContent: Boolean = true, in
     // negative value (it threw on a mixed-sign margin and an all-negative one was dropped), so this is the same layout
     // padding does, without the sign check: see [blockMargin].
     // a sized block's vertical margins are drawn by its sizing box ([BlockMarginPlacement]); the side margins stay here.
-    // #2904: the published `signed_margin_*` (a mixed-sign margin's negative side) is drawn in place of `margin_*`.
+    // The published `signed_margin_*` (a mixed-sign margin's negative side) is drawn in place of `margin_*`.
     val mTop = if (includeVerticalMargin) style.signed_margin_top ?: style.margin_top ?: 0.0 else 0.0
     val mBottom = if (includeVerticalMargin) style.signed_margin_bottom ?: style.margin_bottom ?: 0.0 else 0.0
     val mLeft = style.signed_margin_left ?: style.margin_left ?: 0.0
@@ -2641,7 +2641,7 @@ internal object BlockMarginPlacement {
 
     fun outsideSize(width: String?, height: String?, style: BlockStyle?): Boolean {
         if (style == null) return false
-        // #2904: a published mixed-sign margin's negative side is `signed_margin_*` (with 0 under `margin_*`): the drawn value.
+        // A published mixed-sign margin's negative side is `signed_margin_*` (with 0 under `margin_*`): the drawn value.
         val hasMargin = (style.signed_margin_top ?: style.margin_top ?: 0.0) != 0.0 || (style.signed_margin_bottom ?: style.margin_bottom ?: 0.0) != 0.0
         return hasMargin && (parseSizeValue(width) is SizeValue.Px || parseSizeValue(height) is SizeValue.Px)
     }
