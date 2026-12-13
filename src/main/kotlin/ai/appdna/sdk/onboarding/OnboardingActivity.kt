@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -3758,6 +3759,24 @@ internal fun bottomZoneReserve(hasBottomZone: Boolean, measured: Dp): Dp = when 
     else -> 80.dp
 }
 
+/**
+ * `center_zone_fill`: the last child (the centre zone, whose box carries [ZONE_TOP_PAD] above its blocks) is centred in the
+ * height the first leaves, its blocks never closer than [spacing] + [ZONE_TOP_PAD] = 32 under the top zone.
+ */
+internal object CenterZoneFill : Arrangement.Vertical {
+    private const val ZONE_TOP_PAD = 20
+    override val spacing = 12.dp
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
+        if (sizes.isEmpty()) return
+        val above = if (sizes.size > 1) sizes[0] else 0
+        val gap = if (sizes.size > 1) spacing.roundToPx() else 0
+        val pad = ZONE_TOP_PAD.dp.roundToPx()
+        val blocks = sizes.last() - pad
+        outPositions[0] = 0
+        outPositions[sizes.size - 1] = above + maxOf(gap, (totalSize - above - blocks) / 2 - pad)
+    }
+}
+
 @androidx.compose.runtime.Composable
 internal fun ThreeZoneBlockLayout(
     blocks: List<ContentBlock>,
@@ -4008,7 +4027,10 @@ internal fun ThreeZoneBlockLayout(
                     .verticalScroll(stepScroll, enabled = stepScrollClaimable)
                     .padding(horizontal = horizontalPadding)
                     .then(if (bottomFloats) Modifier.padding(bottom = bottomZoneReserve(true, measuredBottomHeight)) else Modifier),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                // `center_zone_fill`: the column is at least as tall as the space above the bottom zone (the scroll passes its
+                // own height down as the minimum), and the arrangement puts the centre zone in the middle of what the top
+                // zone leaves. Taller content has no slack, which is the same 12 between the two as unset.
+                verticalArrangement = if (stepPresentation?.centerZoneFill == true && center.isNotEmpty()) CenterZoneFill else Arrangement.spacedBy(12.dp),
             ) {
                 if (top.isNotEmpty()) {
                     androidx.compose.foundation.layout.Box(

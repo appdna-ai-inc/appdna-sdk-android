@@ -372,6 +372,8 @@ internal data class StepPresentation(
     val navDivider: NavLine? = null,
     /** the bottom zone floats over the scrolling content (which runs on under it), and the fade behind it. */
     val bottomZoneFloats: Boolean = false,
+    /** the centre zone is centred in the space between the top zone and the bottom zone (unset: 32 under the top zone). */
+    val centerZoneFill: Boolean = false,
     val bottomZoneFade: Fade? = null,
     /** the bottom zone's top edge (a step's own `bottom_zone_edge`, else the flow's): null draws nothing. */
     val bottomZoneEdge: ZoneEdge? = null,
@@ -393,7 +395,7 @@ internal data class StepPresentation(
             val e = bottomZoneEdge?.let { z ->
                 "|edge:${z.line?.let { "${it.color}@${fmt(it.thickness)}" } ?: "-"}/${z.shade?.let { "${it.color}@${fmt(it.height)}" } ?: "-"}/${z.fill ?: "-"}/pad:${fmt(z.topPadding)}"
             } ?: ""
-            return "swipe:${if (swipeAdvances) 1 else 0}|sheet:$s|band:$b${if (contentOnNavRow) "|onnav" else ""}$d$fl$e"
+            return "swipe:${if (swipeAdvances) 1 else 0}|sheet:$s|band:$b${if (contentOnNavRow) "|onnav" else ""}$d$fl$e${if (centerZoneFill) "|centerfill" else ""}"
         }
 
     companion object {
@@ -457,6 +459,7 @@ internal data class StepPresentation(
                 contentOnNavRow = step?.content_on_nav_row == true,
                 navDivider = dividerColor?.let { NavLine(it, dividerThickness) },
                 bottomZoneFloats = floats,
+                centerZoneFill = step?.center_zone_fill == true,
                 bottomZoneEdge = zoneEdge(settings, step),
                 bottomZoneFade = if (floats) nonBlank(step?.bottom_zone_fade?.color)?.let { c ->
                     Fade(c, step?.bottom_zone_fade?.height?.takeIf { it.isFinite() && it in 0.0..MAX_FADE_HEIGHT } ?: DEFAULT_FADE_HEIGHT)

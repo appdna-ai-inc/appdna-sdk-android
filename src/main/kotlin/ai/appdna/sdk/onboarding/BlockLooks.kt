@@ -1016,7 +1016,7 @@ internal object StepBlockGap {
  * so every label starts on one line. Each glyph sits centred in it, and a button with no glyph leaves it empty. [gap] is the
  * space to the label for a provider that sets no `icon_spacing`: 10 when a Facebook mark is in the block (its clear space),
  * else null and this surface keeps its own. iOS `SocialIconColumn`, console `resolveSocialIconColumn`; fixture
- * `dto_parsing/social_icon_column`.
+ * `dto_parsing/block_look_social_icon_column`.
  */
 internal data class SocialIconColumn(val width: Double, val gap: Double?) {
     companion object {

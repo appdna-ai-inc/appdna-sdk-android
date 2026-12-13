@@ -446,6 +446,8 @@ data class OnboardingStep(
     val content_on_nav_row: Boolean? = null,
     /** the bottom zone floats over the scrolling content, and the fade behind it. Root → layout → config. */
     val bottom_zone_floats: Boolean? = null,
+    /** `center_zone_fill`: the centre zone is centred in the space between the top zone and the bottom zone. */
+    val center_zone_fill: Boolean? = null,
     val bottom_zone_fade: BottomZoneFade? = null,
     /** how full the continuous progress bar is drawn on this step (0–1), over the step count. Root → layout → config. */
     val progress_override: Double? = null,
@@ -1986,6 +1988,9 @@ internal object OnboardingConfigParser {
             bottom_zone_floats = map.bool(SURFACE, path, "bottom_zone_floats")
                 ?: map.objMap(SURFACE, path, "layout")?.bool(SURFACE, "$path.layout", "bottom_zone_floats")
                 ?: map.objMap(SURFACE, path, "config")?.bool(SURFACE, "$path.config", "bottom_zone_floats"),
+            center_zone_fill = map.bool(SURFACE, path, "center_zone_fill")
+                ?: map.objMap(SURFACE, path, "layout")?.bool(SURFACE, "$path.layout", "center_zone_fill")
+                ?: map.objMap(SURFACE, path, "config")?.bool(SURFACE, "$path.config", "center_zone_fill"),
             bottom_zone_fade = stepObj(map, path, "bottom_zone_fade")?.let { fm ->
                 BottomZoneFade(
                     color = fm.str(SURFACE, "$path.bottom_zone_fade", "color"),
