@@ -243,6 +243,7 @@ the project uses [Semantic Versioning](https://semver.org/).
   fade alone was drawn before, with no chevron, and on a colour page only; the chevron now shows on an image page too.
 
 ### Fixed
+- A paywall CTA label with no `cta_font_weight` draws bold (700), as the console preview draws it; it drew semibold.
 - A paywall plan card's border sits outside its `card_padding` (2 on the selected plan, 1 on the others), as iOS and the console draw it; it was drawn inside the padding, so the content sat 1-2 dp closer to the edge and a selected card was no taller than the others.
 - A `name_row` carousel plan card is the console's box: the name sits on a 1.5 line when the section styles its `label` without a `line_height` (an authored `line_height` wins; no label style keeps 1.15), the border sits outside the card's padding, as iOS draws it.
 - A date or time wheel's rows off the band draw an authored text colour at 55% opacity, as iOS and the console preview do; they drew at full strength, as bright as the band's row.

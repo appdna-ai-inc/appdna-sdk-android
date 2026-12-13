@@ -493,6 +493,13 @@ class SharedFixtureTest(
                     ai.appdna.sdk.paywalls.PaywallTextPitch.lineHeight(c.getString("role"), (c.opt("font_size") as? Number)?.toDouble())?.let { whole(it) }
                 }
             }
+            "resolve_paywall_cta_label_weight" -> {
+                val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_cta_label_weight without cases")
+                spy.state["results"] = (0 until cases.length()).map { i ->
+                    val cfg = cases.getJSONObject(i).getJSONObject("config")
+                    ai.appdna.sdk.paywalls.resolveCtaWeight(if (cfg.has("cta_font_weight")) cfg.getString("cta_font_weight") else null).weight
+                }
+            }
             "resolve_paywall_restore_font_size" -> {
                 val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_restore_font_size without cases")
                 spy.state["results"] = (0 until cases.length()).map { i ->
