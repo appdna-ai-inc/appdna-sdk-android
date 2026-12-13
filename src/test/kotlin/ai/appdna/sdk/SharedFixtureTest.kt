@@ -3607,7 +3607,11 @@ class SharedFixtureTest(
             if (type == "cta_shadow") return@map e.ctaShadow(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))?.let { "${it.color}|${n(it.blur)}|${n(it.x)}|${n(it.y)}" } ?: ""
             if (type == "cta_subtitle_position") return@map e.ctaSubtitlePosition(d)
             if (type == "cta_height") return@map e.ctaHeight(d)?.let { n(it) } ?: ""
-            if (type == "cta_shape") return@map "${e.ctaShape(d)}|${n(e.ctaPointDepth(c.optDouble("width", 0.0).toFloat(), c.optDouble("height", 0.0).toFloat()))}"
+            if (type == "cta_shape") {
+                val w = c.optDouble("width", 0.0).toFloat(); val hgt = c.optDouble("height", 0.0).toFloat()
+                val r = e.ctaPointCornerRadius(d, w, hgt)
+                return@map "${e.ctaShape(d)}|${n(e.ctaPointDepth(w, hgt))}" + if (r > 0f) "|${n(Math.round(r * 100) / 100f)}" else ""
+            }
             if (type == "text_weight") return@map e.fontWeightValue(c.optString("font_weight").takeIf { c.has("font_weight") }, c.optInt("fallback", 400)).toString()
             if (type == "cta_chunky_edge") return@map e.ctaChunkyEdge(d, c.optString("fill"), c.optBoolean("disabled", false))?.let { "${n(it.width)}|${it.color ?: ""}" } ?: ""
             if (type == "text_link_text") return@map e.textLinkDismissText(c.optString("dismiss_text").takeIf { c.has("dismiss_text") })

@@ -5407,7 +5407,8 @@ internal fun PaywallSectionView(
                 // resolvedCornerRadius, PaywallPreview.tsx:1363), else a non-default
                 // slider value rendered on iOS/preview but always 12 on Android.
                 // `cta_shape: pointed` is the hexagon outline instead.
-                val ctaShape: androidx.compose.ui.graphics.Shape = if (PaywallPurchaseElements.ctaShape(section.data) == "pointed") PointedCtaShape
+                val ctaShape: androidx.compose.ui.graphics.Shape = if (PaywallPurchaseElements.ctaShape(section.data) == "pointed")
+                    PointedCtaShape((section.data?.cta_look?.cta_point_corner_radius ?: 0f).coerceIn(0f, PaywallPurchaseElements.CTA_POINT_CORNER_MAX))
                 else RoundedCornerShape((
                     section.data?.cta?.corner_radius?.toFloat()
                         ?: (ctaStyleMap?.get("corner_radius") as? Number)?.toFloat()

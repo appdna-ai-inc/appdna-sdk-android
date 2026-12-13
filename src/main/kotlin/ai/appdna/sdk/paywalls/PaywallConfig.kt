@@ -699,6 +699,8 @@ data class PaywallCtaLook(
     val border_bottom_color: String? = null,
     /** `rounded` (unset) or `pointed` (`PaywallPurchaseElements.ctaShape`). */
     val cta_shape: String? = null,
+    /** rounds a pointed button's corners, in dp ([PaywallPurchaseElements.ctaPointCornerRadius]); unset = sharp. */
+    val cta_point_corner_radius: Float? = null,
 )
 
 /** What sits around the CTA in a `cta` section: consent checkbox, footer note row, pinned panel. */
@@ -2255,6 +2257,7 @@ internal object PaywallConfigParser {
                     border_bottom_width = d.num(SURFACE, path, "border_bottom_width")?.toDouble(),
                     border_bottom_color = d.str(SURFACE, path, "border_bottom_color"),
                     cta_shape = d.str(SURFACE, path, "cta_shape"),
+                    cta_point_corner_radius = d.num(SURFACE, path, "cta_point_corner_radius")?.toFloat(),
                 ),
                 purchase_chrome = PaywallPurchaseChrome(
                     consent_text = d.str(SURFACE, path, "consent_text"),

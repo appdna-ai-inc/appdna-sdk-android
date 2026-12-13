@@ -192,6 +192,26 @@ internal object PaywallPurchaseElements {
     fun ctaShape(cfg: PaywallSectionData?): String =
         if (cfg?.cta_look?.cta_shape?.trim()?.lowercase() == "pointed") "pointed" else "rounded"
 
+    /**
+     * How far a pointed button's six corners are rounded: `cta_point_corner_radius` (0-24), never more than the slanted edges
+     * have room for; 0 = sharp (unset, or not a pointed button). [unit] is one dp in the caller's units. iOS / console same.
+     */
+    fun ctaPointCornerRadius(cfg: PaywallSectionData?, width: Float, height: Float, unit: Float = 1f): Float {
+        val raw = cfg?.cta_look?.cta_point_corner_radius?.takeIf { it.isFinite() && it > 0f } ?: return 0f
+        if (ctaShape(cfg) != "pointed") return 0f
+        return roundableCorner(raw.coerceAtMost(CTA_POINT_CORNER_MAX) * unit, width, height, CTA_POINT_DEPTH * unit)
+    }
+
+    /** [radius], or the most a hexagon of this size can round its corners by. */
+    fun roundableCorner(radius: Float, width: Float, height: Float, maxDepth: Float): Float {
+        val d = ctaPointDepth(width, height, maxDepth)
+        if (d <= 0f || radius <= 0f) return 0f
+        val half = height / 2f
+        val room = kotlin.math.hypot(d, half) / (d / half + kotlin.math.tan(kotlin.math.atan2(half, d) / 2f))
+        return minOf(radius, room)
+    }
+    const val CTA_POINT_CORNER_MAX = 24f
+
     /** `circle` (trimmed, any case), else `square` (today's 5dp rounded box). iOS / console same name. */
     fun consentCheckboxShape(looks: PaywallSectionLooks?): String =
         if (looks?.consent_checkbox_shape?.trim()?.lowercase() == "circle") "circle" else "square"
@@ -1245,23 +1265,50 @@ internal fun PaywallNameRowPlanCard(
  * [PaywallPurchaseElements.ctaPointDepth] in from each side. The fill, a gradient and a chunky edge all draw it.
  * iOS `PaywallCTAShape`.
  */
-internal object PointedCtaShape : androidx.compose.ui.graphics.Shape {
+internal data class PointedCtaShape(val cornerRadiusDp: Float = 0f) : androidx.compose.ui.graphics.Shape {
     override fun createOutline(
         size: androidx.compose.ui.geometry.Size,
         layoutDirection: androidx.compose.ui.unit.LayoutDirection,
         density: androidx.compose.ui.unit.Density,
     ): androidx.compose.ui.graphics.Outline {
-        val d = PaywallPurchaseElements.ctaPointDepth(size.width, size.height, with(density) { PaywallPurchaseElements.CTA_POINT_DEPTH.dp.toPx() })
-        val p = androidx.compose.ui.graphics.Path().apply {
-            moveTo(d, 0f)
-            lineTo(size.width - d, 0f)
-            lineTo(size.width, size.height / 2f)
-            lineTo(size.width - d, size.height)
-            lineTo(d, size.height)
-            lineTo(0f, size.height / 2f)
-            close()
-        }
+        val maxDepth = with(density) { PaywallPurchaseElements.CTA_POINT_DEPTH.dp.toPx() }
+        val d = PaywallPurchaseElements.ctaPointDepth(size.width, size.height, maxDepth)
+        val r = PaywallPurchaseElements.roundableCorner(with(density) { cornerRadiusDp.dp.toPx() }, size.width, size.height, maxDepth)
+        val corners = listOf(
+            d to 0f, size.width - d to 0f, size.width to size.height / 2f,
+            size.width - d to size.height, d to size.height, 0f to size.height / 2f,
+        )
+        val p = androidx.compose.ui.graphics.Path()
+        val points = if (r <= 0f) corners else corners.indices.flatMap { arc(corners[(it + 5) % 6], corners[it], corners[(it + 1) % 6], r) }
+        points.forEachIndexed { i, (x, y) -> if (i == 0) p.moveTo(x, y) else p.lineTo(x, y) }
+        p.close()
         return androidx.compose.ui.graphics.Outline.Generic(p)
+    }
+
+    /** The corner at [at] between [from] and [to], rounded by [r]: its arc sampled every few degrees. */
+    private fun arc(from: Pair<Float, Float>, at: Pair<Float, Float>, to: Pair<Float, Float>, r: Float): List<Pair<Float, Float>> {
+        fun unit(p: Pair<Float, Float>): Pair<Float, Float> {
+            val x = p.first - at.first
+            val y = p.second - at.second
+            val l = kotlin.math.hypot(x, y)
+            return x / l to y / l
+        }
+        val a = unit(from)
+        val b = unit(to)
+        val half = kotlin.math.acos((a.first * b.first + a.second * b.second).coerceIn(-1f, 1f)) / 2f
+        val bisector = kotlin.math.hypot(a.first + b.first, a.second + b.second)
+        val reach = r / kotlin.math.sin(half) / bisector
+        val cx = at.first + (a.first + b.first) * reach
+        val cy = at.second + (a.second + b.second) * reach
+        val t = r / kotlin.math.tan(half)
+        val start = kotlin.math.atan2(at.second + a.second * t - cy, at.first + a.first * t - cx)
+        var sweep = kotlin.math.atan2(at.second + b.second * t - cy, at.first + b.first * t - cx) - start
+        val pi = Math.PI.toFloat()
+        if (sweep > pi) sweep -= 2 * pi else if (sweep < -pi) sweep += 2 * pi
+        return (0..12).map { k ->
+            val angle = start + sweep * k / 12f
+            cx + r * kotlin.math.cos(angle) to cy + r * kotlin.math.sin(angle)
+        }
     }
 }
 

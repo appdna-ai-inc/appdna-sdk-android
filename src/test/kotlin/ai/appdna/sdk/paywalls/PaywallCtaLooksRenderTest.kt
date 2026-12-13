@@ -220,6 +220,33 @@ class PaywallCtaLooksRenderTest {
         assertEquals(listOf("y"), bought)
     }
 
+    /** The button's fill near its left point and its top-left shoulder, in px: what rounding the corners takes away. */
+    private fun cornerInk(): Pair<Int, Int> {
+        val img = compose.onRoot().roboBitmap("cta-looks")
+        val (top, bottom) = rows(0, 0, 0, minRun = 300) ?: error("no button drawn")
+        fun black(x: Int, y: Int) = img.getPixel(x, y).let { ((it shr 16) and 0xFF) < 60 && ((it shr 8) and 0xFF) < 60 && (it and 0xFF) < 60 }
+        val mid = (top + bottom) / 2
+        val point = (0 until img.width).first { black(it, mid) }
+        val shoulder = (0 until img.width).first { black(it, top + 1) }
+        return point to shoulder
+    }
+
+    @Test fun `cta_point_corner_radius rounds a pointed button's corners, and its own corner radius does not`() {
+        render(mapOf("cta_shape" to "pointed", "cta_point_corner_radius" to 16), ctaStyle = mapOf("corner_radius" to 12, "text_color" to "#000000"))
+        snap("cta-pointed-rounded")
+        val (point, shoulder) = cornerInk()
+        println("[cta-point] rounded 16: point=$point shoulder=$shoulder")
+        // 16dp rounds the point in by 16 x 0.118 = 1.9dp and starts the top edge 16 x 0.618 = 9.9dp later (2 px per dp).
+        assertTrue("the top edge starts later than a sharp button's 28 px (${shoulder - point})", shoulder - point in 34..48)
+    }
+
+    @Test fun `CONTROL a pointed button's own corner radius leaves it sharp`() {
+        render(mapOf("cta_shape" to "pointed"), ctaStyle = mapOf("corner_radius" to 12, "text_color" to "#000000"))
+        val (point, shoulder) = cornerInk()
+        println("[cta-point] sharp: point=$point shoulder=$shoulder")
+        assertTrue("the sharp outline (${shoulder - point})", shoulder - point in 24..30)
+    }
+
     @Test fun `CONTROL a rounded square button has straight ends`() {
         render(emptyMap(), ctaStyle = mapOf("corner_radius" to 0, "text_color" to "#000000"))
         val (top, mid) = ends()
