@@ -16,7 +16,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * RENDERED through the real PaywallScreen: `image_frame: "phone"` draws the image inside a device 80% of the
- * column wide (390dp screen, 20dp padding each side: a 350dp column, so a 280dp device), the device taller than the
+ * column wide (390dp screen, 24dp padding each side: a 342dp column, so a 274dp device), the device taller than the
  * section by its corner radius (cut at the section's foot), a pill at its top, the bezel in `image_frame_color`.
  * THE CONTROL: unset draws no device. Red on the parent: the image arm never read `image_frame`, so no device drew.
  * The image URL does not load under Robolectric, so the screen is the placeholder; the frame is what is measured.
@@ -46,9 +46,9 @@ class ImagePhoneFrameRenderTest {
     fun phoneFrameDrawsTheDeviceCutAtTheFoot() {
         show(mapOf("image_frame" to "phone", "image_frame_color" to "#FF00AA"))
         val device = compose.onNodeWithTag(PaywallPhoneFrame.DEVICE_TAG, useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertEquals("80% of a 350dp column", 280f, (device.right - device.left).value, 1f)
-        // radius round(280 × 0.15) = 42: the device runs 42dp past the 300dp section and is cut there.
-        assertEquals("taller than the section by its corner radius", 342f, (device.bottom - device.top).value, 1f)
+        assertEquals("80% of a 342dp column", 274f, (device.right - device.left).value, 1f)
+        // radius round(274 × 0.15) = 41: the device runs 41dp past the 300dp section and is cut there.
+        assertEquals("taller than the section by its corner radius", 341f, (device.bottom - device.top).value, 1f)
         compose.onAllNodesWithTag(PaywallPhoneFrame.PILL_TAG, useUnmergedTree = true).assertCountEquals(1)
         val px = compose.onNodeWithTag(PaywallPhoneFrame.DEVICE_TAG, useUnmergedTree = true).roboBitmap("phone-frame")
         // #FF00AA: red > 0.9, green < 0.15, blue 0.55-0.8 of 255.

@@ -161,26 +161,26 @@ class PaywallFirstFrameTest {
 
     @Test fun `the body starts below the status bar`() {
         showUnderStatusBar(parse(listOf(image(), plans(), cta())))
-        assertEquals("the status bar + the page's 20dp padding + the image section's 16dp box", 76f, hero().top.value, 1f)
+        assertEquals("the status bar + the page's 24dp padding + the image section's 16dp box", 80f, hero().top.value, 1f)
     }
 
     @Test fun `control - and is still there once it recomposes`() {
         showUnderStatusBar(parse(listOf(image(), plans(), cta())))
         compose.mainClock.advanceTimeBy(1_000)
-        assertEquals(76f, hero().top.value, 1f)
+        assertEquals(80f, hero().top.value, 1f)
     }
 
     @Test fun `a bleed_top hero reaches up under the status bar`() {
         showUnderStatusBar(parse(listOf(image(mapOf("bleed" to true, "bleed_top" to true)), plans(), cta())))
         val b = hero()
         assertEquals(0f, b.top.value, 1f)
-        assertEquals("200 + the page's 20dp padding + the 40dp bar", 260f, (b.bottom - b.top).value, 1f)
+        assertEquals("200 + the page's 24dp padding + the 40dp bar", 264f, (b.bottom - b.top).value, 1f)
     }
 
     @Test fun `control - and is still there once it recomposes, bleed_top`() {
         showUnderStatusBar(parse(listOf(image(mapOf("bleed" to true, "bleed_top" to true)), plans(), cta())))
         compose.mainClock.advanceTimeBy(1_000)
-        assertEquals(260f, hero().let { it.bottom - it.top }.value, 1f)
+        assertEquals(264f, hero().let { it.bottom - it.top }.value, 1f)
     }
 
     @Test fun `the room kept for the close control counts the status bar`() {

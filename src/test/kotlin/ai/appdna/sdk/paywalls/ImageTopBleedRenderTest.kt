@@ -13,10 +13,10 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * RENDERED through the real PaywallScreen: an image section with `bleed_top: true` as the FIRST body section
- * starts at the top edge (the status bar's inset and the page's 20dp top padding taken back) and grows by that much, so
- * its foot stays where it was. THE CONTROL: unset, the image starts 20dp down (below the status bar, which Robolectric
- * reports as 0dp) and is its authored 300dp tall; its foot is the same 320dp. Red on the parent: `bleed_top` was not
- * read, so both renders started at 20dp. The section's container carries a test tag through its style id.
+ * starts at the top edge (the status bar's inset and the page's 24dp top padding taken back) and grows by that much, so
+ * its foot stays where it was. THE CONTROL: unset, the image starts 24dp down (below the status bar, which Robolectric
+ * reports as 0dp) and is its authored 300dp tall; its foot is the same 324dp. Red on the parent: `bleed_top` was not
+ * read, so both renders started at 24dp. The section's container carries a test tag through its style id.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -62,20 +62,20 @@ class ImageTopBleedRenderTest {
         show(mapOf("bleed_top" to true))
         val b = hero()
         assertEquals("the hero starts at the top edge", 0f, b.top.value, 1f)
-        assertEquals("and grows by the 20dp padding it took back", 320f, (b.bottom - b.top).value, 1f)
+        assertEquals("and grows by the 24dp padding it took back", 324f, (b.bottom - b.top).value, 1f)
         show(emptyMap())
         val c = hero()
-        assertEquals("control: below the page's top padding", 20f, c.top.value, 1f)
+        assertEquals("control: below the page's top padding", 24f, c.top.value, 1f)
         assertEquals("control: its authored height", 300f, (c.bottom - c.top).value, 1f)
         assertEquals("the foot stays where it was", c.bottom.value, b.bottom.value, 1f)
     }
 
-    /** CONTROL on its own: unset, the hero sits below the page's 20dp top padding at its authored 300dp. */
+    /** CONTROL on its own: unset, the hero sits below the page's 24dp top padding at its authored 300dp. */
     @Test
     fun controlUnsetHeroStartsBelowThePagePadding() {
         show(emptyMap())
         val c = hero()
-        assertEquals("unset: below the page's top padding", 20f, c.top.value, 1f)
+        assertEquals("unset: below the page's top padding", 24f, c.top.value, 1f)
         assertEquals("unset: its authored height", 300f, (c.bottom - c.top).value, 1f)
     }
 }

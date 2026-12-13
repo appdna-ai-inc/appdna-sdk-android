@@ -76,8 +76,8 @@ class PaywallRebuildLooksRenderTest {
         val strip = banners.first().boundsInRoot
         val yearly = bounds("Yearly")
         assertTrue("the strip $strip is above the plan name $yearly", strip.bottom <= yearly.top + 1)
-        // Full card width: the 390dp screen less the 20dp page padding each side = 350dp = 700px, within the 2dp border.
-        assertTrue("strip width ${strip.width}px spans the card", strip.width >= 680f)
+        // Full card width: the 390dp screen less the 24dp page padding each side = 342dp = 684px, within the 2dp border.
+        assertTrue("strip width ${strip.width}px spans the card", strip.width >= 672f)
         assertEquals("no straddling pill", 0, tagged(PaywallPlanBadge.TEST_TAG).size)
     }
 

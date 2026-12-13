@@ -17,7 +17,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * RENDERED through the real PaywallScreen: a header's `badge_text` draws a filled pill above the title at the
- * authored edge (`top_right`: its right edge at the column's, 370dp on a 390dp screen; `badge_gap` 40 between it and
+ * authored edge (`top_right`: its right edge at the column's, 366dp on a 390dp screen; `badge_gap` 40 between it and
  * the title), or after the title on its line (`inline`). THE CONTROL: no `badge_text`, no badge. Red on the parent: the
  * header arm read no badge key, so no badge node drew. Synthetic content only.
  */
@@ -50,7 +50,7 @@ class HeaderBadgeRenderTest {
         show(mapOf("badge_text" to "PRO", "badge_position" to "top_right", "badge_bg_color" to "#FF00AA", "badge_gap" to 40))
         val b = badge()
         val t = title()
-        assertEquals("the badge's right edge is the column's", 370f, b.right.value, 2f)
+        assertEquals("the badge's right edge is the column's", 366f, b.right.value, 2f)
         assertEquals("badge_gap 40 between the badge and the title", 40f, (t.top - b.bottom).value, 2f)
         val px = compose.onNodeWithTag(PaywallHeaderBadge.TAG, useUnmergedTree = true).roboBitmap("header-badge")
         // #FF00AA: red > 0.9, green < 0.15, blue 0.55-0.8 of 255.
