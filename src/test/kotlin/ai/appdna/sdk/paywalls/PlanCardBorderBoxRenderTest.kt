@@ -73,32 +73,39 @@ class PlanCardBorderBoxRenderTest {
         assertEquals("8 more padding on both sides", 16f, b - a, 0.6f)
     }
 
-    /** The run of border-coloured pixels down the middle of a card's top edge, in dp (mdpi), for each card. */
-    private fun topEdges(): List<Int> {
+    private fun frame(): android.graphics.Bitmap {
         val path = "build/tmp/plan-border/${System.nanoTime()}.png"
         java.io.File(path).parentFile?.mkdirs()
         compose.onRoot().captureRoboImage(path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
-        val b = android.graphics.BitmapFactory.decodeFile(path) ?: error("no frame")
-        return listOf("Alpha", "Bravo").map { name ->
-            val box = compose.onNode(radio and hasText(name, substring = true)).getUnclippedBoundsInRoot()
-            val x = ((box.left + box.right).value / 2).toInt()
-            (box.top.value.toInt() - 2..box.top.value.toInt() + 14).count { y -> b.getPixel(x, y) and 0xFFFFFF == 0x00AA00 }
-        }
+        return android.graphics.BitmapFactory.decodeFile(path) ?: error("no frame")
     }
+
+    /** The top border of each plan card in dp (mdpi), read down the middle of the page: a card gives two runs, top and bottom. */
+    private fun topEdges(): List<Int> {
+        val b = frame()
+        val runs = mutableListOf<Int>()
+        var n = 0
+        for (y in 0 until b.height) {
+            if (b.getPixel(b.width / 2, y) and 0xFFFFFF == 0x00AA00) n++ else if (n > 0) { runs += n; n = 0 }
+        }
+        check(runs.size >= 3) { "harness: two cards are drawn, got $runs" }
+        return listOf(runs[0], runs[2])
+    }
+
+    private fun show(display: String, extra: Map<String, Any>): List<Int> { runCatching { heights(display, 12, extra) }; return topEdges() }
 
     /** `selected_border_width` / `unselected_border_width`: drawn at the authored width on both cards, outside the padding. */
     @Test fun authoredWidthsAreDrawnOutsideThePadding() {
+        val authored = mapOf("selected_border_width" to 5, "unselected_border_width" to 3)
         for (display in listOf("vertical_stack", "radio_list")) {
-            val (a0, b0) = heights(display, 12)
-            val unset = topEdges()
-            val (a1, b1) = heights(display, 12, mapOf("selected_border_width" to 5, "unselected_border_width" to 3))
-            val set = topEdges()
-            println("[plan-border] $display unset=$unset set=$set heights $a0/$b0 -> $a1/$b1")
+            val unset = show(display, emptyMap())
+            val set = show(display, authored)
+            println("[plan-border] $display unset=$unset set=$set")
             assertEquals("CONTROL $display: 2 selected, 1 not", listOf(2, 1), unset)
             assertEquals("$display: the authored widths", listOf(5, 3), set)
         }
         val (a0, b0) = heights("vertical_stack", 12)
-        val (a1, b1) = heights("vertical_stack", 12, mapOf("selected_border_width" to 5, "unselected_border_width" to 3))
+        val (a1, b1) = heights("vertical_stack", 12, authored)
         assertEquals("3 more on both sides", 6f, a1 - a0, 0.6f)
         assertEquals("2 more on both sides", 4f, b1 - b0, 0.6f)
     }

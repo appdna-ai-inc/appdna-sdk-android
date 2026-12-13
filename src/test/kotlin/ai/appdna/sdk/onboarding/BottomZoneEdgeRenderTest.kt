@@ -72,8 +72,7 @@ class BottomZoneEdgeRenderTest {
     /** The column of pixels at the screen's left edge (x = 1dp), from the foot up: each colour run as (hex, length in px). */
     private fun edgeRuns(bmp: android.graphics.Bitmap, x: Int = 2): List<Pair<Int, Int>> {
         val out = mutableListOf<Pair<Int, Int>>()
-        // The host is 804dp tall inside a taller root: read from the host's own foot.
-        for (y in minOf(bmp.height, 804 * 2) - 1 downTo 0) {
+        for (y in bmp.height - 1 downTo 0) {
             val p = bmp.getPixel(x, y) and 0xFFFFFF
             if (out.lastOrNull()?.first == p) out[out.size - 1] = p to out.last().second + 1 else out.add(p to 1)
         }

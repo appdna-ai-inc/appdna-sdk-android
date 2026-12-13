@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.layout
@@ -5905,11 +5906,17 @@ internal fun Modifier.pullUnder(px: Int): Modifier = this.then(
  */
 @androidx.compose.runtime.Composable
 internal fun Modifier.bottomZoneEdge(edge: StepPresentation.ZoneEdge, split: Boolean): Modifier {
-    val foot = WindowInsets.safeDrawing.getBottom(LocalDensity.current).toFloat()
+    // How far the zone's own foot is above the screen's: the step's bottom padding plus the gesture bar, measured.
+    var foot by remember { mutableStateOf(0f) }
     val fill = edge.fill?.let { ai.appdna.sdk.core.StyleEngine.parseColor(it) }
     val line = edge.line?.let { ai.appdna.sdk.core.StyleEngine.parseColor(it.color) }
     val shade = edge.shade?.let { ai.appdna.sdk.core.StyleEngine.parseColor(it.color) }
     return this
+        .onGloballyPositioned { c ->
+            val root = c.findRootCoordinates()
+            val below = root.size.height - (root.localPositionOf(c, androidx.compose.ui.geometry.Offset.Zero).y + c.size.height)
+            if (below != foot) foot = below.coerceAtLeast(0f)
+        }
         .drawBehind {
             // The column is at most 560dp wide on a wide window: reach past it to the screen's edges.
             val gutter = if (split) 0f else 600.dp.toPx()
