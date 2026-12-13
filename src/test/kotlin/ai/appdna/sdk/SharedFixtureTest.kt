@@ -735,6 +735,8 @@ class SharedFixtureTest(
             // sign-in.
             "auth_step_redaction" -> runAuthStepRedaction(action, spy)
             "forgot_password_target" -> runForgotPasswordTarget(action, spy)
+            "sign_in_decision" -> runSignInDecision(action, spy)
+            "decode_sign_in_reply" -> runDecodeSignInReply(action, spy)
             "auth_unhandled_decision" -> runAuthUnhandledDecision(action, spy)
             "step_self_advance" -> runStepSelfAdvance(action, spy)
             "sign_in_test_mode" -> runSignInTestMode(action, spy)
@@ -7707,6 +7709,44 @@ class SharedFixtureTest(
                     flow, currentIndex,
                 )?.let { flow.steps[it].id }
             }
+        }
+    }
+
+    /**
+     * SPEC-571 — REAL `SignInRequest.submission` (what the renderer hands up) → `isRequest` → `decide`, the calls the
+     * flow host makes for a `sign_in` press, with the host's answer and the delegate's presence scripted per case.
+     */
+    private fun runSignInDecision(action: JSONObject, spy: Spy) {
+        val flow = flowFromSetup()
+        val cases = action.optJSONArray("cases") ?: unsupported("sign_in_decision without action.cases")
+        val stepId = action.optString("step_id")
+        val currentIndex = flow.steps.indexOfFirst { it.id == stepId }
+        if (currentIndex < 0) unsupported("sign_in_decision: no step '$stepId'")
+        val outcomes = mutableListOf<Any?>()
+        val targets = mutableListOf<Any?>()
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            val submitted = ai.appdna.sdk.onboarding.SignInRequest.submission(c.optStringOrNull("action_value"), "btn_have_account")
+            assertTrue("a sign_in submission must be recognised", ai.appdna.sdk.onboarding.SignInRequest.isRequest(submitted))
+            val outcome = ai.appdna.sdk.onboarding.SignInRequest.decide(
+                hostHandled = c.optBoolean("host_handled", false),
+                hasDelegate = c.optBoolean("has_delegate", false),
+                actionValue = submitted[ai.appdna.sdk.onboarding.SignInRequest.TARGET_KEY] as? String,
+                flow = flow,
+                currentIndex = currentIndex,
+            )
+            outcomes.add(outcome.name)
+            targets.add((outcome as? ai.appdna.sdk.onboarding.SignInRequest.Outcome.Step)?.let { flow.steps[it.index].id })
+        }
+        spy.state["outcomes"] = outcomes
+        spy.state["target_step_ids"] = targets
+    }
+
+    /** SPEC-571 — REAL `SignInRequest.decodeBridgeReply`, the one decoder the Flutter and RN bridges call. */
+    private fun runDecodeSignInReply(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("decode_sign_in_reply without action.cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            ai.appdna.sdk.onboarding.SignInRequest.decodeBridgeReply(cases.getJSONObject(i).opt("reply"))
         }
     }
 

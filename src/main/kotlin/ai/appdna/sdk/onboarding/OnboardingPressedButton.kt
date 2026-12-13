@@ -26,6 +26,8 @@ internal object OnboardingPressedButton {
             action == PendingCompletionRoute.ACTION_NAME || action == "permission" ||
             // The advance comes when the widget attempt ends; a how-to closed without Done clears it.
             action == WidgetPinAttempt.ACTION_NAME ||
+            // SPEC-571: the flow host reads the pressed `sign_in` button for `onboarding_sign_in_requested.block_id`.
+            action == SignInRequest.ACTION_NAME ||
             // an auth press leaves the step when the host answers `Proceed` / `Complete`, so it is
             // recorded too: the step's rules can route on it, and `Complete` finds the button's success link.
             action in AuthActionPolicy.delegateRequiredActions

@@ -433,7 +433,14 @@ class OnboardingActivity : ComponentActivity() {
                             viewModel.hostDataPresentations.current?.fireStepViewedIfOwed()
                             viewModel.onFlowDismissed?.invoke(lastStepId, lastStepIndex)
                             cleanup()
-                        }
+                        },
+                        onSignInExit = { lastStepId, lastStepIndex, hostTookIt ->
+                            viewModel.hostDataPresentations.current?.fireStepViewedIfOwed()
+                            val exit = viewModel.onSignInExit
+                            if (exit != null) exit(lastStepId, lastStepIndex, hostTookIt)
+                            else viewModel.onFlowDismissed?.invoke(lastStepId, lastStepIndex)
+                            cleanup()
+                        },
                     )
                 }
             }
@@ -557,6 +564,8 @@ class OnboardingActivity : ComponentActivity() {
         val onStepSkipped: ((String, Int) -> Unit)?,
         val onFlowCompleted: ((Map<String, Any>) -> Unit)?,
         val onFlowDismissed: ((String, Int) -> Unit)?,
+        /** SPEC-571 — the flow ended from a `sign_in` press: (lastStepId, lastStepIndex, hostTookIt). */
+        val onSignInExit: ((String, Int, Boolean) -> Unit)? = null,
         /** Whether [flow] is an experiment's treatment payload. Saved for a resume after process death. */
         val renderedTreatment: Boolean = false,
         /** Wall-clock start of the flow. Saved for a resume after process death. */
@@ -794,6 +803,10 @@ internal fun OnboardingFlowHost(
     onStepSkipped: (String, Int) -> Unit,
     onFlowCompleted: (Map<String, Any>) -> Unit,
     onFlowDismissed: (String, Int) -> Unit,
+    // SPEC-571 — the flow ends from a `sign_in` press: (lastStepId, lastStepIndex, hostTookIt). `hostTookIt` = the app
+    // answered `onSignInRequested` with true (then `onOnboardingDismissed` is not called). Null (a test or preview host):
+    // `onFlowDismissed` runs instead.
+    onSignInExit: ((String, Int, Boolean) -> Unit)? = null,
     // Propagated to step renderers so block-level `dark`
     // overrides from the console are picked correctly.
     @Suppress("UNUSED_PARAMETER") isDark: Boolean = false,
@@ -874,6 +887,8 @@ internal fun OnboardingFlowHost(
     val onFlowCompleted: (Map<String, Any>) -> Unit = { advanceGate.finish(); onFlowCompleted(it) }
     @Suppress("NAME_SHADOWING")
     val onFlowDismissed: (String, Int) -> Unit = { id, idx -> advanceGate.finish(); onFlowDismissed(id, idx) }
+    // SPEC-571 — a `sign_in` press is with the app; a second press is not asked again.
+    var signInPending by remember { mutableStateOf(false) }
     // The in-flight guard for element interactions moved from here (flow-level) to
     // the step's per-PRESENTATION `InteractionCoordinator`: a slow reply from a step the user left no
     // longer blocks the next step's interactions.
@@ -2358,6 +2373,62 @@ internal fun OnboardingFlowHost(
                         // against the NEW step and skipped it (a generated loading → result screen was never
                         // shown on Android; iOS showed it). Only the step on screen may advance.
                         if (!StepAdvanceGate.isCurrent(stepIdx, currentIndex)) return@advance
+                        // SPEC-571: a `sign_in` press. Nothing is stored and no step event fires: the user did not
+                        // answer this step. Ask the app, then close the flow, open the named step, or end as a dismiss.
+                        if (SignInRequest.isRequest(rawData)) {
+                            OnboardingPressedButton.clear()
+                            pendingStepCompletion = null
+                            if (signInPending || isProcessing) return@advance
+                            signInPending = true
+                            val index = currentIndex
+                            val actionValue = rawData?.get(SignInRequest.TARGET_KEY) as? String
+                            val blockId = rawData?.get(SignInRequest.BLOCK_KEY) as? String
+                            val host = delegate
+                            coroutineScope.launch {
+                                val handled = try {
+                                    host?.onSignInRequested(flow.id, step.id) ?: false
+                                } catch (e: kotlinx.coroutines.CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    ai.appdna.sdk.Log.warning("[Onboarding] onSignInRequested threw: ${e.message}; treating it as not handled.")
+                                    false
+                                }
+                                if (currentIndex != index || flow.steps.getOrNull(index)?.id != step.id) {
+                                    signInPending = false
+                                    return@launch
+                                }
+                                val outcome = SignInRequest.decide(handled, host != null, actionValue, flow, index)
+                                // A press that ends the flow keeps the guard up: a tap during the close is not asked again.
+                                if (outcome is SignInRequest.Outcome.Step) signInPending = false
+                                eventTracker?.track(SignInRequest.EVENT_NAME, mapOf(
+                                    "flow_id" to flow.id,
+                                    "step_id" to step.id,
+                                    "block_id" to (blockId ?: ""),
+                                    "outcome" to outcome.name,
+                                ) + flow.contentStamp)
+                                when (outcome) {
+                                    is SignInRequest.Outcome.Step -> applyOutcome(OnboardingAdvance.AdvanceOutcome(
+                                        navigation = OnboardingAdvance.Navigation.GoToIndex(outcome.index),
+                                        responses = responses.toMap(),
+                                        historyPush = listOf(step.id),
+                                    ))
+                                    else -> {
+                                        if (host == null) {
+                                            ai.appdna.sdk.Log.warning("[Onboarding] 'sign_in' pressed with no onboarding delegate set; the flow ends as a dismiss. Implement onSignInRequested to open your app's sign-in.")
+                                        }
+                                        HapticEngine.triggerIfEnabled(hostView, hapticConfig?.triggers?.on_button_tap, hapticConfig)
+                                        val exit = onSignInExit
+                                        if (exit != null) {
+                                            advanceGate.finish()
+                                            exit(step.id, index, outcome == SignInRequest.Outcome.Host)
+                                        } else {
+                                            onFlowDismissed(step.id, index)
+                                        }
+                                    }
+                                }
+                            }
+                            return@advance
+                        }
                         // "Forgot password?" that opens a forgot-password step: go there and do nothing
                         // else. No host call, no event, nothing stored. iOS `handleStepCompleted`.
                         ForgotPasswordStep.targetIndex(rawData, flow, currentIndex)?.let { target ->
@@ -4594,6 +4665,12 @@ private fun BlockBasedStepView(
         // a sheet inside the step: `open_sheet` opens one (no gate, no advance); `close_sheet` closes it.
         if (rawAction == StepSheets.OPEN_ACTION) { sheetController.open(actionValue, "button"); return }
         if (rawAction == StepSheets.CLOSE_ACTION) { sheetController.onSheetAction(rawAction, actionValue); return }
+        // SPEC-571: "I already have an account". Handed up at once, ungated, nothing collected: the flow host asks the
+        // app (`onSignInRequested`) and closes the flow, opens the named in-flow sign-in step, or ends as a dismiss.
+        if (rawAction == SignInRequest.ACTION_NAME) {
+            onNext(SignInRequest.submission(actionValue, OnboardingPressedButton.peek()))
+            return
+        }
 
         // A permission step whose CTA is authored as plain `action:"next"` runs the
         // permission pipeline (prompt) BEFORE the required-field validation gate below, matching

@@ -82,6 +82,10 @@ internal class OnboardingViewModel : ViewModel() {
     var onFlowDismissed: ((String, Int) -> Unit)? = null
         private set
 
+    /** SPEC-571 — the flow ended from a `sign_in` press (lastStepId, lastStepIndex, hostTookIt). */
+    var onSignInExit: ((String, Int, Boolean) -> Unit)? = null
+        private set
+
     /**
      * Live current step index. Drives the Compose host directly via
      * Compose's snapshot system (assignment from inside a `LaunchedEffect`
@@ -196,6 +200,7 @@ internal class OnboardingViewModel : ViewModel() {
         onStepSkipped = payload.onStepSkipped
         onFlowCompleted = payload.onFlowCompleted
         onFlowDismissed = payload.onFlowDismissed
+        onSignInExit = payload.onSignInExit
         renderedTreatment = payload.renderedTreatment
         startTime = payload.startTime
         isBound = true
@@ -219,6 +224,7 @@ internal class OnboardingViewModel : ViewModel() {
         onStepSkipped = null
         onFlowCompleted = null
         onFlowDismissed = null
+        onSignInExit = null
         renderedTreatment = false
         startTime = 0L
         restoredStepIndex = null

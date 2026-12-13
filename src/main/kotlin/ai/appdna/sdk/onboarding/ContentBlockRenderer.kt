@@ -3744,6 +3744,8 @@ private fun ButtonBlock(
             // handleAction ONLY through the pair encoding, as `flag`'s value does; the bare `else` dropped it, so on
             // a device the button sent an in-place reset instead of opening its step (found on the emulator walk).
             "reset_password" -> onAction(OnboardingActionPair.encode("reset_password", block.action_value))
+            // SPEC-571: the optional in-flow sign-in step reaches handleAction only through the pair encoding.
+            SignInRequest.ACTION_NAME -> onAction(OnboardingActionPair.encode(SignInRequest.ACTION_NAME, block.action_value))
             else -> onAction(action)
         }
     }
