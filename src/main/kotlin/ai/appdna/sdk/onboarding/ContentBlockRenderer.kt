@@ -7817,11 +7817,20 @@ private fun OrbitingIconsLoader(
                                 url = iconUrl,
                                 modifier = Modifier.fillMaxSize(0.6f).clip(CircleShape),
                             )
-                            !iconGlyph.isNullOrBlank() -> Text(
-                                text = iconGlyph,
+                            OrbitIcon.kind(iconGlyph) == "text" -> Text(
+                                text = iconGlyph.orEmpty(),
                                 fontSize = (item.icon_size ?: 48f).times(0.45f).sp,
                                 color = Color.White,
                             )
+                            // An icon NAME (an SF Symbol name, as iOS reads it): the glyph, white; nothing for a name no
+                            // table maps, as iOS draws none. It was printed as the word.
+                            OrbitIcon.kind(iconGlyph) == "symbol" ->
+                                ai.appdna.sdk.core.iconVector(ai.appdna.sdk.core.IconReference("sf-symbols", iconGlyph.orEmpty()))?.let { vector ->
+                                    androidx.compose.material3.Icon(
+                                        imageVector = vector, contentDescription = null, tint = Color.White,
+                                        modifier = Modifier.size((item.icon_size ?: 48f).times(0.45f).dp),
+                                    )
+                                }
                         }
                     }
                 }
