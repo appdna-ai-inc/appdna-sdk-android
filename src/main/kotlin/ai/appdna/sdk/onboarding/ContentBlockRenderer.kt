@@ -8302,6 +8302,9 @@ internal fun DateWheelPickerBlock(
         ?: block.field_style?.text_color
     val wheelTextColor = wheelTextColorHex?.let { StyleEngine.parseColor(it) }
         ?: MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+    // the rows off the band draw the authored ink at 0.55, as iOS (`ThemedDateWheel`) and the console preview do; the
+    // band's row takes `highlight_color`. At full strength an authored white drew every row as bright as the band.
+    val wheelRowColor = wheelTextColorHex?.let { DateWheelRowInk.offBand(StyleEngine.parseColor(it)) } ?: wheelTextColor
     // Host View for SELECTION haptic on
     // wheel-column tap, mirroring iOS UIPickerView/UIDatePicker auto-emitting
     // selectionChanged() on every wheel snap (system behavior on iOS 13+).
@@ -8702,7 +8705,7 @@ internal fun DateWheelPickerBlock(
                         // non-center text uses theme onSurface.alpha(0.6)
                         // matching iOS .secondary (was Color.Gray, illegible
                         // in dark mode).
-                        color = if (isCenter) highlightColor else wheelTextColor,
+                        color = if (isCenter) highlightColor else wheelRowColor,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(monthListState, row, rowAngle, wheelRows.verticalOnly)
@@ -8743,7 +8746,7 @@ internal fun DateWheelPickerBlock(
                         // non-center text uses theme onSurface.alpha(0.6)
                         // matching iOS .secondary (was Color.Gray, illegible
                         // in dark mode).
-                        color = if (isCenter) highlightColor else wheelTextColor,
+                        color = if (isCenter) highlightColor else wheelRowColor,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(dayListState, row, rowAngle, wheelRows.verticalOnly)
@@ -8781,7 +8784,7 @@ internal fun DateWheelPickerBlock(
                         // non-center text uses theme onSurface.alpha(0.6)
                         // matching iOS .secondary (was Color.Gray, illegible
                         // in dark mode).
-                        color = if (isCenter) highlightColor else wheelTextColor,
+                        color = if (isCenter) highlightColor else wheelRowColor,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(yearListState, index, rowAngle, wheelRows.verticalOnly)
@@ -8830,7 +8833,7 @@ internal fun DateWheelPickerBlock(
                             text = hourLabels[index],
                             fontSize = if (isCenter) centreSize else rowSize,
                             fontWeight = if (isCenter) centreWeight else FontWeight.Normal,
-                            color = if (isCenter) highlightColor else wheelTextColor,
+                            color = if (isCenter) highlightColor else wheelRowColor,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(hourListState, row, rowAngle, wheelRows.verticalOnly)
@@ -8862,7 +8865,7 @@ internal fun DateWheelPickerBlock(
                             text = minuteLabels[index],
                             fontSize = if (isCenter) centreSize else rowSize,
                             fontWeight = if (isCenter) centreWeight else FontWeight.Normal,
-                            color = if (isCenter) highlightColor else wheelTextColor,
+                            color = if (isCenter) highlightColor else wheelRowColor,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(minuteListState, row, rowAngle, wheelRows.verticalOnly)
@@ -8893,7 +8896,7 @@ internal fun DateWheelPickerBlock(
                                 text = meridiemLabels[index],
                                 fontSize = if (isCenter) centreSize else rowSize,
                                 fontWeight = if (isCenter) centreWeight else FontWeight.Normal,
-                                color = if (isCenter) highlightColor else wheelTextColor,
+                                color = if (isCenter) highlightColor else wheelRowColor,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(rowDp.dp).wrapContentHeight(Alignment.CenterVertically).wheelCurve(meridiemListState, index, rowAngle, wheelRows.verticalOnly)
@@ -16522,4 +16525,10 @@ internal object AnimatedLoadingVariant {
      */
     fun spinnerHex(block: ContentBlock): String =
         block.progress_color ?: block.accent_color ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1")
+}
+
+/** A date wheel's rows off the band: the authored ink at [OFF_BAND_ALPHA] of its own alpha. iOS `ThemedDateWheel.styleRows`. */
+internal object DateWheelRowInk {
+    const val OFF_BAND_ALPHA = 0.55f
+    fun offBand(ink: Color): Color = ink.copy(alpha = ink.alpha * OFF_BAND_ALPHA)
 }
