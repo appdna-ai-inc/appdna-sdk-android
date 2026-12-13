@@ -575,6 +575,7 @@ class SharedFixtureTest(
             "resolve_paywall_cta_button_element" -> runPaywallCtaButtonElement(action, spy)
             "resolve_paywall_container_radius" -> runPaywallContainerRadius(action, spy)
             "resolve_close_first_section" -> runCloseFirstSection(action, spy)
+            "resolve_close_geometry" -> runCloseGeometry(action, spy)
             "resolve_paywall_rebuild_looks" -> runPaywallRebuildLooks(action, spy)
             "resolve_page_gradient" -> runPageGradient(action, spy)
             "resolve_default_text_colour" -> runDefaultTextColour(action, spy)
@@ -5639,6 +5640,23 @@ class SharedFixtureTest(
         }
     }
 
+    /** The close control's place and box through the REAL parser and resolver, as `dismiss` and as `dismiss.back`. */
+    private fun runCloseGeometry(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_close_geometry without cases")
+        fun fmt(v: Double): String = if (v == kotlin.math.floor(v)) v.toLong().toString() else v.toString()
+        fun text(g: ai.appdna.sdk.paywalls.PaywallCloseGeometry) = "${fmt(g.top)}/${fmt(g.side)}/${fmt(g.box)}${if (g.authored) "|set" else ""}"
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val v = cases.getJSONObject(i).opt("value") as? JSONObject
+            if (v == null) text(ai.appdna.sdk.paywalls.PaywallCloseGeometry.of(null as ai.appdna.sdk.paywalls.PaywallDismiss?)) else {
+                val value = jsonToMap(v)
+                val dismiss = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("p", mapOf("dismiss" to value + mapOf("back" to value)))!!.dismiss
+                val own = text(ai.appdna.sdk.paywalls.PaywallCloseGeometry.of(dismiss))
+                assertEquals("Back reads the same keys", own, text(ai.appdna.sdk.paywalls.PaywallCloseGeometry.of(dismiss!!.back!!)))
+                own
+            }
+        }
+    }
+
     /** whether the body reserves room for the close control, through the real dismiss model and rule. */
     private fun runCloseFirstSection(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_close_first_section without cases")
@@ -5737,6 +5755,9 @@ class SharedFixtureTest(
                     allowed = if (o.has("allowed")) o.getBoolean("allowed") else true,
                     delay_seconds = if (o.has("delay_seconds")) o.getInt("delay_seconds") else null,
                     size = if (o.has("size")) o.getDouble("size").toFloat() else null,
+                    inset_top = if (o.has("inset_top")) o.getDouble("inset_top").toFloat() else null,
+                    inset_side = if (o.has("inset_side")) o.getDouble("inset_side").toFloat() else null,
+                    tile_size = if (o.has("tile_size")) o.getDouble("tile_size").toFloat() else null,
                 )
                 ai.appdna.sdk.paywalls.PaywallHeaderInset.resolve(dismiss, isFirstSection = first)
             }

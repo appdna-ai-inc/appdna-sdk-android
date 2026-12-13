@@ -87,9 +87,9 @@ object PaywallHeaderInset {
         val reservesTopCorner = !neverDismissable
             && style != "text_link" && style != "swipe" && style != "swipe_down"
         if (!reservesTopCorner) return 0.0
-        val glyphSize = (dismiss?.size ?: 16f).toDouble()
-        // Mirrors the control itself: `.padding(16.dp)` + `.size((glyphSize * 2).dp)`.
-        return 16 + glyphSize * 2
+        // Mirrors the control itself: its side inset + its box.
+        val g = PaywallCloseGeometry.of(dismiss)
+        return g.side + g.box
     }
 
     /**
@@ -105,8 +105,8 @@ object PaywallHeaderInset {
      */
     fun closeControlBottom(dismiss: PaywallDismiss?): Double {
         if (resolve(dismiss) == 0.0) return 0.0
-        val box = (dismiss?.size ?: 16f).toDouble() * 2
-        return 16 + box / 2 + maxOf(MIN_TOUCH_TARGET_DP, box) / 2
+        val g = PaywallCloseGeometry.of(dismiss)
+        return g.top + g.box / 2 + maxOf(MIN_TOUCH_TARGET_DP, g.box) / 2
     }
 
     /**
@@ -132,7 +132,35 @@ object PaywallHeaderInset {
     val TOP_OWNING_SECTIONS = setOf("header", "image", "video_background", "lottie", "rive")
 
     /** Material's minimum interactive size, which `IconButton` applies to the close control. */
-    private const val MIN_TOUCH_TARGET_DP = 48.0
+    internal const val MIN_TOUCH_TARGET_DP = 48.0
+}
+
+/**
+ * Where the close (or the separate Back) control's box sits and how big it is, in dp: [top] below the status bar's foot,
+ * [side] in from the screen's edge, [box] square. Unset keys keep the shipped 16 / 16 / twice the glyph; authored ones are
+ * clamped (`inset_top` 0-120, `inset_side` 0-60, `tile_size` 16-96). [authored] = any of the three is set: the backing is
+ * then drawn at exactly [box], with the touch area grown around it. iOS / console same; fixture
+ * `dto_parsing/paywall_close_geometry`.
+ */
+data class PaywallCloseGeometry(val top: Double, val side: Double, val box: Double, val authored: Boolean) {
+    /** The touch area's side: at least Material's 48dp. */
+    val touch: Double get() = maxOf(PaywallHeaderInset.MIN_TOUCH_TARGET_DP, box)
+
+    companion object {
+        fun of(d: PaywallDismiss?): PaywallCloseGeometry = resolve(d?.size, d?.inset_top, d?.inset_side, d?.tile_size)
+
+        fun of(b: PaywallBackButton): PaywallCloseGeometry = resolve(b.size, b.inset_top, b.inset_side, b.tile_size)
+
+        private fun resolve(size: Float?, insetTop: Float?, insetSide: Float?, tile: Float?): PaywallCloseGeometry {
+            fun set(v: Float?): Double? = v?.takeIf { it.isFinite() }?.toDouble()
+            return PaywallCloseGeometry(
+                top = set(insetTop)?.coerceIn(0.0, 120.0) ?: 16.0,
+                side = set(insetSide)?.coerceIn(0.0, 60.0) ?: 16.0,
+                box = set(tile)?.coerceIn(16.0, 96.0) ?: ((size ?: 16f).toDouble() * 2),
+                authored = set(insetTop) != null || set(insetSide) != null || set(tile) != null,
+            )
+        }
+    }
 }
 
 /**

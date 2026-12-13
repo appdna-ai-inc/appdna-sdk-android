@@ -1799,7 +1799,37 @@ fun PaywallScreen(
                 val backColor = back.color?.let { parseHexColor(it) }
                     ?: PaywallTextDefaults.readable(config.pageBackgroundHex())
                 val backOnLeft = (back.position ?: "top_left") == "top_left"
-                if ((back.style ?: "chevron") == "text_link") {
+                val backGeometry = PaywallCloseGeometry.of(back)
+                val backGlyph: @Composable () -> Unit = {
+                    Text(
+                        // ‹ chevron or ← arrow — the glyph is the only visual difference.
+                        text = if ((back.style ?: "chevron") == "arrow") "\u2190" else "\u2039",
+                        color = backColor,
+                        fontSize = backSize.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                if (backGeometry.authored && (back.style ?: "chevron") == "text_link") {
+                    // The words start exactly at the authored distances; the tap area reaches 8dp past them.
+                    Text(
+                        text = loc("back.text", back.text ?: "Back"),
+                        color = backColor,
+                        fontSize = backSize.sp,
+                        modifier = Modifier
+                            .align(if (backOnLeft) Alignment.TopStart else Alignment.TopEnd)
+                            .statusBarsPadding()
+                            .absoluteOffset(
+                                x = (if (backOnLeft) backGeometry.side - 8 else 8 - backGeometry.side).dp,
+                                y = (backGeometry.top - 8).dp,
+                            )
+                            .clickable(role = androidx.compose.ui.semantics.Role.Button) { triggerDismiss(DismissReason.BACK) }
+                            .padding(8.dp),
+                    )
+                } else if (backGeometry.authored) {
+                    PaywallPlacedControl(backGeometry, backOnLeft, backCd, { triggerDismiss(DismissReason.BACK) }) {
+                        PaywallTopControlCircle(sizeDp = backGeometry.box.toFloat(), content = backGlyph)
+                    }
+                } else if ((back.style ?: "chevron") == "text_link") {
                     TextButton(
                         onClick = { triggerDismiss(DismissReason.BACK) },
                         modifier = Modifier
@@ -1827,15 +1857,7 @@ fun PaywallScreen(
                     ) {
                         // The circle is drawn INSIDE the button at 2 × glyph, as iOS draws it; the
                         // button's own 48dp minimum touch target stays around it, invisible.
-                        PaywallTopControlCircle(sizeDp = backSize * 2) {
-                            Text(
-                                // ‹ chevron or ← arrow — the glyph is the only visual difference.
-                                text = if ((back.style ?: "chevron") == "arrow") "\u2190" else "\u2039",
-                                color = backColor,
-                                fontSize = backSize.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
+                        PaywallTopControlCircle(sizeDp = backSize * 2, content = backGlyph)
                     }
                 }
             }
@@ -1845,7 +1867,7 @@ fun PaywallScreen(
         config.sections.firstOrNull { it.type == "cta" }?.data?.let { ctaData ->
             if (PaywallPurchaseElements.restorePlacement(ctaData) == "top_right" && ctaData.show_restore == true) {
                 val dismissType = config.dismiss?.style ?: config.dismiss?.type ?: "x_button"
-                val glyph = config.dismiss?.size ?: 16f
+                val close = PaywallCloseGeometry.of(config.dismiss)
                 val closeOnRight = showDismiss && (dismissType == "x_button" || dismissType == "back_button") &&
                     (config.dismiss?.position ?: "top_right") != "top_left"
                 Box(
@@ -1853,8 +1875,8 @@ fun PaywallScreen(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .statusBarsPadding()
-                        .padding(top = 16.dp, end = PaywallPurchaseElements.topRestoreTrailingInset(closeOnRight, glyph).dp)
-                        .height((glyph * 2).dp)
+                        .padding(top = close.top.dp, end = PaywallPurchaseElements.topRestoreTrailingInset(closeOnRight, close).dp)
+                        .height(close.box.dp)
                         .testTag(PaywallPurchaseElements.TAG_RESTORE_TOP)
                         .clickable { if (ctaData.restore_action == "dismiss") triggerDismiss() else onRestore() },
                 ) {
@@ -1910,7 +1932,22 @@ fun PaywallScreen(
                         ?: PaywallTextDefaults.readable(config.pageBackgroundHex())
                     val onLeft = (config.dismiss?.position ?: "top_right") == "top_left"
                     val closeBacking = PaywallPurchaseElements.dismissGlyphBackground(config.dismiss?.glyph_background)
-                    IconButton(
+                    val closeGlyph: @Composable () -> Unit = {
+                        Text(
+                            // ✕ for close, ‹ for back — the glyph is the only visual difference.
+                            text = if (dismissType == "back_button") "\u2039"
+                                else if (PaywallPurchaseElements.dismissGlyph(config.dismiss?.glyph) == "ellipsis") "\u22EF" else "\u2715",
+                            color = glyphColor,
+                            fontSize = glyphSize.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    val closeGeometry = PaywallCloseGeometry.of(config.dismiss)
+                    if (closeGeometry.authored) PaywallPlacedControl(closeGeometry, onLeft, closeCd, { triggerDismiss() }) {
+                        PaywallTopControlCircle(sizeDp = closeGeometry.box.toFloat(), backing = closeBacking, ink = glyphColor,
+                            cornerRadius = PaywallPurchaseElements.dismissCornerRadius(config.dismiss?.glyph_corner_radius),
+                            fill = PaywallPurchaseElements.dismissFill(config.dismiss?.glyph_bg_color), content = closeGlyph)
+                    } else IconButton(
                         onClick = { triggerDismiss() },
                         modifier = Modifier
                             .align(if (onLeft) Alignment.TopStart else Alignment.TopEnd)
@@ -1942,16 +1979,7 @@ fun PaywallScreen(
                             // the square's fill is on the IconButton above; inside, the glyph sits bare.
                             backing = if (closeBacking == "rounded_square") "none" else closeBacking, ink = glyphColor,
                             cornerRadius = PaywallPurchaseElements.dismissCornerRadius(config.dismiss?.glyph_corner_radius),
-                            fill = PaywallPurchaseElements.dismissFill(config.dismiss?.glyph_bg_color)) {
-                            Text(
-                                // ✕ for close, ‹ for back — the glyph is the only visual difference.
-                                text = if (dismissType == "back_button") "\u2039"
-                                    else if (PaywallPurchaseElements.dismissGlyph(config.dismiss?.glyph) == "ellipsis") "\u22EF" else "\u2715",
-                                color = glyphColor,
-                                fontSize = glyphSize.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
+                            fill = PaywallPurchaseElements.dismissFill(config.dismiss?.glyph_bg_color), content = closeGlyph)
                     }
                 }
             }
@@ -2014,6 +2042,30 @@ private fun appendPlanName(
  * pitch carries no plan selection or purchase, so its section callbacks are inert apart from an
  * authored dismiss or restore button.
  */
+/**
+ * A top-corner control at its authored place: its box is drawn at exactly the authored size, and the touch area around it
+ * is at least 48dp, centred on the box, whatever the insets are (it may reach under the status bar or past the edge).
+ */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.PaywallPlacedControl(
+    g: PaywallCloseGeometry, onLeft: Boolean, label: String, onClick: () -> Unit, content: @Composable () -> Unit,
+) {
+    val grow = (g.touch - g.box) / 2
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .align(if (onLeft) Alignment.TopStart else Alignment.TopEnd)
+            .statusBarsPadding()
+            .absoluteOffset(x = (if (onLeft) g.side - grow else grow - g.side).dp, y = (g.top - grow).dp)
+            .size(g.touch.dp)
+            .clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick,
+            )
+            .semantics { contentDescription = label },
+    ) { content() }
+}
+
 /** The translucent circle a paywall's top-corner control (✕ or Back) is drawn in, [sizeDp] wide. */
 @Composable
 private fun PaywallTopControlCircle(

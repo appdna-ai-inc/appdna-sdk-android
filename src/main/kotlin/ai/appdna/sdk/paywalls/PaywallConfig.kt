@@ -1185,6 +1185,10 @@ data class PaywallDismiss(
     val glyph_bg_color: String? = null,
     /** A `swipe_down` paywall's grab handle at the top centre: drawn unless authored `false` ([PaywallPurchaseElements.showsGrabHandle]). */
     val show_grab_handle: Boolean? = null,
+    /** where the control sits and how big its box is ([PaywallCloseGeometry]); unset = 16 / 16 / twice the glyph. */
+    val inset_top: Float? = null,
+    val inset_side: Float? = null,
+    val tile_size: Float? = null,
 )
 
 /** The second dismissal affordance. iOS parity: `PaywallBackButton`. */
@@ -1198,6 +1202,10 @@ data class PaywallBackButton(
     val size: Float? = null,
     val delay_seconds: Int? = null,
     val text: String? = null,
+    /** as [PaywallDismiss]'s own ([PaywallCloseGeometry]). */
+    val inset_top: Float? = null,
+    val inset_side: Float? = null,
+    val tile_size: Float? = null,
 )
 
 data class PaywallBackground(
@@ -1576,6 +1584,9 @@ internal object PaywallConfigParser {
                 glyph_corner_radius = (it.num(SURFACE, "dismiss", "glyph_corner_radius"))?.toFloat(),
                 glyph_bg_color = it.str(SURFACE, "dismiss", "glyph_bg_color"),
                 show_grab_handle = it.bool(SURFACE, "dismiss", "show_grab_handle"),
+                inset_top = it.num(SURFACE, "dismiss", "inset_top")?.toFloat(),
+                inset_side = it.num(SURFACE, "dismiss", "inset_side")?.toFloat(),
+                tile_size = it.num(SURFACE, "dismiss", "tile_size")?.toFloat(),
                 // The Back button's own config.
                 back = (it.objMap(SURFACE, docPath, "back"))?.let { b ->
                     PaywallBackButton(
@@ -1586,6 +1597,9 @@ internal object PaywallConfigParser {
                         size = (b.num(SURFACE, "dismiss.back", "size"))?.toFloat(),
                         delay_seconds = (b.num(SURFACE, "dismiss.back", "delay_seconds"))?.toInt(),
                         text = b.str(SURFACE, "dismiss.back", "text"),
+                        inset_top = b.num(SURFACE, "dismiss.back", "inset_top")?.toFloat(),
+                        inset_side = b.num(SURFACE, "dismiss.back", "inset_side")?.toFloat(),
+                        tile_size = b.num(SURFACE, "dismiss.back", "tile_size")?.toFloat(),
                     )
                 }
             )

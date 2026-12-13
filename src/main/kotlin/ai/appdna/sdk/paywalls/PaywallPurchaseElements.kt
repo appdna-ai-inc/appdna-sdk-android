@@ -301,8 +301,8 @@ internal object PaywallPurchaseElements {
             else -> "below"
         }
 
-    /** The top-corner Restore's distance from the end edge: beside a top-right close (16 + 2 x glyph + 8), else 16. */
-    fun topRestoreTrailingInset(closeOnRight: Boolean, glyphSize: Float): Float = if (closeOnRight) 16f + glyphSize * 2f + 8f else 16f
+    /** The top-corner Restore's distance from the end edge: beside a top-right close (its side inset + its box + 8), else 16. */
+    fun topRestoreTrailingInset(closeOnRight: Boolean, close: PaywallCloseGeometry): Float = if (closeOnRight) (close.side + close.box + 8).toFloat() else 16f
 
     /** The footer note chip's text, or null for none. */
     fun footerNoteText(cfg: PaywallSectionData?): String? = nonBlank(cfg?.purchase_chrome?.footer_note_text)
