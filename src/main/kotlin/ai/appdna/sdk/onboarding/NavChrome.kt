@@ -55,7 +55,11 @@ internal data class NavChrome(
     val title: Title? = null,
     /** the step's own fill of the continuous bar (0–1, `progress_override`), over (index + 1) / total. */
     val progressFraction: Double? = null,
+    /** the lighter strip inside the continuous bar's fill; null = none. */
+    val progressHighlight: Highlight? = null,
 ) {
+    /** [height] tall, [top] below the fill's top edge, starting and ending [side] inside the fill (all in dp). */
+    data class Highlight(val color: String, val height: Double, val top: Double, val side: Double)
     data class Title(val text: String, val color: String?, val fontSize: Double, val fontWeight: String)
 
     data class Accessory(
@@ -87,7 +91,8 @@ internal data class NavChrome(
             val logo = logoUrl?.let { "$it@${fmt(logoHeight)}" } ?: "-"
             val t = title?.let { "${it.text}@${fmt(it.fontSize)}/${it.fontWeight}${it.color?.let { c -> "/c=$c" } ?: ""}" } ?: "-"
             return listOf(placement, fmt(progressHeight), back, acc, logo, t, "ink:${backIconColor ?: "-"},${backLabelColor ?: "-"}").joinToString("|") + (if (backOnFirst) "|first" else "") +
-                (progressFraction?.let { "|progress=${fmt(it)}" } ?: "")
+                (progressFraction?.let { "|progress=${fmt(it)}" } ?: "") +
+                (progressHighlight?.let { "|hl=${it.color}@${fmt(it.height)}/${fmt(it.top)}/${fmt(it.side)}" } ?: "")
         }
 
     companion object {
@@ -155,6 +160,14 @@ internal data class NavChrome(
             )
         }
 
+        /** Unset or out-of-range sizes take the default (a quarter and a fifth of the bar); the strip never leaves the bar. */
+        fun resolveHighlight(settings: OnboardingSettings, barHeight: Double): Highlight? {
+            val color = nonBlank(settings.progress_highlight_color) ?: return null
+            val height = minOf(positive(settings.progress_highlight_height, barHeight / 4), barHeight)
+            val top = settings.progress_highlight_top?.takeIf { it.isFinite() && it >= 0 } ?: (barHeight / 5)
+            return Highlight(color, height, minOf(top, barHeight - height), barHeight / 2)
+        }
+
         fun resolve(settings: OnboardingSettings, step: OnboardingStep?, stepIndex: Int, totalSteps: Int): NavChrome {
             val p = settings.progress_placement
             // A step's own `back_button_style` overrides the flow's key by key.
@@ -172,6 +185,7 @@ internal data class NavChrome(
             return NavChrome(
                 placement = if (p == "nav_row" || p == "below_nav") p else "top",
                 progressHeight = positive(settings.progress_height, DEFAULT_PROGRESS_HEIGHT),
+                progressHighlight = resolveHighlight(settings, positive(settings.progress_height, DEFAULT_PROGRESS_HEIGHT)),
                 backLabel = nonBlank(bbs.label)?.trim(),
                 backLabelColor = nonBlank(bbs.label_color),
                 backLabelSize = positive(bbs.label_size, DEFAULT_BACK_LABEL_SIZE),

@@ -659,6 +659,7 @@ internal fun ContinuousProgressBar(
     height: androidx.compose.ui.unit.Dp,
     gradientColors: List<Color>? = null,
     modifier: Modifier = Modifier,
+    highlight: NavChrome.Highlight? = null,
 ) {
     Box(
         modifier = modifier
@@ -678,7 +679,24 @@ internal fun ContinuousProgressBar(
                     } else {
                         Modifier.background(color)
                     },
-                ),
+                )
+                // A lighter strip along the fill's top (`progress_highlight_color`), between its rounded ends.
+                .then(highlight?.let { hl ->
+                    val ink = ai.appdna.sdk.core.StyleEngine.parseColor(hl.color)
+                    Modifier.drawBehind {
+                        val side = hl.side.dp.toPx()
+                        val w = size.width - side * 2
+                        val h = hl.height.dp.toPx()
+                        if (w > 0f) {
+                            drawRoundRect(
+                                ink,
+                                topLeft = androidx.compose.ui.geometry.Offset(side, hl.top.dp.toPx()),
+                                size = androidx.compose.ui.geometry.Size(w, h),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2),
+                            )
+                        }
+                    }
+                } ?: Modifier),
         )
     }
 }
@@ -1974,6 +1992,7 @@ internal fun OnboardingFlowHost(
                             trackColor = progressTrackColor,
                             height = progressHeight,
                             gradientColors = gradientCols,
+                            highlight = navChrome.progressHighlight,
                         )
                     }
                 }

@@ -288,6 +288,10 @@ data class OnboardingSettings(
     /** a hairline under the chrome on every step that does not author its own. */
     val nav_divider: NavDivider? = null,
     val bottom_zone_edge: BottomZoneEdge? = null,
+    /** a lighter strip inside the continuous bar's fill ([NavChrome.progressHighlight]). */
+    val progress_highlight_color: String? = null,
+    val progress_highlight_height: Double? = null,
+    val progress_highlight_top: Double? = null,
     /**
      * Whether Android shades the top of a photo or dark step behind the status bar ([StatusBarScrim]). Null or true
      * keeps the shade Android has always drawn; false draws the step's background to the top edge with nothing over
@@ -1454,6 +1458,9 @@ internal object OnboardingConfigParser {
             nav_title = parseNavTitle(settingsMap.objMap(SURFACE, docPath, "nav_title"), "settings.nav_title"),
             header_band = parseHeaderBand(settingsMap.objMap(SURFACE, docPath, "header_band"), "settings.header_band"),
             nav_divider = parseNavDivider(settingsMap.objMap(SURFACE, docPath, "nav_divider"), "settings.nav_divider"),
+            progress_highlight_color = settingsMap.str(SURFACE, "settings", "progress_highlight_color"),
+            progress_highlight_height = settingsMap.num(SURFACE, "settings", "progress_highlight_height")?.toDouble(),
+            progress_highlight_top = settingsMap.num(SURFACE, "settings", "progress_highlight_top")?.toDouble(),
             bottom_zone_edge = parseBottomZoneEdge(settingsMap.objMap(SURFACE, docPath, "bottom_zone_edge"), "settings.bottom_zone_edge"),
             status_bar_scrim = settingsMap.bool(SURFACE, "settings", "status_bar_scrim"),
             sign_in_test_mode = settingsMap.bool(SURFACE, "settings", "sign_in_test_mode"),
