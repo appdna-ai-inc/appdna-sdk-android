@@ -743,7 +743,8 @@ fun resolveWeight(w: String?, fallback: FontWeight): FontWeight = when (w?.lower
     else -> fallback
 }
 
-fun resolveCtaWeight(w: String?): FontWeight = resolveWeight(w, FontWeight.SemiBold)
+/** The paywall CTA label's weight: the authored `cta_font_weight`, else bold (700), as the console preview draws an unstyled CTA (owner). */
+fun resolveCtaWeight(w: String?): FontWeight = resolveWeight(w, FontWeight.Bold)
 
 /** The paywall's own accent: its CTA's authored colour ([PaywallAccent.ctaHex]), else the brand accent. */
 @Composable
@@ -7104,7 +7105,7 @@ internal fun PaywallPromoInputSection(
             ) {
                 Text(
                     text = loc("promo.button", section.data?.button_text ?: "Apply"),
-                    fontWeight = field.buttonFontWeight?.let { resolveCtaWeight(it) } ?: FontWeight.SemiBold,
+                    fontWeight = field.buttonFontWeight?.let { resolveWeight(it, FontWeight.SemiBold) } ?: FontWeight.SemiBold,
                     fontSize = (field.buttonFontSize ?: 14f).sp,
                     color = parseHexColor(field.buttonInk),
                 )
