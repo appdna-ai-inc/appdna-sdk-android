@@ -188,6 +188,11 @@ data class BlockStyle(
     val margin_left: Double? = null,
     val margin_right: Double? = null,
     val opacity: Double? = null,
+    // A published copy carries a negative margin here and 0 under `margin_*` (an older SDK cannot lay out a negative one).
+    val signed_margin_top: Double? = null,
+    val signed_margin_bottom: Double? = null,
+    val signed_margin_left: Double? = null,
+    val signed_margin_right: Double? = null,
 )
 
 /** Shadow definition for block_style. */
@@ -253,10 +258,11 @@ fun Modifier.applyBlockStyle(style: BlockStyle?, clipContent: Boolean = true, in
     // negative value (it threw on a mixed-sign margin and an all-negative one was dropped), so this is the same layout
     // padding does, without the sign check: see [blockMargin].
     // a sized block's vertical margins are drawn by its sizing box ([BlockMarginPlacement]); the side margins stay here.
-    val mTop = if (includeVerticalMargin) style.margin_top ?: 0.0 else 0.0
-    val mBottom = if (includeVerticalMargin) style.margin_bottom ?: 0.0 else 0.0
-    val mLeft = style.margin_left ?: 0.0
-    val mRight = style.margin_right ?: 0.0
+    // The published `signed_margin_*` (a mixed-sign margin's negative side) is drawn in place of `margin_*`.
+    val mTop = if (includeVerticalMargin) style.signed_margin_top ?: style.margin_top ?: 0.0 else 0.0
+    val mBottom = if (includeVerticalMargin) style.signed_margin_bottom ?: style.margin_bottom ?: 0.0 else 0.0
+    val mLeft = style.signed_margin_left ?: style.margin_left ?: 0.0
+    val mRight = style.signed_margin_right ?: style.margin_right ?: 0.0
     if (mTop != 0.0 || mBottom != 0.0 || mLeft != 0.0 || mRight != 0.0) {
         mod = mod.then(Modifier.blockMargin(top = mTop.dp, bottom = mBottom.dp, start = mLeft.dp, end = mRight.dp))
     }
@@ -2629,7 +2635,8 @@ internal object BlockMarginPlacement {
 
     fun outsideSize(width: String?, height: String?, style: BlockStyle?): Boolean {
         if (style == null) return false
-        val hasMargin = (style.margin_top ?: 0.0) != 0.0 || (style.margin_bottom ?: 0.0) != 0.0
+        // A published mixed-sign margin's negative side is `signed_margin_*` (with 0 under `margin_*`): the drawn value.
+        val hasMargin = (style.signed_margin_top ?: style.margin_top ?: 0.0) != 0.0 || (style.signed_margin_bottom ?: style.margin_bottom ?: 0.0) != 0.0
         return hasMargin && (parseSizeValue(width) is SizeValue.Px || parseSizeValue(height) is SizeValue.Px)
     }
 
@@ -2639,7 +2646,8 @@ internal object BlockMarginPlacement {
      * The side margins never collapse, so they stay inside the authored width. Fixture `resolve_block_margin_placement`.
      */
     fun outside(height: String?, style: BlockStyle): Pair<Double, Double> =
-        (style.margin_top ?: 0.0) to (if (parseSizeValue(height) is SizeValue.Px) 0.0 else style.margin_bottom ?: 0.0)
+        (style.signed_margin_top ?: style.margin_top ?: 0.0) to
+            (if (parseSizeValue(height) is SizeValue.Px) 0.0 else style.signed_margin_bottom ?: style.margin_bottom ?: 0.0)
 }
 
 @Composable

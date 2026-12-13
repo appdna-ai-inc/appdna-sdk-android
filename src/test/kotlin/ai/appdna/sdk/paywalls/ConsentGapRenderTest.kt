@@ -61,4 +61,12 @@ class ConsentGapRenderTest {
         render(mapOf("consent_gap" to 8))
         assertEquals("CONTROL: 8 dp authored is the unset look", 0f, span() - base, 1f)
     }
+
+    /** CONTROL on its own: an authored 8 dp is exactly the unset look. */
+    @Test fun `CONTROL an authored 8 dp gap is the unset look`() {
+        render(emptyMap())
+        val base = span()
+        render(mapOf("consent_gap" to 8))
+        assertEquals("8 dp authored is the unset look", 0f, span() - base, 1f)
+    }
 }

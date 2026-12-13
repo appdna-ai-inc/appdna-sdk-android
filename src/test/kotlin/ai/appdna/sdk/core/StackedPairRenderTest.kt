@@ -148,6 +148,31 @@ class StackedPairRenderTest {
         assertTrue("control: each panel has its card: ${rgb(f, 20, 70)}", isYellow(rgb(f, 20, 70)))
     }
 
+    /** Panel 0 titled on two lines in black; the ink of line 1 (y 0..22) and line 2 (y 22..44) over x 0..94. */
+    private fun titleInk(weights: List<Int>?, name: String): Pair<Int, Int> {
+        val panels = pair["panels"] as List<*>
+        val fc = pair + mapOf("title_color" to "#000000", "panels" to listOf((panels[0] as Map<*, *>) + mapOf("title" to "MMM\nMMM"), panels[1])) +
+            (weights?.let { mapOf("title_font_weights" to it) } ?: emptyMap())
+        val f = render(fc, name)
+        fun ink(y0: Int, y1: Int) = (0 until 94).sumOf { x -> (y0 until y1).sumOf { y -> 255 - rgb(f, x, y).first } }
+        return ink(0, 22) to ink(22, 44)
+    }
+
+    /** RENDERED: `title_font_weights` [200, 900] draws the same word light on line 1 and heavy on line 2. */
+    @Test
+    fun eachTitleLineIsDrawnAtItsOwnWeight() {
+        val (l1, l2) = titleInk(listOf(200, 900), "title-weights")
+        assertTrue("line 2 at 900 lays down more ink than line 1 at 200 ($l2 vs $l1)", l2 > l1 * 1.15)
+    }
+
+    /** CONTROL, standalone: unset draws both title lines at the same (medium) weight, and the harness sees them. */
+    @Test
+    fun controlUnsetTitleLinesAreDrawnAlike() {
+        val (l1, l2) = titleInk(null, "title-unset")
+        assertTrue("harness: line 1 is drawn ($l1)", l1 > 1_000)
+        assertTrue("unset: both lines at one weight ($l1 vs $l2)", kotlin.math.abs(l1 - l2) <= l1 * 0.05)
+    }
+
     @Test
     fun titleWeightsAreReadPerLine() {
         val m = StackedPairModel.from(pair + mapOf("title_font_weights" to listOf(300, 700)))!!

@@ -417,7 +417,9 @@ class SharedFixtureTest(
                     val h = c.optString("element_height").takeIf { c.has("element_height") }
                     val st = ai.appdna.sdk.onboarding.BlockStyle(
                         margin_top = if (c.has("margin_top")) c.getDouble("margin_top") else null,
-                        margin_bottom = if (c.has("margin_bottom")) c.getDouble("margin_bottom") else null)
+                        margin_bottom = if (c.has("margin_bottom")) c.getDouble("margin_bottom") else null,
+                        signed_margin_top = if (c.has("signed_margin_top")) c.getDouble("signed_margin_top") else null,
+                        signed_margin_bottom = if (c.has("signed_margin_bottom")) c.getDouble("signed_margin_bottom") else null)
                     if (!ai.appdna.sdk.onboarding.BlockMarginPlacement.outsideSize(w, h, st)) "inside"
                     else ai.appdna.sdk.onboarding.BlockMarginPlacement.outside(h, st).let { listOf(it.first.toInt(), it.second.toInt()) }
                 }

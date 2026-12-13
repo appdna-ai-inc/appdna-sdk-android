@@ -69,4 +69,13 @@ class ImageTopBleedRenderTest {
         assertEquals("control: its authored height", 300f, (c.bottom - c.top).value, 1f)
         assertEquals("the foot stays where it was", c.bottom.value, b.bottom.value, 1f)
     }
+
+    /** CONTROL on its own: unset, the hero sits below the page's 20dp top padding at its authored 300dp. */
+    @Test
+    fun controlUnsetHeroStartsBelowThePagePadding() {
+        show(emptyMap())
+        val c = hero()
+        assertEquals("unset: below the page's top padding", 20f, c.top.value, 1f)
+        assertEquals("unset: its authored height", 300f, (c.bottom - c.top).value, 1f)
+    }
 }

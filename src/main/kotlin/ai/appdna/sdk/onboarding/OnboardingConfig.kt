@@ -2177,6 +2177,10 @@ internal object OnboardingConfigParser {
             margin_bottom = (map.num(SURFACE, "block_style", "margin_bottom"))?.toDouble(),
             margin_left = (map.num(SURFACE, "block_style", "margin_left"))?.toDouble(),
             margin_right = (map.num(SURFACE, "block_style", "margin_right"))?.toDouble(),
+            signed_margin_top = (map.num(SURFACE, "block_style", "signed_margin_top"))?.toDouble(),
+            signed_margin_bottom = (map.num(SURFACE, "block_style", "signed_margin_bottom"))?.toDouble(),
+            signed_margin_left = (map.num(SURFACE, "block_style", "signed_margin_left"))?.toDouble(),
+            signed_margin_right = (map.num(SURFACE, "block_style", "signed_margin_right"))?.toDouble(),
             opacity = (map.num(SURFACE, "block_style", "opacity"))?.toDouble(),
         )
     }
