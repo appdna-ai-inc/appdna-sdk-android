@@ -449,18 +449,7 @@ fun SurveyScreen(
     // iOS SurveyRenderer.swift:84-100 StyleEngine.linearGradient. Two
     // brushes consumed by host background and Submit/Next button.
     val backgroundBrush: androidx.compose.ui.graphics.Brush? = remember(theme?.gradient) {
-        theme?.gradient?.takeIf { (it.stops?.size ?: 0) >= 2 }?.let { g ->
-            val cols = g.stops!!.map { parseColor(it.color) }
-            val angle = g.angle ?: 180.0
-            val rads = Math.toRadians(angle)
-            val dx = kotlin.math.sin(rads).toFloat()
-            val dy = -kotlin.math.cos(rads).toFloat()
-            androidx.compose.ui.graphics.Brush.linearGradient(
-                colors = cols,
-                start = androidx.compose.ui.geometry.Offset((0.5f - dx / 2f) * 1000f, (0.5f - dy / 2f) * 1000f),
-                end = androidx.compose.ui.geometry.Offset((0.5f + dx / 2f) * 1000f, (0.5f + dy / 2f) * 1000f),
-            )
-        }
+        ai.appdna.sdk.core.BackgroundGradient.brush(theme?.gradient)
     }
     // theme.button_gradient applied to the
     // Next + Submit primary CTAs matching iOS SurveyRenderer.swift:94-100,
@@ -468,18 +457,7 @@ fun SurveyScreen(
     // 663) but never read. Surveys silently dropped author button_gradient
     // while paywalls + onboarding honored it.
     val buttonBrush: androidx.compose.ui.graphics.Brush? = remember(theme?.buttonGradient) {
-        theme?.buttonGradient?.takeIf { (it.stops?.size ?: 0) >= 2 }?.let { g ->
-            val cols = g.stops!!.map { parseColor(it.color) }
-            val angle = g.angle ?: 180.0
-            val rads = Math.toRadians(angle)
-            val dx = kotlin.math.sin(rads).toFloat()
-            val dy = -kotlin.math.cos(rads).toFloat()
-            androidx.compose.ui.graphics.Brush.linearGradient(
-                colors = cols,
-                start = androidx.compose.ui.geometry.Offset((0.5f - dx / 2f) * 1000f, (0.5f - dy / 2f) * 1000f),
-                end = androidx.compose.ui.geometry.Offset((0.5f + dx / 2f) * 1000f, (0.5f + dy / 2f) * 1000f),
-            )
-        }
+        ai.appdna.sdk.core.BackgroundGradient.brush(theme?.buttonGradient)
     }
     // `theme.text_align` for question text.
     val themeTextAlign: TextAlign = when (theme?.textAlign?.lowercase()) {

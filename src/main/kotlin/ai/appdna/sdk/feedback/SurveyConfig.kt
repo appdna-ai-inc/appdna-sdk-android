@@ -599,7 +599,7 @@ data class SurveyAppearance(
                     val sm = s as? Map<String, Any> ?: return@mapNotNull null
                     ai.appdna.sdk.core.GradientStopConfig(
                         color = sm["color"] as? String ?: "#000000",
-                        position = (sm["position"] as? Number)?.toDouble() ?: 0.0,
+                        position = (sm["position"] as? Number)?.toDouble() ?: ai.appdna.sdk.core.BackgroundGradient.UNSET,
                     )
                 }
                 return ai.appdna.sdk.core.GradientConfig(
@@ -772,7 +772,7 @@ data class SurveyAppearance(
                             val sm = s as? Map<String, Any> ?: return@mapNotNull null
                             GradientStopConfig(
                                 color = sm["color"] as? String ?: "#000000",
-                                position = (sm["position"] as? Number)?.toDouble() ?: 0.0,
+                                position = (sm["position"] as? Number)?.toDouble() ?: ai.appdna.sdk.core.BackgroundGradient.UNSET,
                             )
                         }}
                     val gradData = it["gradient"] as? Map<String, Any>

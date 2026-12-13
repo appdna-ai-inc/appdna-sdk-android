@@ -72,12 +72,9 @@ import ai.appdna.sdk.core.entryAnimation
 import ai.appdna.sdk.core.surfaceColumnCentred
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.geometry.Offset
 import ai.appdna.sdk.AppDNA
 import ai.appdna.sdk.core.interpolated
 import ai.appdna.sdk.events.EventTracker
-import kotlin.math.cos
-import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -2989,41 +2986,7 @@ private fun StepFullScreenBackground(currentStep: OnboardingStep?) {
                             .background(ai.appdna.sdk.core.StyleEngine.parseColor(it))
                     )
                 }
-                "gradient" -> bg.gradient?.stops?.let { stops ->
-                    if (stops.size >= 2) {
-                        val colors = stops.map { ai.appdna.sdk.core.StyleEngine.parseColor(it.color) }
-                        val brush = when (bg.gradient.type) {
-                            "radial" -> Brush.radialGradient(colors)
-                            else -> {
-                                // Span the FULL bounds. The old fixed `*1000f` offset
-                                // made the gradient COMPLETE at ~1000px (≈42% of a ~2400px screen)
-                                // then show its flat end-colour below — the user-reported "gradient
-                                // ends earlier than the screen". iOS uses relative UnitPoints (0→1)
-                                // so it spans the whole height. Compose's vertical/horizontal
-                                // gradients auto-span the draw bounds; use them for cardinal angles
-                                // (the only ones authored in practice) + a large-offset fallback.
-                                val angle = ((bg.gradient.angle ?: 180.0) % 360 + 360) % 360
-                                when (angle) {
-                                    180.0 -> Brush.verticalGradient(colors)
-                                    0.0 -> Brush.verticalGradient(colors.reversed())
-                                    90.0 -> Brush.horizontalGradient(colors)
-                                    270.0 -> Brush.horizontalGradient(colors.reversed())
-                                    else -> {
-                                        val rads = Math.toRadians(angle)
-                                        val dx = sin(rads).toFloat()
-                                        val dy = -cos(rads).toFloat()
-                                        Brush.linearGradient(
-                                            colors = colors,
-                                            start = Offset((0.5f - dx / 2f) * 4000f, (0.5f - dy / 2f) * 4000f),
-                                            end = Offset((0.5f + dx / 2f) * 4000f, (0.5f + dy / 2f) * 4000f),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        Box(Modifier.fillMaxSize().background(brush))
-                    }
-                }
+                "gradient" -> ai.appdna.sdk.core.BackgroundGradient.brush(bg.gradient)?.let { Box(Modifier.fillMaxSize().background(it)) }
                 "image" -> {
                     // An OPAQUE base under the picture: while it loads (or if it fails) the step is the theme's
                     // background, as iOS's full-screen presentation is, never the host app behind a see-through
@@ -4975,41 +4938,7 @@ private fun BlockBasedStepView(
                 "color" -> bg.color?.let {
                     Box(Modifier.fillMaxSize().background(ai.appdna.sdk.core.StyleEngine.parseColor(it)))
                 }
-                "gradient" -> bg.gradient?.stops?.let { stops ->
-                    if (stops.size >= 2) {
-                        val colors = stops.map { ai.appdna.sdk.core.StyleEngine.parseColor(it.color) }
-                        val brush = when (bg.gradient.type) {
-                            "radial" -> Brush.radialGradient(colors)
-                            else -> {
-                                // Span the FULL bounds. The old fixed `*1000f` offset
-                                // made the gradient COMPLETE at ~1000px (≈42% of a ~2400px screen)
-                                // then show its flat end-colour below — the user-reported "gradient
-                                // ends earlier than the screen". iOS uses relative UnitPoints (0→1)
-                                // so it spans the whole height. Compose's vertical/horizontal
-                                // gradients auto-span the draw bounds; use them for cardinal angles
-                                // (the only ones authored in practice) + a large-offset fallback.
-                                val angle = ((bg.gradient.angle ?: 180.0) % 360 + 360) % 360
-                                when (angle) {
-                                    180.0 -> Brush.verticalGradient(colors)
-                                    0.0 -> Brush.verticalGradient(colors.reversed())
-                                    90.0 -> Brush.horizontalGradient(colors)
-                                    270.0 -> Brush.horizontalGradient(colors.reversed())
-                                    else -> {
-                                        val rads = Math.toRadians(angle)
-                                        val dx = sin(rads).toFloat()
-                                        val dy = -cos(rads).toFloat()
-                                        Brush.linearGradient(
-                                            colors = colors,
-                                            start = Offset((0.5f - dx / 2f) * 4000f, (0.5f - dy / 2f) * 4000f),
-                                            end = Offset((0.5f + dx / 2f) * 4000f, (0.5f + dy / 2f) * 4000f),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        Box(Modifier.fillMaxSize().background(brush))
-                    }
-                }
+                "gradient" -> ai.appdna.sdk.core.BackgroundGradient.brush(bg.gradient)?.let { Box(Modifier.fillMaxSize().background(it)) }
                 "lottie" -> {
                     // Full-screen Lottie background
                     // (iOS StyleEngine.swift:361-392). Without this branch
