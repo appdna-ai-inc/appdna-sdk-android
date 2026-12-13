@@ -776,10 +776,11 @@ fun PaywallScreen(
     // (see LocalPaywallAction).
     val onAction = LocalPaywallAction.current
     // Saveable: a recreation the activity does not handle (a theme change) keeps the user's pick.
-    var selectedPlanId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
-    var showDismiss by remember { mutableStateOf(false) }
+    // Initial state, not an effect's: the first frame has the default plan and the close control (`PaywallFirstFrame`, #2923).
+    var selectedPlanId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(PaywallFirstFrame.defaultPlanId(config)) }
+    var showDismiss by remember { mutableStateOf(PaywallFirstFrame.showsDismiss(config.dismiss)) }
     // The Back button has its OWN delay, so it cannot ride on `showDismiss`.
-    var showBack by remember { mutableStateOf(false) }
+    var showBack by remember { mutableStateOf(PaywallFirstFrame.showsBack(config.dismiss)) }
     var isPurchasing by remember { mutableStateOf(false) }
     var isDismissing by remember { mutableStateOf(false) }
     var dragOffset by remember { mutableStateOf(0f) }
@@ -871,21 +872,8 @@ fun PaywallScreen(
         }
     }
 
-    // Select default plan on appear + initialize toggle defaults
+    // Initialize toggle defaults + reveal a delayed close control. The default plan is initial state (#2923).
     LaunchedEffect(Unit) {
-        // Read effective plans (sections OR
-        // top-level config.plans fallback). Computed inline because
-        // effectivePlans() lives in the @Composable body below; mirror its
-        // logic here at the LaunchedEffect site.
-        val sectionPlans = config.sections
-            .firstOrNull { it.type == "plans" }
-            ?.data?.plans
-            ?: emptyList<PaywallPlan>()
-        // The authored rank, which both platforms decoded and neither read.
-        val plans = PaywallPlanOrder.sorted(if (sectionPlans.isEmpty()) (config.plans ?: emptyList()) else sectionPlans)
-        selectedPlanId = plans.firstOrNull { it.is_default == true }?.id
-            ?: plans.firstOrNull()?.id
-
         // Initialize toggle defaults from config
         config.sections.filter { it.type == "toggle" }.forEach { section ->
             val key = section.data?.label ?: "toggle_${section.type}"
@@ -914,8 +902,7 @@ fun PaywallScreen(
         // Only a paywall that is BOTH disallowed AND has no delayed reveal is a true
         // hard force-choice. Mirrors iOS PaywallRenderer.swift dismiss gating.
         val delay = config.dismiss?.delay_seconds ?: 0
-        val neverDismissable = config.dismiss?.allowed == false && delay <= 0
-        if (neverDismissable) {
+        if (PaywallFirstFrame.neverDismissable(config.dismiss)) {
             showDismiss = false
             return@LaunchedEffect
         }
@@ -1096,17 +1083,17 @@ fun PaywallScreen(
                 // corner, so the first plan's badge is never under the ✕ (the pitch pane's header
                 // already reserves it). The control sits below the status bar, and draws its 48dp
                 // minimum touch target, so both are counted, plus an 8dp gap.
+                // Read at layout (`statusBarTopPadding`), so the first frame is already below the bar (#2923).
                 .padding(
-                    top = if (paywallSplit && PaywallHeaderInset.closeControlBottom(config.dismiss) > 0) {
-                        WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
-                            PaywallHeaderInset.closeControlBottom(config.dismiss).dp + 8.dp
+                    if (paywallSplit && PaywallHeaderInset.closeControlBottom(config.dismiss) > 0) {
+                        statusBarTopPadding(PaywallHeaderInset.closeControlBottom(config.dismiss).dp + 8.dp)
                     } else if (fullscreenPresentation && !(heroBleedsTop && !paywallSplit)) {
                         // Full screen, the content starts BELOW the status bar, as iOS's safe area
                         // does. The window is edge to edge so the BACKGROUND paints under the bar; the
                         // sections did too, so a hero image or a header drew under the clock.
                         // unless the first section is a `bleed_top` hero, which reaches up under it.
-                        WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-                    } else 0.dp,
+                        statusBarTopPadding(0.dp)
+                    } else PaddingValues(0.dp),
                 )
                 // The viewport the pinned-zone cap is measured against. It has to be
                 // measured in THIS scope: the state the cap reads lives here, and the root Box
@@ -1329,14 +1316,13 @@ fun PaywallScreen(
                 // (a plan card first, on a sheet), the body starts below the control instead of under it.
                 if (!paywallSplit && PaywallHeaderInset.reservesTopForFirstSection(config.dismiss, scrollableSections.firstOrNull()?.type)) {
                     item(key = "close_reserve") {
-                        val reserve = PaywallHeaderInset.bodyCloseReserve(
-                            statusInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding().value.toDouble(),
-                            // full screen, the body column already starts below the status bar (see its top padding)
-                            bodyBelowStatusBar = fullscreenPresentation && !(heroBleedsTop && !paywallSplit),
-                            dismiss = config.dismiss,
-                            layoutPadding = (config.layout.padding ?: 20f).toDouble(),
-                        ).dp
-                        Spacer(Modifier.height(reserve.coerceAtLeast(0.dp)).testTag(PAYWALL_CLOSE_RESERVE_TAG))
+                        // full screen, the body column already starts below the status bar (see its top padding)
+                        val bodyBelowStatusBar = fullscreenPresentation && !(heroBleedsTop && !paywallSplit)
+                        // The status bar is added at layout, not read here in composition (#2923): `bodyCloseReserve`
+                        // with no status inset, then the bar's height when the body is not already below it.
+                        val reserve = (PaywallHeaderInset.closeControlBottom(config.dismiss) + 8 - (config.layout.padding ?: 20f).toDouble()).dp
+                        val reserveInset = if (bodyBelowStatusBar) WindowInsets(0) else WindowInsets.statusBars
+                        Spacer(Modifier.heightWithTopInset(reserve, reserveInset).testTag(PAYWALL_CLOSE_RESERVE_TAG))
                     }
                 }
                 itemsIndexed(
@@ -1369,10 +1355,10 @@ fun PaywallScreen(
                             headerCloseInset = if (index == 0) headerCloseInset else 0.dp,
                             // Lowered under another header so the two titles never draw on each other.
                             headerTopInset = PaywallHeaderInset.stackedTopInset(section, scrollableSections.getOrNull(index - 1), (config.layout.spacing ?: 16f).toDouble()).dp,
-                            imageTopOutdent = if (heroBleedsTop && !paywallSplit) PaywallImageTopBleed.resolve(
-                                section.data?.image_look?.bleed_top, isFirstBodySection = index == 0, layoutPadding = pagePaddingOf(config),
-                                statusInset = if (fullscreenPresentation) WindowInsets.statusBars.asPaddingValues().calculateTopPadding().value.toDouble() else 0.0,
-                            ).dp else 0.dp,
+                            // Insets, so the hero reads the status bar's at layout like the padding above (#2923).
+                            imageTopOutdent = if (heroBleedsTop && !paywallSplit && index == 0 && section.data?.image_look?.bleed_top == true) WindowInsets(
+                                top = PaywallImageTopBleed.resolve(true, isFirstBodySection = true, layoutPadding = pagePaddingOf(config), statusInset = 0.0).dp,
+                            ).let { if (fullscreenPresentation) it.add(WindowInsets.statusBars) else it } else null,
                             selectedPlanId = selectedPlanId,
                             isPurchasing = isPurchasing,
                             onPlanSelect = { planId ->
@@ -2409,7 +2395,7 @@ internal fun PaywallSectionView(
     /** The space above a header's title: 40, or its `top_inset` (`PaywallHeaderInset.topInset`). */
     headerTopInset: Dp = 40.dp,
     /** how far a `bleed_top` hero reaches up past its slot (the page's top padding + the status bar); 0 = none. */
-    imageTopOutdent: Dp = 0.dp,
+    imageTopOutdent: WindowInsets? = null,
 ) {
     val onAction = LocalPaywallAction.current   // the host's onPaywallAction
     /*
@@ -5932,14 +5918,16 @@ internal fun PaywallSectionView(
                 section.data?.image_look?.bleed, section.data?.image_look?.fade_bottom, section.data?.corner_radius?.toDouble(),
                 pagePaddingOf(config),
             )
-            // a `bleed_top` hero grows by how far it reaches up (its slot already starts at the top edge).
-            val imageHeight = (section.data?.height ?: 240f).dp + imageTopOutdent
+            // a `bleed_top` hero grows by how far it reaches up (its slot already starts at the top edge); that reach is
+            // added at layout ([heightWithTopInset]), where the status bar is known on the first frame.
+            val imageHeight = (section.data?.height ?: 240f).dp
             // A picture drawn whole (`contain` / `none`) takes its own height at the column width, up to the authored height,
             // as the console sizes it (maxHeight) and iOS frames it: a fixed box left page-coloured bands round it.
             val hugsPicture = PaywallImageFit.hugsPicture(section.data?.image_look?.image_fit)
             // With an aspect ratio the box is the ratio, the height a maximum, centred ([PaywallImageRatioBox]).
-            val ratioBox = PaywallImageRatioBox.applies(section.data?.image_look, heroTop = imageTopOutdent > 0.dp)
+            val ratioBox = PaywallImageRatioBox.applies(section.data?.image_look, heroTop = imageTopOutdent != null)
             val heightMod = if (ratioBox) PaywallImageRatioBox.modifier(section.data?.height, section.data?.image_look?.aspect_ratio)
+                else if (imageTopOutdent != null) Modifier.heightWithTopInset(imageHeight, imageTopOutdent, asMaximum = hugsPicture)
                 else if (hugsPicture) Modifier.heightIn(max = imageHeight) else Modifier.height(imageHeight)
             Box(
                 modifier = Modifier
