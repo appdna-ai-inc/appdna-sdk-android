@@ -777,7 +777,7 @@ fun PaywallScreen(
     // (see LocalPaywallAction).
     val onAction = LocalPaywallAction.current
     // Saveable: a recreation the activity does not handle (a theme change) keeps the user's pick.
-    // Initial state, not an effect's: the first frame has the default plan and the close control (`PaywallFirstFrame`, #2923).
+    // Initial state, not an effect's: the first frame has the default plan and the close control (`PaywallFirstFrame`).
     var selectedPlanId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(PaywallFirstFrame.defaultPlanId(config)) }
     var showDismiss by remember { mutableStateOf(PaywallFirstFrame.showsDismiss(config.dismiss)) }
     // The Back button has its OWN delay, so it cannot ride on `showDismiss`.
@@ -873,7 +873,7 @@ fun PaywallScreen(
         }
     }
 
-    // Initialize toggle defaults + reveal a delayed close control. The default plan is initial state (#2923).
+    // Initialize toggle defaults + reveal a delayed close control. The default plan is initial state.
     LaunchedEffect(Unit) {
         // Initialize toggle defaults from config
         config.sections.filter { it.type == "toggle" }.forEach { section ->
@@ -1084,7 +1084,7 @@ fun PaywallScreen(
                 // corner, so the first plan's badge is never under the ✕ (the pitch pane's header
                 // already reserves it). The control sits below the status bar, and draws its 48dp
                 // minimum touch target, so both are counted, plus an 8dp gap.
-                // Read at layout (`statusBarTopPadding`), so the first frame is already below the bar (#2923).
+                // Read at layout (`statusBarTopPadding`), so the first frame is already below the bar.
                 .padding(
                     if (paywallSplit && PaywallHeaderInset.closeControlBottom(config.dismiss) > 0) {
                         statusBarTopPadding(PaywallHeaderInset.closeControlBottom(config.dismiss).dp + 8.dp)
@@ -1319,7 +1319,7 @@ fun PaywallScreen(
                     item(key = "close_reserve") {
                         // full screen, the body column already starts below the status bar (see its top padding)
                         val bodyBelowStatusBar = fullscreenPresentation && !(heroBleedsTop && !paywallSplit)
-                        // The status bar is added at layout, not read here in composition (#2923): `bodyCloseReserve`
+                        // The status bar is added at layout, not read here in composition: `bodyCloseReserve`
                         // with no status inset, then the bar's height when the body is not already below it.
                         val reserve = (PaywallHeaderInset.closeControlBottom(config.dismiss) + 8 - (config.layout.padding ?: 20f).toDouble()).dp
                         val reserveInset = if (bodyBelowStatusBar) WindowInsets(0) else WindowInsets.statusBars
@@ -1356,7 +1356,7 @@ fun PaywallScreen(
                             headerCloseInset = if (index == 0) headerCloseInset else 0.dp,
                             // Lowered under another header so the two titles never draw on each other.
                             headerTopInset = PaywallHeaderInset.stackedTopInset(section, scrollableSections.getOrNull(index - 1), (config.layout.spacing ?: 16f).toDouble()).dp,
-                            // Insets, so the hero reads the status bar's at layout like the padding above (#2923).
+                            // Insets, so the hero reads the status bar's at layout like the padding above.
                             imageTopOutdent = if (heroBleedsTop && !paywallSplit && index == 0 && section.data?.image_look?.bleed_top == true) WindowInsets(
                                 top = PaywallImageTopBleed.resolve(true, isFirstBodySection = true, layoutPadding = pagePaddingOf(config), statusInset = 0.0).dp,
                             ).let { if (fullscreenPresentation) it.add(WindowInsets.statusBars) else it } else null,
@@ -1492,9 +1492,9 @@ fun PaywallScreen(
                             onAction(PaywallAction.PLAN_CHANGED)
                             HapticEngine.triggerIfEnabled(currentView, config.haptic?.triggers?.on_plan_select, config.haptic)
                         },
-                        // A `product_as_cta` plan buys on the tap wherever its section sits (#2928).
+                        // A `product_as_cta` plan buys on the tap wherever its section sits.
                         onCTATap = { purchaseSelectedPlan() },
-                        // A Restore link in a legal row pinned ABOVE the CTA is drawn here, not by the pinned-legal loop (#2920).
+                        // A Restore link in a legal row pinned ABOVE the CTA is drawn here, not by the pinned-legal loop.
                         onRestore = onRestore,
                         onDismiss = { triggerDismiss() },
                         loc = ::loc,
@@ -2931,10 +2931,10 @@ internal fun PaywallSectionView(
             // The trial and savings lines' colours (`PlanOfferColours`): the section's trial_text_color /
             // savings_text_color, else the paywall accent and green. A Style-tab trial_label colour still wins.
             val offerAccent = PaywallAccent.ctaHex(config) ?: ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"
-            // #2914: the trial line on its card: `trial_text_color`, else the accent, darkened on a light card it fails on.
+            // the trial line on its card: `trial_text_color`, else the accent, darkened on a light card it fails on.
             fun trialHexOn(tile: String?): String =
                 PlanOfferColours.resolve(section.data?.trial_text_color, null, offerAccent, tile, config.pageBackgroundHex()).trial
-            // #2913: the savings line's colour on the card it sits on: `savings_text_color`, else the default that reads
+            // the savings line's colour on the card it sits on: `savings_text_color`, else the default that reads
             // at AA on [tile] (`PlanOfferColours`). It was #22C55E on every card, 2.3:1 on white.
             fun savingsHexOn(tile: String?): String =
                 PlanOfferColours.resolve(null, section.data?.savings_text_color, offerAccent, tile, config.pageBackgroundHex()).savings
@@ -4197,7 +4197,7 @@ internal fun PaywallSectionView(
                                             Spacer(Modifier.height(4.dp))
                                             Text(
                                                 text = loc("plan.$planIdx.savings", savings),
-                                                // #2913: `savings_text_color`, else the default that reads on this
+                                                // `savings_text_color`, else the default that reads on this
                                                 // clear row (the selected one on `selected_bg_color`); it was #22C55E.
                                                 color = parseHexColor(savingsHexOn(
                                                     (if (isSelected) section.data?.selected_bg_color else null) ?: config.pageBackgroundHex(),
@@ -4379,7 +4379,7 @@ internal fun PaywallSectionView(
                         // only the hero (first) plan; collapse remaining
                         // plans under an expandable "More options" toggle so
                         // the funnel defaults to the highlighted plan.
-                        // #2887: the hero is the authored DEFAULT plan (else the first), as iOS and the console draw it;
+                        // the hero is the authored DEFAULT plan (else the first), as iOS and the console draw it;
                         // the others go under "More options" in their order. It was always the first plan.
                         val heroIdx = plans.indexOfFirst { it.is_default == true }.takeIf { it >= 0 } ?: 0
                         plans.getOrNull(heroIdx)?.let { hero ->
@@ -4734,7 +4734,7 @@ internal fun PaywallSectionView(
                                             // The trial line: the tile ink when selected, the paywall's accent otherwise — iOS
                                             // PlanCard's rule. The unselected tile ink is always set (the tile is composited
                                             // over the page), so falling back to the accent after it never reached the accent.
-                                            // #2914: an authored `trial_text_color` is drawn on both (it was ignored here), unless the selected
+                                            // an authored `trial_text_color` is drawn on both (it was ignored here), unless the selected
                                             // card flips to `selected_text_color`.
                                             val trialColor = if (isSelected && (selectedTextColor != null || section.data?.trial_text_color.isNullOrBlank())) {
                                                 planTextColor.takeIf { it != Color.Unspecified } ?: paywallAccent(config)
@@ -4964,7 +4964,7 @@ internal fun PaywallSectionView(
                                             }
                                             if (showSavings && !plan.savings_text.isNullOrBlank()) {
                                                 Spacer(Modifier.height(4.dp))
-                                                // #2913: `savings_text_color`, else the default that reads on this card; it was
+                                                // `savings_text_color`, else the default that reads on this card; it was
                                                 // a hardcoded #22C55E that ignored the authored colour too.
                                                 val savingsColor = if (isSelected && selectedTextColor != null) selectedTextColor
                                                     else parseHexColor(savingsHexOn(if (isSelected) selectedTileHex else unselectedTileHex))

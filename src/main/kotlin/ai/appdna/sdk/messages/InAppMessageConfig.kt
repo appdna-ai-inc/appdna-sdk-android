@@ -128,7 +128,7 @@ data class MessageContent(
     val close_button_style: String? = null,
     /** Which top corner the close control sits in: `leading` (top start), else trailing (top end). */
     val close_button_position: String? = null,
-    /** #2704 — the title's line breaks: `balance` wraps it balanced ([ai.appdna.sdk.core.TextWrap]); unset is greedy. */
+    /** the title's line breaks: `balance` wraps it balanced ([ai.appdna.sdk.core.TextWrap]); unset is greedy. */
     val text_wrap: String? = null,
     // Sparse dark-mode overrides
     val dark: MessageContentDark? = null,

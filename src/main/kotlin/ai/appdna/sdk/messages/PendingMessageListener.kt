@@ -333,7 +333,7 @@ internal class PendingMessageListener(
 
         Handler(Looper.getMainLooper()).post {
             try {
-                // The CTA's onMessageAction (#2767) waits for the message to be gone, as MessageManager's does (#3001):
+                // The CTA's onMessageAction waits for the message to be gone, as MessageManager's does:
                 // a host that starts a screen from it starts it over its own activity, not over the closing message.
                 var tapped: CTAAction? = null
                 var wasTapped = false

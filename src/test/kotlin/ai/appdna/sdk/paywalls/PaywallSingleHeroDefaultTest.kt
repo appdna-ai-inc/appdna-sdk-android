@@ -13,7 +13,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2887: a `single_hero` plans section heroes the authored DEFAULT plan, as iOS (`PaywallRenderer` single_hero) and the
+ * a `single_hero` plans section heroes the authored DEFAULT plan, as iOS (`PaywallRenderer` single_hero) and the
  * console preview do; the other plans wait under "More options" in their order. Android heroed the first plan. Through
  * the real `PaywallScreen`, synthetic content.
  */

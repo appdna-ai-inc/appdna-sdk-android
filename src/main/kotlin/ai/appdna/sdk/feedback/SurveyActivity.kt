@@ -709,7 +709,7 @@ fun SurveyScreen(
                 textAlign = themeTextAlign,
                 fontSize = themeQuestionFontSize,
                 fontWeight = themeFontWeight,
-            ).merge(ai.appdna.sdk.core.TextWrap.style(theme?.textWrap)) // #2704 `theme.text_wrap: balance`
+            ).merge(ai.appdna.sdk.core.TextWrap.style(theme?.textWrap)) // `theme.text_wrap: balance`
 
             // Render question.imageUrl
             // (iOS SurveyRenderer.swift:193-197 MediaImageView maxHeight 140).

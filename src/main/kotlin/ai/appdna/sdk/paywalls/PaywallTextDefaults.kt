@@ -111,7 +111,7 @@ object PaywallTextDefaults {
 
     // ── WCAG ──
 
-    /** The WCAG contrast ratio of two hex colours, or null when either does not parse (#2913, `PlanOfferColours`). */
+    /** The WCAG contrast ratio of two hex colours, or null when either does not parse (`PlanOfferColours`). */
     internal fun contrastRatio(a: String, b: String): Double? {
         val x = luminance(a.trim()) ?: return null
         val y = luminance(b.trim()) ?: return null

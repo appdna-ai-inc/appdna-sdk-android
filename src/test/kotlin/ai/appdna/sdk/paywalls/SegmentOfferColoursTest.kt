@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** #3299: a `segment_contents: full` segment's trial / savings line reads off the track it sits on (as iOS + console). */
+/** a `segment_contents: full` segment's trial / savings line reads off the track it sits on (as iOS + console). */
 class SegmentOfferColoursTest {
     private fun cfg(map: Map<String, Any> = emptyMap()): PaywallSectionData? =
         PaywallConfigParser.parseSinglePaywall("pw", mapOf("id" to "pw", "name" to "S", "layout" to mapOf("type" to "stack"),

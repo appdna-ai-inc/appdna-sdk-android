@@ -21,7 +21,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * #2914: AN UNAUTHORED TRIAL LINE READS AT AA ON A LIGHT CARD. The real Compose plans section, read back as pixels, with
+ * AN UNAUTHORED TRIAL LINE READS AT AA ON A LIGHT CARD. The real Compose plans section, read back as pixels, with
  * a light orange accent (#FF8800, 2.4:1 on white), in the layouts that draw the line in the trial colour: the unset
  * default on white, a dark-page control that holds before and after, and an authored colour being drawn. The shared
  * fixture `dto_parsing/plan_offer_colours` pins the resolver. Synthetic plans.

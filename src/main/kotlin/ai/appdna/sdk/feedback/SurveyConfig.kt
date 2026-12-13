@@ -886,7 +886,7 @@ data class SurveyTheme(
     val inputTextColor: String? = null,
     val inputPlaceholderColor: String? = null,
     val inputCornerRadius: Double? = null,
-    /** #2704 — the question titles' line breaks: `balance` wraps them balanced ([ai.appdna.sdk.core.TextWrap]). */
+    /** the question titles' line breaks: `balance` wraps them balanced ([ai.appdna.sdk.core.TextWrap]). */
     val textWrap: String? = null,
 ) : ai.appdna.sdk.core.SparseMergeable<SurveyTheme> {
     /** The question subtitle's size: the authored size clamped to 10..24, else 15. */

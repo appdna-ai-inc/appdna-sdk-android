@@ -21,7 +21,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * #2913: AN UNAUTHORED SAVINGS LINE READS AT AA ON ITS CARD. Rendered, and compared.
+ * AN UNAUTHORED SAVINGS LINE READS AT AA ON ITS CARD. Rendered, and compared.
  *
  * `#22C55E` is 2.3:1 on white. A plans section with no `savings_text_color`, on a white page, drew an unselected
  * plan's "Save 53%" in it. The shared fixture `dto_parsing/plan_offer_colours` pins the resolver; this pins what the

@@ -22,7 +22,7 @@ internal object PlanPriceLines {
 /**
  * The colours of a plan's trial line and savings line (shared fixture `dto_parsing/plan_offer_colours`): the plans
  * section's `trial_text_color` / `savings_text_color`, else the brand accent for the trial and, for the savings, a
- * green that reads at WCAG AA on [resolve]'s `tile`, the card the line sits on (#2913).
+ * green that reads at WCAG AA on [resolve]'s `tile`, the card the line sits on.
  *
  * The savings ladder: [DEFAULT_SAVINGS] when it reads (every dark tile, so nothing that read before moves); else the
  * accent when it reads; else [DARK_SAVINGS]; when none reads, the one that contrasts most. An unknown tile (a gradient
@@ -53,7 +53,7 @@ internal object PlanOfferColours {
     }
 
     /**
-     * #2914: the trial line's colour when nobody authored one: the accent when it reads at AA on [tile]; on a light tile
+     * the trial line's colour when nobody authored one: the accent when it reads at AA on [tile]; on a light tile
      * (one #111827 reads on) an accent that does not is darkened, every channel scaled by the largest whole percentage
      * that reaches 4.5:1. A dark or unknown tile, or an accent that is not a colour, keeps the accent.
      */

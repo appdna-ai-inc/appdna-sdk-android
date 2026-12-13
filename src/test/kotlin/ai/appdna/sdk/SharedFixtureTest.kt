@@ -3399,7 +3399,7 @@ class SharedFixtureTest(
     }
 
     /** A message's close-control corner through the REAL `MessageConfigParser.parseSingleMessage` and `closeButtonLeading`. */
-    /** #2704 — `text_wrap` on each surface, through the REAL decoders and the shared [ai.appdna.sdk.core.TextWrap] rule. */
+    /** `text_wrap` on each surface, through the REAL decoders and the shared [ai.appdna.sdk.core.TextWrap] rule. */
     private fun runTextWrap(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_text_wrap without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->

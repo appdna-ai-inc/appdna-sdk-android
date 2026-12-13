@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
 
 /**
- * What a paywall's FIRST frame shows (#2923). The plan and the close control used to be set by an effect, which runs after
+ * What a paywall's FIRST frame shows. The plan and the close control used to be set by an effect, which runs after
  * that frame: it was painted with no plan selected, the CTA disabled and no close. iOS sets both in `onAppear`, before it
  * paints.
  */

@@ -2820,7 +2820,7 @@ private fun HeadingBlock(block: ContentBlock, loc: ((String, String) -> String)?
     // the fallback when `style.alignment` is unset. `effectiveStyle` already
     // carries the style-derived textAlign, so we re-derive from alignSource.
     val alignSource = block.style?.alignment ?: block.horizontal_align
-    // `field_config.text_wrap: "balance"` (#2704): the lines come out close to equal, as iOS `BalancedWrap`; unset is the greedy wrap.
+    // `field_config.text_wrap: "balance"`: the lines come out close to equal, as iOS `BalancedWrap`; unset is the greedy wrap.
     val styleWithAlign = (horizontalTextAlign(alignSource)
         ?.let { effectiveStyle.copy(textAlign = it) } ?: effectiveStyle)
         .merge(ai.appdna.sdk.core.TextWrap.style(block.field_config?.get("text_wrap") as? String))
@@ -3385,7 +3385,7 @@ private fun ImageBlock(block: ContentBlock) {
     // photo in a 120 x 120 circle tile shrank to a 39-high strip and the tile to a pill.
     val fixedBox = ImageBlockBox.fixed(explicitW, iconSize, block.height)
     val imgHeightMod = if (fixedBox) Modifier.height(imgHeightMax) else Modifier.heightIn(max = imgHeightMax)
-    // #2939: an authored `image_fit` wins at a fixed width too (`fittedScale`); unset keeps the forced Fit.
+    // an authored `image_fit` wins at a fixed width too (`fittedScale`); unset keeps the forced Fit.
     val fixedScale = if (fixedBox || aspectRatio != null) contentScale else fittedScale
     // `phone` stays the THICK mockup so flows authored before this release are untouched;
     // `phone_thin` is the same shape with a narrower bezel, expressed as the same three numbers the

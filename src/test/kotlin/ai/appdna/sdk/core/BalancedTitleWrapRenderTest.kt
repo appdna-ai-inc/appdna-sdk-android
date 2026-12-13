@@ -34,7 +34,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #2704 — RENDERED through the real renderers: a two-line title the greedy wrap leaves with one word alone on its second
+ * RENDERED through the real renderers: a two-line title the greedy wrap leaves with one word alone on its second
  * line comes out balanced with `text_wrap: "balance"`, on the onboarding heading (`field_config.text_wrap`) and on a
  * modal message title (`content.text_wrap`). Each line's width is read off the real TextLayoutResult.
  *
