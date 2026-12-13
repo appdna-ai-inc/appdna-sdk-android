@@ -1481,7 +1481,7 @@ internal object OnboardingConfigParser {
                 if (s is Map<*, *>) {
                     ai.appdna.sdk.core.GradientStopConfig(
                         color = (s as Map<String, Any>)["color"] as? String ?: "#000000",
-                        position = ((s as Map<String, Any>)["position"] as? Number)?.toDouble() ?: 0.0,
+                        position = ((s as Map<String, Any>)["position"] as? Number)?.toDouble() ?: ai.appdna.sdk.core.BackgroundGradient.UNSET,
                     )
                 } else null
             }
@@ -2084,7 +2084,7 @@ internal object OnboardingConfigParser {
                 val stops = g.listOfMaps(SURFACE, "style.elements", "stops")?.map { s ->
                     ai.appdna.sdk.core.GradientStopConfig(
                         color = s.str(SURFACE, "style.elements", "color") ?: "#000000",
-                        position = (s.num(SURFACE, "style.elements", "position"))?.toDouble() ?: 0.0,
+                        position = (s.num(SURFACE, "style.elements", "position"))?.toDouble() ?: ai.appdna.sdk.core.BackgroundGradient.UNSET,
                     )
                 }
                 ai.appdna.sdk.core.GradientConfig(type = g.str(SURFACE, "style.elements", "type"), angle = (g.num(SURFACE, "style.elements", "angle"))?.toDouble(), stops = stops)

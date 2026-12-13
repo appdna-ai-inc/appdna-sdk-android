@@ -17,13 +17,7 @@ import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.LinearGradientShader
-import androidx.compose.ui.graphics.Shader
-import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -32,9 +26,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.geometry.Offset
-import kotlin.math.cos
-import kotlin.math.sin
 
 // MARK: - Config data classes
 
@@ -105,6 +96,7 @@ data class GradientConfig(
 
 data class GradientStopConfig(
     val color: String,
+    /** A percentage, as the console writes it; NaN when the stop authored none (it takes the even spread). */
     val position: Double,
 )
 
@@ -322,35 +314,7 @@ object StyleEngine {
             mod = when (bg.type) {
                 "color" -> mod.background(parseColor(bg.color ?: "#FFFFFF"), shape)
                 "gradient" -> {
-                    val stops = bg.gradient?.stops
-                    if (stops != null && stops.size >= 2) {
-                        val colors = stops.map { parseColor(it.color) }
-                        val brush = when (bg.gradient.type) {
-                            "radial" -> Brush.radialGradient(colors)
-                            else -> {
-                                // Span the FULL bounds (the fixed *1000f offset made the
-                                // gradient finish at ~1000px and show flat end-colour below). Compose
-                                // vertical/horizontal gradients auto-span the draw bounds.
-                                val angle = ((bg.gradient.angle ?: 180.0) % 360 + 360) % 360
-                                when (angle) {
-                                    180.0 -> Brush.verticalGradient(colors)
-                                    0.0 -> Brush.verticalGradient(colors.reversed())
-                                    90.0 -> Brush.horizontalGradient(colors)
-                                    270.0 -> Brush.horizontalGradient(colors.reversed())
-                                    // Non-cardinal angles previously used FIXED 4000px
-                                    // offsets, so a small element (button/card/badge) sampled only the
-                                    // gradient's start → rendered near-flat, while iOS fills the element.
-                                    // AngledGradientBrush reads the ACTUAL draw size and applies iOS's exact
-                                    // per-axis UnitPoint math (0.5±dx/2, 0.5±dy/2) × size. A NAMED
-                                    // class with value equals/hashCode (not an anonymous object) so identical
-                                    // gradients compare equal across recompositions and Modifier.background
-                                    // can skip re-creating the shader.
-                                    else -> AngledGradientBrush(angle, colors)
-                                }
-                            }
-                        }
-                        mod.background(brush, shape)
-                    } else mod
+                    BackgroundGradient.brush(bg.gradient)?.let { mod.background(it, shape) } ?: mod
                 }
                 "image" -> {
                     // Image backgrounds are handled at the view level (AsyncImage),
@@ -598,35 +562,4 @@ object LocalizationEngine {
         defaultLocale?.let { localizations?.get(it)?.get(key)?.let { v -> return v } }
         return fallback
     }
-}
-
-/**
- * A linear-gradient brush for a non-cardinal angle that spans the ACTUAL element bounds, applying iOS's
- * exact per-axis UnitPoint math: start = ((0.5 - dx/2)·W, (0.5 - dy/2)·H), end = ((0.5 + dx/2)·W,
- * (0.5 + dy/2)·H), where dx = sin(angle), dy = -cos(angle). SwiftUI maps a `UnitPoint(u,v)` to pixel
- * `(u·W, v·H)`, so this reproduces iOS byte-for-byte at every element size (the old code used a fixed
- * 4000px in place of W/H, collapsing to near-flat on small elements). A named class with value
- * equals/hashCode (not an anonymous object) so recompositions with identical params skip re-creation.
- */
-private class AngledGradientBrush(
-    private val angleDeg: Double,
-    private val colors: List<Color>,
-) : ShaderBrush() {
-    override fun createShader(size: Size): Shader {
-        val rads = Math.toRadians(angleDeg)
-        val dx = sin(rads).toFloat()
-        val dy = -cos(rads).toFloat()
-        return LinearGradientShader(
-            from = Offset((0.5f - dx / 2f) * size.width, (0.5f - dy / 2f) * size.height),
-            to = Offset((0.5f + dx / 2f) * size.width, (0.5f + dy / 2f) * size.height),
-            colors = colors,
-            colorStops = null,
-            tileMode = TileMode.Clamp,
-        )
-    }
-
-    override fun equals(other: Any?): Boolean =
-        other is AngledGradientBrush && other.angleDeg == angleDeg && other.colors == colors
-
-    override fun hashCode(): Int = 31 * angleDeg.hashCode() + colors.hashCode()
 }

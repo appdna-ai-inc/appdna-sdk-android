@@ -2414,7 +2414,7 @@ internal object PaywallConfigParser {
                 val stops = (g.listOfMaps(SURFACE, path, "stops"))?.map { s ->
                     ai.appdna.sdk.core.GradientStopConfig(
                         color = s.str(SURFACE, path, "color") ?: "#000000",
-                        position = (s.num(SURFACE, path, "position"))?.toDouble() ?: 0.0,
+                        position = (s.num(SURFACE, path, "position"))?.toDouble() ?: ai.appdna.sdk.core.BackgroundGradient.UNSET,
                     )
                 }
                 ai.appdna.sdk.core.GradientConfig(type = g.str(SURFACE, path, "type"), angle = (g.num(SURFACE, path, "angle"))?.toDouble(), stops = stops)
