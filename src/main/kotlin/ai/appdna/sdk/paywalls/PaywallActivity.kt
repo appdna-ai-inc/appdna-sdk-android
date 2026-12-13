@@ -5908,7 +5908,9 @@ internal fun PaywallSectionView(
                     }
                 }
             }
-        } else {
+        } else if (!section.data?.image_url.isNullOrBlank()) {
+            // No picture, nothing drawn (no reserved height), whatever the height, ratio or bleed: the shared paywall
+            // image contract. It drew an empty band of the authored height.
             // `bleed`: edge to edge (the page's side padding cancelled, no radius), optionally fading into the page.
             val bleed = PaywallImageBleed.resolve(
                 section.data?.image_look?.bleed, section.data?.image_look?.fade_bottom, section.data?.corner_radius?.toDouble(),
@@ -5919,7 +5921,10 @@ internal fun PaywallSectionView(
             // A picture drawn whole (`contain` / `none`) takes its own height at the column width, up to the authored height,
             // as the console sizes it (maxHeight) and iOS frames it: a fixed box left page-coloured bands round it.
             val hugsPicture = PaywallImageFit.hugsPicture(section.data?.image_look?.image_fit)
-            val heightMod = if (hugsPicture) Modifier.heightIn(max = imageHeight) else Modifier.height(imageHeight)
+            // With an aspect ratio the box is the ratio, the height a maximum, centred ([PaywallImageRatioBox]).
+            val ratioBox = PaywallImageRatioBox.applies(section.data?.image_look, heroTop = imageTopOutdent > 0.dp)
+            val heightMod = if (ratioBox) PaywallImageRatioBox.modifier(section.data?.height, section.data?.image_look?.aspect_ratio)
+                else if (hugsPicture) Modifier.heightIn(max = imageHeight) else Modifier.height(imageHeight)
             Box(
                 modifier = Modifier
                     .then(
@@ -8067,3 +8072,4 @@ internal fun PlanSubtitleText(text: String, struck: String?, struckColor: Color,
     if (plain) Text(text = line, fontSize = 12.sp, color = color, style = PaywallTextPitch.local("plan.subtitle"), modifier = Modifier.testTag(PaywallPurchaseElements.TAG_STRUCK_INLINE))
     else Text(text = line, style = LocalTextStyle.current.merge(style), modifier = width.testTag(PaywallPurchaseElements.TAG_STRUCK_INLINE))
 }
+

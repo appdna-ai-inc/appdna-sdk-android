@@ -2260,7 +2260,10 @@ fun ContentBlockRendererView(
             val effectiveHeight = if (isInputBlock) null else block.element_height
             // A ROW's element_height is a minimum too. A fixed height clipped a generated plan-summary row (72, with
             // 16 padding top and bottom) to one line and squeezed its 48 dp icon to a dot; the console preview grows the row.
-            val sizingModifier = Modifier.applyRelativeSizing(block.element_width, effectiveHeight, useMinHeight = isTextBlock || block.type == "row")
+            // An image with an aspect ratio sizes its own box against the COLUMN (its element_width is a maximum inside it,
+            // and the box is centred in the column), so the sizing box leaves its width alone ([ImageRatioBox.owns]).
+            val sizingWidth = if (ImageRatioBox.owns(block)) null else block.element_width
+            val sizingModifier = Modifier.applyRelativeSizing(sizingWidth, effectiveHeight, useMinHeight = isTextBlock || block.type == "row")
 
             /*
              * Scroll-collapse, through the same `BlockCollapseOnScroll.progress` the Swift
@@ -2472,6 +2475,10 @@ internal fun RenderBlock(
             // and iOS draw them: a block carrying both shows its `block_style` fill over the container fill.
             // It was applied last (Compose: the innermost), so the container fill covered `block_style`.
             .applyBlockContainerStyle(block.field_config)
+            // A block with an authored height in points is a border box, as the console draws it: its background and
+            // padding fill the whole size (a 160 x 160 text tile is a 160 x 160 fill with the text inside the padding),
+            // instead of hugging the content at the top of the size.
+            .then(SizedBlockBorderBox.minHeight(if (block.type.startsWith("input_")) null else block.element_height)?.let { Modifier.heightIn(min = it.dp) } ?: Modifier)
             .applyBlockStyle(
                 // One background on a warning banner: its block_style styles the card, not a second layer.
                 if (block.type == "warning_banner") WarningBannerChrome.resolve(block).wrapper else block.block_style,
@@ -2557,6 +2564,71 @@ internal object ImageBlockBox {
         if (w <= 40f) return "icon"
         return if (height != null) "fixed" else "max"
     }
+}
+
+/**
+ * A plain image block with an aspect ratio: the ratio wins and the height is a MAXIMUM. With `Wmax` the column, or the
+ * block's `element_width` (px, or a percentage of the column) when narrower, the box is `min(Wmax, height x ratio)` wide
+ * and `width / ratio` high, centred; the height is the authored one, else the default 200 every surface uses. It used to
+ * take the full width at the ratio and drop the height, so a 1:1 image with height 120 drew a 346 square. A px width of
+ * 40 or less (an icon) keeps its own box. Shared contract `render-contract/image_box.contract.json`.
+ */
+internal object ImageRatioBox {
+    fun ratio(aspectRatio: String?): Float? = when (aspectRatio) {
+        "16:9" -> 16f / 9f
+        "4:3" -> 4f / 3f
+        "1:1" -> 1f
+        "3:4" -> 3f / 4f
+        "9:16" -> 9f / 16f
+        else -> null
+    }
+
+    /** A px width of 40 or less is a small icon square, which keeps its own box. */
+    fun applies(elementWidth: String?): Boolean = (parseSizeValue(elementWidth) as? SizeValue.Px)?.let { it.value > 40f } ?: true
+
+    /** Whether a block is a plain image that draws the ratio box (no frame, a known ratio, not an icon width). */
+    fun owns(block: ContentBlock): Boolean = block.type == "image" && block.image_frame.isNullOrBlank() &&
+        ratio(block.field_config?.get("aspect_ratio") as? String) != null && applies(block.element_width)
+
+    /** `Wmax`: the column, or the authored width when it is narrower (a percentage resolves against the column). */
+    fun maxWidth(columnWidth: Float, elementWidth: String?): Float = when (val w = parseSizeValue(elementWidth)) {
+        is SizeValue.Px -> minOf(columnWidth, w.value)
+        is SizeValue.Percent -> minOf(columnWidth, columnWidth * w.fraction)
+        else -> columnWidth
+    }
+
+    /** (width, height) of the box inside [maxWidth], or null when there is no known ratio. */
+    fun box(maxWidth: Float, height: Double?, aspectRatio: String?): Pair<Float, Float>? {
+        val r = ratio(aspectRatio) ?: return null
+        val w = minOf(maxWidth, (height ?: 200.0).toFloat() * r)
+        return w to w / r
+    }
+
+    /** (width, height, x) in a column [columnWidth] wide, centred in it, or null when there is no known ratio. */
+    fun resolve(columnWidth: Float, elementWidth: String?, height: Double?, aspectRatio: String?): Triple<Float, Float, Float>? =
+        box(maxWidth(columnWidth, elementWidth), height, aspectRatio)?.let { (w, h) -> Triple(w, h, (columnWidth - w) / 2f) }
+}
+
+/**
+ * Sizes the rest of the chain to the [ImageRatioBox] box, centred in the column. The block's sizing box leaves its width
+ * alone ([ImageRatioBox.owns]), so this block is given the whole column and applies `element_width` itself, as `Wmax`.
+ */
+private fun Modifier.imageRatioBox(elementWidth: String?, height: Double?, aspectRatio: String?): Modifier = layout { measurable, constraints ->
+    val box = if (constraints.hasBoundedWidth) ImageRatioBox.resolve(constraints.maxWidth.toDp().value, elementWidth, height, aspectRatio) else null
+    if (box == null) {
+        val p = measurable.measure(constraints)
+        layout(p.width, p.height) { p.place(0, 0) }
+    } else {
+        val w = box.first.dp.roundToPx().coerceAtMost(constraints.maxWidth)
+        val h = box.second.dp.roundToPx().coerceAtMost(constraints.maxHeight)
+        val p = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
+        layout(constraints.maxWidth, h.coerceAtLeast(constraints.minHeight)) { p.place((constraints.maxWidth - w) / 2, 0) }
+    }
+}
+
+/** A block's authored point height, which its styled box fills (border-box); null for any other height. */
+internal object SizedBlockBorderBox {
+    fun minHeight(elementHeight: String?): Float? = (parseSizeValue(elementHeight) as? SizeValue.Px)?.value?.takeIf { it > 0f }
 }
 
 internal object BlockMarginPlacement {
@@ -3275,14 +3347,9 @@ private fun ImageBlock(block: ContentBlock) {
 
     // aspect_ratio routed through field_config (JVM-255 ContentBlock budget); the
     // preview applies it (OnboardingStepPreview.tsx) and iOS now does too. Same 5-option mapping.
-    val aspectRatio: Float? = when (block.field_config?.get("aspect_ratio") as? String) {
-        "16:9" -> 16f / 9f
-        "4:3" -> 4f / 3f
-        "1:1" -> 1f
-        "3:4" -> 3f / 4f
-        "9:16" -> 9f / 16f
-        else -> null
-    }
+    // The ratio wins and the height is a maximum ([ImageRatioBox]).
+    val aspectRaw = block.field_config?.get("aspect_ratio") as? String
+    val aspectRatio: Float? = ImageRatioBox.ratio(aspectRaw)?.takeIf { ImageRatioBox.applies(block.element_width) }
 
     // image_position top/bottom routed through field_config; preview uses
     // objectPosition, iOS uses frame alignment. Default center.
@@ -3319,7 +3386,7 @@ private fun ImageBlock(block: ContentBlock) {
     // photo in a 120 x 120 circle tile shrank to a 39-high strip and the tile to a pill.
     val fixedBox = ImageBlockBox.fixed(explicitW, iconSize, block.height)
     val imgHeightMod = if (fixedBox) Modifier.height(imgHeightMax) else Modifier.heightIn(max = imgHeightMax)
-    val fixedScale = if (fixedBox) contentScale else if (explicitW != null) androidx.compose.ui.layout.ContentScale.Fit else contentScale
+    val fixedScale = if (fixedBox || aspectRatio != null) contentScale else if (explicitW != null) androidx.compose.ui.layout.ContentScale.Fit else contentScale
     // `phone` stays the THICK mockup so flows authored before this release are untouched;
     // `phone_thin` is the same shape with a narrower bezel, expressed as the same three numbers the
     // preview and iOS use so "thin" cannot come to mean something different on each surface.
@@ -3421,17 +3488,18 @@ private fun ImageBlock(block: ContentBlock) {
         }
         return
     }
-    val aspectMod = if (aspectRatio != null) Modifier.aspectRatio(aspectRatio) else Modifier
+    // With a ratio the box is fixed by [imageRatioBox] (width, height and centring), so the width / height modifiers step aside.
+    val ratioBoxMod = if (aspectRatio != null) Modifier.imageRatioBox(block.element_width, block.height, aspectRaw) else null
     // `field_config.overlay_gradient`: a scrim over the photo, clipped with it (iOS imageBlock).
     val scrim = block.field_config?.get("overlay_gradient")
     if (ai.appdna.sdk.core.TextGradient.resolve(scrim, defaultAngle = 180.0) != null) {
         Box(
-            modifier = Modifier.then(imgWidthMod).then(aspectMod).then(imgHeightMod).then(shapeModifier)
+            modifier = (ratioBoxMod ?: Modifier.then(imgWidthMod).then(imgHeightMod)).then(shapeModifier)
                 .authoredImageSemantics(block.imageAccessibilityLabel),
         ) {
             ai.appdna.sdk.core.NetworkImage(
                 url = block.image_url,
-                modifier = Modifier.then(if (aspectRatio != null) Modifier.matchParentSize() else Modifier.fillMaxWidth()).then(imgHeightMod),
+                modifier = if (ratioBoxMod != null) Modifier.matchParentSize() else Modifier.fillMaxWidth().then(imgHeightMod),
                 contentScale = fixedScale,
                 alignment = imageAlignment,
                 contentDescription = block.imageAccessibilityLabel,
@@ -3443,10 +3511,7 @@ private fun ImageBlock(block: ContentBlock) {
     }
     ai.appdna.sdk.core.NetworkImage(
         url = block.image_url,
-        modifier = Modifier
-            .then(imgWidthMod)
-            .then(aspectMod)
-            .then(imgHeightMod)
+        modifier = (ratioBoxMod ?: Modifier.then(imgWidthMod).then(imgHeightMod))
             .then(shapeModifier)
             // A described image is one node read as its alt; a blank alt is decorative and skipped — in every
             // phase (loading, failed, drawn), the same rule as iOS.

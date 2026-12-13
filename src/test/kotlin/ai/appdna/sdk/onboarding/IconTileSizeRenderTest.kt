@@ -71,7 +71,7 @@ class IconTileSizeRenderTest {
         val m = measure(tile = true); val tw = m[0]; val th = m[1]; val gw = m[2]; val gh = m[3]
         assertEquals("the 48 top margin sits above the tile", 48, m[4], 3)
         assertEquals("tile width", 160, tw, 3)
-        assertEquals("tile height (its content: 56 + 2 x 48, inside the 160 box, as the console draws it)", 152, th, 3)
+        assertEquals("tile height: the painted box fills the whole 160 size (shared contract sized_block, owner: fill the whole box)", 160, th, 3)
         assertTrue("the glyph shrank: ${gw}x$gh dp, authored 56", maxOf(gw, gh) >= 40)
     }
 
