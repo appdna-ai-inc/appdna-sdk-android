@@ -3969,9 +3969,19 @@ internal fun ThreeZoneBlockLayout(
     val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
 
+    // With no pinned zone the scroll runs to the screen's foot; the room under the step (its padding and the gesture bar) goes
+    // INSIDE it, so the last block still scrolls clear. 0 with a pinned zone, with the keyboard up, or with anything under the step.
+    var underStep by remember { mutableStateOf(0) }
+    val foot = stepFootReach(hasBottomZone = bottom.isNotEmpty(), underStep = underStep)
+
     androidx.compose.foundation.layout.Box(
         modifier = Modifier
             .fillMaxSize()
+            .onGloballyPositioned { c ->
+                val root = c.findRootCoordinates()
+                val below = (root.size.height - (root.localPositionOf(c, androidx.compose.ui.geometry.Offset.Zero).y + c.size.height)).toInt()
+                if (below != underStep) underStep = below
+            }
             // Root-level keyboard dismiss to
             // match iOS OnboardingRenderer.swift:123-129. Was scoped to the
             // inner scroll Column only, so taps in the bottom-zone gutter,
@@ -4005,7 +4015,7 @@ internal fun ThreeZoneBlockLayout(
             // content still centres exactly as before (the column is stretched to the viewport and
             // Center splits the slack), and tall content grows past it and scrolls from the top.
             // iOS parity: ThreeZoneStepLayout.swift `GeometryReader { ScrollView { … minHeight } }`.
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            BoxWithConstraints(modifier = Modifier.reachDown(foot).fillMaxSize()) {
                 val viewportHeight = maxHeight
                 Column(
                     modifier = Modifier
@@ -4014,7 +4024,7 @@ internal fun ThreeZoneBlockLayout(
                         .verticalScroll(rememberScrollState(), enabled = stepScrollClaimable)
                         .heightIn(min = viewportHeight)
                         .padding(horizontal = horizontalPadding)
-                        .padding(bottom = bottomZoneReserve(bottom.isNotEmpty(), measuredBottomHeight)),
+                        .padding(bottom = bottomZoneReserve(bottom.isNotEmpty(), measuredBottomHeight) + foot),
                     verticalArrangement = Arrangement.Center,
                 ) {
                 ContentBlockRendererView(
@@ -4058,6 +4068,7 @@ internal fun ThreeZoneBlockLayout(
             val scrolledDp = with(density) { stepScroll.value.toDp().value }
             Column(
                 modifier = Modifier
+                    .reachDown(foot)
                     .fillMaxSize()
                     // a floating bottom zone: the scroll runs to the foot under the zone and the reserve is
                     // room INSIDE it (the last block still scrolls clear); otherwise the scroll ends above the zone.
@@ -4065,7 +4076,7 @@ internal fun ThreeZoneBlockLayout(
                     // `enabled = false` while a map child holds the gesture.
                     .verticalScroll(stepScroll, enabled = stepScrollClaimable)
                     .padding(horizontal = horizontalPadding)
-                    .then(if (bottomFloats) Modifier.padding(bottom = bottomZoneReserve(true, measuredBottomHeight)) else Modifier),
+                    .then(if (bottomFloats) Modifier.padding(bottom = bottomZoneReserve(true, measuredBottomHeight)) else Modifier.padding(bottom = foot)),
                 // `center_zone_fill`: the column is at least as tall as the space above the bottom zone (the scroll passes its
                 // own height down as the minimum), and the arrangement puts the centre zone in the middle of what the top
                 // zone leaves. Taller content has no slack, which is the same 12 between the two as unset.
@@ -5961,6 +5972,31 @@ internal fun Modifier.pullUnder(px: Int): Modifier = this.then(
         layout(placeable.width, h) { placeable.place(0, -grow) }
     },
 )
+
+/**
+ * How far a step's scrolling content reaches past the step's own foot, to the screen's: the [underStep] px between the two
+ * when they are only the step's padding (at most [STEP_FOOT_PAD]) and the system bar. 0 when a pinned zone holds the foot, when the
+ * keyboard is up (a field behind it must still be brought into view), and when something else sits under the step.
+ */
+@androidx.compose.runtime.Composable
+private fun stepFootReach(hasBottomZone: Boolean, underStep: Int): Dp {
+    val density = LocalDensity.current
+    val bar = WindowInsets.navigationBars.getBottom(density)
+    if (hasBottomZone || underStep <= 0 || WindowInsets.ime.getBottom(density) > bar) return 0.dp
+    return with(density) { if (underStep <= bar + (STEP_FOOT_PAD + 1.dp).roundToPx()) underStep.toDp() else 0.dp }
+}
+
+/** The padding a block step keeps under its content. */
+private val STEP_FOOT_PAD = 20.dp
+
+/** Draws and scrolls [extra] further down than the space given, without taking it: the parent's layout does not change. */
+private fun Modifier.reachDown(extra: Dp): Modifier = if (extra <= 0.dp) this else layout { measurable, c ->
+    val e = extra.roundToPx()
+    if (!c.hasBoundedHeight) { val p = measurable.measure(c); layout(p.width, p.height) { p.place(0, 0) } } else {
+        val p = measurable.measure(c.copy(minHeight = if (c.hasFixedHeight) c.maxHeight + e else c.minHeight, maxHeight = c.maxHeight + e))
+        layout(p.width, (p.height - e).coerceAtLeast(0)) { p.place(0, 0) }
+    }
+}
 
 /**
  * The bottom zone's top edge: a fill from the edge to the screen's bottom (behind the gesture bar), a line along the edge
