@@ -706,10 +706,10 @@ internal fun ContinuousProgressBar(
 // A nav-bar glyph (custom back arrow / close ✕) as a single Text. Extracted so the
 // custom-glyph + back⇄X switch render is snapshot-testable.
 @Composable
-internal fun NavGlyph(glyph: String, color: Color, size: androidx.compose.ui.unit.TextUnit, stroke: Double? = null) {
-    when (NavBackGlyph.resolve(glyph, stroke)) {
-        "arrow" -> { NavBackArrow(size.value, color, stroke); return }
-        "chevron" -> { NavBackChevron(size.value, color, stroke!!); return }
+internal fun NavGlyph(glyph: String, color: Color, size: androidx.compose.ui.unit.TextUnit, stroke: Double? = null, width: Double? = null) {
+    when (NavBackGlyph.resolve(glyph, stroke, width)) {
+        "arrow" -> { NavBackArrow(size.value, color, stroke, width); return }
+        "chevron" -> { NavBackChevron(size.value, color, stroke, width); return }
     }
     Text(
         text = glyph,
@@ -726,44 +726,59 @@ internal fun NavGlyph(glyph: String, color: Color, size: androidx.compose.ui.uni
  * `default`. iOS `NavBackGlyph`, console `resolveNavBackGlyph`; shared fixture `dto_parsing/nav_back_glyph`.
  */
 internal object NavBackGlyph {
-    fun resolve(icon: String?, stroke: Double? = null): String {
+    fun resolve(icon: String?, stroke: Double? = null, width: Double? = null): String {
         val g = icon?.trim().orEmpty()
         if (g.isEmpty()) return "default"
         if (g == "\u2190" || g == "\u27F5") return "arrow"
-        return if ((g == "\u2039" || g == "<") && stroke(stroke) != null) "chevron" else "text"
+        return if ((g == "\u2039" || g == "<") && (stroke(stroke) != null || width(width) != null)) "chevron" else "text"
     }
 
     /** `icon_stroke_width` in points, 0.5 to 6; anything else is unset. */
     fun stroke(raw: Double?): Double? = raw?.takeIf { it.isFinite() && it in 0.5..6.0 }
+
+    /** `icon_width`, 8 to 40 in the measure of `icon_size`; anything else is unset. */
+    fun width(raw: Double?): Double? = raw?.takeIf { it.isFinite() && it in 8.0..40.0 }
+
+    /** The line thickness of a drawn chevron whose author set only a width, on the 24 grid of `icon_size`. */
+    const val DEFAULT_CHEVRON_STROKE = 2.5
 }
 
-/** The lucide `arrow-left` geometry on a 24 grid, stroke 2 with round caps, scaled to [sizeDp]: the console's arrow. */
+/**
+ * The lucide `arrow-left` geometry, stroke 2 on 24 with round caps, in a [width] x [sizeDp] box: the console's arrow. The head
+ * is drawn off the height, so a wider arrow has a longer shaft and the same head. [width] null = square.
+ */
 @Composable
-internal fun NavBackArrow(sizeDp: Float, color: Color, stroke: Double? = null) {
+internal fun NavBackArrow(sizeDp: Float, color: Color, stroke: Double? = null, width: Double? = null) {
     androidx.compose.foundation.Canvas(
         modifier = Modifier
-            .size(sizeDp.dp)
+            .size((width?.toFloat() ?: sizeDp).dp, sizeDp.dp)
             .testTag("onboarding.nav.back_arrow"),
     ) {
-        val k = this.size.width / 24f
+        val k = this.size.height / 24f
         val w = stroke?.toFloat()?.dp?.toPx() ?: (2f * k)
         val cap = androidx.compose.ui.graphics.StrokeCap.Round
+        val tip = this.size.width * 5f / 24f
+        val end = this.size.width * 19f / 24f
+        val head = minOf(7f * k, end - tip)
         fun seg(x1: Float, y1: Float, x2: Float, y2: Float) =
-            drawLine(color, androidx.compose.ui.geometry.Offset(x1 * k, y1 * k), androidx.compose.ui.geometry.Offset(x2 * k, y2 * k), strokeWidth = w, cap = cap)
-        seg(19f, 12f, 5f, 12f)
-        seg(12f, 19f, 5f, 12f)
-        seg(5f, 12f, 12f, 5f)
+            drawLine(color, androidx.compose.ui.geometry.Offset(x1, y1 * k), androidx.compose.ui.geometry.Offset(x2, y2 * k), strokeWidth = w, cap = cap)
+        seg(end, 12f, tip, 12f)
+        seg(tip + head, 19f, tip, 12f)
+        seg(tip, 12f, tip + head, 5f)
     }
 }
 
-/** A chevron with an authored line thickness: two 45 degree arms in a [sizeDp] square, exactly [sizeDp] high with its round caps. */
+/**
+ * A chevron with an authored line thickness or width: two arms in a [width] x [sizeDp] box, exactly [sizeDp] high with its round
+ * caps and half the box wide (45 degrees when [width] is null: square).
+ */
 @Composable
-internal fun NavBackChevron(sizeDp: Float, color: Color, stroke: Double) {
-    androidx.compose.foundation.Canvas(modifier = Modifier.size(sizeDp.dp).testTag("onboarding.nav.back_chevron")) {
+internal fun NavBackChevron(sizeDp: Float, color: Color, stroke: Double?, width: Double? = null) {
+    androidx.compose.foundation.Canvas(modifier = Modifier.size((width?.toFloat() ?: sizeDp).dp, sizeDp.dp).testTag("onboarding.nav.back_chevron")) {
         val h = this.size.height
-        val w = stroke.toFloat().dp.toPx()
-        val arm = (h - w) / 2f
-        val tip = (h - arm) / 2f
+        val w = stroke?.toFloat()?.dp?.toPx() ?: (h * NavBackGlyph.DEFAULT_CHEVRON_STROKE.toFloat() / 24f)
+        val arm = (this.size.width - w) / 2f
+        val tip = (this.size.width - arm) / 2f
         val path = androidx.compose.ui.graphics.Path().apply {
             moveTo(tip + arm, w / 2f); lineTo(tip, h / 2f); lineTo(tip + arm, h - w / 2f)
         }
@@ -2144,7 +2159,7 @@ internal fun OnboardingFlowHost(
                         // TalkBack announces purpose.
                         modifier = Modifier.navRowSlot().semantics { contentDescription = backCd },
                     ) {
-                        NavGlyph(bbStyle?.icon ?: "\u2190", backIconColor, backIconSize, navChrome.backStroke)
+                        NavGlyph(bbStyle?.icon ?: "\u2190", backIconColor, backIconSize, navChrome.backStroke, navChrome.backWidth)
                     }
                     }
                 } else if (leadingIsClose) {

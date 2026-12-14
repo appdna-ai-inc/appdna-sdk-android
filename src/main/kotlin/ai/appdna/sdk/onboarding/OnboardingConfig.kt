@@ -145,6 +145,8 @@ data class BackButtonStyle(
     val show_on_first: Boolean? = null,
     /** The arrow's / chevron's line thickness in points (0.5-6). Null or out of range draws it as before. */
     val icon_stroke_width: Double? = null,
+    /** The arrow's / chevron's width (8-40) in the measure of [icon_size], which stays the height. Null = square, as before. */
+    val icon_width: Double? = null,
 )
 
 /**
@@ -1577,6 +1579,7 @@ internal object OnboardingConfigParser {
             background_size = (b.num(SURFACE, path, "background_size"))?.toDouble(),
             show_on_first = b.bool(SURFACE, path, "show_on_first"),
             icon_stroke_width = (b.num(SURFACE, path, "icon_stroke_width"))?.toDouble(),
+            icon_width = (b.num(SURFACE, path, "icon_width"))?.toDouble(),
         )
     }
 

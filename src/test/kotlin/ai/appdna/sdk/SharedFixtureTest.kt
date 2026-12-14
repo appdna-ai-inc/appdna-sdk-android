@@ -4427,7 +4427,7 @@ class SharedFixtureTest(
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_nav_back_glyph without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
             val c = cases.getJSONObject(i)
-            ai.appdna.sdk.onboarding.NavBackGlyph.resolve(c.optStringOrNull("icon"), if (c.has("stroke")) c.getDouble("stroke") else null)
+            ai.appdna.sdk.onboarding.NavBackGlyph.resolve(c.optStringOrNull("icon"), if (c.has("stroke")) c.getDouble("stroke") else null, if (c.has("width")) c.getDouble("width") else null)
         }
     }
 

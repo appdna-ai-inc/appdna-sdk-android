@@ -117,4 +117,27 @@ class NavBackGlyphRenderTest {
         assertTrue("CONTROL: unset, the chevron is the font's character, not the drawn one (${text.height})", text.height < 20f)
         assertEquals("the same as a thickness out of range", text, at("\u2039", 9.0))
     }
+
+    /** `icon_width`: the arrow's shaft grows and its head does not; the chevron gets wider arms; neither changes its height. */
+    @Config(sdk = [34], qualifiers = "w390dp-h844dp-xxxhdpi")
+    @Test fun `a width is drawn apart from the height, and unset is square`() {
+        val shown = mutableStateOf(Triple<String, Double?, Double?>("\u2190", null, null))
+        compose.setContent { Box(Modifier.fillMaxSize().background(Color.White).padding(24.dp)) { NavGlyph(shown.value.first, Color.Red, 24.sp, shown.value.second, shown.value.third) } }
+        fun at(glyph: String, stroke: Double?, width: Double?): Ink { shown.value = Triple(glyph, stroke, width); compose.waitForIdle(); return ink().also { println("[nav-back-width] $glyph stroke=$stroke width=$width -> $it") } }
+        val square = at("\u2190", null, null)
+        val same = at("\u2190", null, 24.0)
+        assertEquals("CONTROL: a width equal to the size draws the square arrow", square, same)
+        val wide = at("\u2190", null, 36.0)
+        assertEquals("the ink is 14/24 of the width and the line", 14f / 24f * 36f + 2f, wide.width, 0.5f)
+        assertEquals("the height stays", square.height, wide.height, 0.3f)
+        assertEquals("the line stays", square.shaft, wide.shaft, 0.1f)
+        assertEquals("the head keeps its 45 degrees", square.arm, wide.arm, 0.2f)
+        val chevron = at("\u2039", 2.0, null)
+        val wider = at("\u2039", 2.0, 34.0)
+        assertEquals("(34 - 2) / 2 + 2 wide", 18f, wider.width, 0.6f)
+        assertEquals("and as high", chevron.height, wider.height, 0.3f)
+        val only = at("\u2039", null, 12.0)
+        assertEquals("a width alone draws the chevron icon_size high", 24f, only.height, 0.6f)
+        assertEquals("out of range is unset", at("\u2039", null, null), at("\u2039", null, 60.0))
+    }
 }
