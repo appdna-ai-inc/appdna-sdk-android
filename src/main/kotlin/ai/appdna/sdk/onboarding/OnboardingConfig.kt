@@ -296,6 +296,9 @@ data class OnboardingSettings(
     val progress_highlight_color: String? = null,
     val progress_highlight_height: Double? = null,
     val progress_highlight_top: Double? = null,
+    /** How far the progress bar starts and ends from the screen's edges (dp, 0-160); one alone counts for both. Null = the rule's own places. */
+    val progress_inset_left: Double? = null,
+    val progress_inset_right: Double? = null,
     /**
      * Whether Android shades the top of a photo or dark step behind the status bar ([StatusBarScrim]). Null or true
      * keeps the shade Android has always drawn; false draws the step's background to the top edge with nothing over
@@ -1467,6 +1470,8 @@ internal object OnboardingConfigParser {
             progress_highlight_color = settingsMap.str(SURFACE, "settings", "progress_highlight_color"),
             progress_highlight_height = settingsMap.num(SURFACE, "settings", "progress_highlight_height")?.toDouble(),
             progress_highlight_top = settingsMap.num(SURFACE, "settings", "progress_highlight_top")?.toDouble(),
+            progress_inset_left = settingsMap.num(SURFACE, "settings", "progress_inset_left")?.toDouble(),
+            progress_inset_right = settingsMap.num(SURFACE, "settings", "progress_inset_right")?.toDouble(),
             bottom_zone_edge = parseBottomZoneEdge(settingsMap.objMap(SURFACE, docPath, "bottom_zone_edge"), "settings.bottom_zone_edge"),
             status_bar_scrim = settingsMap.bool(SURFACE, "settings", "status_bar_scrim"),
             sign_in_test_mode = settingsMap.bool(SURFACE, "settings", "sign_in_test_mode"),

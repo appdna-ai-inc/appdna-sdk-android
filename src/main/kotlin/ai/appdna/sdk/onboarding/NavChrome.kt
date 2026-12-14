@@ -62,9 +62,12 @@ internal data class NavChrome(
     val progressFraction: Double? = null,
     /** the lighter strip inside the continuous bar's fill; null = none. */
     val progressHighlight: Highlight? = null,
+    /** The bar's distance from the screen's left and right edge (`progress_inset_left` / `_right`); null = the rule's own places. */
+    val progressEnds: ProgressEnds? = null,
 ) {
     /** [height] tall, [top] below the fill's top edge, starting and ending [side] inside the fill (all in dp). */
     data class Highlight(val color: String, val height: Double, val top: Double, val side: Double)
+    data class ProgressEnds(val left: Double, val right: Double)
     data class Title(val text: String, val color: String?, val fontSize: Double, val fontWeight: String)
 
     data class Accessory(
@@ -97,7 +100,8 @@ internal data class NavChrome(
             val t = title?.let { "${it.text}@${fmt(it.fontSize)}/${it.fontWeight}${it.color?.let { c -> "/c=$c" } ?: ""}" } ?: "-"
             return listOf(placement, fmt(progressHeight), back, acc, logo, t, "ink:${backIconColor ?: "-"},${backLabelColor ?: "-"}").joinToString("|") + (if (backOnFirst) "|first" else "") +
                 (progressFraction?.let { "|progress=${fmt(it)}" } ?: "") +
-                (progressHighlight?.let { "|hl=${it.color}@${fmt(it.height)}/${fmt(it.top)}/${fmt(it.side)}" } ?: "")
+                (progressHighlight?.let { "|hl=${it.color}@${fmt(it.height)}/${fmt(it.top)}/${fmt(it.side)}" } ?: "") +
+                (progressEnds?.let { "|ends=${fmt(it.left)}/${fmt(it.right)}" } ?: "")
         }
 
     companion object {
@@ -173,6 +177,13 @@ internal data class NavChrome(
             return Highlight(color, height, minOf(top, barHeight - height), barHeight / 2)
         }
 
+        /** The authored ends of the bar: each 0 to 160 (anything else is unset), one alone counting for both sides. */
+        fun resolveEnds(settings: OnboardingSettings): ProgressEnds? {
+            fun side(v: Double?): Double? = v?.takeIf { it.isFinite() && it in 0.0..160.0 }
+            val l = side(settings.progress_inset_left); val r = side(settings.progress_inset_right)
+            return if (l == null && r == null) null else ProgressEnds(l ?: r!!, r ?: l!!)
+        }
+
         fun resolve(settings: OnboardingSettings, step: OnboardingStep?, stepIndex: Int, totalSteps: Int): NavChrome {
             val p = settings.progress_placement
             // A step's own `back_button_style` overrides the flow's key by key.
@@ -193,6 +204,7 @@ internal data class NavChrome(
                 placement = if (p == "nav_row" || p == "below_nav") p else "top",
                 progressHeight = positive(settings.progress_height, DEFAULT_PROGRESS_HEIGHT),
                 progressHighlight = resolveHighlight(settings, positive(settings.progress_height, DEFAULT_PROGRESS_HEIGHT)),
+                progressEnds = resolveEnds(settings),
                 backLabel = nonBlank(bbs.label)?.trim(),
                 backLabelColor = nonBlank(bbs.label_color),
                 backLabelSize = positive(bbs.label_size, DEFAULT_BACK_LABEL_SIZE),

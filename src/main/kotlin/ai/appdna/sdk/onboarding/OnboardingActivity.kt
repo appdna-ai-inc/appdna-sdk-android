@@ -1893,6 +1893,15 @@ internal fun OnboardingFlowHost(
             val showsProgressBar = flow.settings.show_progress && currentStep?.hide_progress != true
             // Progress bar (Gap 9: custom progress_color/progress_track_color)
             // hide_progress per-step: hidden on this step but still counts in total
+            // The bar's own room at its sides. With authored ends (`progress_inset_left` / `_right`) it is measured from the screen's
+            // edges: here above or below the top row, and by the layer over the row when it is drawn in it.
+            val barEnds = navChrome.progressEnds
+            val barInRow = navChrome.placement == "nav_row"
+            val barSides = when {
+                barEnds == null -> Modifier.padding(horizontal = ProgressBarInset.horizontal(flow.settings.progress_style, navRowEnds && barInRow).dp)
+                barInRow -> Modifier
+                else -> Modifier.padding(start = barEnds.left.dp, end = barEnds.right.dp)
+            }
             val progressBarContent: @Composable (Modifier) -> Unit = { barModifier ->
                 // Restart attempt 2 F2: progress
                 // color resolution mirrors iOS OnboardingRenderer.swift:174-186
@@ -1967,7 +1976,7 @@ internal fun OnboardingFlowHost(
                             // 8→16dp matching
                             // iOS OnboardingRenderer.swift:203 .padding(.horizontal)
                             // (system default 16pt).
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = ProgressBarInset.horizontal(flow.settings.progress_style, navRowEnds && navChrome.placement == "nav_row").dp),
+                            modifier = Modifier.fillMaxWidth().then(barSides),
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                         ) {
                             for (i in 1..totalSteps) {
@@ -1995,7 +2004,7 @@ internal fun OnboardingFlowHost(
                         Row(
                             // 8→16dp matching
                             // iOS OnboardingRenderer.swift:215 .padding(.horizontal).
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = ProgressBarInset.horizontal(flow.settings.progress_style, navRowEnds && navChrome.placement == "nav_row").dp),
+                            modifier = Modifier.fillMaxWidth().then(barSides),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             for (i in 1..totalSteps) {
@@ -2049,7 +2058,7 @@ internal fun OnboardingFlowHost(
                         // optional multi-color gradient. Extracted so it's snapshot-testable.
                         // Inset 16 each side as iOS and the console draw it (it ran edge to edge).
                         ContinuousProgressBar(
-                            modifier = Modifier.padding(horizontal = ProgressBarInset.horizontal(flow.settings.progress_style, navRowEnds && navChrome.placement == "nav_row").dp)
+                            modifier = Modifier.then(barSides)
                                 .testTag("onboarding.progress_track"),
                             progress = animatedProgress,
                             color = flashedProgressColor,
@@ -2236,7 +2245,7 @@ internal fun OnboardingFlowHost(
                 if (showsProgressBar && navChrome.placement == "nav_row") {
                     // Rules 3: the bar brings its own 8 on either side (`ProgressBarInset.IN_NAV_ROW`), as iOS and the console. Before:
                     // 12 more, so the bar never touched the back label or the accessory.
-                    Box(Modifier.weight(1f).padding(horizontal = if (navRowEnds) 0.dp else 12.dp)) { progressBarContent(Modifier.fillMaxWidth()) }
+                    Box(Modifier.weight(1f).padding(horizontal = if (navRowEnds) 0.dp else 12.dp)) { if (barEnds == null) progressBarContent(Modifier.fillMaxWidth()) }
                 } else if (navChrome.accessory != null) {
                     Spacer(Modifier.weight(1f))
                 }
@@ -2283,6 +2292,10 @@ internal fun OnboardingFlowHost(
                     DismissGlyph(style = dismissStyle, onDark = chromeOnDark)
                 }
                 } // end dismissAllowed
+            }
+            // Authored ends: the bar lies over the row, its ends measured from the screen's edges whatever stands in the row.
+            if (showsProgressBar && barInRow && barEnds != null) {
+                Box(Modifier.matchParentSize().padding(start = barEnds.left.dp, end = barEnds.right.dp), contentAlignment = Alignment.Center) { progressBarContent(Modifier.fillMaxWidth()) }
             }
             // flows10 — a logo centred in the row, over it (it takes no taps).
             // a centred title takes the logo's place when both are set.

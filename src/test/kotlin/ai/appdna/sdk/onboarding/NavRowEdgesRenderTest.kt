@@ -117,4 +117,14 @@ class NavRowEdgesRenderTest {
     @Test fun `CONTROL rules 2, inset 0`() = check("rules 2, inset 0", 76, 76, old(2, mapOf("dismiss_button_style" to mapOf("inset" to 0)), true, "inset-0").track)
     @Test fun `CONTROL rules 2, bar and close`() = check("rules 2, close", 84, 84, old(2, mapOf("dismiss_allowed" to true), name = "close").track)
     @Test fun `CONTROL rules 2, a pill ends 64 from the edge`() = assertEquals(64f, old(2, pill, name = "pill").pill!!.second.toFloat(), 1.5f)
+
+    // ── Authored ends (`progress_inset_left` / `_right`): from the screen's edges, whatever the rules, the row or its inset. ──
+    private val ends = mapOf("progress_inset_left" to 82, "progress_inset_right" to 60)
+    @Test fun theAuthoredEndsHoldInTheRowUnderRules3() = check("82 / 60", 82, 60, edges(ends, second = true, name = "ends-3").track)
+    @Test fun theAuthoredEndsHoldInTheRowUnderRules2() = check("82 / 60", 82, 60, edges(ends, second = true, name = "ends-2", rules = 2).track)
+    @Test fun theRowsInsetDoesNotMoveThem() = check("82 / 60", 82, 60, edges(ends + mapOf("dismiss_button_style" to mapOf("inset" to 0), "dismiss_allowed" to true), second = true, name = "ends-inset").track)
+    @Test fun oneAloneCentresTheBar() = check("82 / 82", 82, 82, edges(mapOf("progress_inset_left" to 82), name = "ends-one").track)
+    @Test fun theAuthoredEndsHoldAboveTheRow() = check("82 / 60", 82, 60, edges(ends + mapOf("progress_placement" to "top"), name = "ends-top").track)
+    @Test fun aPillBesideABarWithAuthoredEndsKeepsItsPlace() = assertEquals(16f, edges(pill + mapOf("progress_inset_left" to 90), name = "ends-pill").pill!!.second.toFloat(), 1.5f)
+    @Test fun controlOutOfRangeIsUnset() = check("unset", 60, 16, edges(mapOf("progress_inset_left" to 200), name = "ends-out").track)
 }
