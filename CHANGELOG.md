@@ -14,7 +14,9 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A paywall's pointed CTA button (`cta_shape: "pointed"`) can have rounded corners: `cta_point_corner_radius`, 0 to 24. Unset keeps them sharp; the button's own corner radius still applies only to a rounded button. See [Paywalls](https://docs.appdna.ai/sdks/android/paywall).
 - A `speech_bubble` block takes `field_config.bubble_corner_radius` (0 to 40). Unset keeps 16. A tail under the bubble starts past a corner larger than 24. See [Onboarding](https://docs.appdna.ai/sdks/android/onboarding).
 - An onboarding step takes `center_zone_fill: true` (at the step root, in its `layout` or in its `config`): the blocks of its centre zone are centred in the space between the top zone and the bottom zone, at least 32 under the top zone; taller ones scroll as before. Unset keeps them 32 under the top zone.
-- `settings.back_button_style.icon_stroke_width` (0.5 to 6 points) sets the line thickness of the onboarding back control's arrow or chevron. With it set, a chevron (`‹`, `<`) is drawn `icon_size` high instead of as a font character. Unset keeps today's drawing.
+- `settings.back_button_style.icon_stroke_width` (0.5 to 6 points) sets the line thickness of the onboarding back control's arrow or chevron. `icon_width` (8 to 40) sets its width apart from its height, `icon_size`. With either set, a chevron (`‹`, `<`) is drawn `icon_size` high instead of as a font character. Unset keeps today's drawing.
+- A `speech_bubble` block takes `field_config.bubble_line_height` (1 to 3 times the copy's size), `bubble_padding_vertical` and `bubble_padding_horizontal` (0 to 48). Unset keeps today's lines, 12 and 16.
+- A block's dashed border takes `block_style.border_dash_length` and `border_dash_gap` (1 to 40 points). Unset keeps dashes of 8 with gaps of 4.
 
 ### Changed
 - **Visible change on published onboarding flows:** a headline slider (`slider_style: "headline"`) takes only its track's 4 points of height, 12 below the stop icons, as the console previews it; the row was 24 points (31 dp on Android) tall or more, so the blocks under it move up by about 20 to 25. The thumb is centred on its value at both ends of the track. The touch area stays at least 44 points (48 dp). Other slider styles are unchanged. See [Onboarding](https://docs.appdna.ai/sdks/android/onboarding).
@@ -24,6 +26,9 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A survey's text style takes `text_decoration` (`underline`, `line-through`, or both), as paywall and onboarding text styles do.
 - **Visible change on published onboarding flows:** the row with the back control, the progress bar and the nav accessory ends where the console previews it. A bar placed in the row (`progress_placement: "nav_row"`) now starts 60 points from the left edge and ends 16 from the right. It ran from 75 to 24 on iOS and from 84 to 84 on Android, where a skip link, a pill or a step counter also sat 40 further in because room was kept for a close button that was not shown. The row's inset (`dismiss_button_style.inset`, 8 unset) still moves both ends. See [Onboarding](https://docs.appdna.ai/sdks/android/onboarding#the-top-bar).
 - An onboarding step's content starts 16 dp under the top bar on a flow published under the newest placement rules (`settings.placement_rules: 3`, set by the console on every publish), as iOS and the console preview draw it. A flow published before keeps the 20 dp this SDK adds above it until it is published again. The pinned bottom zone and the `image_top`, `image_bottom` and `image_split` layouts do not move.
+
+### Fixed
+- An onboarding step with no pinned button scrolls its content to the foot of the screen, behind the gesture bar or the navigation buttons, and its last block still scrolls clear of them. Long content was cut off about 44 dp above the foot. **Visible on published flows** with such steps; steps with a pinned button and steps whose content fits do not change.
 
 ## [Unreleased]
 

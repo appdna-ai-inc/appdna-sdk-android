@@ -148,6 +148,56 @@ class BlockLooksRenderTest {
         assertEquals("0 is square", 0f, got[2], 0.6f)
     }
 
+    /**
+     * `bubble_line_height` and the two `bubble_padding_*`: the body is exactly lines x line height x size + twice the vertical
+     * space high, the first and the last line included, and the copy starts the horizontal space in. Control: nothing authored
+     * keeps 12 and 16.
+     */
+    @Test
+    fun aBubblesLineHeightAndInnerSpaceAreDrawnExactly() {
+        fun bubble(id: String, lines: Int, authored: Boolean) = mapOf("id" to id, "type" to "speech_bubble", "text" to (1..lines).joinToString("\n") { "Line $it" },
+            "field_config" to (mapOf<String, Any>("bubble_font_size" to 19) + if (authored) mapOf("bubble_line_height" to 1.45, "bubble_padding_vertical" to 14, "bubble_padding_horizontal" to 21.5) else emptyMap()))
+        show(blocks(bubble("a1", 1, true), bubble("a2", 2, true), bubble("a3", 3, true), bubble("u2", 2, false)))
+        fun body(id: String) = compose.onNodeWithTag("appdna_bubble_body_$id", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        fun text(id: String) = compose.onNodeWithTag("appdna_bubble_text_$id", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        for (n in 1..3) {
+            val h = (body("a$n").bottom - body("a$n").top).value
+            println("[bubble-space] $n line(s): $h")
+            // Compose draws a line on whole pixels, rounded up: 27.55 is 28 at this density, the same on every line
+            assertEquals("$n lines", n * 28f + 28f, h, 0.6f)
+        }
+        assertEquals("21.5 at the side", 21.5f, (text("a2").left - body("a2").left).value, 0.6f)
+        assertEquals("14 above", 14f, (text("a2").top - body("a2").top).value, 0.6f)
+        println("[bubble-space] unset, 2 lines: ${(body("u2").bottom - body("u2").top).value}")
+        assertEquals("CONTROL: 16 at the side", 16f, (text("u2").left - body("u2").left).value, 0.6f)
+        assertEquals("CONTROL: 12 above", 12f, (text("u2").top - body("u2").top).value, 0.6f)
+    }
+
+    /** A dashed border's dash and gap, read along the top edge of a square box. Control: unset is 8 and 4. */
+    @Test
+    fun aDashedBordersDashAndGapAreDrawn() {
+        fun box(id: String, color: String, extra: Map<String, Any>) = mapOf("id" to id, "type" to "text", "text" to "Boxed",
+            "block_style" to (mapOf<String, Any>("border_style" to "dashed", "border_width" to 2, "border_color" to color, "padding_top" to 20, "padding_bottom" to 20) + extra))
+        show(blocks(box("a", "#FF0000", emptyMap()), box("b", "#0000FF", mapOf("border_dash_length" to 5.5, "border_dash_gap" to 5))))
+        val path = "build/border-dash.png"
+        java.io.File(path).delete()
+        compose.onRoot().captureRoboImage(path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
+        val b = android.graphics.BitmapFactory.decodeFile(path) ?: error("no frame")
+        val scale = b.width / 390f
+        /** The median run of ink and of no ink along the first row that holds the colour, in dp. */
+        fun runs(rgb: Int): Pair<Float, Float> {
+            fun hit(x: Int, y: Int): Boolean { val p = b.getPixel(x, y); return if (rgb == 0xFF0000) (p and 0xFF) < 128 && (p shr 16 and 0xFF) > 128 else (p shr 16 and 0xFF) < 128 && (p and 0xFF) > 128 }
+            val y = (0 until b.height).first { yy -> (0 until b.width).count { hit(it, yy) } > b.width / 4 }
+            val on = mutableListOf<Int>(); val off = mutableListOf<Int>(); var start = 0; var last = hit(0, y)
+            for (x in 1 until b.width) { val h = hit(x, y); if (h != last) { (if (last) on else off) += x - start; start = x; last = h } }
+            return on.drop(1).dropLast(1).sorted().let { it[it.size / 2] } / scale to off.drop(1).sorted().let { it[it.size / 2] } / scale
+        }
+        val unset = runs(0xFF0000); val authored = runs(0x0000FF)
+        println("[border-dash] unset=$unset authored=$authored")
+        assertEquals("CONTROL: 8 on", 8f, unset.first, 0.6f); assertEquals("CONTROL: 4 off", 4f, unset.second, 0.6f)
+        assertEquals("5.5 on", 5.5f, authored.first, 0.6f); assertEquals("5 off", 5f, authored.second, 0.6f)
+    }
+
     @Test
     fun aLeadingTailSitsBeforeTheBubbleAndOverlapsItByTheBorder() {
         show(

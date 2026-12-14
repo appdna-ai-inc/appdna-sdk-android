@@ -177,6 +177,9 @@ data class BlockStyle(
     val border_color: String? = null,
     val border_width: Double? = null,
     val border_style: String? = null,  // solid, dashed, dotted
+    /** A dashed border's dash and gap in points ([BlockBorderDash]): 8 and 4 when unset. */
+    val border_dash_length: Double? = null,
+    val border_dash_gap: Double? = null,
     val border_radius: Double? = null,
     val shadow: BlockShadowStyle? = null,
     val padding_top: Double? = null,
@@ -338,7 +341,7 @@ fun Modifier.applyBlockStyle(style: BlockStyle?, clipContent: Boolean = true, in
                 val pattern = if (style.border_style.lowercase() == "dotted") {
                     floatArrayOf(2f, 4f)
                 } else {
-                    floatArrayOf(8f, 4f)
+                    floatArrayOf(BlockBorderDash.dash(style).toFloat(), BlockBorderDash.gap(style).toFloat())
                 }
                 mod.then(
                     Modifier.drawBehind {
@@ -4348,7 +4351,18 @@ private fun SpeechBubbleBlock(block: ContentBlock, loc: ((String, String) -> Str
     val style = TextStyle(
         fontSize = look.fontSize.sp, fontWeight = FontWeight(look.fontWeight), color = textColor,
         fontFamily = bubbleFontFamily, lineHeight = (look.fontSize + 5).sp,
-    )
+    ).let { base ->
+        // An authored line height is the whole line on every row, the first and the last too (Compose cuts those by default), with
+        // the glyphs centred in it, as CSS draws it: the copy is exactly lines x line height high.
+        val lh = look.lineHeight ?: return@let base
+        base.copy(
+            lineHeight = (lh * look.fontSize).sp,
+            lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None,
+            ),
+            platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+        )
+    }
     // A `[word](color:HEX)` run colours that word and a `**bold**` run bolds it (`BubbleRuns`); other text draws as before.
     val annotated = if (BubbleRuns.has(text)) parseMarkdownToAnnotatedString(text, style, textColor)
         else androidx.compose.ui.text.AnnotatedString(text)
@@ -4359,7 +4373,8 @@ private fun SpeechBubbleBlock(block: ContentBlock, loc: ((String, String) -> Str
                 .clip(bubbleShape)
                 .background(bubbleColor)
                 .then(if (border > 0f) Modifier.border(border.dp, borderColor, bubbleShape) else Modifier)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .testTag("appdna_bubble_body_${block.id}")
+                .padding(horizontal = look.paddingHorizontal.dp, vertical = look.paddingVertical.dp),
         ) {
             Text(annotated, style = style, modifier = Modifier.testTag("appdna_bubble_text_${block.id}"))
         }
