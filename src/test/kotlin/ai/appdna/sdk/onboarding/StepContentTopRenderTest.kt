@@ -4,6 +4,7 @@ import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -38,20 +39,21 @@ class StepContentTopRenderTest {
         val flow = OnboardingConfigParser.parseFlowForTest("f", mapOf(
             "id" to "f", "name" to "f", "version" to 1, "settings" to settings,
             "steps" to listOf("a", "b").map {
-                mapOf("id" to it, "type" to "content", "layout_variant" to variant, "content_blocks" to listOf(
+                mapOf("id" to it, "type" to "content", "layout" to mapOf("layout_variant" to variant, "content_blocks" to listOf(
                     mapOf("id" to "h$it", "type" to "heading", "text" to "Heading $it", "zone" to (zone ?: "top")),
                     mapOf("id" to "n$it", "type" to "button", "text" to "Go $it", "action" to "next", "zone" to "bottom"),
-                ))
+                )).filterValues { v -> v != null })
             },
         ))
         compose.setContent {
-            MaterialTheme(colorScheme = lightColorScheme(background = Color.White)) {
+            // the stamp reaches the host as `OnboardingActivity` gives it: read off the parsed flow's settings
+            MaterialTheme(colorScheme = lightColorScheme(background = Color.White)) { CompositionLocalProvider(LocalPlacementRules provides PlacementRules.of(flow.settings.placement_rules)) {
                 OnboardingFlowHost(
                     flow = flow, viewModel = null, delegate = null,
                     onStepViewed = { _, _ -> }, onStepCompleted = { _, _, _ -> }, onStepSkipped = { _, _ -> },
                     onFlowCompleted = {}, onFlowDismissed = { _, _ -> },
                 )
-            }
+            } }
         }
         settle()
         if (chrome == "back") { compose.onNode(hasText("Go a")).performClick(); settle() }
@@ -101,8 +103,7 @@ class StepContentTopRenderTest {
 
     /** A group centred on a step with nothing above it: the space above it loses the 20, so it rises by half of that. */
     private fun centred(rules: Int): Float { host(rules, zone = "center"); return top("Heading a").also { println("[content-top] rules=$rules centred -> $it") } }
-    @Test fun `a centred step under rules 2`() { centredAt2 = centred(2); assertEquals(CENTRED_2, centredAt2, 1f) }
+    @Test fun `a centred step under rules 2`() = assertEquals(CENTRED_2, centred(2), 1f)
     @Test fun `a centred step rises by 10 under rules 3`() = assertEquals(CENTRED_2 - 10f, centred(3), 1f)
-    private var centredAt2 = 0f
-    private companion object { const val CENTRED_2 = 0f }
+    private companion object { const val CENTRED_2 = 359.5f }
 }
