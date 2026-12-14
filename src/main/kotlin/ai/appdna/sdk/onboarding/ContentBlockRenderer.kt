@@ -481,6 +481,13 @@ object PlacementRules {
     fun of(stamp: Int?): Int = stamp ?: LEGACY
     fun centres(rules: Int): Boolean = rules >= CENTRED
 
+    /**
+     * From here on the top row ends where iOS and the console end it at rules 3: 44dp slots, 8 beside a bar drawn in the row and no
+     * stand-in for a missing close button. Below it the row is exactly the one this SDK always drew.
+     */
+    const val NAV_ROW_ENDS = 3
+    fun navRowEnds(rules: Int): Boolean = rules >= NAV_ROW_ENDS
+
     /** A width that is narrower than the row: `px`, a bare number (dp, as `parseSizeValue` reads it), or a percentage under 100. */
     fun isConstrainedWidth(w: String?): Boolean {
         val s = w?.trim() ?: return false

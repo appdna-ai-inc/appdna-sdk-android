@@ -501,7 +501,7 @@ internal data class StepPresentation(
 internal object ProgressBarInset {
     const val HORIZONTAL = 16.0
 
-    /** Beside a bar drawn in the nav row (`progress_placement: nav_row`), whatever its style: the console's 8. */
+    /** Beside a bar drawn in the nav row under rules 3 (`PlacementRules.navRowEnds`), whatever its style: the console's 8. */
     const val IN_NAV_ROW = 8.0
 
     fun horizontal(style: String?, inNavRow: Boolean): Double = if (inNavRow) IN_NAV_ROW else horizontal(style)
@@ -527,9 +527,10 @@ internal val LocalStepPresentation = androidx.compose.runtime.staticCompositionL
 
 /**
  * A control at either end of the nav row: it takes 44dp of the row, as on iOS and in the console, while its touch target
- * stays Material's 48dp, centred on it. A wider control (a labelled Back) keeps its own width.
+ * stays Material's 48dp, centred on it. A wider control (a labelled Back) keeps its own width. [ends] false (a flow published
+ * before rules 3): the 48dp it always took.
  */
-internal fun Modifier.navRowSlot(): Modifier = layout { measurable, constraints ->
+internal fun Modifier.navRowSlot(ends: Boolean): Modifier = if (!ends) this else layout { measurable, constraints ->
     val placeable = measurable.measure(constraints)
     val touch = 48.dp.roundToPx()
     val width = if (placeable.width <= touch) minOf(placeable.width, NAV_ROW_SLOT_DP.dp.roundToPx()) else placeable.width
