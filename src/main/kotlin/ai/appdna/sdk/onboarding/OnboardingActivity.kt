@@ -44,6 +44,8 @@ import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -716,7 +718,26 @@ internal fun NavGlyph(glyph: String, color: Color, size: androidx.compose.ui.uni
         fontSize = size,
         fontWeight = FontWeight.SemiBold,
         color = color,
+        modifier = if (PlacementRules.backGlyphCentred(LocalPlacementRules.current)) Modifier.inkCentred(glyph, size) else Modifier,
     )
+}
+
+/**
+ * Moves a one-line text so that its INK sits in the middle of its box, the size and weight unchanged: a font puts a chevron low in
+ * its line, so in a disc it hung about 7dp under the middle. The ink is the platform font's own (semibold), measured once per glyph.
+ */
+private fun Modifier.inkCentred(text: String, size: androidx.compose.ui.unit.TextUnit): Modifier = layout { measurable, constraints ->
+    val p = measurable.measure(constraints)
+    val ink = android.graphics.Rect()
+    android.graphics.Paint().apply {
+        textSize = size.toPx()
+        typeface = if (android.os.Build.VERSION.SDK_INT >= 28) android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 600, false) else android.graphics.Typeface.DEFAULT_BOLD
+    }.getTextBounds(text, 0, text.length, ink)
+    val baseline = p[androidx.compose.ui.layout.FirstBaseline]
+    val known = !ink.isEmpty && baseline != androidx.compose.ui.layout.AlignmentLine.Unspecified
+    val dx = if (known) p.width / 2f - ink.exactCenterX() else 0f
+    val dy = if (known) p.height / 2f - (baseline + ink.exactCenterY()) else 0f
+    layout(p.width, p.height) { p.place(Math.round(dx), Math.round(dy)) }
 }
 
 /**
@@ -1867,9 +1888,20 @@ internal fun OnboardingFlowHost(
             // flows10 — the chrome for this step (`NavChrome`; shared fixture `onboarding_nav_chrome`): where the bar
             // sits (`progress_placement`), the back label / disc, the trailing accessory and the centred logo.
             val navChrome = NavChrome.resolve(flow.settings, currentStep, currentIndex, flow.steps.size)
+            // Where the row's ends are: the flow's own rules, so an SDK update never moves a published flow.
+            val navRowEnds = PlacementRules.navRowEnds(LocalPlacementRules.current)
             val showsProgressBar = flow.settings.show_progress && currentStep?.hide_progress != true
             // Progress bar (Gap 9: custom progress_color/progress_track_color)
             // hide_progress per-step: hidden on this step but still counts in total
+            // The bar's own room at its sides. With authored ends (`progress_inset_left` / `_right`) it is measured from the screen's
+            // edges: here above or below the top row, and by the layer over the row when it is drawn in it.
+            val barEnds = navChrome.progressEnds
+            val barInRow = navChrome.placement == "nav_row"
+            val barSides = when {
+                barEnds == null -> Modifier.padding(horizontal = ProgressBarInset.horizontal(flow.settings.progress_style, navRowEnds && barInRow).dp)
+                barInRow -> Modifier
+                else -> Modifier.padding(start = barEnds.left.dp, end = barEnds.right.dp)
+            }
             val progressBarContent: @Composable (Modifier) -> Unit = { barModifier ->
                 // Restart attempt 2 F2: progress
                 // color resolution mirrors iOS OnboardingRenderer.swift:174-186
@@ -1944,7 +1976,7 @@ internal fun OnboardingFlowHost(
                             // 8→16dp matching
                             // iOS OnboardingRenderer.swift:203 .padding(.horizontal)
                             // (system default 16pt).
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = ProgressBarInset.horizontal(flow.settings.progress_style, navChrome.placement == "nav_row").dp),
+                            modifier = Modifier.fillMaxWidth().then(barSides),
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                         ) {
                             for (i in 1..totalSteps) {
@@ -1972,7 +2004,7 @@ internal fun OnboardingFlowHost(
                         Row(
                             // 8→16dp matching
                             // iOS OnboardingRenderer.swift:215 .padding(.horizontal).
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = ProgressBarInset.horizontal(flow.settings.progress_style, navChrome.placement == "nav_row").dp),
+                            modifier = Modifier.fillMaxWidth().then(barSides),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             for (i in 1..totalSteps) {
@@ -2026,7 +2058,7 @@ internal fun OnboardingFlowHost(
                         // optional multi-color gradient. Extracted so it's snapshot-testable.
                         // Inset 16 each side as iOS and the console draw it (it ran edge to edge).
                         ContinuousProgressBar(
-                            modifier = Modifier.padding(horizontal = ProgressBarInset.horizontal(flow.settings.progress_style, navChrome.placement == "nav_row").dp)
+                            modifier = Modifier.then(barSides)
                                 .testTag("onboarding.progress_track"),
                             progress = animatedProgress,
                             color = flashedProgressColor,
@@ -2142,7 +2174,7 @@ internal fun OnboardingFlowHost(
                         // 40dp face, so the same tap target (48dp minimum) is drawn around the wider face instead.
                         Box(
                             modifier = Modifier
-                                .navRowSlot()
+                                .navRowSlot(navRowEnds)
                                 .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                 .clickable(enabled = !isProcessing) { stepBack() }
                                 .semantics { contentDescription = backCd },
@@ -2157,7 +2189,7 @@ internal fun OnboardingFlowHost(
                         // Back arrow rendered as Text glyph
                         // (no semantic icon); attach contentDescription so
                         // TalkBack announces purpose.
-                        modifier = Modifier.navRowSlot().semantics { contentDescription = backCd },
+                        modifier = Modifier.navRowSlot(navRowEnds).semantics { contentDescription = backCd },
                     ) {
                         NavGlyph(bbStyle?.icon ?: "\u2190", backIconColor, backIconSize, navChrome.backStroke, navChrome.backWidth)
                     }
@@ -2177,7 +2209,7 @@ internal fun OnboardingFlowHost(
                             }
                         },
                         enabled = !isProcessing,
-                        modifier = Modifier.navRowSlot().semantics { contentDescription = leadCloseCd },
+                        modifier = Modifier.navRowSlot(navRowEnds).semantics { contentDescription = leadCloseCd },
                     ) {
                         // The same affordance in the other corner: the authored dismiss style
                         // when one is set, the back control's look when it is not.
@@ -2192,7 +2224,7 @@ internal fun OnboardingFlowHost(
                     val firstBackCd = stringResource(R.string.appdna_a11y_onboarding_back)
                     Box(
                         modifier = Modifier
-                            .navRowSlot()
+                            .navRowSlot(navRowEnds)
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             .clickable(enabled = !isProcessing) {
                                 HapticEngine.triggerIfEnabled(hostView, hapticConfig?.triggers?.on_button_tap, hapticConfig)
@@ -2206,13 +2238,14 @@ internal fun OnboardingFlowHost(
                     }
                 } else {
                     // the start keeps its slot without a control; its height keeps the row's.
-                    Spacer(Modifier.width(NAV_ROW_SLOT_DP.dp).height(48.dp))
+                    Spacer(Modifier.width(if (navRowEnds) NAV_ROW_SLOT_DP.dp else 48.dp).height(48.dp))
                 }
 
                 // flows10 — the bar inside the nav row when `progress_placement: nav_row`; else the gap as before.
                 if (showsProgressBar && navChrome.placement == "nav_row") {
-                    // The bar brings its own 8 on either side (`ProgressBarInset.IN_NAV_ROW`), as iOS and the console.
-                    Box(Modifier.weight(1f)) { progressBarContent(Modifier.fillMaxWidth()) }
+                    // Rules 3: the bar brings its own 8 on either side (`ProgressBarInset.IN_NAV_ROW`), as iOS and the console. Before:
+                    // 12 more, so the bar never touched the back label or the accessory.
+                    Box(Modifier.weight(1f).padding(horizontal = if (navRowEnds) 0.dp else 12.dp)) { if (barEnds == null) progressBarContent(Modifier.fillMaxWidth()) }
                 } else if (navChrome.accessory != null) {
                     Spacer(Modifier.weight(1f))
                 }
@@ -2235,8 +2268,10 @@ internal fun OnboardingFlowHost(
                 // Gate dismiss X on
                 // `flow.settings.dismiss_allowed`. iOS suppresses dismiss
                 // when set false (e.g. mandatory onboarding flows).
-                // Without one nothing stands in for it: the bar or the accessory runs to the row's own end.
-                if (navDismissAllowed && !leadingIsClose) {
+                // Without one nothing stands in for it under rules 3: the bar or the accessory runs to the row's own end.
+                if (!navDismissAllowed || leadingIsClose) {
+                    if (!navRowEnds) Spacer(Modifier.size(48.dp))
+                } else {
                 val dismissCd = stringResource(R.string.appdna_a11y_onboarding_close)
                 IconButton(
                     onClick = {
@@ -2252,11 +2287,15 @@ internal fun OnboardingFlowHost(
                     enabled = !isProcessing,
                     // Close X is a Text glyph with no
                     // semantic label by default.
-                    modifier = Modifier.navRowSlot().semantics { contentDescription = dismissCd },
+                    modifier = Modifier.navRowSlot(navRowEnds).semantics { contentDescription = dismissCd },
                 ) {
                     DismissGlyph(style = dismissStyle, onDark = chromeOnDark)
                 }
                 } // end dismissAllowed
+            }
+            // Authored ends: the bar lies over the row, its ends measured from the screen's edges whatever stands in the row.
+            if (showsProgressBar && barInRow && barEnds != null) {
+                Box(Modifier.matchParentSize().padding(start = barEnds.left.dp, end = barEnds.right.dp), contentAlignment = Alignment.Center) { progressBarContent(Modifier.fillMaxWidth()) }
             }
             // flows10 — a logo centred in the row, over it (it takes no taps).
             // a centred title takes the logo's place when both are set.
@@ -3133,8 +3172,11 @@ private fun StepFullScreenBackground(currentStep: OnboardingStep?) {
                     // background, as iOS's full-screen presentation is, never the host app behind a see-through
                     // window. It also fills the `contain` bars. The picture itself shows nothing until it arrives
                     // (iOS draws `Color.clear` for every phase but success), no grey veil and no spinner.
-                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                        val imageScale = when (bg.image_fit?.lowercase()) {
+                    // Pinned to the top (`image_pin_top`), the picture leaves the rest of a tall screen to the background's own colour.
+                    val pinTop = bg.image_pin_top == true
+                    val base = bg.color?.takeIf { pinTop && it.isNotBlank() }?.let { ai.appdna.sdk.core.StyleEngine.parseColor(it) }
+                    Box(Modifier.fillMaxSize().background(base ?: MaterialTheme.colorScheme.background)) {
+                        val imageScale = if (pinTop) androidx.compose.ui.layout.ContentScale.FillWidth else when (bg.image_fit?.lowercase()) {
                             "fit", "contain" -> androidx.compose.ui.layout.ContentScale.Fit
                             else -> androidx.compose.ui.layout.ContentScale.Crop
                         }
@@ -3142,6 +3184,7 @@ private fun StepFullScreenBackground(currentStep: OnboardingStep?) {
                             url = bg.image_url,
                             modifier = Modifier.fillMaxSize(),
                             contentScale = imageScale,
+                            alignment = if (pinTop) Alignment.TopCenter else Alignment.Center,
                             placeholderColor = Color.Transparent,
                             showLoadingIndicator = false,
                         )
@@ -6000,7 +6043,7 @@ private fun Modifier.reachDown(extra: Dp): Modifier = if (extra <= 0.dp) this el
 
 /**
  * The bottom zone's top edge: a fill from the edge to the screen's bottom (behind the gesture bar), a line along the edge
- * and a shade above it, each across the screen's width ([split]: the pane's). Drawn behind the zone's blocks and over the
+ * and a soft glow on it ([ZoneGlow]), each across the screen's width ([split]: the pane's). Drawn behind the zone's blocks and over the
  * scrolling content, taking no height; the first block sits `topPadding` below the edge. iOS / console same.
  */
 @androidx.compose.runtime.Composable
@@ -6023,8 +6066,15 @@ internal fun Modifier.bottomZoneEdge(edge: StepPresentation.ZoneEdge, split: Boo
             fun band(top: Float, height: Float) = androidx.compose.ui.geometry.Offset(-gutter, top) to androidx.compose.ui.geometry.Size(w, height)
             fill?.let { c -> band(0f, size.height + foot).let { (o, s) -> drawRect(c, o, s) } }
             shade?.let { c ->
-                val h = edge.shade.height.dp.toPx()
-                band(-h, h).let { (o, s) -> drawRect(Brush.verticalGradient(listOf(c.copy(alpha = 0f), c), startY = -h, endY = 0f), o, s) }
+                val stops = ZoneGlow.STOPS.map { (at, left) -> at to c.copy(alpha = c.alpha * left) }.toTypedArray()
+                val middle = androidx.compose.ui.geometry.Offset(size.width / 2f, 0f)
+                // Each half is a circle of its own height, stretched sideways about the middle of the edge and cut at the edge.
+                fun half(h: Float, top: Float) = clipRect(left = -gutter, top = top, right = size.width + gutter, bottom = top + h) {
+                    val wide = size.width * ZoneGlow.WIDTH
+                    scale(scaleX = wide / h, scaleY = 1f, pivot = middle) { drawCircle(Brush.radialGradient(*stops, center = middle, radius = h), radius = h, center = middle) }
+                }
+                half(edge.shade.height.dp.toPx(), -edge.shade.height.dp.toPx())
+                half(ZoneGlow.below(edge.shade.height).dp.toPx(), 0f)
             }
             line?.let { c -> band(0f, edge.line.thickness.dp.toPx()).let { (o, s) -> drawRect(c, o, s) } }
         }

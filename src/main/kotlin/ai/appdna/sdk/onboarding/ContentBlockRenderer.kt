@@ -481,6 +481,17 @@ object PlacementRules {
     fun of(stamp: Int?): Int = stamp ?: LEGACY
     fun centres(rules: Int): Boolean = rules >= CENTRED
 
+    /**
+     * From here on the top row ends where iOS and the console end it at rules 3: 44dp slots, 8 beside a bar drawn in the row and no
+     * stand-in for a missing close button. Below it the row is exactly the one this SDK always drew.
+     */
+    const val NAV_ROW_ENDS = 3
+
+    /** From here on a back glyph drawn as a font character (a chevron) sits in the middle of its tile, not where the font puts it. */
+    const val BACK_GLYPH_CENTRED = 3
+    fun backGlyphCentred(rules: Int): Boolean = rules >= BACK_GLYPH_CENTRED
+    fun navRowEnds(rules: Int): Boolean = rules >= NAV_ROW_ENDS
+
     /** From here on a step's content starts at its zone's own 16 under the chrome, as iOS and the console draw it. */
     const val CONTENT_TOP = 3
 

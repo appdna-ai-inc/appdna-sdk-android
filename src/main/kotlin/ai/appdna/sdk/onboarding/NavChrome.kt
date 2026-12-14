@@ -62,9 +62,12 @@ internal data class NavChrome(
     val progressFraction: Double? = null,
     /** the lighter strip inside the continuous bar's fill; null = none. */
     val progressHighlight: Highlight? = null,
+    /** The bar's distance from the screen's left and right edge (`progress_inset_left` / `_right`); null = the rule's own places. */
+    val progressEnds: ProgressEnds? = null,
 ) {
     /** [height] tall, [top] below the fill's top edge, starting and ending [side] inside the fill (all in dp). */
     data class Highlight(val color: String, val height: Double, val top: Double, val side: Double)
+    data class ProgressEnds(val left: Double, val right: Double)
     data class Title(val text: String, val color: String?, val fontSize: Double, val fontWeight: String)
 
     data class Accessory(
@@ -97,7 +100,8 @@ internal data class NavChrome(
             val t = title?.let { "${it.text}@${fmt(it.fontSize)}/${it.fontWeight}${it.color?.let { c -> "/c=$c" } ?: ""}" } ?: "-"
             return listOf(placement, fmt(progressHeight), back, acc, logo, t, "ink:${backIconColor ?: "-"},${backLabelColor ?: "-"}").joinToString("|") + (if (backOnFirst) "|first" else "") +
                 (progressFraction?.let { "|progress=${fmt(it)}" } ?: "") +
-                (progressHighlight?.let { "|hl=${it.color}@${fmt(it.height)}/${fmt(it.top)}/${fmt(it.side)}" } ?: "")
+                (progressHighlight?.let { "|hl=${it.color}@${fmt(it.height)}/${fmt(it.top)}/${fmt(it.side)}" } ?: "") +
+                (progressEnds?.let { "|ends=${fmt(it.left)}/${fmt(it.right)}" } ?: "")
         }
 
     companion object {
@@ -173,6 +177,13 @@ internal data class NavChrome(
             return Highlight(color, height, minOf(top, barHeight - height), barHeight / 2)
         }
 
+        /** The authored ends of the bar: each 0 to 160 (anything else is unset), one alone counting for both sides. */
+        fun resolveEnds(settings: OnboardingSettings): ProgressEnds? {
+            fun side(v: Double?): Double? = v?.takeIf { it.isFinite() && it in 0.0..160.0 }
+            val l = side(settings.progress_inset_left); val r = side(settings.progress_inset_right)
+            return if (l == null && r == null) null else ProgressEnds(l ?: r!!, r ?: l!!)
+        }
+
         fun resolve(settings: OnboardingSettings, step: OnboardingStep?, stepIndex: Int, totalSteps: Int): NavChrome {
             val p = settings.progress_placement
             // A step's own `back_button_style` overrides the flow's key by key.
@@ -193,6 +204,7 @@ internal data class NavChrome(
                 placement = if (p == "nav_row" || p == "below_nav") p else "top",
                 progressHeight = positive(settings.progress_height, DEFAULT_PROGRESS_HEIGHT),
                 progressHighlight = resolveHighlight(settings, positive(settings.progress_height, DEFAULT_PROGRESS_HEIGHT)),
+                progressEnds = resolveEnds(settings),
                 backLabel = nonBlank(bbs.label)?.trim(),
                 backLabelColor = nonBlank(bbs.label_color),
                 backLabelSize = positive(bbs.label_size, DEFAULT_BACK_LABEL_SIZE),
@@ -382,6 +394,8 @@ internal data class StepPresentation(
     val bottomZoneFloats: Boolean = false,
     /** the centre zone is centred in the space between the top zone and the bottom zone (unset: 32 under the top zone). */
     val centerZoneFill: Boolean = false,
+    /** the step's background picture is pinned to the top at the screen's width (`background.image_pin_top`). */
+    val picturePinnedTop: Boolean = false,
     val bottomZoneFade: Fade? = null,
     /** the bottom zone's top edge (a step's own `bottom_zone_edge`, else the flow's): null draws nothing. */
     val bottomZoneEdge: ZoneEdge? = null,
@@ -403,7 +417,7 @@ internal data class StepPresentation(
             val e = bottomZoneEdge?.let { z ->
                 "|edge:${z.line?.let { "${it.color}@${fmt(it.thickness)}" } ?: "-"}/${z.shade?.let { "${it.color}@${fmt(it.height)}" } ?: "-"}/${z.fill ?: "-"}/pad:${fmt(z.topPadding)}"
             } ?: ""
-            return "swipe:${if (swipeAdvances) 1 else 0}|sheet:$s|band:$b${if (contentOnNavRow) "|onnav" else ""}$d$fl$e${if (centerZoneFill) "|centerfill" else ""}"
+            return "swipe:${if (swipeAdvances) 1 else 0}|sheet:$s|band:$b${if (contentOnNavRow) "|onnav" else ""}$d$fl$e${if (centerZoneFill) "|centerfill" else ""}${if (picturePinnedTop) "|pictop" else ""}"
         }
 
     companion object {
@@ -416,8 +430,8 @@ internal data class StepPresentation(
         const val MAX_DIVIDER_THICKNESS = 8.0
         const val DEFAULT_FADE_HEIGHT = 48.0
         const val MAX_FADE_HEIGHT = 300.0
-        const val DEFAULT_SHADE_HEIGHT = 12.0
-        const val MAX_SHADE_HEIGHT = 100.0
+        const val DEFAULT_SHADE_HEIGHT = 96.0
+        const val MAX_SHADE_HEIGHT = 200.0
         const val DEFAULT_EDGE_PADDING = 12.0
         const val MAX_EDGE_PADDING = 80.0
         /** A swipe must travel this far (dp), mostly sideways, to count. */
@@ -468,6 +482,7 @@ internal data class StepPresentation(
                 navDivider = dividerColor?.let { NavLine(it, dividerThickness) },
                 bottomZoneFloats = floats,
                 centerZoneFill = step?.center_zone_fill == true,
+                picturePinnedTop = step?.config?.background?.let { it.type == "image" && it.image_pin_top == true } == true,
                 bottomZoneEdge = zoneEdge(settings, step),
                 bottomZoneFade = if (floats) nonBlank(step?.bottom_zone_fade?.color)?.let { c ->
                     Fade(c, step?.bottom_zone_fade?.height?.takeIf { it.isFinite() && it in 0.0..MAX_FADE_HEIGHT } ?: DEFAULT_FADE_HEIGHT)
@@ -501,7 +516,7 @@ internal data class StepPresentation(
 internal object ProgressBarInset {
     const val HORIZONTAL = 16.0
 
-    /** Beside a bar drawn in the nav row (`progress_placement: nav_row`), whatever its style: the console's 8. */
+    /** Beside a bar drawn in the nav row under rules 3 (`PlacementRules.navRowEnds`), whatever its style: the console's 8. */
     const val IN_NAV_ROW = 8.0
 
     fun horizontal(style: String?, inNavRow: Boolean): Double = if (inNavRow) IN_NAV_ROW else horizontal(style)
@@ -527,9 +542,10 @@ internal val LocalStepPresentation = androidx.compose.runtime.staticCompositionL
 
 /**
  * A control at either end of the nav row: it takes 44dp of the row, as on iOS and in the console, while its touch target
- * stays Material's 48dp, centred on it. A wider control (a labelled Back) keeps its own width.
+ * stays Material's 48dp, centred on it. A wider control (a labelled Back) keeps its own width. [ends] false (a flow published
+ * before rules 3): the 48dp it always took.
  */
-internal fun Modifier.navRowSlot(): Modifier = layout { measurable, constraints ->
+internal fun Modifier.navRowSlot(ends: Boolean): Modifier = if (!ends) this else layout { measurable, constraints ->
     val placeable = measurable.measure(constraints)
     val touch = 48.dp.roundToPx()
     val width = if (placeable.width <= touch) minOf(placeable.width, NAV_ROW_SLOT_DP.dp.roundToPx()) else placeable.width
@@ -537,3 +553,16 @@ internal fun Modifier.navRowSlot(): Modifier = layout { measurable, constraints 
 }
 
 internal const val NAV_ROW_SLOT_DP = 44
+
+/**
+ * The shade on the pinned area's edge: a soft glow, not a band. Half an ellipse centred on the middle of the edge, [WIDTH] screen widths
+ * to each side and the authored height up, strongest in the middle and eased out to nothing; under the edge it runs out within
+ * [below], so the content and the pinned area meet without a step. iOS `ZoneGlow`, console `zoneGlow` same.
+ */
+internal object ZoneGlow {
+    const val WIDTH = 1.2f
+    /** (1 - r) ^ 1.5 at even steps out from the middle: how much of the colour is left. */
+    val STOPS = listOf(0f to 1f, 0.2f to 0.72f, 0.4f to 0.465f, 0.6f to 0.253f, 0.8f to 0.089f, 1f to 0f)
+    /** How far the glow runs on under the edge (dp). */
+    fun below(height: Double): Double = minOf(height / 4, 24.0)
+}

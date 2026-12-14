@@ -37,7 +37,7 @@ class BottomZoneEdgeRenderTest {
     @get:Rule val compose = createComposeRule()
     private var shot = 0
     private val edge = mapOf(
-        "line_color" to "#FF0000", "line_thickness" to 4, "shade_color" to "#0000FF", "shade_height" to 20,
+        "line_color" to "#FF0000", "line_thickness" to 4,
         "fill_color" to "#00FF00", "top_padding" to 24,
     )
 
@@ -79,7 +79,7 @@ class BottomZoneEdgeRenderTest {
         return out
     }
 
-    @Test fun theLineShadeAndFillAreDrawnAcrossTheScreenAndTheButtonSitsUnderTheGap() {
+    @Test fun theLineAndFillAreDrawnAcrossTheScreenAndTheButtonSitsUnderTheGap() {
         show(layout = mapOf("bottom_zone_edge" to edge))
         val bmp = frame()
         for (x in listOf(2, bmp.width - 3)) {
@@ -88,8 +88,6 @@ class BottomZoneEdgeRenderTest {
             assertEquals("the fill reaches the foot", 0x00FF00, runs[0].first)
             assertEquals("the line is drawn on the edge", 0xFF0000, runs[1].first)
             assertEquals("4dp at xhdpi", 8, runs[1].second)
-            val shade = runs[2].first
-            assertTrue("the shade is strongest at the edge (${shade.toString(16)})", (shade shr 16) < 0x20 && (shade and 0xFF) > 0xF0)
         }
         // The button's box starts `top_padding` (24dp) under the edge: green for 24 - 4 dp below the line, at the centre.
         val cx = bmp.width / 2
@@ -115,5 +113,27 @@ class BottomZoneEdgeRenderTest {
         assertEquals("one colour from the foot to the top", 1, edgeRuns(bmp).size)
         val cta = compose.onNodeWithText("Go", useUnmergedTree = true).getUnclippedBoundsInRoot()
         println("[zone-edge] unset: button text top=${cta.top}")
+    }
+
+    /**
+     * The shade is a soft glow: strongest in the middle of the edge, weaker at the screen's sides, gone at its height, never jumping
+     * from one row to the next, the edge between the content and the pinned area included. RED before: a band as dark at the sides as in
+     * the middle, cut off at the edge.
+     */
+    @Test fun theShadeIsASoftGlowWithNoStepAtTheEdge() {
+        show(layout = mapOf("bottom_zone_edge" to mapOf("shade_color" to "#00000033", "shade_height" to 100, "top_padding" to 60)))
+        val bmp = frame()
+        val cx = bmp.width / 2
+        fun dark(x: Int, y: Int): Int = 255 - (bmp.getPixel(x, y) and 0xFF)
+        val button = (0 until bmp.height).last { y -> dark(cx, y) > 150 || (bmp.getPixel(cx, y) and 0xFFFFFF).let { c -> (c shr 16) < 200 && (c shr 16) != (c and 0xFF) } }
+        val rows = (0 until bmp.height).filter { dark(2, it) > 0 || dark(cx, it) > 0 }
+        val edge = (rows.first() until bmp.height).maxByOrNull { y -> if (y < button - 200) dark(cx, y) else -1 } ?: error("no shade")
+        val middle = dark(cx, edge); val side = dark(2, edge)
+        println("[zone-glow] edge row $edge middle=$middle side=$side top=${rows.first()} of ${bmp.height} steps=${(edge - 210..edge + 60).map { kotlin.math.abs(dark(40, it) - dark(40, it + 1)) }.maxOrNull()}")
+        assertEquals("a fifth of black in the middle", 51f, middle.toFloat(), 4f)
+        assertTrue("weaker at the sides ($side of $middle)", side in 15..30)
+        assertTrue("gone at its height", dark(cx, edge - 204) == 0 && dark(cx, edge - 100) in 10..25)
+        for (x in listOf(2, 40, cx - 150)) for (y in edge - 210..edge + 60) assertTrue("no step at x=$x y=$y", kotlin.math.abs(dark(x, y) - dark(x, y + 1)) <= 3)
+        assertEquals("gone under the edge too", 0, dark(40, edge + 52))
     }
 }

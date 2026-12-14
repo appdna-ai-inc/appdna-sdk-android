@@ -71,6 +71,8 @@ data class BackgroundStyleConfig(
     val gradient: GradientConfig? = null,
     val image_url: String? = null,
     val image_fit: String? = null,
+    /** An onboarding step's picture stays at the top, as wide as the screen and as high as its own shape makes it, over [color]. */
+    val image_pin_top: Boolean? = null,
     val overlay: String? = null,
     // Match iOS BackgroundStyle (StyleEngine.swift:343-358 +
     // 361-392). `overlay_opacity` lets authors dim the underlying media; when
