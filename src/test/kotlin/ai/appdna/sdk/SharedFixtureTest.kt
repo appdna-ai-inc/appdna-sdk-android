@@ -4784,10 +4784,12 @@ class SharedFixtureTest(
                         "tail" to r.tail, "tail_width" to r.tailWidth, "tail_length" to r.tailLength,
                         "border_width" to r.borderWidth, "border_color" to r.borderColor,
                         "font_size" to r.fontSize, "font_weight" to r.fontWeight, "corner_radius" to r.cornerRadius,
+                        "line_height" to (r.lineHeight ?: JSONObject.NULL), "padding_vertical" to r.paddingVertical, "padding_horizontal" to r.paddingHorizontal,
                         "color_runs" to ai.appdna.sdk.core.HeadingColorRuns.has(block.text ?: ""),
                         "rich" to ai.appdna.sdk.onboarding.BubbleRuns.has(block.text ?: ""),
                     )
                 }
+                "border_dash" -> mapOf("dash" to ai.appdna.sdk.onboarding.BlockBorderDash.dash(block.block_style), "gap" to ai.appdna.sdk.onboarding.BlockBorderDash.gap(block.block_style))
                 "option_indicator" -> ai.appdna.sdk.onboarding.OptionIndicatorLook.resolve(fc).let { r ->
                     mapOf(
                         "indicator" to r.indicator, "box" to r.box, "box_radius" to r.boxRadius, "box_border" to r.boxBorder,

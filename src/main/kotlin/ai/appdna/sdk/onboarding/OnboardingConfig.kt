@@ -2225,6 +2225,8 @@ internal object OnboardingConfigParser {
             border_color = map.str(SURFACE, "block_style", "border_color"),
             border_width = (map.num(SURFACE, "block_style", "border_width"))?.toDouble(),
             border_style = map.str(SURFACE, "block_style", "border_style"),
+            border_dash_length = (map.num(SURFACE, "block_style", "border_dash_length"))?.toDouble(),
+            border_dash_gap = (map.num(SURFACE, "block_style", "border_dash_gap"))?.toDouble(),
             border_radius = (map.num(SURFACE, "block_style", "border_radius"))?.toDouble(),
             shadow = shadow,
             padding_top = (map.num(SURFACE, "block_style", "padding_top"))?.toDouble(),

@@ -156,6 +156,11 @@ internal object SpeechBubbleLook {
         val fontSize: Double,
         val fontWeight: Int,
         val cornerRadius: Double,
+        /** The copy's line height as a multiple of its size (`bubble_line_height`, 1-3); null = the lines it always had. */
+        val lineHeight: Double?,
+        /** `bubble_padding_vertical` (0-48, default 12) and `bubble_padding_horizontal` (0-48, default 16). */
+        val paddingVertical: Double,
+        val paddingHorizontal: Double,
     ) {
         /** How far from the side a tail under the bubble starts: 24, or past a larger corner, so it hangs from the straight edge. */
         val tailInset: Double get() = maxOf(24.0, cornerRadius)
@@ -175,8 +180,20 @@ internal object SpeechBubbleLook {
             fontSize = BlockLooks.number(fc?.get("bubble_font_size"))?.let { BlockLooks.clamp(it, 8.0, 48.0) } ?: 15.0,
             fontWeight = weight,
             cornerRadius = BlockLooks.number(fc?.get("bubble_corner_radius"))?.let { BlockLooks.clamp(it, 0.0, 40.0) } ?: 16.0,
+            lineHeight = BlockLooks.number(fc?.get("bubble_line_height"))?.let { BlockLooks.clamp(it, 1.0, 3.0) },
+            paddingVertical = BlockLooks.number(fc?.get("bubble_padding_vertical"))?.let { BlockLooks.clamp(it, 0.0, 48.0) } ?: 12.0,
+            paddingHorizontal = BlockLooks.number(fc?.get("bubble_padding_horizontal"))?.let { BlockLooks.clamp(it, 0.0, 48.0) } ?: 16.0,
         )
     }
+}
+
+/**
+ * The dash of a `block_style` border drawn `dashed`: `border_dash_length` on and `border_dash_gap` off, 1 to 40 each; unset is the
+ * 8 and 4 it always was. Mirrors iOS `BlockBorderDash`, console `resolveBorderDash`; fixture `block_look_border_dash`.
+ */
+internal object BlockBorderDash {
+    fun dash(style: BlockStyle?): Double = style?.border_dash_length?.takeIf { it.isFinite() }?.coerceIn(1.0, 40.0) ?: 8.0
+    fun gap(style: BlockStyle?): Double = style?.border_dash_gap?.takeIf { it.isFinite() }?.coerceIn(1.0, 40.0) ?: 4.0
 }
 
 /**
