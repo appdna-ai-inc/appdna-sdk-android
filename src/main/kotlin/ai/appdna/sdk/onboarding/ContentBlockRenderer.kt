@@ -478,6 +478,12 @@ object PlacementRules {
     fun of(stamp: Int?): Int = stamp ?: LEGACY
     fun centres(rules: Int): Boolean = rules >= CENTRED
 
+    /** From here on a step's content starts at its zone's own 16 under the chrome, as iOS and the console draw it. */
+    const val CONTENT_TOP = 3
+
+    /** The extra space this SDK always drew above a step's content (dp): kept for a flow published under rules 1 or 2. */
+    fun contentTopExtra(rules: Int): Int = if (rules >= CONTENT_TOP) 0 else 20
+
     /** A width that is narrower than the row: `px`, a bare number (dp, as `parseSizeValue` reads it), or a percentage under 100. */
     fun isConstrainedWidth(w: String?): Boolean {
         val s = w?.trim() ?: return false

@@ -5204,7 +5204,7 @@ private fun BlockBasedStepView(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(vertical = 20.dp), // Horizontal owned by ThreeZoneBlockLayout (8%) so margins match iOS ~10.4% (was double-padded ~15% → headings wrapped more)
+                                .padding(top = PlacementRules.contentTopExtra(LocalPlacementRules.current).dp, bottom = 20.dp), // Horizontal owned by ThreeZoneBlockLayout (8%) so margins match iOS ~10.4% (was double-padded ~15% → headings wrapped more)
                         ) {
                             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                 ThreeZoneBlockLayout(blocks = blocks, onAction = ::handleAction, onContentTap = onContentTap, toggleValues = toggleValues, inputValues = inputValues, loc = ::loc, responses = responses, hookData = hookData, stepId = stepId, currentStepIndex = currentStepIndex, totalSteps = totalSteps, onInteract = ::handleInteract, fieldConfigOverrides = fieldConfigOverrides, fieldOptionsOverrides = fieldOptionsOverrides)
@@ -5271,7 +5271,7 @@ private fun BlockBasedStepView(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(vertical = 20.dp), // Horizontal owned by TZBL (8%) → margins match iOS ~10.4%
+                            .padding(top = PlacementRules.contentTopExtra(LocalPlacementRules.current).dp, bottom = 20.dp), // Horizontal owned by TZBL (8%) → margins match iOS ~10.4%
                     ) {
                         ThreeZoneBlockLayout(blocks = blocks, onAction = ::handleAction, onContentTap = onContentTap, toggleValues = toggleValues, inputValues = inputValues, loc = ::loc, responses = responses, hookData = hookData, stepId = stepId, currentStepIndex = currentStepIndex, totalSteps = totalSteps, onInteract = ::handleInteract, fieldConfigOverrides = fieldConfigOverrides, fieldOptionsOverrides = fieldOptionsOverrides)
                     }

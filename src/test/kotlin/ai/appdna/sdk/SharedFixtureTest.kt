@@ -6337,6 +6337,7 @@ class SharedFixtureTest(
         val columnDp = action.optDouble("column_width", 393.0).toFloat()
         var controlsSeen = 0
         var asserted = 0
+        var thirds = 0
         val failures = mutableListOf<String>()
         val results = mutableListOf<Map<String, Any>>()
         for (i in 0 until cases.length()) {
@@ -6348,7 +6349,11 @@ class SharedFixtureTest(
             val list = (0 until rawBlocks.length()).map { rawBlocks.getJSONObject(it).asMap().filterValues { v -> v != null } as Map<String, Any> }
             val step = mapOf("id" to "fixture_step", "type" to "custom", "content_blocks" to list)
             val blocks = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(step)?.config?.content_blocks
-            for (rules in listOf(1, 2)) {
+            // rules 3 places a block as rules 2 does: run wherever the two older rules differ here, and for the controls
+            val third = action.optJSONArray("rules")?.let { r -> (0 until r.length()).any { r.getInt(it) == 3 } } == true && (c.optStringOrNull("control") != null ||
+                PlacementClass.expected(c.optJSONObject("expect"), 1, "android") != PlacementClass.expected(c.optJSONObject("expect"), 2, "android"))
+            for (rules in if (third) listOf(1, 2, 3) else listOf(1, 2)) {
+                if (rules == 3) thirds++
                 var result = "undecodable"
                 var detail = ""
                 if (!blocks.isNullOrEmpty()) {
@@ -6403,7 +6408,8 @@ class SharedFixtureTest(
         spy.state["results"] = results
         failures.forEach { println("[block-placement] FAIL $it") }
         assertTrue("[measure_block_placement] ${failures.size} case(s) placed differently from the fixture: ${failures.take(12)}", failures.isEmpty())
-        println("[block-placement] SUMMARY android asserted=$asserted failures=${failures.size} controls=$controlsSeen")
+        println("[block-placement] SUMMARY android rules3=$thirds asserted=$asserted failures=${failures.size} controls=$controlsSeen")
+        assertTrue("[measure_block_placement] rules 3 was run ($thirds)", thirds >= 50)
         assertTrue("[measure_block_placement] control: at least six authored-alignment controls were measured and read as authored ($controlsSeen)", controlsSeen >= 6)
     }
 
