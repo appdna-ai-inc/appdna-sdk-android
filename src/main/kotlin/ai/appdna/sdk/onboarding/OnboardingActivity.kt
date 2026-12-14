@@ -44,6 +44,8 @@ import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -716,7 +718,26 @@ internal fun NavGlyph(glyph: String, color: Color, size: androidx.compose.ui.uni
         fontSize = size,
         fontWeight = FontWeight.SemiBold,
         color = color,
+        modifier = if (PlacementRules.backGlyphCentred(LocalPlacementRules.current)) Modifier.inkCentred(glyph, size) else Modifier,
     )
+}
+
+/**
+ * Moves a one-line text so that its INK sits in the middle of its box, the size and weight unchanged: a font puts a chevron low in
+ * its line, so in a disc it hung about 7dp under the middle. The ink is the platform font's own (semibold), measured once per glyph.
+ */
+private fun Modifier.inkCentred(text: String, size: androidx.compose.ui.unit.TextUnit): Modifier = layout { measurable, constraints ->
+    val p = measurable.measure(constraints)
+    val ink = android.graphics.Rect()
+    android.graphics.Paint().apply {
+        textSize = size.toPx()
+        typeface = if (android.os.Build.VERSION.SDK_INT >= 28) android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 600, false) else android.graphics.Typeface.DEFAULT_BOLD
+    }.getTextBounds(text, 0, text.length, ink)
+    val baseline = p[androidx.compose.ui.layout.FirstBaseline]
+    val known = !ink.isEmpty && baseline != androidx.compose.ui.layout.AlignmentLine.Unspecified
+    val dx = if (known) p.width / 2f - ink.exactCenterX() else 0f
+    val dy = if (known) p.height / 2f - (baseline + ink.exactCenterY()) else 0f
+    layout(p.width, p.height) { p.place(Math.round(dx), Math.round(dy)) }
 }
 
 /**
@@ -3138,8 +3159,11 @@ private fun StepFullScreenBackground(currentStep: OnboardingStep?) {
                     // background, as iOS's full-screen presentation is, never the host app behind a see-through
                     // window. It also fills the `contain` bars. The picture itself shows nothing until it arrives
                     // (iOS draws `Color.clear` for every phase but success), no grey veil and no spinner.
-                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                        val imageScale = when (bg.image_fit?.lowercase()) {
+                    // Pinned to the top (`image_pin_top`), the picture leaves the rest of a tall screen to the background's own colour.
+                    val pinTop = bg.image_pin_top == true
+                    val base = bg.color?.takeIf { pinTop && it.isNotBlank() }?.let { ai.appdna.sdk.core.StyleEngine.parseColor(it) }
+                    Box(Modifier.fillMaxSize().background(base ?: MaterialTheme.colorScheme.background)) {
+                        val imageScale = if (pinTop) androidx.compose.ui.layout.ContentScale.FillWidth else when (bg.image_fit?.lowercase()) {
                             "fit", "contain" -> androidx.compose.ui.layout.ContentScale.Fit
                             else -> androidx.compose.ui.layout.ContentScale.Crop
                         }
@@ -3147,6 +3171,7 @@ private fun StepFullScreenBackground(currentStep: OnboardingStep?) {
                             url = bg.image_url,
                             modifier = Modifier.fillMaxSize(),
                             contentScale = imageScale,
+                            alignment = if (pinTop) Alignment.TopCenter else Alignment.Center,
                             placeholderColor = Color.Transparent,
                             showLoadingIndicator = false,
                         )
@@ -6005,7 +6030,7 @@ private fun Modifier.reachDown(extra: Dp): Modifier = if (extra <= 0.dp) this el
 
 /**
  * The bottom zone's top edge: a fill from the edge to the screen's bottom (behind the gesture bar), a line along the edge
- * and a shade above it, each across the screen's width ([split]: the pane's). Drawn behind the zone's blocks and over the
+ * and a soft glow on it ([ZoneGlow]), each across the screen's width ([split]: the pane's). Drawn behind the zone's blocks and over the
  * scrolling content, taking no height; the first block sits `topPadding` below the edge. iOS / console same.
  */
 @androidx.compose.runtime.Composable
@@ -6028,8 +6053,15 @@ internal fun Modifier.bottomZoneEdge(edge: StepPresentation.ZoneEdge, split: Boo
             fun band(top: Float, height: Float) = androidx.compose.ui.geometry.Offset(-gutter, top) to androidx.compose.ui.geometry.Size(w, height)
             fill?.let { c -> band(0f, size.height + foot).let { (o, s) -> drawRect(c, o, s) } }
             shade?.let { c ->
-                val h = edge.shade.height.dp.toPx()
-                band(-h, h).let { (o, s) -> drawRect(Brush.verticalGradient(listOf(c.copy(alpha = 0f), c), startY = -h, endY = 0f), o, s) }
+                val stops = ZoneGlow.STOPS.map { (at, left) -> at to c.copy(alpha = c.alpha * left) }.toTypedArray()
+                val middle = androidx.compose.ui.geometry.Offset(size.width / 2f, 0f)
+                // Each half is a circle of its own height, stretched sideways about the middle of the edge and cut at the edge.
+                fun half(h: Float, top: Float) = clipRect(left = -gutter, top = top, right = size.width + gutter, bottom = top + h) {
+                    val wide = size.width * ZoneGlow.WIDTH
+                    scale(scaleX = wide / h, scaleY = 1f, pivot = middle) { drawCircle(Brush.radialGradient(*stops, center = middle, radius = h), radius = h, center = middle) }
+                }
+                half(edge.shade.height.dp.toPx(), -edge.shade.height.dp.toPx())
+                half(ZoneGlow.below(edge.shade.height).dp.toPx(), 0f)
             }
             line?.let { c -> band(0f, edge.line.thickness.dp.toPx()).let { (o, s) -> drawRect(c, o, s) } }
         }

@@ -382,6 +382,8 @@ internal data class StepPresentation(
     val bottomZoneFloats: Boolean = false,
     /** the centre zone is centred in the space between the top zone and the bottom zone (unset: 32 under the top zone). */
     val centerZoneFill: Boolean = false,
+    /** the step's background picture is pinned to the top at the screen's width (`background.image_pin_top`). */
+    val picturePinnedTop: Boolean = false,
     val bottomZoneFade: Fade? = null,
     /** the bottom zone's top edge (a step's own `bottom_zone_edge`, else the flow's): null draws nothing. */
     val bottomZoneEdge: ZoneEdge? = null,
@@ -403,7 +405,7 @@ internal data class StepPresentation(
             val e = bottomZoneEdge?.let { z ->
                 "|edge:${z.line?.let { "${it.color}@${fmt(it.thickness)}" } ?: "-"}/${z.shade?.let { "${it.color}@${fmt(it.height)}" } ?: "-"}/${z.fill ?: "-"}/pad:${fmt(z.topPadding)}"
             } ?: ""
-            return "swipe:${if (swipeAdvances) 1 else 0}|sheet:$s|band:$b${if (contentOnNavRow) "|onnav" else ""}$d$fl$e${if (centerZoneFill) "|centerfill" else ""}"
+            return "swipe:${if (swipeAdvances) 1 else 0}|sheet:$s|band:$b${if (contentOnNavRow) "|onnav" else ""}$d$fl$e${if (centerZoneFill) "|centerfill" else ""}${if (picturePinnedTop) "|pictop" else ""}"
         }
 
     companion object {
@@ -416,8 +418,8 @@ internal data class StepPresentation(
         const val MAX_DIVIDER_THICKNESS = 8.0
         const val DEFAULT_FADE_HEIGHT = 48.0
         const val MAX_FADE_HEIGHT = 300.0
-        const val DEFAULT_SHADE_HEIGHT = 12.0
-        const val MAX_SHADE_HEIGHT = 100.0
+        const val DEFAULT_SHADE_HEIGHT = 96.0
+        const val MAX_SHADE_HEIGHT = 200.0
         const val DEFAULT_EDGE_PADDING = 12.0
         const val MAX_EDGE_PADDING = 80.0
         /** A swipe must travel this far (dp), mostly sideways, to count. */
@@ -468,6 +470,7 @@ internal data class StepPresentation(
                 navDivider = dividerColor?.let { NavLine(it, dividerThickness) },
                 bottomZoneFloats = floats,
                 centerZoneFill = step?.center_zone_fill == true,
+                picturePinnedTop = step?.config?.background?.let { it.type == "image" && it.image_pin_top == true } == true,
                 bottomZoneEdge = zoneEdge(settings, step),
                 bottomZoneFade = if (floats) nonBlank(step?.bottom_zone_fade?.color)?.let { c ->
                     Fade(c, step?.bottom_zone_fade?.height?.takeIf { it.isFinite() && it in 0.0..MAX_FADE_HEIGHT } ?: DEFAULT_FADE_HEIGHT)
@@ -538,3 +541,16 @@ internal fun Modifier.navRowSlot(ends: Boolean): Modifier = if (!ends) this else
 }
 
 internal const val NAV_ROW_SLOT_DP = 44
+
+/**
+ * The shade on the pinned area's edge: a soft glow, not a band. Half an ellipse centred on the middle of the edge, [WIDTH] screen widths
+ * to each side and the authored height up, strongest in the middle and eased out to nothing; under the edge it runs out within
+ * [below], so the content and the pinned area meet without a step. iOS `ZoneGlow`, console `zoneGlow` same.
+ */
+internal object ZoneGlow {
+    const val WIDTH = 1.2f
+    /** (1 - r) ^ 1.5 at even steps out from the middle: how much of the colour is left. */
+    val STOPS = listOf(0f to 1f, 0.2f to 0.72f, 0.4f to 0.465f, 0.6f to 0.253f, 0.8f to 0.089f, 1f to 0f)
+    /** How far the glow runs on under the edge (dp). */
+    fun below(height: Double): Double = minOf(height / 4, 24.0)
+}

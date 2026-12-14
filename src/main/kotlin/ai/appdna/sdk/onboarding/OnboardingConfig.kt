@@ -1522,7 +1522,7 @@ internal object OnboardingConfigParser {
         return ai.appdna.sdk.core.BackgroundStyleConfig(
             type = bg.str(SURFACE, path, "type"), color = bg.str(SURFACE, path, "color"),
             gradient = gradient, image_url = bg.str(SURFACE, path, "image_url"),
-            image_fit = bg.str(SURFACE, path, "image_fit"), overlay = bg.str(SURFACE, path, "overlay"),
+            image_fit = bg.str(SURFACE, path, "image_fit"), image_pin_top = bg.bool(SURFACE, path, "image_pin_top"), overlay = bg.str(SURFACE, path, "overlay"),
             // R15 + R35 fixes shadowed because parser
             // never read these. overlay_opacity drives the dim layer over
             // image/lottie/rive backgrounds; lottie_url + animation_loop

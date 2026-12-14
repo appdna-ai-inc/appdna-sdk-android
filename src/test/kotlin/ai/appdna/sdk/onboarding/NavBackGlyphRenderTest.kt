@@ -140,4 +140,39 @@ class NavBackGlyphRenderTest {
         assertEquals("a width alone draws the chevron icon_size high", 24f, only.height, 0.6f)
         assertEquals("out of range is unset", at("\u2039", null, null), at("\u2039", null, 60.0))
     }
+
+    /**
+     * The back sign in its tile under each placement rule, through the REAL back control: how far the ink's middle is from the tile's,
+     * in dp (positive = right / low). Under rules 3 it is in the middle; below them it stays where the font puts it.
+     */
+    @Config(sdk = [34], qualifiers = "w390dp-h844dp-xxxhdpi")
+    @Test fun `a chevron sits in the middle of its tile from rules 3, and stays where it was before`() {
+        val shown = mutableStateOf(Triple("\u2039", 2, 36.5))
+        compose.setContent {
+            val (glyph, rules, size) = shown.value
+            val chrome = NavChrome.resolve(OnboardingConfigParser.parseFlowForTest("f", mapOf("settings" to mapOf("back_button_style" to mapOf("icon" to glyph, "icon_size" to size, "background_size" to 60, "background_color" to "#00FF00")),
+                "steps" to listOf(mapOf("id" to "a", "type" to "custom")))).settings, null, 1, 3)
+            androidx.compose.runtime.CompositionLocalProvider(LocalPlacementRules provides rules) {
+                Box(Modifier.fillMaxSize().background(Color.White).padding(24.dp)) { NavBackFace(chrome, glyph, Color.Red, size.sp) }
+            }
+        }
+        class At(val dx: Float, val dy: Float, val w: Int, val h: Int)
+        fun at(glyph: String, rules: Int, size: Double = 36.5): At {
+            shown.value = Triple(glyph, rules, size); compose.waitForIdle()
+            val path = "build/tmp/nav-back-glyph/${shot++}-centre.png"
+            java.io.File(path).parentFile?.mkdirs()
+            compose.onRoot().captureRoboImage(path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
+            val img = android.graphics.BitmapFactory.decodeFile(path) ?: error("no frame")
+            fun box(hit: (Int, Int) -> Boolean): IntArray { val b = intArrayOf(9999, 9999, -1, -1); for (y in 0 until img.height) for (x in 0 until img.width) { val p = img.getPixel(x, y); if (hit(p shr 16 and 0xFF, p shr 8 and 0xFF)) { b[0] = minOf(b[0], x); b[1] = minOf(b[1], y); b[2] = maxOf(b[2], x); b[3] = maxOf(b[3], y) } }; return b }
+            val tile = box { r, g -> r < 128 && g > 128 }; val ink = box { r, g -> r > 128 && g < 128 }
+            return At((ink[0] + ink[2] - tile[0] - tile[2]) / 8f, (ink[1] + ink[3] - tile[1] - tile[3]) / 8f, ink[2] - ink[0], ink[3] - ink[1]).also { println("[back-centre] $glyph rules=$rules size=$size dx=${it.dx} dy=${it.dy} ink=${it.w / 4f}x${it.h / 4f}") }
+        }
+        for ((glyph, size) in listOf("\u2039" to 36.5, "\u2039" to 16.0, "<" to 24.0)) {
+            val old = at(glyph, 2, size); val new = at(glyph, 3, size)
+            assertEquals("$glyph $size: in the middle, up and down", 0f, new.dy, 1f); assertEquals("$glyph $size: and across", 0f, new.dx, 1f)
+            assertEquals("the same width", old.w.toFloat(), new.w.toFloat(), 2f); assertEquals("the same height", old.h.toFloat(), new.h.toFloat(), 2f)
+        }
+        assertTrue("CONTROL: under rules 2 the font puts it lower", at("\u2039", 2).dy > 2f)
+        assertEquals("CONTROL: no stamp is rules 2 here", at("\u2039", 2).dy, at("\u2039", 1).dy, 0.01f)
+    }
 }
