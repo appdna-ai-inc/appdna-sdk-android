@@ -32,6 +32,8 @@ object BlockKeyTypes {
             "background_color" to "string",
             "background_gradient" to "object",
             "border_color" to "string",
+            "border_dash_gap" to "number",
+            "border_dash_length" to "number",
             "border_radius" to "number",
             "border_style" to "string",
             "border_width" to "number",
