@@ -400,6 +400,21 @@ the project uses [Semantic Versioning](https://semver.org/).
   the edge and push the CTA off screen with nothing to scroll. A message that fits is laid out as before. See
   [In-app messages](https://docs.appdna.ai/sdks/android/in-app-messages#long-content).
 
+## [1.0.67] — 2026-12-15
+
+A patch on 1.0.66: the same code, with the R8 / ProGuard rules the SDK ships to your app fixed. Nothing else changed.
+
+### Fixed
+- A release build that shrinks code (`isMinifyEnabled = true`, R8) stopped at launch with
+  `Failed to create an instance of class androidx.work.impl.WorkDatabase.canonicalName`. The SDK's WorkManager brings
+  Room 2.5, whose own rule keeps Room's generated database class but not its constructor, so R8 removed it. The SDK
+  now keeps it. Debug builds were not affected. If you added
+  `-keep class * extends androidx.room.RoomDatabase { <init>(); }` to your app as a workaround, you can keep it or
+  remove it.
+- The SDK's consumer rules again keep its public API, its configuration and message classes, its background workers
+  and its messaging service. 1.0.66 and a few earlier versions shipped a file that kept only the names of its
+  exception classes.
+
 ## [1.0.66] — 2026-11-29
 
 ### Added
