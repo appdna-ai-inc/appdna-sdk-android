@@ -7,6 +7,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- A paywall purchase (and an onboarding flow's paywall) now starts from the paywall's own Activity, as the docs say. With
+  a purchase controller (RevenueCat, Adapty), the controller was given the Activity that presented the paywall, which
+  sits under it, so provider UI attached to that Activity (RevenueCat's Test Store purchase dialog) was hidden and the
+  button stayed on "Processing...". AppDNA's own Play billing flow starts from the paywall too.
 - The R8 / ProGuard rules the SDK ships to your app keep Room's generated database constructor and the SDK's own
   classes again, as in the 1.0.67 patch: a release build that shrinks code no longer stops at launch.
 
