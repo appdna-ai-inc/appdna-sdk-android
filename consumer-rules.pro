@@ -1,6 +1,6 @@
 # AppDNA Android SDK — consumer ProGuard / R8 rules.
 #
-# SPEC-070-A Phase A.5: shipped to library consumers via
+# Shipped to library consumers via
 # `consumerProguardFiles("consumer-rules.pro")` in build.gradle.kts.
 # Any host that enables R8/minify will pick these up automatically and
 # avoid silent JSON-parse breakage on every config DTO.
@@ -34,7 +34,7 @@
 -keep class ai.appdna.sdk.config.** { *; }
 -keep class ai.appdna.sdk.billing.** { *; }
 -keep class ai.appdna.sdk.core.** { *; }
-# SPEC-070-A final audit pass G F2/F3 — additional packages whose data
+# Additional packages whose data
 # classes/types are reflectively materialised by Firestore + JSON parsers
 # or referenced from the codegen layer.
 -keep class ai.appdna.sdk.generated.** { *; }
@@ -48,7 +48,7 @@
 -keep class ai.appdna.sdk.integrations.AppDNAMessagingService { *; }
 
 # -- WorkManager: Worker classes are instantiated by name via reflection --
-# SPEC-070-A final audit pass G F1 — without this, R8 renames
+# Without this, R8 renames
 # EventUploadWorker / ConfigRefreshWorker classes and
 # `OneTimeWorkRequestBuilder<EventUploadWorker>()` resolves to a stale
 # name at runtime → silent event-upload + config-refresh failure on

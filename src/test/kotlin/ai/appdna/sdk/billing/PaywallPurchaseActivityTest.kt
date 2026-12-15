@@ -30,7 +30,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * A PAYWALL PURCHASE STARTS FROM THE PAYWALL'S OWN ACTIVITY (#3431).
+ * A PAYWALL PURCHASE STARTS FROM THE PAYWALL'S OWN ACTIVITY.
  *
  * The docs promise the purchase controller is called "with the paywall's Activity". It was called with the Activity
  * that PRESENTED the paywall, which sits underneath the PaywallActivity. A provider that attaches its UI to the Activity
