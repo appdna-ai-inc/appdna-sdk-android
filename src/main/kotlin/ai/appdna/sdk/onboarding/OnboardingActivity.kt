@@ -637,9 +637,13 @@ class OnboardingActivity : ComponentActivity() {
 
         internal fun launch(context: Context, payload: LaunchPayload) {
             pendingLaunchPayload = payload
+            // Learns which Activity presents the flow, so a controller purchase can keep provider UI visible.
+            ai.appdna.sdk.billing.ProviderUiCover.install(context.applicationContext as? android.app.Application)
 
             val intent = Intent(context, OnboardingActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                // In the presenting Activity's task (see PaywallActivity.launch): a flow in a task of its own keeps
+                // touches from reaching a provider dialog on the host's Activity during an offer's purchase.
+                if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
         }

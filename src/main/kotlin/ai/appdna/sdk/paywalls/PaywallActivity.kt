@@ -584,7 +584,11 @@ class PaywallActivity : ComponentActivity() {
             val intent = Intent(context, PaywallActivity::class.java).apply {
                 putExtra(EXTRA_PAYWALL_ID, paywallId)
                 putExtra(EXTRA_LAUNCH_TOKEN, token)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                // In the presenting Activity's task. Always adding NEW_TASK put the paywall in a task of its own when
+                // the host's Activity has its own `taskAffinity` (Flutter's template sets `""`), and Android then
+                // keeps touches from passing to a window of an Activity in another task: a purchase controller's
+                // provider dialog on the host's Activity could be seen but not tapped.
+                if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             // 4 — startActivity can
             // throw (ActivityNotFoundException, SecurityException, or

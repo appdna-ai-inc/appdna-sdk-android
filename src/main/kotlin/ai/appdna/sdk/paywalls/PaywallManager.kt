@@ -184,6 +184,8 @@ internal class PaywallManager(
         context: PaywallContext? = null,
         listener: AppDNAPaywallDelegate? = null,
     ) {
+        // Learns which Activity presents the paywall, so a controller purchase can keep provider UI visible.
+        ai.appdna.sdk.billing.ProviderUiCover.install(activity.application)
         val activeConfig = remoteConfigManager.getPaywallConfig(id)
         if (activeConfig == null) {
             Log.error("Paywall config not found for id: $id")
