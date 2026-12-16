@@ -6443,6 +6443,12 @@ private fun PaywallLegalSection(
                 onClick = { offset ->
                     annotated.getStringAnnotations(tag = "URL", start = offset, end = offset)
                         .firstOrNull()?.let { annotation ->
+                            // `[Restore](appdna://restore)` is the restore action, as a legal link
+                            // `{ "action": "restore" }` is.
+                            if (PaywallRestoreLink.isRestore(annotation.item)) {
+                                onRestore()
+                                return@let
+                            }
                             // A markdown link in a legal block is still a
                             // CONFIG-DRIVEN url. It goes through the allowlist like every other.
                             ai.appdna.sdk.core.ConfigLink.open(context, annotation.item, source = "paywall")
