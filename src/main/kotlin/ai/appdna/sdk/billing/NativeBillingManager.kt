@@ -1383,8 +1383,19 @@ class NativeBillingManager internal constructor(
         if (purchase.purchaseState == Purchase.PurchaseState.PENDING) {
             Log.info("Purchase is pending for product: $productId")
             val live = productId == pendingProductId && hasLiveContinuation()
+            // #3455 — captured BEFORE the caller is resolved (that clears the purchase scope): Play approves this
+            // purchase later, with no caller live, and the completion must still carry the paywall that sold it.
+            val attribution = if (live) PurchaseAttribution(
+                productId = productId,
+                paywallId = currentPaywallId.orEmpty(),
+                experimentId = currentExperimentId,
+                contentStamp = paywallContentStampFor(currentPaywallId),
+                queuedAt = completion.clock(),
+                kind = PurchaseAttribution.KIND_PLAY_PENDING,
+            ) else null
             trackPurchasePending(productId, live)
             if (live) resumePurchase(PurchaseResult.Pending)
+            if (attribution != null) completion.notePlayPending(purchase.purchaseToken, attribution)
             return
         }
         completion.run(PurchaseCompletion.Entry.PURCHASE, listenerPurchase = purchase)

@@ -374,8 +374,29 @@ internal class PurchaseCompletion(
         return cls
     }
 
-    /** How many purchases still wait for a verify that did not answer. */
-    internal fun pendingAttributionCount(): Int = ledger.attributions().size
+    /** How many purchases still wait for a verify that did not answer (a Play-pending purchase waits on Play, not on us). */
+    internal fun pendingAttributionCount(): Int =
+        ledger.attributions().values.count { it.kind == PurchaseAttribution.KIND_VERIFY_PENDING }
+
+    /**
+     * #3455 — Google Play left the live purchase PENDING (a slow payment method). Play approves it later under the
+     * same purchase token, through the purchases-updated listener or the ON_START rescue, where no `purchase()`
+     * caller is live any more and the paywall scope is gone — so it completed with `paywall_id: ""` and no
+     * experiment. Keep the paywall, experiment and content stamp the purchase was started from, by token, as
+     * #3435 does for a pending verify; [applyPrecedence4] reports the completion with them.
+     *
+     * The values are captured by the caller BEFORE it resolves the purchase (which clears the scope); the write
+     * takes the completion lock. An attribution already held for the token (an earlier, live record) is kept.
+     */
+    internal suspend fun notePlayPending(token: String, attribution: PurchaseAttribution) {
+        if (token.isEmpty()) return
+        purchaseCompletionMutex.withLock {
+            val all = ledger.attributions()
+            if (token in all) return@withLock
+            all[token] = attribution
+            ledger.write(attributions = all)
+        }
+    }
 
     /** Does [op] have a live `purchase()` caller in this entry? (the purchase path, for `pendingProductId`) */
     private fun isLiveFor(entry: Entry, op: OwnedPurchase): Boolean =
@@ -446,10 +467,13 @@ internal class PurchaseCompletion(
                 ledger.write(attributions = ledger.attributions().apply {
                     put(op.token, PurchaseAttribution(
                         productId = productId,
-                        paywallId = paywallId,
-                        experimentId = if (live) mgr.currentExperimentId else null,
-                        contentStamp = if (live) mgr.paywallContentStampFor(paywallId) else emptyMap(),
+                        // #3455 — with no live caller, the attribution an earlier run kept (a Play-pending purchase
+                        // now approved, or an earlier pending verify) is the paywall that sold it: keep it.
+                        paywallId = if (live) paywallId else attribution?.paywallId.orEmpty(),
+                        experimentId = if (live) mgr.currentExperimentId else attribution?.experimentId,
+                        contentStamp = if (live) mgr.paywallContentStampFor(paywallId) else attribution?.contentStamp ?: emptyMap(),
                         queuedAt = clock(),
+                        kind = PurchaseAttribution.KIND_VERIFY_PENDING,
                     ))
                 })
                 mgr.reportVerificationPending(productId, e, live)

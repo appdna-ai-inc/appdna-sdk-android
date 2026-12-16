@@ -18,6 +18,13 @@ the project uses [Semantic Versioning](https://semver.org/).
   normal success when the verification answers; past that, the button comes back and `onPaywallPurchaseFailed` reports
   `errorType == "pending"` with no error banner. A verification the server REFUSES (another 4xx) still fails as before.
 
+- **A purchase Google Play leaves pending keeps the paywall that sold it.** A paywall purchase Play answers `PENDING`
+  (a slow payment method the buyer completes later) resolves `Pending`; Play approves it later, when no purchase call
+  is live and the paywall is gone, and it was reported with `paywall_id: ""` and no experiment (and verified without
+  them), so its revenue was missing from the paywall's and the experiment's results. The SDK now keeps the paywall,
+  experiment and content version by purchase token (for up to 14 days, across restarts) and reports the approval with
+  them, in `purchase_completed` and in the `/billing/verify` body.
+
 ### Added
 - `PurchasePendingException.reason` (`null` for a payment Play holds, `"verification_pending"` for the case above).
 
