@@ -103,7 +103,7 @@ class PendingPurchaseNoFailureBannerTest {
     }
 
     @Test
-    fun `a Play PENDING purchase with on_failure authored shows no banner, then completes when Play approves it`() {
+    fun `a Play purchase left pending with on_failure authored shows no banner, then completes when Play approves it`() {
         val s = BillingScenario(ctx, JSONObject("""{
           "product_details":{"p":{"price_micros":1000000,"currency":"USD","product_type":"inapp"}},
           "owned_purchases":[{"product_id":"p","token":"tok_pend","order_id":"GPA.pend","acknowledged":false,"product_type":"inapp","purchase_state":"PENDING"}],
