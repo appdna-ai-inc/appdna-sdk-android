@@ -36,12 +36,19 @@ class MeasurementRulerLooksTest {
         mapOf("id" to "lb", "label" to "lb", "min" to 66, "max" to 441, "step" to 0.2, "decimals" to 1, "factor" to 2.20462, "offset" to 0),
     )
 
-    private fun render(extra: Map<String, Any>) {
+    // `themed`: inside a MaterialTheme, as OnboardingActivity draws every step — its text style (a 24sp line) is what
+    // an unstyled Text inherits on a device.
+    private fun render(extra: Map<String, Any>, themed: Boolean = false) {
         val cfg = mapOf<String, Any>("measurement_type" to "weight", "measurement_style" to "ruler", "measurement_default" to 77,
             "unit_default" to "kg", "units" to units) + extra
         val block = ContentBlock(id = "w", type = "wheel_picker", field_id = "weight", field_config = cfg)
         val config = parseMeasurementConfig(block) ?: error("measurement mode must resolve")
-        compose.setContent { Box(Modifier.fillMaxWidth().background(Color.White)) { MeasurementWheelBlock(block, config, mutableMapOf()) } }
+        compose.setContent {
+            val body = @androidx.compose.runtime.Composable {
+                Box(Modifier.fillMaxWidth().background(Color.White)) { MeasurementWheelBlock(block, config, mutableMapOf()) }
+            }
+            if (themed) androidx.compose.material3.MaterialTheme { body() } else body()
+        }
         compose.waitForIdle()
     }
 
@@ -129,6 +136,53 @@ class MeasurementRulerLooksTest {
         // a major every 10: between two majors, nine minors
         val m0 = major[0].left; val m1 = major[1].left
         assertTrue("major every 10 ticks", minor.count { it.left > m0 && it.left < m1 } == 9)
+    }
+
+    // With the numbers ON, a tall major tick is drawn at its authored length: the numbers' row is the 14dp the band
+    // makes room for. Red before: the 10sp label took the theme's 24sp line, the column overflowed the band and the
+    // band clipped the top of the major (48 -> 46.1dp under a 70dp needle, 48 -> 38dp with the default needle).
+    // CONTROL: the same ticks with `ruler_labels: false` (no numbers' row) are 48dp either way.
+    private fun majorHeightWithNumbers(extra: Map<String, Any>): Float {
+        render(mapOf<String, Any>("tick_width" to 1, "tick_height" to 22, "major_tick_height" to 48, "tick_spacing" to 10,
+            "major_tick_interval" to 10, "ruler_fill_color" to "#E4E4E8") + extra, themed = true)
+        val d = compose.density.density
+        // the band is the fill's bounds (the ruler clips to it); a major's VISIBLE length is its part inside the band
+        val band = compose.onNodeWithTag("measurement.ruler_fill", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val major = tickBounds("measurement.ruler_tick_major")
+        assertTrue("major ticks drawn", major.isNotEmpty())
+        val visible = major.maxOf { minOf(it.bottom / d, band.bottom.value) - maxOf(it.top / d, band.top.value) }
+        val labels = compose.onAllNodesWithTag("measurement.ruler_label", useUnmergedTree = true).fetchSemanticsNodes()
+            .map { it.boundsInRoot.height / d }
+        println("RULER2853 extra=$extra band=${band.top}..${band.bottom} major=${major.map { it.top / d to it.bottom / d }.take(2)} visible=$visible labelH=${labels.take(2)}")
+        return visible
+    }
+
+    @Test fun aTallMajorTickIsWholeWithNumbersOnUnderALongNeedle() {
+        val h = majorHeightWithNumbers(mapOf("needle_width" to 3, "needle_height" to 70))
+        assertTrue("major 48dp with numbers on and a 70dp needle: $h", kotlin.math.abs(h - 48f) < 1f)
+    }
+
+    @Test fun aTallMajorTickIsWholeWithNumbersOnUnderTheDefaultNeedle() {
+        val h = majorHeightWithNumbers(emptyMap())
+        assertTrue("major 48dp with numbers on and the default needle: $h", kotlin.math.abs(h - 48f) < 1f)
+    }
+
+    @Test fun controlATallMajorTickWithoutNumbers() {
+        val h = majorHeightWithNumbers(mapOf("ruler_labels" to false))
+        assertTrue("CONTROL: major 48dp with no numbers' row: $h", kotlin.math.abs(h - 48f) < 1f)
+    }
+
+    // The numbers still sit above their majors, whole: the label is not clipped by its 14dp row or by the band.
+    @Test fun theNumbersStillSitWholeAboveTheirMajors() {
+        render(mapOf<String, Any>("major_tick_height" to 48, "needle_height" to 70, "needle_width" to 3), themed = true)
+        val labels = compose.onAllNodesWithTag("measurement.ruler_label", useUnmergedTree = true).fetchSemanticsNodes()
+            .map { it.boundsInRoot }.filter { it.width > 0f && it.height > 0f }
+        val major = tickBounds("measurement.ruler_tick_major")
+        assertTrue("labels drawn", labels.isNotEmpty())
+        val d = compose.density.density
+        for (l in labels) assertTrue("a label at least 10dp tall: ${l.height / d}", l.height / d >= 10f)
+        val nearest = labels.minBy { kotlin.math.abs(it.center.x - major[0].center.x) }
+        assertTrue("the label is above its major (${nearest.bottom / d} <= ${major[0].top / d})", nearest.bottom <= major[0].top + 1f)
     }
 
     @Test fun controlDefaultTicksKeepTodaysLook() {
