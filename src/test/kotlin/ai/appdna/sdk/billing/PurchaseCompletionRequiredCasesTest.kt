@@ -239,9 +239,12 @@ class PurchaseCompletionRequiredCasesTest {
           "verify_replies":{"tok_s":{"status":503}}
         }""")
         s.setDelegate()
-        val failed = s.drive { s.mgr.purchase(activity(), "monthly_sub") }.getOrNull()
-        assertTrue(failed is PurchaseResult.Failed)
-        assertEquals(1, events("purchase_failed"))
+        // A 503 is retryable: Play approved the purchase, so the caller resolves Pending (not Failed) and
+        // the purchase waits for a verify that answers.
+        val pending = s.drive { s.mgr.purchase(activity(), "monthly_sub") }.getOrNull()
+        assertEquals(PurchaseResult.Pending, pending)
+        assertEquals(0, events("purchase_failed"))
+        assertEquals(1, events("purchase_pending"))
         assertEquals(0, events("purchase_completed"))
 
         // The server recovers. identify's refresh takes the lock first and PARKS in its verify while
@@ -306,8 +309,8 @@ class PurchaseCompletionRequiredCasesTest {
           "listener_purchase_token":"tok_p",
           "verify_replies":{"tok_p":{"status":503}}
         }""")
-        val failed = s.drive { s.mgr.purchase(activity(), "lifetime_unlock") }.getOrNull()
-        assertTrue(failed is PurchaseResult.Failed)
+        val pending = s.drive { s.mgr.purchase(activity(), "lifetime_unlock") }.getOrNull()
+        assertEquals("a 503 verify leaves the approved purchase Pending", PurchaseResult.Pending, pending)
         s.setup.getJSONObject("verify_replies").put("tok_p", JSONObject("""{"status":200,"consume":false,"expires_at":null,"is_trial":false}"""))
 
         // The paywall's restore button: PaywallManager.handleRestore → restoreDetailed → restoreOutcome.
@@ -410,7 +413,22 @@ class PurchaseCompletionRequiredCasesTest {
         assertEquals(1, s.fake.launchCount) // no relaunch: it would answer ITEM_ALREADY_OWNED again
     }
 
-    @Test fun `ITEM_ALREADY_OWNED - a failed precedence-4 verify resolves Failed (R80), not a restore`() {
+    @Test fun `ITEM_ALREADY_OWNED - a refused precedence-4 verify resolves Failed, not a restore`() {
+        val s = scenario("""{
+          "product_details":{"lifetime_unlock":{"price_micros":4990000,"currency":"USD","product_type":"inapp"}},
+          "owned_purchases":[{"product_id":"lifetime_unlock","token":"tok_vf","order_id":"GPA.vf","acknowledged":false,"product_type":"inapp","purchase_state":"PURCHASED"}],
+          "play_response_codes":["ITEM_ALREADY_OWNED"],
+          "verify_replies":{"tok_vf":{"status":422,"error_code":"store_credentials_missing"}}
+        }""")
+        val r = s.drive { s.mgr.purchase(activity(), "lifetime_unlock") }.getOrNull()
+        assertTrue(r is PurchaseResult.Failed)
+        assertEquals("verificationFailed", (r as PurchaseResult.Failed).errorType)
+        assertEquals(1, events("purchase_failed"))
+        assertEquals(0, events("purchase_restored"))
+        assertEquals(0, events("purchase_completed"))
+    }
+
+    @Test fun `ITEM_ALREADY_OWNED - a verify that does not answer resolves Pending, not Failed and not a restore`() {
         val s = scenario("""{
           "product_details":{"lifetime_unlock":{"price_micros":4990000,"currency":"USD","product_type":"inapp"}},
           "owned_purchases":[{"product_id":"lifetime_unlock","token":"tok_vf","order_id":"GPA.vf","acknowledged":false,"product_type":"inapp","purchase_state":"PURCHASED"}],
@@ -418,9 +436,9 @@ class PurchaseCompletionRequiredCasesTest {
           "verify_replies":{"tok_vf":{"status":503}}
         }""")
         val r = s.drive { s.mgr.purchase(activity(), "lifetime_unlock") }.getOrNull()
-        assertTrue(r is PurchaseResult.Failed)
-        assertEquals("verificationFailed", (r as PurchaseResult.Failed).errorType)
-        assertEquals(1, events("purchase_failed"))
+        assertEquals(PurchaseResult.Pending, r)
+        assertEquals(0, events("purchase_failed"))
+        assertEquals("verification_pending", pipe!!.events().last { it.first == "purchase_pending" }.second.getString("reason"))
         assertEquals(0, events("purchase_restored"))
         assertEquals(0, events("purchase_completed"))
     }

@@ -374,6 +374,9 @@ internal class PurchaseCompletion(
         return cls
     }
 
+    /** How many purchases still wait for a verify that did not answer. */
+    internal fun pendingAttributionCount(): Int = ledger.attributions().size
+
     /** Does [op] have a live `purchase()` caller in this entry? (the purchase path, for `pendingProductId`) */
     private fun isLiveFor(entry: Entry, op: OwnedPurchase): Boolean =
         (entry == Entry.PURCHASE || entry == Entry.ITEM_ALREADY_OWNED) &&
@@ -407,6 +410,9 @@ internal class PurchaseCompletion(
         if (unacknowledged && op.token !in ledger.verifyAttempted()) {
             ledger.write(verifyAttempted = ledger.verifyAttempted() + op.token)
         }
+        // The attribution of an earlier purchase-path verify that could not finish: a later run
+        // reports the purchase with the paywall and experiment it was bought from, as the live caller would.
+        val attribution = if (live) null else ledger.attributions()[op.token]
         val verified: VerifiedPurchase = try {
             withTimeoutOrNull(WAIT_MS) {
                 mgr.receiptVerifier.verify(
@@ -414,8 +420,8 @@ internal class PurchaseCompletion(
                     productId = productId,
                     productType = op.productType,
                     platform = "android",
-                    paywallId = if (live) mgr.currentPaywallId else null,
-                    experimentId = if (live) mgr.currentExperimentId else null,
+                    paywallId = if (live) mgr.currentPaywallId else attribution?.paywallId?.ifEmpty { null },
+                    experimentId = if (live) mgr.currentExperimentId else attribution?.experimentId,
                 )
             } ?: throw BillingError.NetworkError(java.io.IOException("verification timed out after 30 s"))
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -424,11 +430,30 @@ internal class PurchaseCompletion(
             throw e
         } catch (e: Exception) {
             result.notCompleted += op.token
-            Log.warning("PurchaseCompletion: verify failed for $productId (${e.message}) — left for the next rescue")
-            // On the purchase path — the listener's own purchase, or the ITEM_ALREADY_OWNED owner of
-            // pendingProductId — the live caller resolves Failed (a timeout: networkError) with one
-            // purchase_failed; the token is left for the next ON_START / identify rescue.
-            if (isListener || live) mgr.reportVerificationFailure(productId, e, live)
+            val terminal = e is VerificationException && classifyVerifyStatus(e.httpStatus) == VerifyOutcomeClass.Terminal
+            Log.warning("PurchaseCompletion: verify failed for $productId (${e.message}) — ${if (terminal) "refused by the server" else "will retry"}")
+            if (terminal) {
+                // The server refused the purchase: on the purchase path the live caller resolves Failed with
+                // one purchase_failed; a pending attribution has nothing left to wait for.
+                if (attribution != null) ledger.write(attributions = ledger.attributions().apply { remove(op.token) })
+                if (isListener || live) mgr.reportVerificationFailure(productId, e, live)
+            } else if (isListener || live) {
+                // Play approved this purchase and only OUR verify did not answer (a timeout, a network
+                // error, a 5xx). That is not a failed purchase: the caller resolves Pending (one
+                // purchase_pending, no purchase_failed), the paywall and experiment are kept for the
+                // report, and the verify is retried in the background until it answers.
+                val paywallId = if (live) mgr.currentPaywallId.orEmpty() else ""
+                ledger.write(attributions = ledger.attributions().apply {
+                    put(op.token, PurchaseAttribution(
+                        productId = productId,
+                        paywallId = paywallId,
+                        experimentId = if (live) mgr.currentExperimentId else null,
+                        contentStamp = if (live) mgr.paywallContentStampFor(paywallId) else emptyMap(),
+                        queuedAt = clock(),
+                    ))
+                })
+                mgr.reportVerificationPending(productId, e, live)
+            }
             return
         }
         val plan = PurchaseCompletionPlan.decide(
@@ -443,10 +468,10 @@ internal class PurchaseCompletion(
         // 3. decide the live caller, THEN persist — one write (Q1): reported + pending finalize, the
         //    verify-attempted removal, the class cache, and (no live caller) the queue entry.
         val continuation = if (live) mgr.takeContinuation() else null
-        val paywallId = if (continuation != null) mgr.currentPaywallId else null
-        val experimentId = if (continuation != null) mgr.currentExperimentId else null
+        val paywallId = if (continuation != null) mgr.currentPaywallId else attribution?.paywallId?.ifEmpty { null }
+        val experimentId = if (continuation != null) mgr.currentExperimentId else attribution?.experimentId
         val metadata = if (continuation != null) mgr.currentPaywallMetadata else emptyMap()
-        val contentStamp = if (continuation != null) mgr.paywallContentStampFor(paywallId) else emptyMap()
+        val contentStamp = if (continuation != null) mgr.paywallContentStampFor(paywallId) else attribution?.contentStamp ?: emptyMap()
         val delivery = PendingDelivery(
             purchaseToken = op.token,
             transactionId = txId,
@@ -466,6 +491,7 @@ internal class PurchaseCompletion(
             verifyAttempted = ledger.verifyAttempted() - op.token,
             classCache = classCache,
             deliveries = if (continuation == null) ledger.deliveries().filter { it.purchaseToken != op.token } + delivery else null,
+            attributions = ledger.attributions().takeIf { op.token in it }?.apply { remove(op.token) },
         )
         reportedSinceIdentity += op.token
         afterPersistHook?.invoke()
@@ -488,6 +514,13 @@ internal class PurchaseCompletion(
         result.reportedTokens += op.token
         result.reportedProducts += productId
         if (continuation == null) result.queued++
+        // a purchase whose verify was pending is complete now — a paywall still waiting on it finishes.
+        if (continuation == null && attribution != null) {
+            mgr.verificationPendingResolved(productId, TransactionInfo(
+                transactionId = txId, productId = productId, purchaseDate = op.purchase.purchaseTime.toString(),
+                environment = verified.environment ?: TransactionInfo.DEFAULT_ENVIRONMENT,
+            ))
+        }
 
         // 5. the live caller (Q6) — resumed with Purchased; exactly one delivery between the inline call
         //    and the cancellation handler's enqueue.

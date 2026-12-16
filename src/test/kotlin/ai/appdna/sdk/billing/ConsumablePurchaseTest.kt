@@ -476,7 +476,8 @@ class ConsumablePurchaseTest {
         assertEquals("pw_2", pipe.props("purchase_completed").getString("paywall_id"))
     }
 
-    @Test fun `a verify timeout on the purchase path resolves Failed networkError and emits purchase_failed`() {
+    // was "resolves Failed networkError and emits purchase_failed" — Play approved it; only our verify was slow.
+    @Test fun `a verify timeout on the purchase path resolves Pending, emits purchase_pending, never purchase_failed`() {
         val s = scenario("""{
           "product_details":{"lifetime_unlock":{"price_micros":4990000,"currency":"USD","product_type":"inapp"}},
           "owned_purchases":[{"product_id":"lifetime_unlock","token":"tok_t","order_id":"GPA.t","acknowledged":false,"product_type":"inapp","purchase_state":"PURCHASED"}],
@@ -491,9 +492,9 @@ class ConsumablePurchaseTest {
         s.idle()
         shadowOf(Looper.getMainLooper()).idleFor(31, TimeUnit.SECONDS)
         s.idle()
-        val failed = result as PurchaseResult.Failed
-        assertEquals("networkError", failed.errorType)
-        assertEquals("networkError", pipe.props("purchase_failed").getString("error_type"))
+        assertEquals(PurchaseResult.Pending, result)
+        assertEquals(0, pipe.count("purchase_failed"))
+        assertEquals("verification_pending", pipe.props("purchase_pending").getString("reason"))
         assertEquals(emptyList<String>(), s.fake.acknowledgeCalls)
     }
 

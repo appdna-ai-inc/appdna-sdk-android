@@ -4,6 +4,23 @@ All notable changes to the AppDNA Android SDK are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- **A purchase Google Play approved is no longer shown as failed when AppDNA's verification is slow.** With AppDNA's own
+  billing, a `/billing/verify` that did not answer within 30 s (a slow or lost network reply), or answered with a 5xx,
+  401 or 429, ended the purchase `Failed(networkError)` with a `purchase_failed`: the paywall showed the failure and
+  went back to its button, and the purchase completed only at the next app start, without its paywall. It now resolves
+  `Pending` (`PurchasePendingException.reason == "verification_pending"`, one `purchase_pending` with
+  `reason: "verification_pending"`, no `purchase_failed`), the verification is retried in the background (about 5 s,
+  15 s, 30 s, 1 min, 2 min), and the purchase is reported once with the paywall and experiment it was bought from and
+  delivered through `onPurchaseCompleted`. A paywall keeps its button in progress for up to 90 s and finishes as a
+  normal success when the verification answers; past that, the button comes back and `onPaywallPurchaseFailed` reports
+  `errorType == "pending"` with no error banner. A verification the server REFUSES (another 4xx) still fails as before.
+
+### Added
+- `PurchasePendingException.reason` (`null` for a payment Play holds, `"verification_pending"` for the case above).
+
 ## [1.0.68] — 2026-12-15
 
 ### Fixed
