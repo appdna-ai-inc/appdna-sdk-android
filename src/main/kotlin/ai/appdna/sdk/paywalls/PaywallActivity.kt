@@ -3849,7 +3849,7 @@ internal fun PaywallSectionView(
             }
 
             Column(modifier = Modifier.fillMaxWidth().run { with(StyleEngine) { applyContainerStyle(section.style?.container) } }) {
-                when (displayStyle) {
+                when (PaywallMorePlans.shownStyle(displayStyle, morePlansLabel)) {
                     "horizontal_scroll", "carousel" -> {
                         // Horizontally scrollable plan cards — neighbours PEEK at both edges
                         // (48dp content padding), which is what distinguishes this style from
@@ -4510,13 +4510,9 @@ internal fun PaywallSectionView(
                         }
                     }
                     "single_hero" -> {
-                        // Mirror iOS PaywallRenderer.swift:2117-2122 — render
-                        // only the hero (first) plan; collapse remaining
-                        // plans under an expandable "More options" toggle so
-                        // the funnel defaults to the highlighted plan.
-                        // the hero is the authored DEFAULT plan (else the first), as iOS and the console draw it;
-                        // the others go under "More options" in their order. It was always the first plan.
-                        val heroIdx = plans.indexOfFirst { it.is_default == true }.takeIf { it >= 0 } ?: 0
+                        // #2887 — the hero is the default plan (else the first), as on iOS and in the console
+                        // (`PaywallSingleHero`); the rest wait behind "More options" on every platform.
+                        val heroIdx = PaywallSingleHero.heroIndex(plans.map { it.is_default == true })
                         plans.getOrNull(heroIdx)?.let { hero ->
                             PlanCard(
                                 plan = hero,
@@ -4529,7 +4525,7 @@ internal fun PaywallSectionView(
                             Spacer(Modifier.height(4.dp))
                             TextButton(
                                 onClick = { isHeroExpanded = !isHeroExpanded },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().testTag(PaywallSingleHero.TOGGLE_TAG),
                             ) {
                                 Text(
                                     text = if (isHeroExpanded) "Hide options" else "More options",
@@ -4543,8 +4539,7 @@ internal fun PaywallSectionView(
                             }
                             androidx.compose.animation.AnimatedVisibility(visible = isHeroExpanded) {
                                 Column(modifier = Modifier.fillMaxWidth()) {
-                                    plans.forEachIndexed { idx, plan ->
-                                        if (idx == heroIdx) return@forEachIndexed
+                                    plans.withIndex().filter { it.index != heroIdx }.forEach { (idx, plan) ->
                                         PlanCard(
                                             plan = plan,
                                             planIdx = idx,

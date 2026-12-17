@@ -23,9 +23,9 @@ import org.robolectric.annotation.Config
 class PaywallMorePlansRenderTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun render(label: String?) {
+    private fun render(label: String?, style: String = "vertical_stack") {
         val config = mutableMapOf<String, Any>(
-            "plan_display_style" to "vertical_stack",
+            "plan_display_style" to style,
             "plans" to listOf(
                 mapOf("id" to "month", "product_id" to "app.synthetic.month", "label" to "Monthly", "price_display" to "\$9.99", "use_store_price" to false, "is_default" to false),
                 mapOf("id" to "year", "product_id" to "app.synthetic.year", "label" to "\$49.99 a year", "description" to "Share with up to 5 people", "price_display" to "\$49.99", "use_store_price" to false, "is_default" to true),
@@ -73,6 +73,31 @@ class PaywallMorePlansRenderTest {
         assertEquals(0, tagged(PaywallMorePlans.LINK_TAG))
         assertTrue(shown("Monthly"))
     }
+
+    /**
+     * #2844 (owner decision 3 Dec): one tap on the link shows the plans the author put in the section, the same on iOS and
+     * Android. A single-hero section used to reveal only the hero again, the rest behind a second "More options" toggle.
+     */
+    @Test fun `on a single-hero section one tap on the link shows every plan, with no second toggle`() {
+        render("Show other plans", style = "single_hero")
+        compose.onNodeWithTag(PaywallMorePlans.LINK_TAG, useUnmergedTree = true).performClick()
+        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        assertTrue("every plan is drawn after one tap", shown("Monthly") && shown("\$49.99 a year"))
+        assertTrue("no second disclosure toggle", !shown("More options"))
+    }
+
+    /** #2887: without a label, the hero is the DEFAULT plan (as on iOS and in the console) and "More options" shows the rest. */
+    @Test fun `a single-hero section with no label heroes the default plan and its toggle shows the others`() {
+        render(null, style = "single_hero")
+        assertTrue("the default plan is the hero", shown("\$49.99 a year"))
+        assertTrue("the other plan waits behind the toggle", !shown("Monthly"))
+        assertTrue("the hero layout's own toggle", shown("More options"))
+        compose.onNodeWithTag(PaywallSingleHero.TOGGLE_TAG, useUnmergedTree = true).performClick()
+        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        assertTrue("the other plan after the toggle", shown("Monthly"))
+    }
+
+
     /** A paywall whose plans section (collapsed behind the link) and CTA are pinned to the bottom zone. */
     private fun renderPinned(defaultYear: Boolean) {
         val plans = listOf(

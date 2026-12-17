@@ -3509,7 +3509,7 @@ class SharedFixtureTest(
             val label = M.label(d?.more_plans_label)
             val selected = if (c.isNull("selected")) null else c.optString("selected")
             val ids = M.visibleIds(plans, label, c.optBoolean("revealed", false), selected)
-            "${label ?: ""}|${ids.joinToString(",")}"
+            "${label ?: ""}|${ids.joinToString(",")}|${M.shownStyle(d?.plan_display_style ?: "vertical_stack", label)}|${plans.getOrNull(ai.appdna.sdk.paywalls.PaywallSingleHero.heroIndex(plans.map { it.second }))?.first ?: ""}"
         }
     }
 

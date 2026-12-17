@@ -38,11 +38,30 @@ object PaywallMorePlans {
         return plans.firstOrNull { it.second }?.first ?: plans.firstOrNull()?.first
     }
 
+    /**
+     * The plan layout the section draws (#2844, owner decision 3 Dec: one tap on the link shows the plans the author put
+     * in the section, the same on iOS and Android). A `single_hero` layout shows one plan, so behind the link it would
+     * hide the rest again; with a label it draws as `vertical_stack`. Every other layout is drawn as authored.
+     */
+    fun shownStyle(style: String, label: String?): String =
+        if (label != null && style.trim().lowercase() == "single_hero") "vertical_stack" else style
+
     /** The plan ids drawn: all of them unless the section is collapsed and not yet revealed. */
     fun visibleIds(plans: List<Pair<String, Boolean>>, label: String?, revealed: Boolean, selectedId: String?): List<String> {
         if (label == null || revealed) return plans.map { it.first }
         return listOfNotNull(summaryId(plans, selectedId))
     }
+}
+
+/**
+ * The `single_hero` plans layout (#2887): the hero card is the `is_default` plan, else the first; every other plan waits
+ * behind the layout's "More options" toggle. The same rule as iOS `PaywallSingleHero` and the console preview, pinned by
+ * the shared fixture `dto_parsing/paywall_more_plans` (its fourth field).
+ */
+object PaywallSingleHero {
+    const val TOGGLE_TAG = "appdna_paywall_single_hero_toggle"
+
+    fun heroIndex(defaults: List<Boolean>): Int = defaults.indexOfFirst { it }.takeIf { it >= 0 } ?: 0
 }
 
 /**
