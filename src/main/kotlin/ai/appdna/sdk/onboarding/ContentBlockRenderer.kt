@@ -974,6 +974,8 @@ data class TimelineItem(
     // foreground while keeping the status circle's `default → upcoming`
     // fallback in `timelineStatusColor` (line 2554) intact.
     val status: String? = null,  // completed | current | upcoming
+    /** An image drawn in the item's disc on the card layout, in place of `icon` (see [TimelineItemMarker]). */
+    val image_url: String? = null,
 )
 
 /** Animated loading item config. */
@@ -7097,13 +7099,18 @@ private fun TimelineCardsBlock(
                     modifier = Modifier.size(28.dp).clip(CircleShape).background(statusColor),
                     contentAlignment = Alignment.Center,
                 ) {
-                    val icon = item.icon?.takeIf { it.isNotBlank() }
-                    if (item.status == "completed") {
-                        Icon(imageVector = Icons.Filled.Check, contentDescription = "Completed", tint = Color.White, modifier = Modifier.size(12.dp))
-                    } else if (icon != null) {
-                        Text(text = icon, fontSize = 14.sp)
-                    } else if (item.status == "current") {
-                        Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(Color.White))
+                    when (val marker = TimelineItemMarker.resolve(item.status, item.image_url, item.icon)) {
+                        TimelineItemMarker.Check ->
+                            Icon(imageVector = Icons.Filled.Check, contentDescription = "Completed", tint = Color.White, modifier = Modifier.size(12.dp))
+                        is TimelineItemMarker.Image -> ai.appdna.sdk.core.NetworkImage(
+                            url = marker.url,
+                            modifier = Modifier.size(28.dp).clip(CircleShape).testTag("timeline_disc_image_$index"),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            placeholderColor = Color.Transparent,
+                        )
+                        is TimelineItemMarker.Icon -> Text(text = marker.text, fontSize = 14.sp)
+                        TimelineItemMarker.Dot -> Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(Color.White))
+                        TimelineItemMarker.None -> Unit
                     }
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
