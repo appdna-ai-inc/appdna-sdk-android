@@ -3374,7 +3374,8 @@ internal fun PaywallSectionView(
                               // An `inline` badge sits BESIDE the name, as iOS `PlanCard` draws it (`HStack(name, badge)`).
                               Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 // this plan's own name type merged over the section style; its colour wins.
-                                val planLabel = PaywallPurchaseElements.planLabelLook(plan)
+                                // under it, the section's name type for this card's selection state.
+                                val planLabel = PaywallPurchaseElements.planLabelLook(plan, PaywallPurchaseElements.planNameState(section.looks, isSelected))
                                 Text(
                                     text = loc("plan.$planIdx.name", plan.displayName),
                                     style = planLabel?.let { lk ->
@@ -4805,7 +4806,8 @@ internal fun PaywallSectionView(
                                               Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 // this plan's own name type merged over the section style; its colour wins. The
                                                 // same as `fun PlanCard`: this default arm is a separate implementation and drew neither.
-                                                val planLabel = PaywallPurchaseElements.planLabelLook(plan)
+                                                // under it, the section's name type for this card's selection state.
+                                                val planLabel = PaywallPurchaseElements.planLabelLook(plan, PaywallPurchaseElements.planNameState(section.looks, isSelected))
                                                 Text(
                                                     text = loc("plan.$planIdx.name", plan.displayName),
                                                     style = planLabel?.let { lk ->
@@ -5749,10 +5751,16 @@ internal fun PaywallSectionView(
                             // half-star (4.5\u2605 rendered as 4 solid stars).
                             // Mirrors iOS PaywallRenderer.swift socialProofSection
                             // app_rating star loop.
+                            // `star_size` / `star_style: outline` (`reviewStarLook`): an earned star drawn as an
+                            // outline; and the section's `star_color`, which the console has always offered and this drew
+                            // as a fixed amber.
+                            val stars = PaywallPurchaseElements.reviewStarLook(section.looks)
+                            val starTint = section.data.star_color?.let { parseHexColor(it) } ?: Color(0xFFFBBF24)
                             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                 for (i in 0 until 5) {
                                     val delta = rating - i
                                     val (vector, alpha) = when {
+                                        stars.outline -> Icons.Filled.StarBorder to (if (delta >= 0.5) 1f else 0.6f)
                                         delta >= 1.0 -> Icons.Filled.Star to 1f
                                         delta >= 0.5 -> Icons.AutoMirrored.Filled.StarHalf to 1f
                                         else -> Icons.Filled.StarBorder to 0.6f
@@ -5760,8 +5768,8 @@ internal fun PaywallSectionView(
                                     Icon(
                                         imageVector = vector,
                                         contentDescription = null,
-                                        tint = Color(0xFFFBBF24).copy(alpha = alpha),
-                                        modifier = Modifier.size(20.dp),
+                                        tint = starTint.copy(alpha = starTint.alpha * alpha),
+                                        modifier = Modifier.size((stars.size ?: 20f).dp).testTag(PaywallPurchaseElements.TAG_REVIEW_STAR),
                                     )
                                 }
                             }
@@ -7397,12 +7405,17 @@ private fun PaywallReviewsCarouselSection(
             ) {
                 // Star rating
                 if (showStars && review.rating != null) {
+                    // `star_size` / `star_style: outline` (`reviewStarLook`): an earned star drawn as an outline,
+                    // an unearned one faded so the row still reads as a rating.
+                    val stars = PaywallPurchaseElements.reviewStarLook(section.looks)
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         repeat(5) { star ->
+                            val earned = star < review.rating.toInt()
                             Text(
-                                text = if (star < review.rating.toInt()) "\u2605" else "\u2606",
-                                color = starClr,
-                                fontSize = 16.sp,
+                                text = if (earned && !stars.outline) "\u2605" else "\u2606",
+                                color = if (stars.outline && !earned) starClr.copy(alpha = starClr.alpha * 0.4f) else starClr,
+                                fontSize = (stars.size ?: 16f).sp,
+                                modifier = Modifier.testTag(PaywallPurchaseElements.TAG_REVIEW_STAR),
                             )
                         }
                     }

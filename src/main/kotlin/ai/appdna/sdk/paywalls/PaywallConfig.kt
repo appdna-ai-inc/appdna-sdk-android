@@ -265,6 +265,14 @@ data class PaywallSectionLooks(
     val icon_bg_color: String? = null,
     val icon_bg_opacity: Float? = null,
     val icon_bg_size: Float? = null,
+    /** the plan name's colour and size (8-48) on the selected plan and on the others ([PaywallPurchaseElements.planNameState]). */
+    val selected_name_color: String? = null,
+    val unselected_name_color: String? = null,
+    val selected_name_font_size: Float? = null,
+    val unselected_name_font_size: Float? = null,
+    /** the review stars' size (8-40) and style (`outline`) ([PaywallPurchaseElements.reviewStarLook]). */
+    val star_size: Float? = null,
+    val star_style: String? = null,
 ) {
     companion object {
         /** The looks of a section, or null. */
@@ -2372,6 +2380,12 @@ internal object PaywallConfigParser {
                     icon_bg_color = m.str(SURFACE, path, "icon_bg_color"),
                     icon_bg_opacity = m.num(SURFACE, path, "icon_bg_opacity")?.toFloat(),
                     icon_bg_size = m.num(SURFACE, path, "icon_bg_size")?.toFloat(),
+                    selected_name_color = m.str(SURFACE, path, "selected_name_color"),
+                    unselected_name_color = m.str(SURFACE, path, "unselected_name_color"),
+                    selected_name_font_size = m.num(SURFACE, path, "selected_name_font_size")?.toFloat(),
+                    unselected_name_font_size = m.num(SURFACE, path, "unselected_name_font_size")?.toFloat(),
+                    star_size = m.num(SURFACE, path, "star_size")?.toFloat(),
+                    star_style = m.str(SURFACE, path, "star_style"),
                 ).takeIf { it != PaywallSectionLooks() }
             },
         )

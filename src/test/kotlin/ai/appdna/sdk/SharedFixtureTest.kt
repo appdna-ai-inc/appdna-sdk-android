@@ -3569,6 +3569,13 @@ class SharedFixtureTest(
             if (type == "timeline_tail") return@map "${n(e.connectorTail(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull())))}|${e.connectorTailHex(d) ?: ""}"
             if (type == "feature_chip_box") return@map e.featureChipBox(d?.item_font_size).let { b -> listOf(b.line, b.height, b.padV, b.padH, b.gap).joinToString("|") { x -> if (x % 1f == 0f) x.toInt().toString() else x.toString() } }
             if (type == "plan_price_weight") return@map e.planPriceWeight(d?.plans?.firstOrNull())?.toString() ?: ""
+            if (type == "plan_name_state") {
+                val l = ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull())
+                fun enc(lk: ai.appdna.sdk.paywalls.PaywallPurchaseElements.PlanLabelLook?) = lk?.let { "${it.color ?: ""}|${it.size?.let { s -> n(s) } ?: ""}|${it.weight ?: ""}" } ?: "none"
+                val p0 = d?.plans?.firstOrNull()
+                return@map "${enc(e.planLabelLook(p0, e.planNameState(l, true)))};${enc(e.planLabelLook(p0, e.planNameState(l, false)))}"
+            }
+            if (type == "review_stars") return@map e.reviewStarLook(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull())).let { r -> "${r.size?.let { n(it) } ?: ""}|${r.outline}" }
             if (type == "plan_label") return@map e.planLabelLook(d?.plans?.firstOrNull())?.let { lk -> "${lk.color ?: ""}|${lk.size?.let { n(it) } ?: ""}|${lk.weight ?: ""}" } ?: "none"
             if (type == "segmented_padding") return@map e.segmentedPadding(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))?.let { n(it) } ?: ""
             if (type == "segmented_weight") return@map e.segmentedFontWeight(ai.appdna.sdk.paywalls.PaywallSectionLooks.of(parsed?.sections?.firstOrNull()))?.toString() ?: ""
