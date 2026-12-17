@@ -59,6 +59,18 @@ object SocialProofVariants {
         return n.coerceIn(24.0, 96.0).toFloat()
     }
 
+    /**
+     * award: a laurel branch's height, `laurel_size` (a block's `field_config`, a paywall section's config) clamped 24..96,
+     * default 44; its width keeps the branch's 18 x 44 box (#2795, console `laurelSize`).
+     */
+    fun laurelSize(v: Any?): Float {
+        val n = (v as? Number)?.toDouble()?.takeIf { it.isFinite() } ?: 44.0
+        return n.coerceIn(24.0, 96.0).toFloat()
+    }
+
+    /** The laurel branch's width for a height (the 18 x 44 box). */
+    fun laurelWidth(height: Float): Float = height * 18f / 44f
+
     /** avatars: how far each photo overlaps the previous one (console `avatarOverlap`). */
     fun avatarOverlap(size: Float): Float = Math.round(size * 12f / 44f).toFloat()
 
@@ -124,8 +136,8 @@ object SocialProofVariants {
 
 /** One laurel branch: a curved stem with seven outer and five inner leaves. */
 @Composable
-internal fun LaurelBranch(mirrored: Boolean, color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(18.dp, 44.dp)) {
+internal fun LaurelBranch(mirrored: Boolean, color: Color, modifier: Modifier = Modifier, height: Float = 44f) {
+    Canvas(modifier.size(SocialProofVariants.laurelWidth(height).dp, height.dp)) {
         val sx = size.width / 18f
         val sy = size.height / 44f
         val stem = SocialProofVariants.laurelStem(mirrored)
@@ -164,6 +176,8 @@ fun SocialProofVariantRow(
     /** avatars: `field_config.ring_color`, else [surfaceHex] (a paywall's page), else white under dark ink / black under light. */
     ringHex: String? = null,
     surfaceHex: String? = null,
+    /** award: `laurel_size` ([SocialProofVariants.laurelSize]); null = 44. */
+    laurelSizeValue: Any? = null,
 ) {
     if (resolved.items.isEmpty()) return
     val base = ink.takeOrElse { LocalContentColor.current }
@@ -187,7 +201,7 @@ fun SocialProofVariantRow(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier.testTag("social_proof.award_item").clearAndSetSemantics { contentDescription = label },
                     ) {
-                        LaurelBranch(false, strong)
+                        LaurelBranch(false, strong, height = SocialProofVariants.laurelSize(laurelSizeValue))
                         // Up to 140 wide (was 96, which wrapped a "4.8 ★★★★★" / "100K+ store ratings" award onto four lines),
                         // and line heights of 1.2× the size: the theme's fixed 24sp line height spread an 11sp subtitle
                         // into a column taller than the laurels. iOS and the console use the same 140.
@@ -195,7 +209,7 @@ fun SocialProofVariantRow(
                             Text(item.title ?: "", fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = fg, textAlign = TextAlign.Center, maxLines = 2)
                             item.subtitle?.let { Text(it, fontSize = 11.sp, lineHeight = 13.sp, color = fg.copy(alpha = 0.7f), textAlign = TextAlign.Center, maxLines = 2) }
                         }
-                        LaurelBranch(true, strong)
+                        LaurelBranch(true, strong, height = SocialProofVariants.laurelSize(laurelSizeValue))
                     }
                 }
             }

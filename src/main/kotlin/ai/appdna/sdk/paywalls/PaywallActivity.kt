@@ -2772,6 +2772,14 @@ internal fun PaywallSectionView(
                                  * tables — falling back to an emoji and then a visible placeholder,
                                  * so an unmapped name is seen rather than printed as prose.
                                  */
+                                // #2795: a check at the authored weight, drawn as a stroked path (iOS + console same shape).
+                                PaywallCheckWeight.resolve(item.icon, section.looks?.icon_weight) != null ->
+                                    PaywallCheckGlyph(
+                                        weight = PaywallCheckWeight.resolve(item.icon, section.looks?.icon_weight)!!,
+                                        sizeDp = 18f,
+                                        color = StyleEngine.parseColor(featureIconHex(included)),
+                                        modifier = iconModifier,
+                                    )
                                 ai.appdna.sdk.core.NamedIcon.reference(item.icon) != null -> {
                                     // TINTED like the check beside it. Without a colour the vector drew in
                                     // the theme's default ink — near-black on a dark paywall — while iOS
@@ -5667,6 +5675,7 @@ internal fun PaywallSectionView(
                                 accentHex = section.data?.accent_color,
                                 textHex = section.data?.text_color,
                                 surfaceHex = LocalPaywallPageHex.current,
+                                laurelSizeValue = section.looks?.laurel_size,
                             )
                         }
                     }
