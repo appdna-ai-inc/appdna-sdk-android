@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.Icon
@@ -21,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -84,8 +86,13 @@ internal fun GroupedPlanList(
     indicator: PaywallPlanIndicator? = null,
     /** The drawn check's ink: readable on the selected colour. */
     indicatorCheckInk: Color = Color.White,
+    /** `row_style: price_first`: the price as the row title, the label under it, nothing at the right but the indicator. */
+    rowStyle: String? = null,
+    /** `selection_indicator: check`: a bare check on the selected row, nothing on the others. */
+    selectionIndicator: String? = null,
 ) {
     val radioLeading = radioPosition == "leading"
+    val (priceFirst, check) = PaywallVariantLooks.planRow(rowStyle, selectionIndicator)
     val shape = RoundedCornerShape(radius)
     Column(
         modifier = Modifier
@@ -125,10 +132,21 @@ internal fun GroupedPlanList(
                         modifier = Modifier.size(22.dp).testTag(if (radioLeading) GroupedPlanListTags.CIRCLE_LEADING else GroupedPlanListTags.CIRCLE),
                     )
                 }
-                if (radioLeading) {
+                if (radioLeading && !check && !priceFirst) {
                     circle()
                     Spacer(Modifier.width(12.dp))
                 }
+                if (priceFirst) {
+                    Column(modifier = Modifier.weight(1f).testTag(PaywallVariantLooks.PRICE_FIRST_ROW_TAG)) {
+                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(loc("plan.$index.price", plan.displayPrice), color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            plan.displayPeriod?.takeIf { it.isNotBlank() }?.let { Text(it, color = ink.copy(alpha = 0.65f), fontSize = 12.sp) }
+                            PaywallPlanBadge.text(plan.badge)?.let { badge(loc("plan.$index.badge", it)) }
+                        }
+                        Text(loc("plan.$index.name", plan.displayName), color = ink.copy(alpha = 0.65f), fontSize = 13.sp)
+                        plan.description?.takeIf { it.isNotBlank() }?.let { Text(loc("plan.$index.description", it), color = ink.copy(alpha = 0.65f), fontSize = 13.sp) }
+                    }
+                } else {
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         val name = plan.packQuantity?.let { q -> "$q ${plan.unit_label?.takeIf { it.isNotBlank() } ?: plan.displayName}" }
@@ -159,7 +177,20 @@ internal fun GroupedPlanList(
                         Text(it, color = ink.copy(alpha = 0.65f), fontSize = 12.sp)
                     }
                 }
-                if (radioPosition == "trailing") {
+                }
+                if (check) {
+                    Spacer(Modifier.width(12.dp))
+                    // a bare check on the selected row; the others keep its room so rows do not shift.
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(22.dp).alpha(if (selected) 1f else 0f)
+                            .then(if (selected) Modifier.testTag(PaywallVariantLooks.CHECK_INDICATOR_TAG) else Modifier),
+                    )
+                } else if (if (priceFirst) radioPosition != "none" else radioPosition == "trailing") {
+                    // a price-first row has no leading text column to put a circle before, so its circle is at the end
+                    // unless `radio_position: none` (iOS `GroupedPlanListView` same).
                     Spacer(Modifier.width(12.dp))
                     circle()
                 }

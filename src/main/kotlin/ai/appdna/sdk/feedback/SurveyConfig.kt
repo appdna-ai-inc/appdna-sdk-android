@@ -131,9 +131,14 @@ data class SurveyQuestion(
     val icon: ai.appdna.sdk.core.IconReference? = null,
     /** where [imageUrl] is drawn, as authored (`top` / `trailing`). Read it through [imagePosition]. */
     val imagePositionRaw: String? = null,
+    /** how the image ABOVE the question is drawn, as authored (`avatar` / banner). Read it through [imageStyle]. */
+    val imageStyleRaw: String? = null,
 ) {
     /** Where the question image is drawn ([SurveyQuestionImagePosition]). */
     val imagePosition: SurveyQuestionImagePosition get() = SurveyQuestionImagePosition.resolve(imagePositionRaw)
+
+    /** How the image above the question is drawn ([SurveyQuestionImageStyle]). */
+    val imageStyle: SurveyQuestionImageStyle get() = SurveyQuestionImageStyle.resolve(imageStyleRaw)
 
     /** an `info` item: static content (heading = text, paragraph = subtitle); no answer, never required. */
     val isInfo: Boolean get() = type.trim().lowercase() == "info"
@@ -249,6 +254,7 @@ data class SurveyQuestion(
                 imageUrl = data["image_url"] as? String,
                 // Lenient: a non-string is ignored (above the question), as iOS's LenientScalar ignores it.
                 imagePositionRaw = data["image_position"] as? String,
+                imageStyleRaw = data["image_style"] as? String,
                 subtitle = (data["subtitle"] as? String)?.takeIf { it.isNotBlank() },
                 // Lenient: a non-string is ignored (rows), as iOS's LenientScalar ignores it.
                 displayStyle = choiceConfig?.get("display_style") as? String,
@@ -444,6 +450,23 @@ data class TriggerCondition(val field: String, val operator: String, val value: 
 // the legacy `theme` is mergeable so Compose can short-circuit re-emits when
 // the resolved theme is structurally equal.
 @Stable
+/**
+ * How a survey question's image above the question is drawn: `avatar` (trimmed, any case) is a 40dp circle at the
+ * leading edge (a person or a brand initial); anything else draws the banner image. Shared fixture
+ * `dto_parsing/survey_question_image_style` (iOS `SurveyQuestionImageStyle`, console `survey-question-layout.ts`).
+ */
+enum class SurveyQuestionImageStyle(val wire: String) {
+    BANNER("banner"), AVATAR("avatar");
+
+    companion object {
+        /** The avatar's side, in dp. */
+        const val AVATAR_DP = 40
+        const val AVATAR_TAG = "appdna_survey_question_avatar"
+        fun resolve(raw: String?): SurveyQuestionImageStyle =
+            if (raw?.trim()?.lowercase() == "avatar") AVATAR else BANNER
+    }
+}
+
 /**
  * Where a survey question's image is drawn: `trailing` (trimmed, any case) puts it beside the question title as a small
  * rounded thumbnail; anything else, absent included, draws it above the question. Shared fixture

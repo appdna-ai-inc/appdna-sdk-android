@@ -1322,13 +1322,17 @@ fun PaywallScreen(
             ) {
                 // the close control floats over the top corner; when the first section does not own the top
                 // (a plan card first, on a sheet), the body starts below the control instead of under it.
-                if (!paywallSplit && PaywallHeaderInset.reservesTopForFirstSection(config.dismiss, scrollableSections.firstOrNull()?.type)) {
+                // A nav-row title owns the top row whatever the first section is: the body starts below it too.
+                val hasNavTitle = PaywallVariantLooks.navTitle(config.dismiss?.nav_title) != null
+                if (!paywallSplit && (hasNavTitle || PaywallHeaderInset.reservesTopForFirstSection(config.dismiss, scrollableSections.firstOrNull()?.type))) {
                     item(key = "close_reserve") {
                         // full screen, the body column already starts below the status bar (see its top padding)
                         val bodyBelowStatusBar = fullscreenPresentation && !(heroBleedsTop && !paywallSplit)
                         // The status bar is added at layout, not read here in composition: `bodyCloseReserve`
                         // with no status inset, then the bar's height when the body is not already below it.
-                        val reserve = (PaywallHeaderInset.closeControlBottom(config.dismiss) + 8 - (config.layout.padding ?: PAYWALL_PAGE_PADDING).toDouble()).dp
+                        // a nav-row title: the row of the controls, whether or not a close is drawn in it
+                        val reserve = (if (hasNavTitle) PaywallVariantLooks.navTitleReserve(config.dismiss, (config.layout.padding ?: PAYWALL_PAGE_PADDING).toDouble())
+                            else PaywallHeaderInset.closeControlBottom(config.dismiss) + 8 - (config.layout.padding ?: PAYWALL_PAGE_PADDING).toDouble()).dp
                         val reserveInset = if (bodyBelowStatusBar) WindowInsets(0) else WindowInsets.statusBars
                         Spacer(Modifier.heightWithTopInset(reserve, reserveInset).testTag(PAYWALL_CLOSE_RESERVE_TAG))
                     }
@@ -1888,6 +1892,31 @@ fun PaywallScreen(
                         fontSize = (ctaData.restore_font_size ?: 15f).sp,
                     )
                 }
+            }
+        }
+
+        // A title centred in the row of the back / close controls (`dismiss.nav_title`): on their row (the close's
+        // [PaywallCloseGeometry]: its top inset and its box height), clear of both corners (`side + box + 8` each side).
+        PaywallVariantLooks.navTitle(config.dismiss?.nav_title)?.let { nav ->
+            val g = PaywallCloseGeometry.of(config.dismiss)
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = g.top.dp, start = (g.side + g.box + 8).dp, end = (g.side + g.box + 8).dp)
+                    .height(g.box.dp)
+                    .testTag(PaywallVariantLooks.NAV_TITLE_TAG)
+                    .semantics { heading() },
+            ) {
+                Text(
+                    text = loc("dismiss.nav_title", nav.text),
+                    color = nav.colorHex?.let { parseHexColor(it) } ?: PaywallTextDefaults.readable(config.pageBackgroundHex()),
+                    fontSize = nav.fontSize.sp,
+                    fontWeight = FontWeight(nav.fontWeight),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
             }
         }
 
@@ -4358,6 +4387,8 @@ internal fun PaywallSectionView(
                                     ?: section.data?.selected_border_color?.takeIf { it.isNotBlank() }?.let {
                                         groupedCheckHex(it, section.data.selected_text_color, fillHex, PaywallTextDefaults.readableHex(fillHex))
                                     } ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1")),
+                            rowStyle = section.data?.row_style,
+                            selectionIndicator = section.data?.selection_indicator,
                         )
                     }
                     "grid" -> {
@@ -5768,6 +5799,9 @@ internal fun PaywallSectionView(
                          * stars because that is the reading order of the pattern, and where the
                          * countdown branch puts its own label (iOS SocialProof.swift).
                          */
+                        // `star_color` and `caption_position` (`PaywallVariantLooks.rating`): above the stars by default.
+                        val (ratingStarHex, captionBelow) = PaywallVariantLooks.rating(section.data?.star_color, section.data?.caption_position)
+                        val ratingCaption: @Composable () -> Unit = {
                         section.data?.text?.takeIf { it.isNotBlank() }?.let { caption ->
                             Text(
                                 text = loc("social_proof.text", caption),
@@ -5783,6 +5817,8 @@ internal fun PaywallSectionView(
                                 },
                             )
                         }
+                        }
+                        if (!captionBelow) ratingCaption()
                         section.data?.rating?.let { rating ->
                             // \u2014 render 5 fixed stars
                             // with filled/half/outline based on rating instead
@@ -5790,7 +5826,7 @@ internal fun PaywallSectionView(
                             // half-star (4.5\u2605 rendered as 4 solid stars).
                             // Mirrors iOS PaywallRenderer.swift socialProofSection
                             // app_rating star loop.
-                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.testTag(PaywallVariantLooks.STARS_TAG)) {
                                 for (i in 0 until 5) {
                                     val delta = rating - i
                                     val (vector, alpha) = when {
@@ -5801,7 +5837,7 @@ internal fun PaywallSectionView(
                                     Icon(
                                         imageVector = vector,
                                         contentDescription = null,
-                                        tint = Color(0xFFFBBF24).copy(alpha = alpha),
+                                        tint = parseHexColor(ratingStarHex).copy(alpha = alpha),
                                         modifier = Modifier.size(20.dp),
                                     )
                                 }
@@ -5819,6 +5855,8 @@ internal fun PaywallSectionView(
                                 )
                             }
                         }
+                        // `caption_position: below`: the caption under the stars.
+                        if (captionBelow) ratingCaption()
                         section.data?.testimonial?.let {
                             Spacer(Modifier.height(8.dp))
                             Text(
@@ -6182,6 +6220,52 @@ internal fun PaywallSectionView(
                     .border(1.dp, StyleEngine.parseColor(testimonialCard.border).copy(alpha = testimonialCard.borderAlpha.toFloat()), RoundedCornerShape(12.dp))
                     .padding(16.dp)
             } else Modifier
+            // `layout: avatar_leading`: the avatar LEFT of a left-aligned quote, the author under it, on a card.
+            if (PaywallVariantLooks.testimonialAvatarLeading(section.data?.layout)) {
+                Row(
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        // The card follows the page as the `card` layout's does ([PaywallTextDefaults.testimonialCard]).
+                        .background(StyleEngine.parseColor(testimonialCard.fill).copy(alpha = testimonialCard.fillAlpha.toFloat()), RoundedCornerShape(12.dp))
+                        .border(1.dp, StyleEngine.parseColor(testimonialCard.border).copy(alpha = testimonialCard.borderAlpha.toFloat()), RoundedCornerShape(12.dp))
+                        .padding(16.dp)
+                        .run { with(StyleEngine) { applyContainerStyle(section.style?.container) } },
+                ) {
+                    val side = PaywallVariantLooks.TESTIMONIAL_AVATAR_DP.dp
+                    val avatarUrl = section.data?.avatar_url
+                    if (!avatarUrl.isNullOrBlank()) {
+                        ai.appdna.sdk.core.NetworkImage(
+                            url = avatarUrl,
+                            modifier = Modifier.size(side).clip(CircleShape).testTag(PaywallVariantLooks.AVATAR_LEADING_TAG),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        )
+                    } else {
+                        val initials = (section.data?.author_name ?: "").split(" ").mapNotNull { it.firstOrNull()?.uppercaseChar()?.toString() }.take(2).joinToString("")
+                        Box(
+                            modifier = Modifier.size(side).clip(CircleShape).background(ai.appdna.sdk.AppDNA.brandAccentColor().copy(alpha = 0.2f))
+                                .testTag(PaywallVariantLooks.AVATAR_LEADING_TAG),
+                            contentAlignment = Alignment.Center,
+                        ) { Text(initials, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ai.appdna.sdk.AppDNA.brandAccentColor()) }
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = loc("testimonial.quote", section.data?.quote ?: section.data?.testimonial ?: ""),
+                            style = quoteStyle.copy(textAlign = TextAlign.Start),
+                            modifier = quoteElementModifier,
+                        )
+                        section.data?.author_name?.takeIf { it.isNotBlank() }?.let {
+                            Text(
+                                "\u2014 ${loc("testimonial.author_name", it)}",
+                                style = authorNameStyle.copy(color = testimonialInk.copy(alpha = 0.6f), fontSize = 12.sp, fontWeight = FontWeight.Normal),
+                                modifier = authorNameElementModifier,
+                            )
+                        }
+                    }
+                }
+            } else {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
@@ -6290,6 +6374,7 @@ internal fun PaywallSectionView(
                         }
                     }
                 }
+            }
             }
         }
         // 12 new paywall section types

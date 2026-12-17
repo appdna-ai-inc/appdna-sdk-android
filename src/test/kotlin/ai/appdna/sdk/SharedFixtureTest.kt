@@ -638,6 +638,8 @@ class SharedFixtureTest(
             "resolve_survey_content_items" -> runSurveyContentItems(action, spy)
             "resolve_survey_question_alignment" -> runSurveyQuestionAlignment(action, spy)
             "resolve_survey_question_image_position" -> runSurveyQuestionImagePosition(action, spy)
+            "resolve_survey_question_image_style" -> runSurveyQuestionImageStyle(action, spy)
+            "resolve_paywall_variant_looks" -> runPaywallVariantLooks(action, spy)
             "resolve_ruler_slider" -> runRulerSlider(action, spy)
             "resolve_paywall_faq_section" -> runPaywallFaqSection(action, spy)
             "decode_paywall_wrong_types" -> runPaywallWrongTypes(action, spy)
@@ -3478,6 +3480,40 @@ class SharedFixtureTest(
             @Suppress("UNCHECKED_CAST")
             val q = ai.appdna.sdk.feedback.SurveyQuestion.fromMap(cases.getJSONObject(i).getJSONObject("question").asMap().filterValues { it != null } as Map<String, Any>)
             "${q.imagePosition.wire}|${q.imageUrl ?: "-"}"
+        }
+    }
+
+    /** the image above a survey question as an avatar, through the REAL question decode: `style|position|url`. */
+    private fun runSurveyQuestionImageStyle(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_survey_question_image_style without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            @Suppress("UNCHECKED_CAST")
+            val q = ai.appdna.sdk.feedback.SurveyQuestion.fromMap(cases.getJSONObject(i).getJSONObject("question").asMap().filterValues { it != null } as Map<String, Any>)
+            "${q.imageStyle.wire}|${q.imagePosition.wire}|${q.imageUrl ?: "-"}"
+        }
+    }
+
+    /** the paywall variant looks through the REAL paywall parse (a one-section paywall from `section` and `dismiss`). */
+    private fun runPaywallVariantLooks(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_variant_looks without cases")
+        val L = ai.appdna.sdk.paywalls.PaywallVariantLooks
+        fun n(v: Float): String = if (v == Math.round(v).toFloat()) Math.round(v).toString() else v.toString()
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val kind = c.getString("kind")
+            val doc = mutableMapOf<String, Any>("id" to "p", "name" to "p",
+                "layout" to mapOf("type" to "stack", "sections" to (c.optJSONObject("section")?.asMap()?.filterValues { it != null }?.let { listOf(it) } ?: emptyList<Any>())))
+            c.optJSONObject("dismiss")?.asMap()?.filterValues { it != null }?.let { doc["dismiss"] = it }
+            @Suppress("UNCHECKED_CAST")
+            val config = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("p", doc as Map<String, Any>) ?: error("case $i did not parse")
+            val d = config.sections.firstOrNull()?.data
+            when (kind) {
+                "nav_title" -> L.navTitle(config.dismiss?.nav_title)?.let { "${it.text}|${it.colorHex ?: ""}|${n(it.fontSize)}|${it.fontWeight}" } ?: ""
+                "plan_row" -> L.planRow(d?.row_style, d?.selection_indicator).let { (p, ch) -> "${if (p) "price_first" else "standard"}|${if (ch) "check" else "radio"}" }
+                "rating" -> L.rating(d?.star_color, d?.caption_position).let { (hex, below) -> "$hex|${if (below) "below" else "above"}" }
+                "testimonial" -> if (L.testimonialAvatarLeading(d?.layout)) "avatar_leading" else "standard"
+                else -> error("unknown kind $kind")
+            }
         }
     }
 
