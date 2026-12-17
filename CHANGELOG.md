@@ -4,6 +4,13 @@ All notable changes to the AppDNA Android SDK are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- An icon name no table knows (on a paywall icon grid, a features row, anywhere a lucide or material name is drawn)
+  draws a question mark in a circle in the icon's own tint, as iOS and the console do. It was a plain "?" in the
+  default ink, so a typo in an icon name looked different on the two platforms.
+
 ## [1.0.68] — 2026-12-15
 
 ### Fixed

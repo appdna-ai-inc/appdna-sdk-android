@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -50,13 +52,10 @@ fun IconView(
                     tint = iconColor,
                 )
             } else {
-                // Fallback to emoji mapping
+                // Fallback to emoji mapping, then the tinted question-mark circle iOS draws (`questionmark.circle`).
                 val emoji = MaterialIconMapping.toEmoji[ref.name]
-                Text(
-                    text = emoji ?: "?",
-                    fontSize = (ref.size ?: defaultSize).sp,
-                    modifier = modifier,
-                )
+                if (emoji != null) Text(text = emoji, fontSize = (ref.size ?: defaultSize).sp, modifier = modifier)
+                else UnknownIconPlaceholder(modifier.size(iconSize), iconColor)
             }
         }
 
@@ -75,13 +74,10 @@ fun IconView(
                     return
                 }
             }
-            // Fallback to emoji
+            // Fallback to emoji, then the tinted question-mark circle iOS draws (`questionmark.circle`).
             val emoji = LucideIconMapping.toEmoji[lucideKey(ref.name)]
-            Text(
-                text = emoji ?: "?",
-                fontSize = (ref.size ?: defaultSize).sp,
-                modifier = modifier,
-            )
+            if (emoji != null) Text(text = emoji, fontSize = (ref.size ?: defaultSize).sp, modifier = modifier)
+            else UnknownIconPlaceholder(modifier.size(iconSize), iconColor)
         }
 
         "sf-symbols" -> {
@@ -123,6 +119,19 @@ fun IconView(
         }
     }
 }
+
+/**
+ * What a lucide or material name no table knows draws: a question mark in a circle, in the icon's own tint, as iOS draws
+ * `questionmark.circle` and the console preview `HelpCircle`. It was a plain "?" in the default ink, so a typo in an
+ * icon name drew differently on the two platforms.
+ */
+@Composable
+internal fun UnknownIconPlaceholder(modifier: Modifier, tint: Color) {
+    Icon(imageVector = UNKNOWN_ICON_VECTOR, contentDescription = null, modifier = modifier.testTag("icon_unknown_placeholder"), tint = tint)
+}
+
+/** The placeholder's vector (see [UnknownIconPlaceholder]). */
+internal val UNKNOWN_ICON_VECTOR: ImageVector get() = Icons.AutoMirrored.Outlined.HelpOutline
 
 /**
  * The vector [IconView] draws for [ref], or null when it falls back to an emoji or a "?":

@@ -6940,7 +6940,12 @@ private fun PaywallIconGridSection(
                             // (`IconGridIcon`); anything else keeps the SF Symbol path below.
                             val gridKind = ai.appdna.sdk.core.IconGridIcon.kind(icon)
                             val gridHex = section.data.icon_color ?: ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"
-                            if (gridKind == "emoji" || gridKind == "named") {
+                            // A name the SF Symbol path cannot draw either (no Material twin, no emoji) goes through
+                            // `NamedIcon` too, as iOS does when `UIImage(systemName:)` has nothing: its tinted placeholder.
+                            val sfRef = IconReference(library = "sf-symbols", name = icon.trim())
+                            val sfDraws = ai.appdna.sdk.core.iconVector(sfRef) != null ||
+                                ai.appdna.sdk.core.SFSymbolMapping.toEmoji[icon.trim()] != null
+                            if (gridKind == "emoji" || gridKind == "named" || (gridKind == "symbol" && !sfDraws)) {
                                 val ref = ai.appdna.sdk.core.NamedIcon.reference(icon.trim())!!
                                 IconView(
                                     ref = if (ref.color.isNullOrBlank()) ref.copy(color = gridHex) else ref,
