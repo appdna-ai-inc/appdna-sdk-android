@@ -4876,8 +4876,8 @@ class SharedFixtureTest(
                     mapOf("present" to true, "weight" to w)
                 } ?: mapOf("present" to false)
                 "agreement" -> ai.appdna.sdk.onboarding.AgreementLook.resolve(fc).let { r ->
-                    r.fontSize?.let { f -> mapOf("radius" to r.checkboxRadius, "font_present" to true, "font_size" to f) }
-                        ?: mapOf("radius" to r.checkboxRadius, "font_present" to false)
+                    r.fontSize?.let { f -> mapOf("radius" to r.checkboxRadius, "font_present" to true, "font_size" to f, "size" to r.checkboxSize) }
+                        ?: mapOf("radius" to r.checkboxRadius, "font_present" to false, "size" to r.checkboxSize)
                 }
                 "radio_ring" -> ai.appdna.sdk.onboarding.RadioRingLook.resolve(fc)?.let { r ->
                     mapOf("present" to true, "size" to r.size, "stroke" to r.stroke, "color" to r.color)
