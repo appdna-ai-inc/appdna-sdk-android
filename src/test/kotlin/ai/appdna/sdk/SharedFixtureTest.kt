@@ -642,6 +642,7 @@ class SharedFixtureTest(
             "resolve_paywall_variant_looks" -> runPaywallVariantLooks(action, spy)
             "resolve_paywall_more_plans" -> runPaywallMorePlans(action, spy)
             "resolve_ruler_slider" -> runRulerSlider(action, spy)
+            "resolve_unit_binding" -> runUnitBinding(action, spy)
             "resolve_paywall_faq_section" -> runPaywallFaqSection(action, spy)
             "decode_paywall_wrong_types" -> runPaywallWrongTypes(action, spy)
             "resolve_paywall_plan_text" -> runPaywallPlanText(action, spy)
@@ -3742,6 +3743,37 @@ class SharedFixtureTest(
             val v = R.value(c.getDouble("start"), c.getDouble("dx"), c.getDouble("min"), c.getDouble("max"), step)
             val ticks = R.majorTicks(v, c.getDouble("min"), c.getDouble("max"), step, c.getDouble("half_width"))
             "${R.isRuler(block)}|${R.label(v, s)}|${ticks.joinToString(",") { R.label(it, s) }}"
+        }
+    }
+
+    /** A unit choice driving a number input: the production [UnitBinding] over a real block, replayed step by step. */
+    private fun runUnitBinding(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_unit_binding without cases")
+        fun any(v: Any?): Any? = when (v) {
+            null, JSONObject.NULL -> null
+            is org.json.JSONArray -> (0 until v.length()).map { v.get(it) }
+            else -> v
+        }
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val block = ai.appdna.sdk.onboarding.ContentBlock(id = "n", type = c.getString("type"), field_config = mapOf("unit_binding" to jsonToMap(c.getJSONObject("unit_binding"))))
+            val b = ai.appdna.sdk.onboarding.UnitBinding.of(block)
+            if (b == null) "unbound" else {
+                var base = b.initialBase(any(c.opt("saved")), any(c.opt("saved_unit")), (any(c.opt("default")) as? Number)?.toDouble())
+                var answer = any(c.opt("saved_unit"))
+                fun line(): String {
+                    val u = b.selected(answer)
+                    return u.id + ":" + String.format(java.util.Locale.US, "%.${u.decimals}f", b.shown(base, u))
+                }
+                val out = mutableListOf(line())
+                val steps = c.getJSONArray("steps")
+                for (k in 0 until steps.length()) {
+                    val s = any(steps.get(k))
+                    if (s is Number) base = ai.appdna.sdk.onboarding.measurementToBase(s.toDouble(), b.selected(answer)) else answer = s
+                    out += line()
+                }
+                out.joinToString(" ")
+            }
         }
     }
 
