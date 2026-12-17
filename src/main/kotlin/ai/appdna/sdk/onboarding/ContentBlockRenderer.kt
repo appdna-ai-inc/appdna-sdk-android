@@ -2567,6 +2567,35 @@ internal object ImageBlockBox {
 }
 
 /**
+ * #3477 (owner, 17 Dec: "height is a MAXIMUM that keeps the picture's proportions"): an image block with no aspect ratio,
+ * no fixed box and no icon size is as wide as its column and as tall as its PICTURE at that width, up to `height` (else
+ * 200); past it the box stops at `height` and the picture is drawn in it by `image_fit` (cover crops). It filled the
+ * whole `height` and cropped, so an 8:1 banner at height 100 was a 100-high box here and a 41-high strip on iOS and in the
+ * console (whose `<img>` is w-full with `max-height` and no height). iOS `ImageMaxHeightBox`; fixture
+ * `dto_parsing/image_max_height_box`.
+ */
+internal object ImageMaxHeightBox {
+    /** The box's height for a column [width] and a picture [naturalWidth] x [naturalHeight]; an unknown size keeps the maximum. */
+    fun height(width: Float, naturalWidth: Float, naturalHeight: Float, maxHeight: Float): Float =
+        if (naturalWidth > 0f && naturalHeight > 0f && width > 0f && width.isFinite()) minOf(maxHeight, width * naturalHeight / naturalWidth) else maxHeight
+
+    /** Whether a block with these settings draws this box (not a ratio box, a fixed box, an icon or `image_fit: none`). */
+    fun applies(fit: String?, hasRatio: Boolean, fixedBox: Boolean, icon: Boolean): Boolean =
+        !hasRatio && !fixedBox && !icon && fit != "none"
+}
+
+/** Sizes the rest of the chain to [ImageMaxHeightBox]: the given width, the picture's height at it up to [maxHeight]. */
+private fun Modifier.imageMaxHeightBox(picture: Size?, maxHeight: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->
+    val maxPx = maxHeight.roundToPx().toFloat()
+    val w = if (constraints.hasBoundedWidth) constraints.maxWidth else (picture?.width?.toInt() ?: constraints.minWidth)
+    val h = ImageMaxHeightBox.height(w.toFloat(), picture?.width ?: 0f, picture?.height ?: 0f, maxPx)
+        .let { kotlin.math.round(it).toInt() }
+        .coerceIn(constraints.minHeight, if (constraints.hasBoundedHeight) constraints.maxHeight else Int.MAX_VALUE)
+    val p = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
+    layout(w, h) { p.place(0, 0) }
+}
+
+/**
  * A plain image block with an aspect ratio: the ratio wins and the height is a MAXIMUM. With `Wmax` the column, or the
  * block's `element_width` (px, or a percentage of the column) when narrower, the box is `min(Wmax, height x ratio)` wide
  * and `width / ratio` high, centred; the height is the authored one, else the default 200 every surface uses. It used to
@@ -3392,7 +3421,16 @@ private fun ImageBlock(block: ContentBlock) {
     // (`width` + `height`, object-fit `image_fit ?? cover`): it was drawn Fit with the height as a maximum, so a landscape
     // photo in a 120 x 120 circle tile shrank to a 39-high strip and the tile to a pill.
     val fixedBox = ImageBlockBox.fixed(explicitW, iconSize, block.height)
-    val imgHeightMod = if (fixedBox) Modifier.height(imgHeightMax) else Modifier.heightIn(max = imgHeightMax)
+    // #3477: with no ratio, no fixed box and no icon size the height is a maximum OVER THE PICTURE'S OWN RATIO
+    // ([ImageMaxHeightBox]); until the picture's size is known (loading) the box is the maximum, as before.
+    var pictureSize by remember(block.image_url) { mutableStateOf<Size?>(null) }
+    val pictureBox = ImageMaxHeightBox.applies(block.image_fit, aspectRatio != null, fixedBox, iconSize != null)
+    val imgHeightMod = when {
+        fixedBox -> Modifier.height(imgHeightMax)
+        pictureBox -> Modifier.imageMaxHeightBox(pictureSize, imgHeightMax)
+        else -> Modifier.heightIn(max = imgHeightMax)
+    }
+    val onPictureSize: ((Size) -> Unit)? = if (pictureBox) { size -> if (pictureSize != size) pictureSize = size } else null
     // an authored `image_fit` wins at a fixed width too (`fittedScale`); unset keeps the forced Fit.
     val fixedScale = if (fixedBox || aspectRatio != null) contentScale else fittedScale
     // `phone` stays the THICK mockup so flows authored before this release are untouched;
@@ -3507,11 +3545,12 @@ private fun ImageBlock(block: ContentBlock) {
         ) {
             ai.appdna.sdk.core.NetworkImage(
                 url = block.image_url,
-                modifier = if (ratioBoxMod != null) Modifier.matchParentSize() else Modifier.fillMaxWidth().then(imgHeightMod),
+                modifier = if (ratioBoxMod != null || pictureBox) Modifier.matchParentSize() else Modifier.fillMaxWidth().then(imgHeightMod),
                 contentScale = fixedScale,
                 alignment = imageAlignment,
                 contentDescription = block.imageAccessibilityLabel,
                 shimmerWhileLoading = true,
+                onPictureSize = onPictureSize,
             )
             ai.appdna.sdk.core.OverlayGradientScrim(scrim, Modifier.matchParentSize())
         }
@@ -3528,6 +3567,7 @@ private fun ImageBlock(block: ContentBlock) {
         alignment = imageAlignment,
         contentDescription = block.imageAccessibilityLabel,
         shimmerWhileLoading = true,
+        onPictureSize = onPictureSize,
     )
 }
 

@@ -4,6 +4,14 @@ All notable changes to the AppDNA Android SDK are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- An onboarding `image` with no `aspect_ratio` and no fixed size is as wide as the column and as tall as its picture at
+  that width, up to its `height` (#3477, owner decision: `height` is a maximum that keeps the picture's proportions).
+  Android filled the whole `height` and cropped: an 8:1 banner at `height` 100 was 100 tall here and 41 on iOS and in
+  the console. A picture whose own height at the column's width reaches `height` is drawn as before. `image_fit: none` is unchanged.
+
 ## [1.0.68] — 2026-12-15
 
 ### Fixed
