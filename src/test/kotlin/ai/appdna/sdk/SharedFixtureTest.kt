@@ -3756,7 +3756,15 @@ class SharedFixtureTest(
         }
         spy.state["results"] = (0 until cases.length()).map { i ->
             val c = cases.getJSONObject(i)
-            val block = ai.appdna.sdk.onboarding.ContentBlock(id = "n", type = c.getString("type"), field_config = mapOf("unit_binding" to jsonToMap(c.getJSONObject("unit_binding"))))
+            // Deep: `units` is a list of objects, as the config parser hands it to the block (jsonToMap keeps arrays as
+            // JSONArray, which UnitBinding.of rightly does not read as a list).
+            fun deep(v: Any?): Any? = when (v) {
+                is JSONObject -> v.keys().asSequence().associateWith { deep(v.get(it)) }.filterValues { it != null }
+                is org.json.JSONArray -> (0 until v.length()).map { deep(v.get(it)) }
+                JSONObject.NULL -> null
+                else -> v
+            }
+            val block = ai.appdna.sdk.onboarding.ContentBlock(id = "n", type = c.getString("type"), field_config = mapOf("unit_binding" to (deep(c.getJSONObject("unit_binding")) as Any)))
             val b = ai.appdna.sdk.onboarding.UnitBinding.of(block)
             if (b == null) "unbound" else {
                 var base = b.initialBase(any(c.opt("saved")), any(c.opt("saved_unit")), (any(c.opt("default")) as? Number)?.toDouble())
