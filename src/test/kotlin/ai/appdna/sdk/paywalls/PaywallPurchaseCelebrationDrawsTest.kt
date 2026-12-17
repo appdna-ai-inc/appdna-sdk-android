@@ -5,7 +5,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,12 +48,6 @@ class PaywallPurchaseCelebrationDrawsTest {
     private var frame = 0
     /** One prefix per test, so the control's frames never overwrite the celebration's. */
     private var run = "unset"
-
-    @Before
-    fun enableCapture() {
-        // Roborazzi writes only in record mode; this test reads its OWN frames rather than goldens.
-        System.setProperty("roborazzi.test.record", "true")
-    }
 
     /** The published shape: top-level `sections` with `data`, `particle_effect` beside them. */
     private fun paywall(withEffect: Boolean): PaywallConfig = PaywallConfigParser.parseSinglePaywall(

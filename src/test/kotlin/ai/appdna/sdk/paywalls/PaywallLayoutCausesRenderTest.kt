@@ -15,7 +15,6 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,8 +37,6 @@ import java.io.File
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
 class PaywallLayoutCausesRenderTest {
     @get:Rule val compose = createComposeRule()
-
-    @Before fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
 
     private val plans = listOf(
         mapOf("id" to "y", "product_id" to "app.synthetic.annual", "label" to "Annual", "price_display" to "\$59.99",

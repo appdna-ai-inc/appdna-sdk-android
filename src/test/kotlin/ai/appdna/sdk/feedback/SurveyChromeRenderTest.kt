@@ -12,7 +12,6 @@ import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,8 +34,6 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
 class SurveyChromeRenderTest {
     @get:Rule val compose = createComposeRule()
-
-    @Before fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
 
     private val bg = "#0F172A"
     private val ink = "#F8FAFC"

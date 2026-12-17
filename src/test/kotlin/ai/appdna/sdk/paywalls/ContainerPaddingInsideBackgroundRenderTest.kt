@@ -19,7 +19,6 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,8 +40,6 @@ import org.robolectric.annotation.GraphicsMode
 class ContainerPaddingInsideBackgroundRenderTest {
     @get:Rule val compose = createComposeRule()
     private var shown: MutableState<PaywallConfig>? = null
-
-    @Before fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
 
     private data class Box4(val left: Int, val top: Int, val right: Int, val bottom: Int) {
         val width get() = right - left + 1

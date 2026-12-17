@@ -11,9 +11,7 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
-import org.junit.After
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,8 +34,6 @@ import org.robolectric.annotation.GraphicsMode
 class WrappedOptionLabelAlignTest {
     @get:Rule val rule = createComposeRule()
     private var shot = 0
-    @Before fun record() { System.setProperty("roborazzi.test.record", "true") }
-    @After fun clear() { System.clearProperty("roborazzi.test.record") }
 
     private val label = "Yes, I would like to try a much longer answer that wraps to a short last line."
 

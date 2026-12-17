@@ -16,7 +16,6 @@ import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -111,12 +110,6 @@ class PlanCardCirclePlacementTest {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
 class PlanCardBadgeDrawnWholeTest {
-
-    @Before
-    fun enableCapture() {
-        // These tests compare their own frames, so they record whichever gradle task runs them.
-        System.setProperty("roborazzi.test.record", "true")
-    }
 
     private fun badgePixels(style: String): Int {
         val config = planConfig(style)

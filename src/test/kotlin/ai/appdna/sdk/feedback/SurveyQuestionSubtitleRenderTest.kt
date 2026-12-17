@@ -10,7 +10,6 @@ import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,8 +28,6 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
 class SurveyQuestionSubtitleRenderTest {
     @get:Rule val compose = createComposeRule()
-
-    @Before fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
 
     private fun render(type: String, subtitle: String?, theme: Map<String, Any> = emptyMap()) {
         val q = mutableMapOf<String, Any>("id" to "q1", "type" to type, "text" to "A synthetic question", "required" to false)

@@ -14,13 +14,11 @@ import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-
 
 /**
  * The selected segment's fill covers its whole cell, whatever the row's height. A neighbour whose label
@@ -31,8 +29,6 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
 class SegmentedFillHeightRenderTest {
-    @Before
-    fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
 
     private fun block(map: Map<String, Any>): ContentBlock =
         OnboardingConfigParser.parseStepForTest(mapOf("id" to "s", "type" to "custom", "content_blocks" to listOf(map)))

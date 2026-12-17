@@ -36,7 +36,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -71,12 +70,6 @@ class GoogleAttributionRenderTest {
         "raw_query" to "Springf", "place_id" to "synthetic-place",
     )
     private val mapbox: Map<String, Any> = google - "place_id" + ("mapbox_id" to "synthetic-mapbox")
-
-    @Before
-    fun enableCapture() {
-        // Roborazzi writes only in record mode, and these tests compare their own frames.
-        System.setProperty("roborazzi.test.record", "true")
-    }
 
     @After
     fun reset() {

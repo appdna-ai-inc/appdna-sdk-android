@@ -24,8 +24,6 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
 class SurveyButtonTextColorRenderTest {
-    @org.junit.Before
-    fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
 
     private data class Ink(val dark: Int, val white: Int, val button: Int)
 

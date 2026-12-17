@@ -17,7 +17,6 @@ import androidx.compose.ui.test.onRoot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
@@ -42,8 +41,6 @@ class TimelineIconStyleRenderTest {
     @get:Rule val compose = createComposeRule()
     private var shown: MutableState<PaywallConfig>? = null
     private var frame = 0
-
-    @Before fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
 
     private fun render(extra: Map<String, Any>) {
         val items = listOf("unlock" to "Today", "bell" to "Later", "thumbs-up" to "Last").map { (icon, title) ->

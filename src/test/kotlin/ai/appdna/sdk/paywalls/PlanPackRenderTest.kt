@@ -11,7 +11,6 @@ import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,8 +30,6 @@ import java.io.File
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
 class PlanPackRenderTest {
     @get:Rule val compose = createComposeRule()
-
-    @Before fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
 
     private fun pack(id: String, qty: Int, price: String, default: Boolean) = mapOf(
         "id" to id, "product_id" to "app.synthetic.$id", "label" to "$qty boosts", "price_display" to price,

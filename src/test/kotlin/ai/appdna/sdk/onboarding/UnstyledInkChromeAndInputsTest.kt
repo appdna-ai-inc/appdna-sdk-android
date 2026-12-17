@@ -59,7 +59,6 @@ class UnstyledInkChromeAndInputsTest {
 
     @Before
     fun setUp() {
-        System.setProperty("roborazzi.test.record", "true")
         events = BillingTestPipeline(ctx, "unstyled_ink_chrome_inputs")
     }
 

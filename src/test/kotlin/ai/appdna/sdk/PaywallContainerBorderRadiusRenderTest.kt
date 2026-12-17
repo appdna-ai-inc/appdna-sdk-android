@@ -11,10 +11,8 @@ import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
-import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,9 +35,6 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
 class PaywallContainerBorderRadiusRenderTest {
     @get:Rule val compose = createComposeRule()
-
-    @Before fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
-    @After fun clearCapture() { System.clearProperty("roborazzi.test.record") }
 
     private var shot = 0
 

@@ -107,7 +107,6 @@ class DesignSystemSpacingInputRenderTest {
         compose.waitForIdle()
         val path = "build/tmp/ds-spacing-input/$name.png"
         java.io.File(path).parentFile?.mkdirs()
-        System.setProperty("roborazzi.test.record", "true")
         compose.onRoot().captureRoboImage(path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
         return android.graphics.BitmapFactory.decodeFile(path) ?: error("no frame at $path")
     }

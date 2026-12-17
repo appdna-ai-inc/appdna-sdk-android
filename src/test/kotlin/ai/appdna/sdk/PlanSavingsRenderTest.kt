@@ -23,7 +23,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -104,11 +103,6 @@ class PlanSavingsRenderTest {
         val f = File(path)
         check(f.exists()) { "no frame was written to $path — every comparison would be about missing files" }
         return f.readBytes()
-    }
-
-    @Before
-    fun enableCapture() {
-        System.setProperty("roborazzi.test.record", "true")
     }
 
     private fun PaywallConfig.annualBadge() = sections.first { it.type == "plans" }.data?.plans?.first()?.badge

@@ -16,7 +16,6 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,9 +35,6 @@ import java.io.File
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
 class OverlayGradientRenderTest {
     @get:Rule val compose = createComposeRule()
-
-    @Before
-    fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
 
     private fun render(fc: Map<String, Any>) {
         val block = mapOf<String, Any>("id" to "im", "type" to "image", "image_url" to "https://cdn.example.com/a.jpg", "height" to 240, "field_config" to fc)

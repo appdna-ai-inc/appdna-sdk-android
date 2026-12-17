@@ -16,7 +16,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,8 +35,6 @@ import org.robolectric.annotation.GraphicsMode
 class UnlockGlyphFillRenderTest {
     @get:Rule val compose = createComposeRule()
     private var shown: MutableState<PaywallConfig>? = null
-
-    @Before fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
 
     private fun render(icons: List<String>) {
         val items = icons.mapIndexed { i, icon ->

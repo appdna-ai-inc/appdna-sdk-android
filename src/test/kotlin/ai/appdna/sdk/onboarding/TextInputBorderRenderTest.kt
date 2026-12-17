@@ -14,13 +14,11 @@ import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-
 
 /**
  * A text input strokes `error_border_color` while it is in error, over the focused and resting colours. The view is
@@ -31,8 +29,6 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
 class TextInputBorderRenderTest {
-    @Before
-    fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
 
     private val block: ContentBlock = OnboardingConfigParser.parseStepForTest(mapOf("id" to "s", "type" to "custom", "content_blocks" to listOf(mapOf(
         "id" to "name", "type" to "input_text", "field_id" to "name", "field_placeholder" to "Name",

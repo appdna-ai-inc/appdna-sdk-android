@@ -42,8 +42,6 @@ class DateWheelClipRenderTest {
     val compose = createComposeRule()
 
     // Roborazzi, not `captureToImage()`: the latter waits on a redraw this tree never reports and times out.
-    @org.junit.Before
-    fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
 
     private var frame = 0
 

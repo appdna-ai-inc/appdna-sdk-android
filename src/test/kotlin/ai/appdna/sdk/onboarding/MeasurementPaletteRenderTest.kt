@@ -34,9 +34,6 @@ class MeasurementPaletteRenderTest {
     @get:Rule
     val compose = createComposeRule()
 
-    @org.junit.Before
-    fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
-
     private var frame = 0
 
     private val units = listOf(

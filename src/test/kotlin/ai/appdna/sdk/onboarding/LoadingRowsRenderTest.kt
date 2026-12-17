@@ -15,7 +15,6 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,9 +32,6 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
 class LoadingRowsRenderTest {
     @get:Rule val compose = createComposeRule()
-
-    @Before
-    fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
 
     private fun render(extra: Map<String, Any>) {
         val block = mapOf<String, Any>("id" to "ld", "type" to "animated_loading", "loading_variant" to "progress_rows",

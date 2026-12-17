@@ -70,7 +70,6 @@ class CalendarToggleLookRenderTest {
     private fun shot(name: String) {
         val dir = System.getenv("APPDNA_CHROME_SHOTS")?.let { File(it) } ?: return
         dir.mkdirs()
-        System.setProperty("roborazzi.test.record", "true")
         compose.onRoot().captureRoboImage(File(dir, "$name.png").path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record))
     }
 
