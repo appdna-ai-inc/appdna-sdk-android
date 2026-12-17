@@ -3964,13 +3964,22 @@ private fun ButtonBlock(
             }
         }
         "text" -> {
-            TextButton(
-                onClick = onClick,
-                modifier = widthMod.then(chunkyMod).then(shadowMod).then(heightMod).then(pressedModifier),
-                shape = shape,
-                border = authoredBorder,
-                contentPadding = btnPad(12.dp) ?: ButtonDefaults.TextButtonContentPadding,
-                interactionSource = interactionSource,
+            // A `text` button is a bare label, as iOS and the console draw it: 8 dp above and below (none under an authored
+            // `button_height`), no side padding and no minimum width. Material's TextButton put 12 dp each side inside a
+            // 58 dp minimum, so an auto-width "Skip" sat ~20 dp after the text beside it in a row, where iOS and the
+            // console sit it the row's gap after it.
+            Box(
+                modifier = widthMod.then(chunkyMod).then(shadowMod).then(heightMod).then(pressedModifier)
+                    .clip(shape)
+                    .then(authoredBorder?.let { Modifier.border(it, shape) } ?: Modifier)
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = androidx.compose.foundation.LocalIndication.current,
+                        role = androidx.compose.ui.semantics.Role.Button,
+                        onClick = onClick,
+                    )
+                    .padding(vertical = if (block.button_height != null) 0.dp else 8.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 ButtonContent()
             }

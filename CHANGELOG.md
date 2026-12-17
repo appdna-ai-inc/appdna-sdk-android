@@ -4,6 +4,13 @@ All notable changes to the AppDNA Android SDK are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- A `text` button is a bare label, as iOS and the console draw it: no side padding and no 58dp minimum width. In a
+  centred row, an auto-width text button ("Skip") sat ~20dp after the text beside it (12dp padding inside the minimum);
+  it now sits the row's `spacing` after it. No API change.
+
 ## [1.0.68] — 2026-12-15
 
 ### Fixed
