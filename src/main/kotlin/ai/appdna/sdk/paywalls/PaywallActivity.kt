@@ -2912,6 +2912,18 @@ internal fun PaywallSectionView(
             val sectionPlansRaw = section.data?.plans ?: emptyList()
             // The authored rank, which both platforms decoded and neither read.
             val plans = PaywallPlanOrder.sorted(if (sectionPlansRaw.isEmpty()) (config.plans ?: emptyList()) else sectionPlansRaw)
+            // `more_plans_label`: one plan as a plain summary under a link that reveals every plan (`PaywallMorePlans`).
+            val morePlansLabel = PaywallMorePlans.label(section.data?.more_plans_label)
+            var morePlansRevealed by androidx.compose.runtime.saveable.rememberSaveable(section.id) { mutableStateOf(false) }
+            if (morePlansLabel != null && !morePlansRevealed) {
+                val summaryId = PaywallMorePlans.summaryId(plans.map { it.id to (it.is_default == true) }, selectedPlanId)
+                val summaryIndex = plans.indexOfFirst { it.id == summaryId }.coerceAtLeast(0)
+                PaywallMorePlansCollapsed(
+                    label = morePlansLabel, plan = plans.getOrNull(summaryIndex), planIndex = summaryIndex,
+                    ink = PaywallTextDefaults.readable(config.pageBackgroundHex()), loc = loc,
+                    onReveal = { morePlansRevealed = true },
+                )
+            } else {
 
             // Card styling from config
             val cardRadius = (section.data?.card_corner_radius ?: 12f).dp
@@ -5186,6 +5198,7 @@ internal fun PaywallSectionView(
                 // appeared even when authors disabled it. Now the CTA section
                 // is the single source of truth, matching iOS.
             }
+            } // more_plans: the full layout once revealed (or when no link is authored)
         }
         "cta" -> {
             // Full CTA section with optional

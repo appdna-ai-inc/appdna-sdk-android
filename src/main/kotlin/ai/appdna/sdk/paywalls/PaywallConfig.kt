@@ -595,6 +595,8 @@ data class PaywallSectionData(
     /** `grouped_list` rows: `price_first` and `selection_indicator: check` (`PaywallVariantLooks.planRow`). */
     val row_style: String? = null,
     val selection_indicator: String? = null,
+    /** collapse the section to one plan under a link with this label (`PaywallMorePlans`). Blank = every plan. */
+    val more_plans_label: String? = null,
     /** `app_rating`: the caption `below` the stars (`PaywallVariantLooks.rating`, with `star_color`). */
     val caption_position: String? = null,
     /** Badge border styling (iOS PaywallConfig.swift:266-268). */
@@ -2198,6 +2200,7 @@ internal object PaywallConfigParser {
                 price_layout = d.str(SURFACE, path, "price_layout"),
                 row_style = d.str(SURFACE, path, "row_style"),
                 selection_indicator = d.str(SURFACE, path, "selection_indicator"),
+                more_plans_label = d.str(SURFACE, path, "more_plans_label"),
                 caption_position = d.str(SURFACE, path, "caption_position"),
                 badge_border_color = d.str(SURFACE, path, "badge_border_color"),
                 badge_border_width = d.num(SURFACE, path, "badge_border_width")?.toFloat(),

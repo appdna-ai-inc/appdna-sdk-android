@@ -640,6 +640,7 @@ class SharedFixtureTest(
             "resolve_survey_question_image_position" -> runSurveyQuestionImagePosition(action, spy)
             "resolve_survey_question_image_style" -> runSurveyQuestionImageStyle(action, spy)
             "resolve_paywall_variant_looks" -> runPaywallVariantLooks(action, spy)
+            "resolve_paywall_more_plans" -> runPaywallMorePlans(action, spy)
             "resolve_ruler_slider" -> runRulerSlider(action, spy)
             "resolve_paywall_faq_section" -> runPaywallFaqSection(action, spy)
             "decode_paywall_wrong_types" -> runPaywallWrongTypes(action, spy)
@@ -3490,6 +3491,25 @@ class SharedFixtureTest(
             @Suppress("UNCHECKED_CAST")
             val q = ai.appdna.sdk.feedback.SurveyQuestion.fromMap(cases.getJSONObject(i).getJSONObject("question").asMap().filterValues { it != null } as Map<String, Any>)
             "${q.imageStyle.wire}|${q.imagePosition.wire}|${q.imageUrl ?: "-"}"
+        }
+    }
+
+    /** a plans section's `more_plans_label` through the REAL paywall parse and `PaywallMorePlans`. */
+    private fun runPaywallMorePlans(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_more_plans without cases")
+        val M = ai.appdna.sdk.paywalls.PaywallMorePlans
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val doc = mutableMapOf<String, Any>("id" to "p", "name" to "p",
+                "layout" to mapOf("type" to "stack", "sections" to (c.optJSONObject("section")?.asMap()?.filterValues { it != null }?.let { listOf(it) } ?: emptyList<Any>())))
+            @Suppress("UNCHECKED_CAST")
+            val config = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("p", doc as Map<String, Any>) ?: error("case $i did not parse")
+            val d = config.sections.firstOrNull()?.data
+            val plans = (d?.plans ?: emptyList()).map { it.id to (it.is_default == true) }
+            val label = M.label(d?.more_plans_label)
+            val selected = if (c.isNull("selected")) null else c.optString("selected")
+            val ids = M.visibleIds(plans, label, c.optBoolean("revealed", false), selected)
+            "${label ?: ""}|${ids.joinToString(",")}"
         }
     }
 
