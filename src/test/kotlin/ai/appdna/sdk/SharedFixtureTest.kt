@@ -342,6 +342,7 @@ class SharedFixtureTest(
             }
             "resolve_message_dismiss" -> runResolveMessageDismiss(action, spy)
             "resolve_survey_dismiss_lock" -> runResolveSurveyDismissLock(action, spy)
+            "resolve_paywall_segmented_price_ink" -> runPaywallSegmentedPriceInk(action, spy)
             "resolve_paywall_image_alt" -> runPaywallImageAlt(action, spy)
             "resolve_paywall_trial_badge_color" -> runPaywallTrialBadgeColor(action, spy)
             "resolve_paywall_badge_fill" -> runPaywallBadgeFill(action, spy)
@@ -7138,6 +7139,26 @@ class SharedFixtureTest(
         }
     }
 
+    /**
+     * The colour of a `segmented_toggle`'s selected price line: the REAL parser's plans section style, then the REAL
+     * `PaywallSegmentedPriceInk.hex` with the case's flat page colour (the call `PaywallSectionView` makes).
+     */
+    private fun runPaywallSegmentedPriceInk(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_segmented_price_ink without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val page = c.optString("page").takeIf { it.isNotEmpty() }
+            val section = buildMap<String, Any> {
+                put("id", "s"); put("type", "plans"); put("config", mapOf("plan_display_style" to "segmented_toggle"))
+                c.optJSONObject("style")?.let { put("style", it.asMap().mapValues { e -> e.value!! }) }
+            }
+            val doc = mapOf<String, Any>("id" to "fx", "layout" to mapOf(
+                "type" to "stack", "background" to mapOf("type" to "color", "value" to (page ?: "")), "sections" to listOf(section)))
+            val config = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("fx", doc) ?: error("did not parse")
+            val style = config.sections.firstOrNull()?.style ?: config.layout.sections?.firstOrNull()?.style
+            ai.appdna.sdk.paywalls.PaywallSegmentedPriceInk.hex(style?.elements?.get("price")?.text_style?.color, page)
+        }
+    }
 
 
     /**

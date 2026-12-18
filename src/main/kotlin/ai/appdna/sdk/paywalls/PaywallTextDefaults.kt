@@ -142,3 +142,14 @@ object PaywallTextDefaults {
         return (hi + 0.05) / (lo + 0.05)
     }
 }
+
+/**
+ * The colour of the selected plan's price line under a `segmented_toggle`: the section's authored price colour
+ * (`style.elements.price.text_style.color`), else the ink readable on the page. Every surface follows an authored
+ * section price colour. iOS
+ * `PaywallSegmentedPriceInk`, the console `segmentedPriceInk`; shared fixture `paywall_segmented_price_ink`.
+ */
+internal object PaywallSegmentedPriceInk {
+    fun hex(styleColor: String?, pageBackgroundHex: String?): String =
+        styleColor?.trim()?.takeIf { it.isNotEmpty() } ?: PaywallTextDefaults.readableHex(pageBackgroundHex)
+}
