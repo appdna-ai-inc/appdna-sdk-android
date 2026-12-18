@@ -343,6 +343,7 @@ class SharedFixtureTest(
             "resolve_message_dismiss" -> runResolveMessageDismiss(action, spy)
             "resolve_survey_dismiss_lock" -> runResolveSurveyDismissLock(action, spy)
             "resolve_paywall_segmented_price_ink" -> runPaywallSegmentedPriceInk(action, spy)
+            "resolve_paywall_single_hero_border" -> runPaywallSingleHeroBorder(action, spy)
             "resolve_paywall_image_alt" -> runPaywallImageAlt(action, spy)
             "resolve_paywall_trial_badge_color" -> runPaywallTrialBadgeColor(action, spy)
             "resolve_paywall_badge_fill" -> runPaywallBadgeFill(action, spy)
@@ -7160,6 +7161,22 @@ class SharedFixtureTest(
         }
     }
 
+    /**
+     * Which `single_hero` card draws the selected border: the REAL `PaywallSingleHero.heroIndex` picks the hero, and each
+     * card (the hero included, both drawn by `PlanCard`) is selected when `selectedPlanId == plan.id`, PlanCard's own rule.
+     */
+    private fun runPaywallSingleHeroBorder(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_single_hero_border without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val arr = c.getJSONArray("plans")
+            val plans = (0 until arr.length()).map { arr.getJSONObject(it).let { p -> p.getString("id") to p.optBoolean("is_default", false) } }
+            val selected = if (c.isNull("selected")) null else c.optString("selected")
+            val hero = ai.appdna.sdk.paywalls.PaywallSingleHero.heroIndex(plans.map { it.second })
+            val accent = plans.filter { selected == it.first }.map { it.first }
+            "hero=${plans.getOrNull(hero)?.first ?: "-"} accent=${accent.joinToString(",")}"
+        }
+    }
 
     /**
      * Whether the OS may take a survey off the screen: the REAL `SurveyConfig.fromMap`, then the REAL
