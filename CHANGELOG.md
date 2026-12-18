@@ -31,10 +31,10 @@ the project uses [Semantic Versioning](https://semver.org/).
   the tick scaling with it, on the single consent and every row of `consents`. `checkbox_corner_radius` is now clamped to
   half the side (0-11 on the default box, as before). The console's **Checkbox size** slider sets it.
 - A paywall `features` section's `icon_weight` (`thin`, `regular` or `bold`): an item whose `icon` is `check` (or
-  `checkmark`) is drawn as a stroked check of that weight, the console's own check shape, on both platforms (#2795).
+  `checkmark`) is drawn as a stroked check of that weight, the console's own check shape, on both platforms.
   Unset keeps today's glyph.
 - An award's `laurel_size` (a `social_proof` block's `field_config`, a paywall `social_proof` section's config): the
-  laurel branches' height in points, 24–96, default 44 (#2795).
+  laurel branches' height in points, 24–96, default 44.
 - Paywall plans: the plan name can take its own colour and size on the selected card and on the others
   (`selected_name_color`, `selected_name_font_size`, `unselected_name_color`, `unselected_name_font_size` on the plans
   section, `vertical_stack`). The name follows the selection. A plan's own `label_color` / `label_font_size` still wins.
@@ -98,7 +98,7 @@ the project uses [Semantic Versioning](https://semver.org/).
   Every other link opens as before. No API change.
 - A measurement ruler with its numbers on draws a tall major tick at its full `major_tick_height`. The numbers took the theme's 24-point line, so the band cut the top off a tall major (an authored 48 was drawn 46 under a 70-point needle and 38 under the default one). The numbers now sit in the 14-point row the band makes room for, as on iOS.
 - An onboarding `image` with no `aspect_ratio` and no fixed size is as wide as the column and as tall as its picture at
-  that width, up to its `height` (#3477, owner decision: `height` is a maximum that keeps the picture's proportions).
+  that width, up to its `height` (`height` is a maximum that keeps the picture's proportions).
   Android filled the whole `height` and cropped: an 8:1 banner at `height` 100 was 100 tall here and 41 on iOS and in
   the console. A picture whose own height at the column's width reaches `height` is drawn as before. `image_fit: none` is unchanged.
 - A `social_proof` app rating now draws its stars in the section's `star_color`, which the console has always set; the
