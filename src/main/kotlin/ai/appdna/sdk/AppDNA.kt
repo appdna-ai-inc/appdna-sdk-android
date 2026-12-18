@@ -1111,6 +1111,8 @@ object AppDNA {
             )
             navigationInterceptorCallbacks = navCallbacks
             (appContext as? android.app.Application)?.registerActivityLifecycleCallbacks(navCallbacks)
+            // Which Activity presents each SDK surface (a controller purchase's provider UI stays visible).
+            ai.appdna.sdk.billing.ProviderUiCover.install(appContext as? android.app.Application)
 
             // Initialise the
             // SectionRegistry. iOS fills `SectionRegistry.shared` when it is first touched

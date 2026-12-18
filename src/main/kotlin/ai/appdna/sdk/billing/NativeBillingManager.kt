@@ -1272,7 +1272,10 @@ class NativeBillingManager internal constructor(
         ).withPaywallMetadata(), paywallContentStampFor(paywallId)))
         try {
             val outcome = try {
-                controller.purchase(activity, productId, AppDNAPurchaseContext(paywallId?.takeIf { it.isNotEmpty() }))
+                // The provider's UI may be a dialog on the host's Activity, under the paywall: keep it visible.
+                ProviderUiCover.around(activity) {
+                    controller.purchase(activity, productId, AppDNAPurchaseContext(paywallId?.takeIf { it.isNotEmpty() }))
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {

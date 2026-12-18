@@ -59,6 +59,21 @@ the project uses [Semantic Versioning](https://semver.org/).
   `dismiss` closed the paywall). The paywall stays open with its button enabled. Unchanged: `purchase_pending` and
   `onPaywallPurchaseFailed(errorType = "pending")`. A real failure still runs `on_failure` as before.
 
+## [Unreleased]
+
+### Fixed
+- A purchase controller's provider UI that is drawn on your app's own Activity is visible over an AppDNA paywall. A
+  controller that buys from an Activity other than the paywall's (React Native and Flutter provider plugins always do)
+  had its provider's dialog, such as RevenueCat's Test Store purchase dialog, drawn under the paywall: the button stayed
+  on "Processing..." and the purchase completed only after the paywall was closed. While a controller purchase runs, the
+  paywall (and an onboarding flow under it) now steps aside behind an identical still picture of itself, so a dialog the
+  provider shows on your Activity appears on top; the paywall returns as soon as the purchase ends and then runs its
+  `post_purchase` route. No API change.
+- A paywall or onboarding flow presented from an Activity opens in that Activity's task. It always opened in a task of
+  its own when your Activity has its own `taskAffinity` (Flutter's app template sets `taskAffinity=""`), and Android
+  then kept touches from reaching a dialog on your Activity. Presented from a non-Activity context, it still starts a
+  new task.
+
 ## [1.0.68] — 2026-12-15
 
 ### Fixed
