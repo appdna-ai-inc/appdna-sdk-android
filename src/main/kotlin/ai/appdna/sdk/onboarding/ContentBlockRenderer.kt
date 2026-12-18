@@ -14735,7 +14735,7 @@ private fun ConsentRow(
         androidx.compose.foundation.layout.Box(
             modifier = Modifier
                 .padding(top = 1.dp, end = 10.dp)
-                .size(22.dp)
+                .size(look.checkboxSize.dp)
                 .clip(boxShape)
                 .background(if (checked) checkboxColor else Color.Transparent)
                 .border(1.5.dp, if (checked) checkboxColor else borderColor, boxShape)
@@ -14744,7 +14744,7 @@ private fun ConsentRow(
             contentAlignment = Alignment.Center,
         ) {
             if (checked) {
-                androidx.compose.material3.Icon(imageVector = Icons.Filled.Check, contentDescription = null, tint = checkmarkColor, modifier = Modifier.size(15.dp))
+                androidx.compose.material3.Icon(imageVector = Icons.Filled.Check, contentDescription = null, tint = checkmarkColor, modifier = Modifier.size((look.checkboxSize * 15 / 22).dp))
             }
         }
         ClickableText(
@@ -14796,7 +14796,7 @@ private fun SingleConsentAgreement(
         androidx.compose.foundation.layout.Box(
             modifier = Modifier
                 .padding(top = 1.dp, end = 10.dp)
-                .size(22.dp)
+                .size(look.checkboxSize.dp)
                 .clip(boxShape)
                 .background(if (checked) checkboxColor else Color.Transparent)
                 .border(1.5.dp, if (checked) checkboxColor else borderColor, boxShape)
@@ -14809,7 +14809,7 @@ private fun SingleConsentAgreement(
                     imageVector = Icons.Filled.Check,
                     contentDescription = null,
                     tint = checkmarkColor,
-                    modifier = Modifier.size(15.dp),
+                    modifier = Modifier.size((look.checkboxSize * 15 / 22).dp),
                 )
             }
         }

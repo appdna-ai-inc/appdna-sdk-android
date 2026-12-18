@@ -587,6 +587,7 @@ object BlockKeyTypes {
             "checkbox_border_color" to "string",
             "checkbox_color" to "string",
             "checkbox_corner_radius" to "number",
+            "checkbox_size" to "number",
             "checkmark_color" to "string",
             "color_scheme" to "string",
             "column_ratios" to "string",

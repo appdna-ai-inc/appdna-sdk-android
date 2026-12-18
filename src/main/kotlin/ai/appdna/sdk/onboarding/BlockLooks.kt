@@ -781,17 +781,21 @@ internal object OptionIndicatorGapLook {
 }
 
 /**
- * an `agreement` block's checkbox corner and consent text size. `field_config.checkbox_corner_radius` in points,
- * clamped 0–11 (unset 6); `field_config.agreement_font_size` in points, clamped 10–24 (unset null: 13 as before). The
+ * an `agreement` block's checkbox size, corner and consent text size. `field_config.checkbox_size` in points, clamped
+ * 16–40 (unset 22); `field_config.checkbox_corner_radius` in points, clamped 0 to half the side (unset 6); `field_config.agreement_font_size` in points, clamped 10–24 (unset null: 13 as before). The
  * single consent and every row of `consents`. iOS `AgreementLook`, console `resolveAgreementLook`; shared fixture
  * `dto_parsing/block_look_agreement`.
  */
-internal data class AgreementLook(val checkboxRadius: Double, val fontSize: Double?) {
+internal data class AgreementLook(val checkboxRadius: Double, val fontSize: Double?, val checkboxSize: Double = 22.0) {
     companion object {
-        fun resolve(fc: Map<String, Any?>?): AgreementLook = AgreementLook(
-            checkboxRadius = BlockLooks.number(fc?.get("checkbox_corner_radius"))?.let { BlockLooks.clamp(it, 0.0, 11.0) } ?: 6.0,
-            fontSize = BlockLooks.number(fc?.get("agreement_font_size"))?.let { BlockLooks.clamp(it, 10.0, 24.0) },
-        )
+        fun resolve(fc: Map<String, Any?>?): AgreementLook {
+            val size = BlockLooks.number(fc?.get("checkbox_size"))?.let { BlockLooks.clamp(it, 16.0, 40.0) } ?: 22.0
+            return AgreementLook(
+                checkboxRadius = minOf(BlockLooks.number(fc?.get("checkbox_corner_radius"))?.let { maxOf(0.0, it) } ?: 6.0, size / 2),
+                fontSize = BlockLooks.number(fc?.get("agreement_font_size"))?.let { BlockLooks.clamp(it, 10.0, 24.0) },
+                checkboxSize = size,
+            )
+        }
     }
 }
 

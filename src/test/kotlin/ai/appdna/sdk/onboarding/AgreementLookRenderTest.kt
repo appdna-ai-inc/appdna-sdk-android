@@ -92,6 +92,20 @@ class AgreementLookRenderTest {
     private fun copyHeight(): Float =
         compose.onNodeWithText("Send me news", useUnmergedTree = true).getUnclippedBoundsInRoot().let { (it.bottom - it.top).value }
 
+    /** The checkbox's side in dp: the tagged box's bounds. */
+    private fun boxSide(): Float =
+        compose.onNodeWithTag("agreement.consent.news", useUnmergedTree = true).getUnclippedBoundsInRoot().let { (it.right - it.left).value }
+
+    @Test fun anAuthoredCheckboxSizeDrawsTheBoxAtThatSide() {
+        show(emptyMap())
+        val unset = boxSide()
+        show(mapOf("checkbox_size" to 32))
+        val big = boxSide()
+        println("[agreement] box side unset $unset dp, authored 32 -> $big dp")
+        assertEquals("control: the 22dp box", 22f, unset, 0.5f)
+        assertEquals("an authored 32dp box", 32f, big, 0.5f)
+    }
+
     @Test fun aSquareCornerIsDrawnSquare() {
         show(mapOf("checkbox_corner_radius" to 0))
         assertTrue("the box's corner pixel is the outline", cornerIsOutlined())
