@@ -44,7 +44,7 @@ dependencyResolutionManagement {
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("ai.appdna:sdk-android:1.0.68")
+    implementation("ai.appdna:sdk-android:1.0.69")
 }
 ```
 
