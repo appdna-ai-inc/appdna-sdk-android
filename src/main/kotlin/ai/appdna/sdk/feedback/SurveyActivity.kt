@@ -693,7 +693,23 @@ fun SurveyScreen(
             // (iOS SurveyRenderer.swift:193-197 MediaImageView maxHeight 140).
             // Above the question unless it is drawn beside the title (SurveyQuestionTitle) or the item is an info item,
             // which draws its own image.
-            if (!question.imageUrl.isNullOrBlank() && question.imagePosition == SurveyQuestionImagePosition.TOP && !question.isInfo) {
+            if (!question.imageUrl.isNullOrBlank() && question.imagePosition == SurveyQuestionImagePosition.TOP && !question.isInfo &&
+                question.imageStyle == SurveyQuestionImageStyle.AVATAR) {
+                // `image_style: avatar`: a small circle at the leading edge, above the question.
+                Box(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                    NetworkImage(
+                        url = question.imageUrl,
+                        contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .size(SurveyQuestionImageStyle.AVATAR_DP.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .testTag(SurveyQuestionImageStyle.AVATAR_TAG)
+                            .authoredImageSemantics(null),
+                    )
+                }
+            } else if (!question.imageUrl.isNullOrBlank() && question.imagePosition == SurveyQuestionImagePosition.TOP && !question.isInfo) {
                 NetworkImage(
                     url = question.imageUrl,
                     contentDescription = null,

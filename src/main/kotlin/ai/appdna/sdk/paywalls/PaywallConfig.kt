@@ -604,6 +604,13 @@ data class PaywallSectionData(
     /** "inline" (default, unchanged) or "headline_stacked": a large current
      *  price with the struck was-price and the real charged total beneath it. */
     val price_layout: String? = null,
+    /** `grouped_list` rows: `price_first` and `selection_indicator: check` (`PaywallVariantLooks.planRow`). */
+    val row_style: String? = null,
+    val selection_indicator: String? = null,
+    /** collapse the section to one plan under a link with this label (`PaywallMorePlans`). Blank = every plan. */
+    val more_plans_label: String? = null,
+    /** `app_rating`: the caption `below` the stars (`PaywallVariantLooks.rating`, with `star_color`). */
+    val caption_position: String? = null,
     /** Badge border styling (iOS PaywallConfig.swift:266-268). */
     val badge_border_color: String? = null,
     val badge_border_width: Float? = null,
@@ -1206,6 +1213,8 @@ data class PaywallDismiss(
     val inset_top: Float? = null,
     val inset_side: Float? = null,
     val tile_size: Float? = null,
+    /** A title centred in the row of the back / close controls, raw (`PaywallVariantLooks.navTitle` reads it). */
+    val nav_title: Map<String, Any?>? = null,
 )
 
 /** The second dismissal affordance. iOS parity: `PaywallBackButton`. */
@@ -1621,7 +1630,8 @@ internal object PaywallConfigParser {
                         inset_side = b.num(SURFACE, "dismiss.back", "inset_side")?.toFloat(),
                         tile_size = b.num(SURFACE, "dismiss.back", "tile_size")?.toFloat(),
                     )
-                }
+                },
+                nav_title = it.objMap(SURFACE, docPath, "nav_title"),
             )
         }
 
@@ -2203,6 +2213,10 @@ internal object PaywallConfigParser {
                 strikethrough_font_size = d.num(SURFACE, path, "strikethrough_font_size")?.toFloat(),
                 strikethrough_gap = d.num(SURFACE, path, "strikethrough_gap")?.toFloat(),
                 price_layout = d.str(SURFACE, path, "price_layout"),
+                row_style = d.str(SURFACE, path, "row_style"),
+                selection_indicator = d.str(SURFACE, path, "selection_indicator"),
+                more_plans_label = d.str(SURFACE, path, "more_plans_label"),
+                caption_position = d.str(SURFACE, path, "caption_position"),
                 badge_border_color = d.str(SURFACE, path, "badge_border_color"),
                 badge_border_width = d.num(SURFACE, path, "badge_border_width")?.toFloat(),
                 badge_icon = d.str(SURFACE, path, "badge_icon"),

@@ -2809,7 +2809,7 @@ private fun RenderBlockContent(
         // Form input block renderers (22 types)
         "input_text" -> FormInputTextBlock(block, inputValues, keyboardType = android.text.InputType.TYPE_CLASS_TEXT, loc = loc, onAction = onAction)
         "input_textarea" -> FormInputTextAreaBlock(block, inputValues)
-        "input_number" -> FormInputTextBlock(block, inputValues, keyboardType = android.text.InputType.TYPE_CLASS_NUMBER, loc = loc)
+        "input_number" -> FormInputNumberBlock(block, inputValues, loc)
         "input_email" -> FormInputTextBlock(block, inputValues, keyboardType = android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, loc = loc)
         "input_phone" -> FormInputTextBlock(block, inputValues, keyboardType = android.text.InputType.TYPE_CLASS_PHONE, loc = loc)
         "input_url" -> FormInputTextBlock(block, inputValues, keyboardType = android.text.InputType.TYPE_TEXT_VARIATION_URI, loc = loc)
@@ -11387,6 +11387,14 @@ fun EntranceAnimationWrapper(
 // MARK: - Form Input Block Composables
 
 /** Label composable for form field blocks. */
+/** A number input: linked to a unit choice (`field_config.unit_binding`) it converts with the unit, else a plain number field. */
+@Composable
+private fun FormInputNumberBlock(block: ContentBlock, inputValues: MutableMap<String, Any>, loc: ((String, String) -> String)?) {
+    val bound = remember(block) { UnitBinding.of(block) }
+    if (bound != null) BoundNumberInput(block, bound, inputValues, loc)
+    else FormInputTextBlock(block, inputValues, keyboardType = android.text.InputType.TYPE_CLASS_NUMBER, loc = loc)
+}
+
 @Composable
 private fun FormFieldLabel(block: ContentBlock) {
     // Match iOS canonical fallback chain
@@ -14394,29 +14402,55 @@ private fun FormInputSliderBlock(
     // slider (StepContentEditor :5411/:5415/:5419); top-level keys never populated.
     // Top-level first (back-compat), then field_config, then literal default.
     // field_config min/max now authorable; clamp so Compose Slider valueRange stays valid (min<max).
-    val rawMinV = (block.min_value ?: (block.field_config?.get("min_value") as? Number)?.toDouble() ?: 0.0).toFloat()
-    val rawMaxV = (block.max_value_picker ?: (block.field_config?.get("max_value") as? Number)?.toDouble() ?: 100.0).toFloat()
+    val bound = remember(block) { UnitBinding.of(block) }
+    val boundUnit = bound?.selected(inputValues[bound.fieldId])
+    val rawMinV = (boundUnit?.min ?: block.min_value ?: (block.field_config?.get("min_value") as? Number)?.toDouble() ?: 0.0).toFloat()
+    val rawMaxV = (boundUnit?.max ?: block.max_value_picker ?: (block.field_config?.get("max_value") as? Number)?.toDouble() ?: 100.0).toFloat()
     val minVal = minOf(rawMinV, rawMaxV)
     // Widen by the authored step (match iOS minVal+stepVal), not a hardcoded 1f, so a sub-unit decimal-step range isn't over-widened past the authored max.
-    val maxVal = maxOf(rawMaxV, minVal + ((block.step_value ?: (block.field_config?.get("step") as? Number)?.toDouble() ?: 1.0).toFloat().let { if (it > 0f) it else 1f }))
+    val maxVal = maxOf(rawMaxV, minVal + ((boundUnit?.step ?: block.step_value ?: (block.field_config?.get("step") as? Number)?.toDouble() ?: 1.0).toFloat().let { if (it > 0f) it else 1f }))
     // Default step_value=1.0 matches iOS
     // FormInputBlockViews.swift:953 `block.step_value ?? 1`. Was 0.0
     // (continuous), out of parity with iOS integer-snap default; also made
     // the R59 step-tick haptic never fire because bucket-change gate was
     // `stepVal > 0f`.
-    val stepVal = (block.step_value ?: (block.field_config?.get("step") as? Number)?.toDouble() ?: 1.0).toFloat()
-    val unitStr = block.unit ?: ""
+    val stepVal = (boundUnit?.step ?: block.step_value ?: (block.field_config?.get("step") as? Number)?.toDouble() ?: 1.0).toFloat()
+    val unitStr = boundUnit?.let { " ${it.label}" } ?: block.unit ?: ""
     val fillCol = StyleEngine.parseColor(block.field_style?.fill_color ?: block.active_color ?: (ai.appdna.sdk.AppDNA.brandAccentHex ?: "#6366F1"))
     // Inactive track color from
     // field_style.track_color (or block.track_color) per iOS
     // FormInputBlockViews.swift slider track. Was Material default purple.
     val trackCol = StyleEngine.parseColor(block.field_style?.track_color ?: block.track_color ?: "#E5E7EB")
     // Restore saved value on back nav.
-    var value by remember {
+    // Bound: the value in the binding's base unit, unrounded, so a unit switched there and back is the same number.
+    var base by remember {
+        mutableStateOf(
+            bound?.initialBase(
+                inputValues[fieldId], inputValues["${fieldId}_unit"],
+                block.default_picker_value ?: (block.field_config?.get("default_value") as? Number)?.toDouble(),
+            ) ?: 0.0,
+        )
+    }
+    var plainValue by remember {
         mutableStateOf(
             (inputValues[fieldId] as? Number)?.toFloat()
                 ?: (block.default_picker_value ?: (block.field_config?.get("default_value") as? Number)?.toDouble() ?: minVal.toDouble()).toFloat()
         )
+    }
+    val value = if (bound != null && boundUnit != null) bound.shown(base, boundUnit).toFloat() else plainValue
+    val setValue: (Double) -> Unit = { v ->
+        if (bound != null && boundUnit != null) {
+            val shown = measurementSnap(v, boundUnit)
+            if (shown != bound.shown(base, boundUnit)) base = measurementToBase(shown, boundUnit)
+            UnitBinding.store(shown, boundUnit, fieldId, inputValues)
+        } else {
+            plainValue = v.toFloat()
+            inputValues[fieldId] = v
+        }
+    }
+    // The choice picked another unit: store the converted number with the unit it is now shown in.
+    if (bound != null && boundUnit != null) {
+        LaunchedEffect(boundUnit.id) { UnitBinding.store(bound.shown(base, boundUnit), boundUnit, fieldId, inputValues) }
     }
     // Discrete step gradations matching
     // iOS `Slider(value:in:step:)` at FormInputBlockViews.swift. With step=0.5
@@ -14447,8 +14481,7 @@ private fun FormInputSliderBlock(
         RulerSliderBody(
             value = value.toDouble(),
             onValue = { v ->
-                value = v.toFloat()
-                inputValues[fieldId] = v
+                setValue(v)
                 ai.appdna.sdk.core.HapticEngine.trigger(rulerHapticView, ai.appdna.sdk.core.HapticType.SELECTION)
             },
             min = minVal.toDouble(), max = maxVal.toDouble(), step = (if (stepVal > 0f) stepVal else 1f).toDouble(), unit = unitStr,
@@ -14456,7 +14489,7 @@ private fun FormInputSliderBlock(
             tickColor = StyleEngine.parseColor(block.field_style?.track_color ?: block.track_color ?: "#9CA3AF"),
             label = { FormFieldLabel(block) },
         )
-        LaunchedEffect(Unit) { inputValues[fieldId] = value.toDouble() }
+        if (bound == null) LaunchedEffect(Unit) { inputValues[fieldId] = value.toDouble() }
         return
     }
 
@@ -14532,7 +14565,9 @@ private fun FormInputSliderBlock(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            FormFieldLabel(block)
+            // the label takes the width the value leaves (FormFieldLabel fills its width; beside the value it
+            // measured the value at zero width, so a labelled slider showed no number). iOS / console the same.
+            Box(Modifier.weight(1f)) { FormFieldLabel(block) }
             if (showValue) {
                 Text(
                     text = "$displayValue$unitStr",
@@ -14591,8 +14626,7 @@ private fun FormInputSliderBlock(
             },
             value = value,
             onValueChange = { v ->
-                value = v
-                inputValues[fieldId] = v.toDouble()
+                setValue(v.toDouble())
                 if (stepVal > 0f && maxVal > minVal) {
                     val bucket = ((v - minVal) / stepVal).toInt()
                     if (bucket != sliderLastBucket.value) {
@@ -14613,7 +14647,7 @@ private fun FormInputSliderBlock(
         )
     }
 
-    LaunchedEffect(Unit) {
+    if (bound == null) LaunchedEffect(Unit) {
         inputValues[fieldId] = value.toDouble()
     }
 }
@@ -14871,6 +14905,51 @@ private fun SingleConsentAgreement(
     }
 }
 
+/**
+ * An `input_number` bound to a unit choice ([UnitBinding]): the ordinary field over a proxy of its own answer, with the
+ * unit beside it. The field is rebuilt when the unit changes, so it shows the converted number.
+ */
+@Composable
+internal fun BoundNumberInput(block: ContentBlock, bound: UnitBinding, inputValues: MutableMap<String, Any>, loc: ((String, String) -> String)?) {
+    val fieldId = block.field_id ?: block.id
+    val unit = bound.selected(inputValues[bound.fieldId])
+    // The typed value in the base unit; null = the field is empty.
+    var base by remember {
+        val default = (block.field_config?.get("default_value") as? Number)?.toDouble()
+        val saved = inputValues[fieldId]
+        mutableStateOf(if (UnitBinding.number(saved) == null && default == null) null else bound.initialBase(saved, inputValues["${fieldId}_unit"], default))
+    }
+    fun write(v: Double?, u: MeasurementUnit) {
+        if (v != null) UnitBinding.store(v, u, fieldId, inputValues) else { inputValues.remove(fieldId); inputValues.remove("${fieldId}_unit") }
+    }
+    LaunchedEffect(unit.id) { write(base?.let { bound.shown(it, unit) }, unit) }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.weight(1f)) {
+            androidx.compose.runtime.key(unit.id) {
+                val proxy = remember {
+                    val start = base?.let { measurementScalar(bound.shown(it, unit)).toString() } ?: ""
+                    object : MutableMap<String, Any> by inputValues {
+                        private var text = start
+                        override fun get(key: String): Any? = if (key == fieldId) text else inputValues[key]
+                        override fun put(key: String, value: Any): Any? {
+                            if (key != fieldId) return inputValues.put(key, value)
+                            val t = value.toString(); val before = text
+                            if (t != text) {
+                                text = t
+                                base = UnitBinding.number(t)?.let { measurementToBase(it, unit) }
+                                write(UnitBinding.number(t), unit)
+                            }
+                            return before
+                        }
+                    }
+                }
+                FormInputTextBlock(block, proxy, keyboardType = android.text.InputType.TYPE_CLASS_NUMBER, loc = loc)
+            }
+        }
+        Text(unit.label, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(bottom = 16.dp).testTag("unit_binding.unit"))
+    }
+}
+
 /** Stepper input (increment/decrement). */
 @Composable
 private fun FormInputStepperBlock(
@@ -14881,13 +14960,15 @@ private fun FormInputStepperBlock(
     // Editor authors min/max/step into field_config for the
     // stepper (StepContentEditor :5388/:5392/:5396); top-level keys never populated.
     // Clamp the now-authorable range (min<max, step>0) to guard coerceIn.
-    val rawStepI = (block.step_value ?: (block.field_config?.get("step") as? Number)?.toDouble() ?: 1.0).toInt()
+    val bound = remember(block) { UnitBinding.of(block) }
+    val boundUnit = bound?.selected(inputValues[bound.fieldId])
+    val rawStepI = (boundUnit?.step ?: block.step_value ?: (block.field_config?.get("step") as? Number)?.toDouble() ?: 1.0).toInt()
     val stepVal = if (rawStepI > 0) rawStepI else 1
-    val rawMinI = (block.min_value ?: (block.field_config?.get("min_value") as? Number)?.toDouble() ?: 0.0).toInt()
-    val rawMaxI = (block.max_value_picker ?: (block.field_config?.get("max_value") as? Number)?.toDouble() ?: 100.0).toInt()
+    val rawMinI = (boundUnit?.min ?: block.min_value ?: (block.field_config?.get("min_value") as? Number)?.toDouble() ?: 0.0).toInt()
+    val rawMaxI = (boundUnit?.max ?: block.max_value_picker ?: (block.field_config?.get("max_value") as? Number)?.toDouble() ?: 100.0).toInt()
     val minVal = minOf(rawMinI, rawMaxI)
     val maxVal = maxOf(rawMaxI, minVal + stepVal)
-    val unitStr = block.unit ?: ""
+    val unitStr = boundUnit?.let { " ${it.label}" } ?: block.unit ?: ""
     // Host View for haptic feedback on
     // +/- tap. Mirrors iOS UIStepper auto-emitting click haptic on every
     // increment/decrement (system behavior). Sibling FormStepComposable.kt
@@ -14895,11 +14976,33 @@ private fun FormInputStepperBlock(
     // this content-block path was missing it.
     val view = androidx.compose.ui.platform.LocalView.current
     // Restore saved value on back nav.
-    var value by remember {
+    var base by remember {
+        mutableStateOf(
+            bound?.initialBase(
+                inputValues[fieldId], inputValues["${fieldId}_unit"],
+                block.default_picker_value ?: (block.field_config?.get("default_value") as? Number)?.toDouble(),
+            ) ?: 0.0,
+        )
+    }
+    var plainValue by remember {
         mutableStateOf(
             (inputValues[fieldId] as? Number)?.toInt()
                 ?: (block.default_picker_value ?: (block.field_config?.get("default_value") as? Number)?.toDouble() ?: minVal.toDouble()).toInt()
         )
+    }
+
+    val value = if (bound != null && boundUnit != null) bound.shown(base, boundUnit).toInt() else plainValue
+    val setValue: (Int) -> Unit = { v ->
+        if (bound != null && boundUnit != null) {
+            if (v.toDouble() != bound.shown(base, boundUnit)) base = measurementToBase(v.toDouble(), boundUnit)
+            UnitBinding.store(v.toDouble(), boundUnit, fieldId, inputValues)
+        } else {
+            plainValue = v
+            inputValues[fieldId] = v
+        }
+    }
+    if (bound != null && boundUnit != null) {
+        LaunchedEffect(boundUnit.id) { UnitBinding.store(bound.shown(base, boundUnit), boundUnit, fieldId, inputValues) }
     }
 
     Column(
@@ -14920,8 +15023,7 @@ private fun FormInputStepperBlock(
             OutlinedButton(
                 onClick = {
                     if (value - stepVal >= minVal) {
-                        value -= stepVal
-                        inputValues[fieldId] = value
+                        setValue(value - stepVal)
                         // LIGHT haptic
                         // mirrors iOS UIStepper system click haptic.
                         ai.appdna.sdk.core.HapticEngine.trigger(view, ai.appdna.sdk.core.HapticType.LIGHT)
@@ -14948,8 +15050,7 @@ private fun FormInputStepperBlock(
             OutlinedButton(
                 onClick = {
                     if (value + stepVal <= maxVal) {
-                        value += stepVal
-                        inputValues[fieldId] = value
+                        setValue(value + stepVal)
                         // LIGHT haptic
                         // mirrors iOS UIStepper system click haptic.
                         ai.appdna.sdk.core.HapticEngine.trigger(view, ai.appdna.sdk.core.HapticType.LIGHT)
@@ -15301,7 +15402,8 @@ private fun FormInputRangeSliderBlock(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            FormFieldLabel(block)
+            // as the single slider: the label takes the width the range text leaves.
+            Box(Modifier.weight(1f)) { FormFieldLabel(block) }
             Text(
                 text = "$low$unitStr - $high$unitStr",
                 fontSize = 12.sp,
