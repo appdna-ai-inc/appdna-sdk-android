@@ -29,17 +29,22 @@ import java.io.File
 class SegmentedPriceInkRenderTest {
     private data class Ink(val dark: Int, val light: Int, val red: Int, val blue: Int, val controlInk: Int)
 
-    private fun ink(page: String, planColor: String? = null, styleColor: String? = null): Ink {
+    /**
+     * [plansInSection] puts the plans where the console publishes them, in the section's own `config.plans` (the lesson of an earlier price fix:
+     * a fix that reads only the root `plans` reaches no real paywall); otherwise they are the legacy root `plans`.
+     */
+    private fun ink(page: String, planColor: String? = null, styleColor: String? = null, plansInSection: Boolean = false): Ink {
         val plan = mapOf("id" to "p_month", "label" to "Monthly", "price_display" to "$9.99", "period" to "month",
             "is_default" to true) + (planColor?.let { mapOf("price_color" to it) } ?: emptyMap())
-        val section = mapOf("id" to "s", "type" to "plans", "data" to mapOf("plan_display_style" to "segmented_toggle")) +
+        val plans = listOf(plan, mapOf("id" to "p_year", "label" to "Annual", "price_display" to "$49.99", "period" to "year"))
+        val section = (if (plansInSection) mapOf("id" to "s", "type" to "plans", "config" to mapOf("plan_display_style" to "segmented_toggle", "plans" to plans))
+            else mapOf("id" to "s", "type" to "plans", "data" to mapOf("plan_display_style" to "segmented_toggle"))) +
             (styleColor?.let { mapOf("style" to mapOf("elements" to mapOf("price" to mapOf("text_style" to mapOf("color" to it))))) } ?: emptyMap())
         val config = PaywallConfigParser.parseSinglePaywall("pw", mapOf(
             "id" to "pw", "name" to "seg",
             "layout" to mapOf("type" to "stack", "background" to mapOf("type" to "color", "value" to page), "sections" to listOf(section)),
-            "plans" to listOf(plan, mapOf("id" to "p_year", "label" to "Annual", "price_display" to "$49.99", "period" to "year")),
-        )) ?: error("did not parse")
-        val f = File("build/tmp/segmented-price/${page.drop(1)}-$planColor-$styleColor.png")
+        ) + (if (plansInSection) emptyMap() else mapOf("plans" to plans))) ?: error("did not parse")
+        val f = File("build/tmp/segmented-price/${page.drop(1)}-$planColor-$styleColor-$plansInSection.png")
         f.parentFile.mkdirs(); f.delete()
         captureRoboImage(f.path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)) {
             Column(Modifier.fillMaxWidth().background(Color(android.graphics.Color.parseColor(page))).padding(16.dp)) {
@@ -74,5 +79,11 @@ class SegmentedPriceInkRenderTest {
 
     @Test fun `an authored price style colour wins on a light page`() {
         val i = ink("#FFFFFF", styleColor = "#FF0000"); assertTrue("$i", i.red > 100); assertEquals("$i", 0, i.blue)
+    }
+
+    @Test fun `the published shape, plans in the section's config, draws the price in dark ink on a light page`() {
+        val i = ink("#FFFFFF", plansInSection = true)
+        assertTrue("the price must be legible on white, $i", i.dark > 150)
+        assertTrue("control: the harness sees the plan names above, so the section's own plans were drawn, $i", i.controlInk > 100)
     }
 }

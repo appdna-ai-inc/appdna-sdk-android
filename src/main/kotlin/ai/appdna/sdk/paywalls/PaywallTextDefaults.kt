@@ -130,6 +130,9 @@ object PaywallTextDefaults {
         )
     }
 
+    /** WCAG relative luminance of [hex], or null when it does not parse. */
+    internal fun luminanceOf(hex: String): Double? = luminance(hex)
+
     private fun luminance(hex: String): Double? {
         val c = channels(hex) ?: return null
         fun lin(x: Double) = if (x <= 0.03928) x / 12.92 else ((x + 0.055) / 1.055).pow(2.4)

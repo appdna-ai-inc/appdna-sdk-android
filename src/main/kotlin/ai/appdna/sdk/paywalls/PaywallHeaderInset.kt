@@ -171,6 +171,8 @@ data class PaywallCloseGeometry(val top: Double, val side: Double, val box: Doub
  */
 internal fun PaywallConfig.pageBackgroundHex(): String? {
     val bg = layout.background ?: return null
+    // A gradient whose every stop is light is read as its darkest stop, so unauthored text is dark.
+    if (bg.type == "gradient") return PaywallPageInk.paleGradientHex(bg)
     if (bg.type != "color") return null
     // `{"type":"color"}` with no value paints white, so the ink reads white too.
     return bg.value?.takeIf { it.isNotBlank() } ?: bg.color?.takeIf { it.isNotBlank() } ?: "#FFFFFF"
@@ -206,3 +208,28 @@ object PaywallSectionSpacing {
  * unset. iOS `PaywallPage.defaultPadding`, console `PAYWALL_LAYOUT_PADDING`: one figure on the three surfaces.
  */
 internal const val PAYWALL_PAGE_PADDING = 24f
+
+/**
+ * The flat colour a GRADIENT page is read as, for every default derived from the page. A painted page was read
+ * as unknown, and unknown takes light ink, so on a pale gradient every unauthored price, title and label was white on
+ * near-white. Onboarding settles the same case the same way (`unstyled_ink_on_gradient`): every stop light means dark ink,
+ * any dark stop keeps light ink. A stop is light when [PaywallTextDefaults.readableHex] alone would pick dark ink on it,
+ * and the page is read as the darkest such stop. Any other gradient, an image and a video stay unknown, as before.
+ * The stops are the ones the page is painted with: `gradient.stops` (two or more), else `colors`.
+ * Shared fixture `dto_parsing/paywall_page_ink_on_gradient`; iOS twin `PaywallPageInk`, console `paywallPageHex`.
+ */
+internal object PaywallPageInk {
+    fun paleGradientHex(bg: PaywallBackground?): String? {
+        if (bg?.type != "gradient") return null
+        val stops = bg.gradient?.stops
+        val painted = if (stops != null && stops.size >= 2) stops.mapNotNull { it.color } else bg.colors ?: emptyList()
+        if (painted.size < 2) return null
+        var darkest: Pair<String, Double>? = null
+        for (hex in painted) {
+            val l = PaywallTextDefaults.luminanceOf(hex) ?: return null
+            if (PaywallTextDefaults.readableHex(hex) != PaywallTextDefaults.DARK) return null
+            if (darkest == null || l < darkest.second) darkest = hex to l
+        }
+        return darkest?.first
+    }
+}
