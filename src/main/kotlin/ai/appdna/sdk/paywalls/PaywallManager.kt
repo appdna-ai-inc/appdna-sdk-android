@@ -558,8 +558,9 @@ internal class PaywallManager(
                     errorType = ai.appdna.sdk.billing.billingErrorType(e),
                     productId = plan.product_id,
                 )
+                // A pending purchase never runs on_failure (no banner, no dismiss): only the CTA comes back.
                 handlePostPurchaseFailure(
-                    config = config.post_purchase?.on_failure,
+                    config = PostPurchaseFailureConfig.effective(config.post_purchase?.on_failure, ai.appdna.sdk.billing.billingErrorType(e)),
                     paywallId = paywallId,
                     listener = listener,
                 )
