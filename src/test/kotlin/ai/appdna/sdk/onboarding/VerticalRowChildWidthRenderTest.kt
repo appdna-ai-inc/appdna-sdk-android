@@ -13,7 +13,6 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,8 +31,6 @@ import java.io.File
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
 class VerticalRowChildWidthRenderTest {
     @get:Rule val rule = createComposeRule()
-
-    @Before fun record() { System.setProperty("roborazzi.test.record", "true") }
 
     /** The red child's left edge and width, in dp, inside a 300-wide row. */
     private fun child(width: Any?, align: String?, rules: Int = 2): Pair<Int, Int> {

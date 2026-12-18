@@ -117,14 +117,6 @@ class SocialProofRenderTest {
         return f.readBytes()
     }
 
-    @Before
-    fun enableCapture() {
-        // Roborazzi writes only in record mode, and this test COMPARES its own frames rather than
-        // verifying goldens — so it turns recording on for itself instead of depending on the
-        // gradle task that happened to invoke it.
-        System.setProperty("roborazzi.test.record", "true")
-    }
-
     private val rated = mapOf("sub_type" to "app_rating", "rating" to 4.8, "review_count" to 18240)
 
     // ── the caption────────────────────────────────────────────────────────────────────

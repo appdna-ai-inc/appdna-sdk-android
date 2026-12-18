@@ -6,7 +6,6 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,9 +20,6 @@ import java.io.File
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
 class PaywallAccentRenderTest {
     @get:Rule val compose = createComposeRule()
-
-    @Before
-    fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
 
     private fun paywall(
         cta: Map<String, Any> = mapOf("text" to "Continue", "bg_color" to "#FF00FF"),

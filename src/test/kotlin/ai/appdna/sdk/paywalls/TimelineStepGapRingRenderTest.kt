@@ -11,7 +11,6 @@ import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,8 +32,6 @@ class TimelineStepGapRingRenderTest {
     @get:Rule val compose = createComposeRule()
     private var shown: MutableState<PaywallConfig>? = null
     private var frame = 0
-
-    @Before fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
 
     private fun render(extra: Map<String, Any>, ring: String? = null) {
         val items = listOf("Today", "Later", "Last").mapIndexed { i, title ->

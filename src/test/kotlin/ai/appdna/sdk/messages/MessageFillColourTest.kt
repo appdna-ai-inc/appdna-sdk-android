@@ -18,7 +18,6 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,9 +58,6 @@ class MessageFillColourTest {
                 "trigger_rules" to mapOf("event" to "e"),
             ),
         ) ?: error("message did not parse")
-
-    @Before
-    fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
 
     private var shown by mutableStateOf<MessageConfig?>(null)
     private var composed = false

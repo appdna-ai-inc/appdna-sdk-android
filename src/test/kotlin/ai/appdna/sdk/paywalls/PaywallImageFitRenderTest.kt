@@ -38,7 +38,6 @@ class PaywallImageFitRenderTest {
     private lateinit var png: File
 
     @Before fun setUp() {
-        System.setProperty("roborazzi.test.record", "true")
         png = File.createTempFile("strip", ".png")
         val bmp = android.graphics.Bitmap.createBitmap(500, 100, android.graphics.Bitmap.Config.ARGB_8888)
         bmp.eraseColor(android.graphics.Color.RED)
@@ -59,7 +58,6 @@ class PaywallImageFitRenderTest {
         ai.appdna.sdk.core.AppDNAImageLoader::class.java.getDeclaredField("instance").apply { isAccessible = true }
             .set(ai.appdna.sdk.core.AppDNAImageLoader, null)
         coil.Coil.reset()
-        System.clearProperty("roborazzi.test.record")
     }
 
     /** (red ink width, red ink left, frame width) in px, for one image section 40 high in a 300 dp column. */

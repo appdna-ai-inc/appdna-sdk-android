@@ -37,7 +37,6 @@ class SurfaceInkScreenRenderTest {
 
     @Before
     fun enableCapture() {
-        System.setProperty("roborazzi.test.record", "true")
         SectionRegistry.registerBuiltInSections() // what AppDNA.configure does
     }
 

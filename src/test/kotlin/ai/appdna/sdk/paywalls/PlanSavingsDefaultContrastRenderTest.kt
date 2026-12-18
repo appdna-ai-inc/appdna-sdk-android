@@ -12,7 +12,6 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -80,11 +79,6 @@ class PlanSavingsDefaultContrastRenderTest {
         val f = File(path)
         check(f.exists()) { "no frame was written to $path" }
         return f.readBytes()
-    }
-
-    @Before
-    fun enableCapture() {
-        System.setProperty("roborazzi.test.record", "true")
     }
 
     /** Pixels within [tol] levels of [hex] in a rendered frame. */

@@ -44,7 +44,6 @@ class SurfaceInkLegacyStepRenderTest {
 
     @Before
     fun setUp() {
-        System.setProperty("roborazzi.test.record", "true")
         events = BillingTestPipeline(ctx, "surface_ink_legacy")
     }
 

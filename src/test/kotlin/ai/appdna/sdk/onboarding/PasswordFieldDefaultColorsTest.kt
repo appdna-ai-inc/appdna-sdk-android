@@ -58,7 +58,6 @@ class PasswordFieldDefaultColorsTest {
 
     @Before
     fun setUp() {
-        System.setProperty("roborazzi.test.record", "true")
         events = BillingTestPipeline(ctx, "password_field_default_colors")
     }
 

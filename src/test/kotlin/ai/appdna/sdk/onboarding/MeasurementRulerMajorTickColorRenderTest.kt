@@ -25,8 +25,6 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
 class MeasurementRulerMajorTickColorRenderTest {
-    @org.junit.Before
-    fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
 
     private val units = listOf(
         mapOf("id" to "kg", "label" to "kg", "min" to 30, "max" to 200, "step" to 0.1, "decimals" to 1, "factor" to 1, "offset" to 0),

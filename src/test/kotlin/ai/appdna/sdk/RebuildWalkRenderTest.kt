@@ -41,8 +41,6 @@ import java.io.File
 class RebuildWalkRenderTest {
     @get:Rule val compose = createComposeRule()
 
-    @Before fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
-
     /**
      * The JVM has no network, so a remote photo would draw as its placeholder. When `<dir>/img/images.json` maps
      * each URL the frames use to a local copy of the same image, every image request for that URL is served from

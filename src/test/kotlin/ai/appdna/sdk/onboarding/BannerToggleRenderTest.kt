@@ -25,9 +25,6 @@ class BannerToggleRenderTest {
     @get:Rule
     val compose = createComposeRule()
 
-    @org.junit.Before
-    fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
-
     private fun flowWith(vararg blocks: Map<String, Any>): OnboardingFlowConfig = OnboardingConfigParser.parseFlowForTest(
         "f",
         mapOf("id" to "f", "name" to "f", "version" to 1, "settings" to emptyMap<String, Any>(),

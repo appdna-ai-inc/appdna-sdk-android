@@ -38,7 +38,6 @@ class ImageTileSizeRenderTest {
     private lateinit var png: File
 
     @Before fun setUp() {
-        System.setProperty("roborazzi.test.record", "true")
         png = File.createTempFile("landscape", ".png")
         val bmp = android.graphics.Bitmap.createBitmap(400, 200, android.graphics.Bitmap.Config.ARGB_8888)
         bmp.eraseColor(android.graphics.Color.RED)
@@ -59,7 +58,6 @@ class ImageTileSizeRenderTest {
         ai.appdna.sdk.core.AppDNAImageLoader::class.java.getDeclaredField("instance").apply { isAccessible = true }
             .set(ai.appdna.sdk.core.AppDNAImageLoader, null)
         coil.Coil.reset()
-        System.clearProperty("roborazzi.test.record")
     }
 
     private fun block(tile: Boolean): ContentBlock {

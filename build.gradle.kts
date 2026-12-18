@@ -172,6 +172,71 @@ android {
                 }
                 // Tells WalkEmojiFontRenderTest that the walk font set is on the classpath (see walkEmojiFont below).
                 walkEmojiFont?.let { f -> it.systemProperty("appdna.walkEmojiFont", f.path) }
+
+                // #3016 — NO RUN BUT A RECORD RUN MAY CHANGE A GOLDEN. `roborazzi.test.record` is a JVM-wide system
+                // property: a test that set it (106 classes did, none cleared it) put every later golden test in the
+                // same fork into record mode, so a plain `testDebugUnitTest` silently rewrote stale goldens and went
+                // green, and a failing `verifyRoborazziDebug` overwrote the golden it had just failed. Removing those
+                // lines fixed today's tree; this guard is what keeps a new one (or any other route: a helper, a
+                // default-options capture, a hand-set property) from doing it again. It copies src/test/snapshots
+                // before the tests run and compares when the root suite ends, PASSED OR FAILED. Unless Gradle
+                // itself asked for record mode (recordRoborazzi*, -Proborazzi.test.record=true;
+                // the Roborazzi plugin sets the property on this task in its own doFirst), any changed or new golden is
+                // put back and the build fails naming it. scripts/__tests__/roborazzi-record-leak.test.ts keeps the
+                // source clean and asserts this guard is still wired.
+                val goldenDir = project.file("src/test/snapshots")
+                val guardDir = project.layout.buildDirectory.dir("tmp/golden-guard/${it.name}").get().asFile
+                val guardedTest = it
+                it.doFirst {
+                    guardDir.deleteRecursively()
+                    val before = File(guardDir, "before")
+                    goldenDir.walkTopDown().filter { f -> f.isFile }.forEach { f ->
+                        f.copyTo(File(before, f.relativeTo(goldenDir).path), overwrite = true)
+                    }
+                }
+                // Runs when the root suite ends, whether tests passed or failed — a doLast alone would be skipped on
+                // the failing verify, which is exactly the run that used to overwrite its golden.
+                it.afterSuite(KotlinClosure2<TestDescriptor, TestResult, Unit>({ suite, _ ->
+                    val before = File(guardDir, "before")
+                    if (suite.parent == null && before.isDirectory &&
+                        guardedTest.systemProperties["roborazzi.test.record"]?.toString() != "true"
+                    ) {
+                        val changed = mutableListOf<String>()
+                        goldenDir.walkTopDown().filter { f -> f.isFile }.forEach { f ->
+                            val rel = f.relativeTo(goldenDir).path
+                            val old = File(before, rel)
+                            if (!old.exists()) {
+                                changed += "$rel (new)"
+                                f.delete()
+                            } else if (!old.readBytes().contentEquals(f.readBytes())) {
+                                changed += "$rel (rewritten)"
+                                old.copyTo(f, overwrite = true)
+                            }
+                        }
+                        before.walkTopDown().filter { f -> f.isFile }.forEach { old ->
+                            val rel = old.relativeTo(before).path
+                            if (!File(goldenDir, rel).exists()) {
+                                changed += "$rel (deleted)"
+                                old.copyTo(File(goldenDir, rel), overwrite = true)
+                            }
+                        }
+                        if (changed.isNotEmpty()) {
+                            val msg = "#3016 golden guard: ${guardedTest.path} is not a record run but changed " +
+                                "${changed.size} golden(s) under src/test/snapshots; restored: " +
+                                changed.joinToString() + ". Something put Roborazzi in record mode (a test that " +
+                                "sets the process-wide roborazzi.test.record property, or a capture into " +
+                                "src/test/snapshots with record options). Record goldens only with " +
+                                "recordRoborazziDebug; a test that needs its own frame captures under build/ " +
+                                "with RoborazziOptions(taskType = RoborazziTaskType.Record)."
+                            File(guardDir, "violation.txt").writeText(msg)
+                            guardedTest.logger.error(msg)
+                        }
+                    }
+                }))
+                it.doLast {
+                    val violation = File(guardDir, "violation.txt")
+                    if (violation.exists()) throw GradleException(violation.readText())
+                }
             }
         }
     }
