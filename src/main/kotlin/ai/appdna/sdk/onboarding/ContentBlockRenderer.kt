@@ -14504,7 +14504,7 @@ private fun FormInputSliderBlock(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            // #3505 — the label takes the width the value leaves (FormFieldLabel fills its width; beside the value it
+            // the label takes the width the value leaves (FormFieldLabel fills its width; beside the value it
             // measured the value at zero width, so a labelled slider showed no number). iOS / console the same.
             Box(Modifier.weight(1f)) { FormFieldLabel(block) }
             if (showValue) {
@@ -15341,7 +15341,7 @@ private fun FormInputRangeSliderBlock(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            // #3505 — as the single slider: the label takes the width the range text leaves.
+            // as the single slider: the label takes the width the range text leaves.
             Box(Modifier.weight(1f)) { FormFieldLabel(block) }
             Text(
                 text = "$low$unitStr - $high$unitStr",

@@ -4510,7 +4510,7 @@ internal fun PaywallSectionView(
                         }
                     }
                     "single_hero" -> {
-                        // #2887 — the hero is the default plan (else the first), as on iOS and in the console
+                        // the hero is the default plan (else the first), as on iOS and in the console
                         // (`PaywallSingleHero`); the rest wait behind "More options" on every platform.
                         val heroIdx = PaywallSingleHero.heroIndex(plans.map { it.is_default == true })
                         plans.getOrNull(heroIdx)?.let { hero ->

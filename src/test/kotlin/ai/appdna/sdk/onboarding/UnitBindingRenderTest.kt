@@ -109,7 +109,7 @@ class UnitBindingRenderTest {
     }
     @Test fun thePlainTrackConverts() {
         show("input_slider", style = null); compose.onNodeWithText("140 lbs").assertExists(); tap("Kilos"); compose.onNodeWithText("63.5 kg").assertExists()
-        // #3505 — the number is SEEN beside the label, not only present in the tree (it was measured at zero width).
+        // the number is SEEN beside the label, not only present in the tree (it was measured at zero width).
         val v = compose.onNodeWithText("63.5 kg").fetchSemanticsNode()
         org.junit.Assert.assertTrue("the value has a width beside the label: ${v.size}", v.size.width > 0)
     }

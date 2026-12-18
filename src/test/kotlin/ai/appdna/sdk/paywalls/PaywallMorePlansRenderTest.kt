@@ -75,7 +75,7 @@ class PaywallMorePlansRenderTest {
     }
 
     /**
-     * #2844 (owner decision 3 Dec): one tap on the link shows the plans the author put in the section, the same on iOS and
+     * By decision: one tap on the link shows the plans the author put in the section, the same on iOS and
      * Android. A single-hero section used to reveal only the hero again, the rest behind a second "More options" toggle.
      */
     @Test fun `on a single-hero section one tap on the link shows every plan, with no second toggle`() {
@@ -86,7 +86,7 @@ class PaywallMorePlansRenderTest {
         assertTrue("no second disclosure toggle", !shown("More options"))
     }
 
-    /** #2887: without a label, the hero is the DEFAULT plan (as on iOS and in the console) and "More options" shows the rest. */
+    /** without a label, the hero is the DEFAULT plan (as on iOS and in the console) and "More options" shows the rest. */
     @Test fun `a single-hero section with no label heroes the default plan and its toggle shows the others`() {
         render(null, style = "single_hero")
         assertTrue("the default plan is the hero", shown("\$49.99 a year"))
