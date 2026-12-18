@@ -150,6 +150,13 @@ the project uses [Semantic Versioning](https://semver.org/).
 - A `social_proof` app rating now draws its stars in the section's `star_color`, which the console has always set; the
   stars were a fixed amber.
 
+## [Unreleased]
+
+### Fixed
+- An icon name no table knows (on a paywall icon grid, a features row, anywhere a lucide or material name is drawn)
+  draws a question mark in a circle in the icon's own tint, as iOS and the console do. It was a plain "?" in the
+  default ink, so a typo in an icon name looked different on the two platforms.
+
 ## [1.0.68] — 2026-12-15
 
 ### Fixed
