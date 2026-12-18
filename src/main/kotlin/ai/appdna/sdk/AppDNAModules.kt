@@ -672,7 +672,11 @@ class BillingModule internal constructor() {
                 )
             }
             is PurchaseResult.Cancelled -> throw PurchaseCancelledException(productId)
-            is PurchaseResult.Pending -> throw PurchasePendingException(productId)
+            is PurchaseResult.Pending -> throw PurchasePendingException(
+                productId,
+                // Play approved, our verify has not answered yet — it completes in the background.
+                if (mgr.verificationPendingProducts.remove(productId)) ai.appdna.sdk.billing.NativeBillingManager.VERIFICATION_PENDING_REASON else null,
+            )
             is PurchaseResult.Failed -> throw PurchaseFailedException(productId, result.error, result.errorType)
             is PurchaseResult.Unknown -> throw PurchaseFailedException(productId, "unknown billing result")
         }
@@ -842,7 +846,16 @@ class BillingModule internal constructor() {
 class PurchaseCancelledException(val productId: String) : RuntimeException("Purchase cancelled for product: $productId")
 
 /** Thrown by [BillingModule.purchase] when the purchase enters PENDING state (e.g. parental approval). */
-class PurchasePendingException(val productId: String) : RuntimeException("Purchase pending for product: $productId")
+class PurchasePendingException @JvmOverloads constructor(
+    val productId: String,
+    /**
+     * Why it is pending: null = Google Play holds the payment (a slow payment method, a parent's approval);
+     * `"verification_pending"` = Google Play approved and charged it, and AppDNA has not finished verifying it
+     * yet (a slow or lost network reply). Either way the purchase completes later through
+     * `AppDNABillingDelegate.onPurchaseCompleted`; do not grant from this exception, and do not show it as failed.
+     */
+    val reason: String? = null,
+) : RuntimeException("Purchase pending for product: $productId${reason?.let { " ($it)" } ?: ""}")
 
 /** Thrown by [BillingModule.purchase] when Google Play returns an error. */
 class PurchaseFailedException @JvmOverloads constructor(

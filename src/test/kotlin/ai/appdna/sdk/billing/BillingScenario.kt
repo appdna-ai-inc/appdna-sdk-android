@@ -43,12 +43,15 @@ internal class BillingScenario(
      * before the scripted reply, so a test can hold `run` inside the lock and race another entry.
      */
     @Volatile var verifyGate: (suspend (String) -> Unit)? = null
+    /** Every `/billing/verify` request body, in order (what a background retry sends). */
+    val verifyBodies = mutableListOf<JSONObject>()
 
     val verifier = ReceiptVerifier(
         apiClient = null,
         billingOwner = if (ownsTransactions) "sdk" else nonOwningProvider,
         post = { path, body ->
             if (path.endsWith("/billing/verify")) {
+                verifyBodies += JSONObject(body)
                 verifyGate?.invoke(JSONObject(body).getJSONObject("transaction").getString("token"))
             }
             fakePost(path, body)

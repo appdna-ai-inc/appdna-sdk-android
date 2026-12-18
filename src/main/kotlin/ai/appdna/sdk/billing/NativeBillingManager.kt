@@ -429,11 +429,12 @@ class NativeBillingManager internal constructor(
         })
     }
 
-    internal fun trackPurchasePending(productId: String, live: Boolean) {
+    internal fun trackPurchasePending(productId: String, live: Boolean, reason: String? = null) {
         AppDNA.trackBillingEvent("purchase_pending", mapOf(
             "product_id" to productId,
             "paywall_id" to (if (live) currentPaywallId ?: "" else ""),
-        ) + if (live) paywallContentStampFor(currentPaywallId) else emptyMap())
+        ) + (if (reason != null) mapOf("reason" to reason) else emptyMap()) +
+            if (live) paywallContentStampFor(currentPaywallId) else emptyMap())
     }
 
     /** Kept for callers that classify by expiry; the SDK itself now uses the Play product type. */
@@ -863,6 +864,9 @@ class NativeBillingManager internal constructor(
     internal companion object {
         /** How long a controller purchase waits for Play to read its price (best-effort; ). */
         const val CONTROLLER_FACTS_WAIT_MS = 5_000L
+
+        /** `purchase_pending.reason` / `PurchasePendingException.reason` when Play approved and our verify did not answer. */
+        const val VERIFICATION_PENDING_REASON = "verification_pending"
 
         // Snapshot key persisted in LocalStorage so the reconcile survives process death.
         const val KEY_LAST_SUB_SNAPSHOT = "billing_last_sub_snapshot_v1"
@@ -1388,10 +1392,84 @@ class NativeBillingManager internal constructor(
     }
 
     /**
+     * Play approved the purchase and only AppDNA's own `/billing/verify` did not answer in time (a
+     * timeout, a network error, a 5xx, a 401/429). The buyer was charged, so this is never reported as a
+     * failed purchase: ONE `purchase_pending` (`reason: "verification_pending"`, with the paywall), no
+     * `purchase_failed`, no `onPurchaseFailed`; the live caller resolves [PurchaseResult.Pending]
+     * (`PurchasePendingException(reason = "verification_pending")`), and the verify is retried in the
+     * background ([scheduleVerifyRetry]). When it answers, the purchase is reported once — `purchase_completed`
+     * with the paywall and experiment it was bought from — and delivered through `onPurchaseCompleted`.
+     * Before, the caller got `Failed(networkError)` and the purchase completed only at the next app start,
+     * without its paywall.
+     */
+    internal fun reportVerificationPending(productId: String, e: Throwable, live: Boolean) {
+        trackPurchasePending(productId, live, reason = VERIFICATION_PENDING_REASON)
+        if (live) {
+            verificationPendingProducts.add(productId)
+            resumePurchase(PurchaseResult.Pending)
+        }
+        Log.info("NativeBillingManager: verification of $productId is pending (${e.message}) — retrying in the background")
+        scheduleVerifyRetry()
+    }
+
+    /** Products whose purchase resolved Pending because the verify did not answer (read by [ai.appdna.sdk.BillingModule.purchase]). */
+    internal val verificationPendingProducts: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+
+    /** Paywalls waiting for a verification-pending purchase of a product to complete. */
+    private val verificationWaiters = java.util.concurrent.ConcurrentHashMap<String, CompletableDeferred<ai.appdna.sdk.TransactionInfo>>()
+
+    /** The background verify retries after a pending verify (ms). Ends early once nothing is pending. `var` for tests. */
+    internal var verifyRetryDelaysMs: List<Long> = listOf(5_000L, 15_000L, 30_000L, 60_000L, 120_000L)
+    private var verifyRetryJob: Job? = null
+
+    /**
+     * Retry the pending verifies in the background — the ON_START rescue (the same path as a return to the
+     * foreground), on a backoff, until no attribution is left. One loop at a time; a foreground return, an
+     * `identify` or a restore still rescue the purchase as before.
+     */
+    internal fun scheduleVerifyRetry() {
+        if (verifyRetryJob?.isActive == true) return
+        verifyRetryJob = scope.launch {
+            for (d in verifyRetryDelaysMs) {
+                delay(d)
+                if (completion.pendingAttributionCount() == 0) break
+                try {
+                    reconcileSubscriptionState()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.warning("NativeBillingManager: background verify retry failed: ${e.message}")
+                }
+                if (completion.pendingAttributionCount() == 0) break
+            }
+        }
+    }
+
+    /** A verification-pending purchase of [productId] completed: release a paywall waiting on it. */
+    internal fun verificationPendingResolved(productId: String, tx: ai.appdna.sdk.TransactionInfo) {
+        verificationPendingProducts.remove(productId)
+        verificationWaiters.remove(productId)?.complete(tx)
+    }
+
+    /**
+     * Wait up to [timeoutMs] for the verification-pending purchase of [productId] to complete; null on timeout
+     * (the purchase still completes later, through `onPurchaseCompleted`).
+     */
+    internal suspend fun awaitVerificationPending(productId: String, timeoutMs: Long): ai.appdna.sdk.TransactionInfo? {
+        val waiter = verificationWaiters.getOrPut(productId) { CompletableDeferred() }
+        return try {
+            withTimeoutOrNull(timeoutMs) { waiter.await() }
+        } finally {
+            verificationWaiters.remove(productId, waiter)
+        }
+    }
+
+    /**
      * A verification failure of a Play purchase update: `purchase_failed` with `reason` = the server's
      * code (e.g. `store_credentials_missing`) or `verification_failed`, and `error_type` from
-     * [billingErrorType] (`verificationFailed`; a 30 s timeout `networkError`); `onPurchaseFailed`; and,
-     * for the live caller, `Failed` with that `errorType`. The token is left for the next rescue.
+     * [billingErrorType] (`verificationFailed`); `onPurchaseFailed`; and, for the live caller, `Failed` with
+     * that `errorType`. Only a TERMINAL refusal (a 4xx other than 401/429) comes here; a timeout, a network
+     * error or a retryable status goes to [reportVerificationPending].
      */
     internal fun reportVerificationFailure(productId: String, e: Throwable, live: Boolean) {
         val errorType = billingErrorType(e)

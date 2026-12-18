@@ -35,6 +35,21 @@ internal data class PendingDelivery(
 )
 
 /**
+ * The paywall (and experiment) a purchase was made from, kept for a purchase whose verification could not
+ * finish during the purchase (a timeout, a network error, a 5xx). The background retry
+ * that completes it later reports it with this attribution, as the live purchase would have.
+ * [paywallId] "" = the purchase had no paywall.
+ */
+internal data class PurchaseAttribution(
+    val productId: String,
+    val paywallId: String,
+    val experimentId: String?,
+    /** `content_version` / `content_source_id` of the paywall that sold it (scalars only). */
+    val contentStamp: Map<String, Any> = emptyMap(),
+    val queuedAt: Long,
+)
+
+/**
  * The persisted billing ledger: the reported set, the verify-attempted set, the
  * purchase-class cache, the delivery queue and the identified-users set.
  *
@@ -86,6 +101,34 @@ internal class PurchaseLedger(
         )
     }
 
+    /** Purchases whose verify is still pending, by purchase token. Entries past [ATTRIBUTION_TTL_MS] are skipped. */
+    fun attributions(): LinkedHashMap<String, PurchaseAttribution> {
+        val out = LinkedHashMap<String, PurchaseAttribution>()
+        val raw = read(KEY_ATTRIBUTION)
+        if (raw.isNullOrBlank()) return out
+        val cutoff = clock() - ATTRIBUTION_TTL_MS
+        try {
+            val o = JSONObject(raw)
+            for (token in o.keys()) {
+                val a = o.optJSONObject(token) ?: continue
+                val queuedAt = a.optLong("queued_at", 0L)
+                if (queuedAt < cutoff) continue
+                val stamp = LinkedHashMap<String, Any>()
+                a.optJSONObject("content_stamp")?.let { st -> for (k in st.keys()) st.opt(k)?.takeIf { it != JSONObject.NULL }?.let { stamp[k] = it } }
+                out[token] = PurchaseAttribution(
+                    productId = a.optString("product_id", ""),
+                    paywallId = a.optString("paywall_id", ""),
+                    experimentId = if (a.isNull("experiment_id")) null else a.optString("experiment_id", "").ifEmpty { null },
+                    contentStamp = stamp,
+                    queuedAt = queuedAt,
+                )
+            }
+        } catch (e: Exception) {
+            keepCorrupt(KEY_ATTRIBUTION, raw, e)
+        }
+        return out
+    }
+
     fun identifiedTokens(): List<String>? = read(KEY_IDENTIFIED)?.let { parseStrings(KEY_IDENTIFIED) }
 
     // -- the one writer --
@@ -97,6 +140,7 @@ internal class PurchaseLedger(
         classCache: Map<String, String>? = null,
         deliveries: List<PendingDelivery>? = null,
         identifiedTokens: List<String>? = null,
+        attributions: Map<String, PurchaseAttribution>? = null,
     ): Boolean {
         val values = LinkedHashMap<String, String?>()
         reported?.let { list ->
@@ -135,6 +179,19 @@ internal class PurchaseLedger(
                 }
             }.toString()
         }
+        attributions?.let { m ->
+            values[KEY_ATTRIBUTION] = JSONObject().apply {
+                m.entries.toList().takeLast(CAP_ATTRIBUTION).forEach { (token, a) ->
+                    put(token, JSONObject().apply {
+                        put("product_id", a.productId)
+                        put("paywall_id", a.paywallId)
+                        put("experiment_id", a.experimentId ?: JSONObject.NULL)
+                        put("content_stamp", JSONObject().apply { a.contentStamp.forEach { (k, v) -> put(k, v) } })
+                        put("queued_at", a.queuedAt)
+                    })
+                }
+            }.toString()
+        }
         identifiedTokens?.let { values[KEY_IDENTIFIED] = JSONArray(it.distinct().takeLast(CAP_IDENTIFIED)).toString() }
         if (values.isEmpty()) return true
         writeObserver?.invoke(values)
@@ -168,7 +225,7 @@ internal class PurchaseLedger(
 
     /** Test seam: wipe the ledger. */
     internal fun clearForTesting() {
-        write(emptyList(), emptyList(), emptyMap(), emptyList())
+        write(emptyList(), emptyList(), emptyMap(), emptyList(), attributions = emptyMap())
         if (storage != null) storage.setStringsSync(mapOf(KEY_IDENTIFIED to null)) else memory.remove(KEY_IDENTIFIED)
     }
 
@@ -248,6 +305,7 @@ internal class PurchaseLedger(
         const val KEY_CLASS_CACHE = "appdna.purchase_class_cache_v1"
         const val KEY_DELIVERIES = "appdna.pending_deliveries_v1"
         const val KEY_IDENTIFIED = "appdna.identified_user_tokens_v1"
+        const val KEY_ATTRIBUTION = "appdna.verify_pending_attribution_v1"
         const val CORRUPT_SUFFIX = ".corrupt"
         const val MAX_CORRUPT_COPIES = 3
 
@@ -256,6 +314,9 @@ internal class PurchaseLedger(
         const val CAP_CLASS_CACHE = 500
         const val CAP_DELIVERIES = 100
         const val CAP_IDENTIFIED = 50
+        const val CAP_ATTRIBUTION = 20
+        /** Play refunds a purchase left unacknowledged for 3 days, so an attribution older than that has nothing left to complete. */
+        const val ATTRIBUTION_TTL_MS = 3L * 24 * 60 * 60 * 1000
         const val DELIVERY_TTL_MS = 30L * 24 * 60 * 60 * 1000
 
         const val CLASS_CONSUMABLE = "consumable"

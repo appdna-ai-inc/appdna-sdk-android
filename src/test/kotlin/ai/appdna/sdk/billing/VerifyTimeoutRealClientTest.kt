@@ -43,7 +43,7 @@ class VerifyTimeoutRealClientTest {
         sc?.teardown(); pipe?.close(); server?.close()
     }
 
-    @Test fun `a stalled verify - the call is cancelled at 30 s, the lock is released and the purchase resolves Failed networkError`() {
+    @Test fun `a stalled verify - the call is cancelled at 30 s, the lock is released and the purchase resolves Pending`() {
         TestHttpServer.settleIoDispatcher()
         val srv = TestHttpServer { _, _ -> null }.also { server = it } // accept, read, never answer
         pipe = BillingTestPipeline(ctx, "verify_timeout_real")
@@ -74,14 +74,15 @@ class VerifyTimeoutRealClientTest {
         }
         val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
 
-        val failed = result as? PurchaseResult.Failed
-            ?: throw AssertionError("the purchase did not resolve within 10 s of real time after the 30 s bound (got $result after ${elapsedMs} ms)")
-        assertEquals("networkError", failed.errorType)
+        // Play approved it and only our verify stalled — Pending, not Failed(networkError).
+        if (result != PurchaseResult.Pending) {
+            throw AssertionError("the purchase did not resolve Pending within 10 s of real time after the 30 s bound (got $result after ${elapsedMs} ms)")
+        }
         assertTrue("resolved promptly, not after OkHttp's own timeouts ($elapsedMs ms)", elapsedMs < 10_000)
         assertFalse("the lock is released", s.mgr.completion.purchaseCompletionMutex.isLocked)
         assertTrue("the HTTP call itself was cancelled (the client closed the connection)", srv.connectionClosedByClient.await(5, TimeUnit.SECONDS))
-        assertEquals(1, pipe!!.count("purchase_failed"))
-        assertEquals("networkError", pipe!!.props("purchase_failed").getString("error_type"))
+        assertEquals(0, pipe!!.count("purchase_failed"))
+        assertEquals("verification_pending", pipe!!.props("purchase_pending").getString("reason"))
         assertEquals(1, srv.requests.size) // no retry after the cancellation
         assertEquals(emptyList<String>(), s.fake.acknowledgeCalls)
 

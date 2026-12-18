@@ -116,6 +116,12 @@ internal class PaywallManager(
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     /**
+     * How long a paywall keeps its CTA in progress for a purchase Play approved but whose verify has not answered
+     * — long enough for the first background retries (5 s, then 15 s, each verify bounded at 30 s).
+     */
+    internal var verificationPendingWaitMs: Long = 90_000L
+
+    /**
      * Present the highest-priority paywall whose
      * `placement` matches and whose audience rules evaluate true for the
      * current user.  Mirrors iOS
@@ -519,6 +525,31 @@ internal class PaywallManager(
                     listener = listener,
                 )
             } catch (e: PurchasePendingException) {
+                // Play approved and charged it; only AppDNA's verify has not answered. The CTA keeps
+                // spinning ("confirming") while the verify retries in the background, and the purchase
+                // finishes here as a success the moment it answers. Never the failure banner.
+                if (e.reason == ai.appdna.sdk.billing.NativeBillingManager.VERIFICATION_PENDING_REASON) {
+                    val tx = AppDNA.billing.manager?.awaitVerificationPending(plan.product_id, verificationPendingWaitMs)
+                    if (tx != null) {
+                        listener?.onPaywallPurchaseCompleted(paywallId = paywallId, productId = tx.productId, transaction = tx)
+                        handlePostPurchaseSuccess(
+                            config = config.post_purchase?.on_success,
+                            paywallId = paywallId,
+                            listener = listener,
+                        )
+                        return@launch
+                    }
+                    // Still unconfirmed: the CTA comes back and the app is told the purchase is PENDING
+                    // (not failed). It completes later through onPurchaseCompleted, with this paywall.
+                    listener?.onPaywallPurchaseFailed(
+                        paywallId = paywallId,
+                        error = e,
+                        errorType = ai.appdna.sdk.billing.billingErrorType(e),
+                        productId = plan.product_id,
+                    )
+                    PaywallActivity.signalPurchaseEnded()
+                    return@launch
+                }
                 // No `purchase_pending` emit here — handleSuccessfulPurchase already emitted exactly
                 // one when Play reported PurchaseState.PENDING.
                 listener?.onPaywallPurchaseFailed(
