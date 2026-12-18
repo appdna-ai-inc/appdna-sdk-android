@@ -345,6 +345,40 @@ internal object PaywallPurchaseElements {
     fun segmentedSize(cfg: PaywallSectionData?): Pair<Float?, Float?> =
         cfg?.segmented?.segmented_height?.takeIf { it.isFinite() }?.coerceIn(24f, 64f) to cfg?.segmented?.segmented_font_size?.takeIf { it.isFinite() }?.coerceIn(10f, 24f)
 
+    /** the plan name's colour (or null) and size (or null) for one selection state. */
+    data class PlanNameState(val color: String?, val size: Float?)
+
+    /**
+     * the plan NAME's type for a selection state, from the plans section: `selected_name_color` /
+     * `selected_name_font_size` on the selected plan, `unselected_name_color` / `unselected_name_font_size` on the others
+     * (colour trimmed, non-blank; size clamped 8-48). Null each when unset (today's name). A plan's own `label_color` /
+     * `label_font_size` still wins ([planLabelLook]). iOS / console same; pinned by `paywall_purchase_elements`
+     * (`plan_name_state`).
+     */
+    fun planNameState(looks: PaywallSectionLooks?, selected: Boolean): PlanNameState {
+        val color = (if (selected) looks?.selected_name_color else looks?.unselected_name_color)?.trim()?.takeIf { it.isNotEmpty() }
+        val size = (if (selected) looks?.selected_name_font_size else looks?.unselected_name_font_size)?.takeIf { it.isFinite() }?.coerceIn(8f, 48f)
+        return PlanNameState(color, size)
+    }
+
+    /** the review stars' size (or null) and whether earned stars are outlines. */
+    data class ReviewStarLook(val size: Float?, val outline: Boolean)
+
+    /**
+     * the review stars' look on a `social_proof` (app rating) or `reviews_carousel` section: `star_size` clamped
+     * 8-40 (null = each surface's own size) and `star_style` `outline` (trimmed, any case) drawing every earned star as an
+     * outline in the star colour; anything else = today's filled stars. iOS / console same; pinned by
+     * `paywall_purchase_elements` (`review_stars`).
+     */
+    fun reviewStarLook(looks: PaywallSectionLooks?): ReviewStarLook =
+        ReviewStarLook(
+            looks?.star_size?.takeIf { it.isFinite() }?.coerceIn(8f, 40f),
+            looks?.star_style?.trim()?.lowercase() == "outline",
+        )
+
+    /** a review star (social proof / reviews carousel), for the render tests. */
+    const val TAG_REVIEW_STAR = "appdna_paywall_review_star"
+
     /** a plan's own name type: colour (or null), size (or null), CSS weight (or null). */
     data class PlanLabelLook(val color: String?, val size: Float?, val weight: Int?)
 
@@ -354,9 +388,9 @@ internal object PaywallPurchaseElements {
      * ignored). Each wins over the section's `elements.label` style and the selected / unselected text colour. Null when
      * none resolves (today's name). iOS / console same; pinned by `paywall_purchase_elements` (`plan_label`).
      */
-    fun planLabelLook(plan: PaywallPlan?): PlanLabelLook? {
-        val color = plan?.label_color?.trim()?.takeIf { it.isNotEmpty() }
-        val size = plan?.label_font_size?.takeIf { it.isFinite() }?.coerceIn(8f, 48f)
+    fun planLabelLook(plan: PaywallPlan?, state: PlanNameState? = null): PlanLabelLook? {
+        val color = plan?.label_color?.trim()?.takeIf { it.isNotEmpty() } ?: state?.color
+        val size = plan?.label_font_size?.takeIf { it.isFinite() }?.coerceIn(8f, 48f) ?: state?.size
         val weight = fontWeightValue(plan?.label_font_weight, 0).takeIf { it > 0 }
         return if (color == null && size == null && weight == null) null else PlanLabelLook(color, size, weight)
     }
