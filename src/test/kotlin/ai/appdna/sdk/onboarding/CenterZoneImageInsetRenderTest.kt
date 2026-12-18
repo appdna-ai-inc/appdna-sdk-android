@@ -123,12 +123,13 @@ class CenterZoneImageInsetRenderTest {
         return d
     }
 
-    /** Un-bled cover: inside the step's side inset (a real inset, the same on both sides), 100 tall, corners rounded. */
+    /** Un-bled cover: inside the step's side inset (a real inset, the same on both sides), column / 8 tall (#3477), corners rounded. */
     private fun assertInsetAndRounded(d: Drawn, label: String) {
         val right = d.width - 1 - d.maxX
         assertTrue("$label: the picture starts at x=${d.minX}, not inside a side inset", d.minX >= 12)
         assertEquals("$label: the side insets differ (left ${d.minX}, right $right)", d.minX.toFloat(), right.toFloat(), 2f)
-        assertEquals("$label: height", 100f, d.h.toFloat(), 2f)
+        // #3477: `height` is a maximum over the picture's ratio, so this 8:1 picture is column / 8 tall, not 100.
+        assertEquals("$label: height", d.w / 8f, d.h.toFloat(), 2f)
         assertTrue("$label CONTROL: the picture's own left edge reads as the picture", d.leftMidIsPicture)
         assertFalse("$label: the top-left corner is square (corner_radius 16 not applied)", d.cornerIsPicture)
     }

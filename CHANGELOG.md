@@ -114,6 +114,14 @@ the project uses [Semantic Versioning](https://semver.org/).
 ### Fixed
 - A measurement ruler with its numbers on draws a tall major tick at its full `major_tick_height`. The numbers took the theme's 24-point line, so the band cut the top off a tall major (an authored 48 was drawn 46 under a 70-point needle and 38 under the default one). The numbers now sit in the 14-point row the band makes room for, as on iOS.
 
+## [Unreleased]
+
+### Fixed
+- An onboarding `image` with no `aspect_ratio` and no fixed size is as wide as the column and as tall as its picture at
+  that width, up to its `height` (#3477, owner decision: `height` is a maximum that keeps the picture's proportions).
+  Android filled the whole `height` and cropped: an 8:1 banner at `height` 100 was 100 tall here and 41 on iOS and in
+  the console. A picture whose own height at the column's width reaches `height` is drawn as before. `image_fit: none` is unchanged.
+
 ## [1.0.68] — 2026-12-15
 
 ### Fixed

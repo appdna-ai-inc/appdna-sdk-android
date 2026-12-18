@@ -74,6 +74,8 @@ fun NetworkImage(
      * [placeholderColor] and a spinner; on failure nothing visible, the size kept ([ImageLoadingLook]).
      */
     shimmerWhileLoading: Boolean = false,
+    /** Told the loaded picture's own size (any unit: only its ratio is used), e.g. by [ai.appdna.sdk.onboarding.ImageMaxHeightBox]. */
+    onPictureSize: ((androidx.compose.ui.geometry.Size) -> Unit)? = null,
 ) {
     if (url.isNullOrBlank()) {
         Box(modifier = modifier.background(placeholderColor))
@@ -89,6 +91,7 @@ fun NetworkImage(
             contentDescription = contentDescription,
             alignment = alignment,
             shimmerWhileLoading = shimmerWhileLoading,
+            onPictureSize = onPictureSize,
         )
         return
     }
@@ -135,7 +138,13 @@ fun NetworkImage(
                         .background(placeholderColor),
                 )
             }
-            else -> SubcomposeAsyncImageContent()
+            else -> {
+                if (onPictureSize != null) {
+                    val size = painter.intrinsicSize
+                    androidx.compose.runtime.SideEffect { onPictureSize(size) }
+                }
+                SubcomposeAsyncImageContent()
+            }
         }
     }
 }
@@ -156,6 +165,7 @@ private fun SvgNetworkImage(
     contentDescription: String?,
     alignment: Alignment = Alignment.Center,
     shimmerWhileLoading: Boolean = false,
+    onPictureSize: ((androidx.compose.ui.geometry.Size) -> Unit)? = null,
 ) {
     var bitmap by remember(url) { mutableStateOf<Bitmap?>(null) }
     var failed by remember(url) { mutableStateOf(false) }
@@ -184,6 +194,7 @@ private fun SvgNetworkImage(
         }
         if (rendered != null) {
             bitmap = rendered
+            onPictureSize?.invoke(androidx.compose.ui.geometry.Size(rendered.width.toFloat(), rendered.height.toFloat()))
         } else {
             failed = true
         }

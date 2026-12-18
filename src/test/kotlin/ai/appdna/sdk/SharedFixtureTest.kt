@@ -432,6 +432,15 @@ class SharedFixtureTest(
                         if (c.has("height")) c.getDouble("height") else null)
                 }
             }
+            "resolve_image_max_height_box" -> {
+                val cases = action.optJSONArray("cases") ?: unsupported("resolve_image_max_height_box without cases")
+                spy.state["results"] = (0 until cases.length()).map { i ->
+                    val c = cases.getJSONObject(i)
+                    kotlin.math.round(ai.appdna.sdk.onboarding.ImageMaxHeightBox.height(c.getDouble("column_width").toFloat(),
+                        c.getDouble("natural_width").toFloat(), c.getDouble("natural_height").toFloat(),
+                        (if (c.has("height")) c.getDouble("height") else 200.0).toFloat())).toInt()
+                }
+            }
             "resolve_line_height_pitch" -> {
                 // The pitch Compose LAYS OUT for the real resolved style: two lines measured through a TextMeasurer at density
                 // 10 (Compose rounds a line to whole px, so 10 px per dp keeps the 0.1), baseline to baseline. Not lh x size recomputed here.
