@@ -4838,6 +4838,11 @@ class SharedFixtureTest(
                 "transform" -> ai.appdna.sdk.onboarding.BlockTransform.resolve(fc).let { r ->
                     mapOf("rotation" to r.rotation, "offset_x" to r.offsetX, "offset_y" to r.offsetY)
                 }
+                "timeline_marker" -> mapOf(
+                    "markers" to block.timeline_items.orEmpty().map {
+                        ai.appdna.sdk.onboarding.TimelineItemMarker.resolve(it.status, it.image_url, it.icon).summary
+                    },
+                )
                 "timeline" -> ai.appdna.sdk.onboarding.TimelineLook.resolve(fc).let { r ->
                     mapOf(
                         "cards" to r.cards, "card_color" to (r.cardColor ?: ""), "card_radius" to r.cardRadius,

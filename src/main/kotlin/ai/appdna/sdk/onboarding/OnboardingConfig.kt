@@ -2448,6 +2448,7 @@ internal object OnboardingConfigParser {
                         // renderer's `if (item.status == "upcoming")`
                         // greyed every missing-status title regardless.
                         status = tm.str(SURFACE, path, "status"),
+                        image_url = tm.str(SURFACE, path, "image_url"),
                     )
                 } else null
             }?.toImmutableList(),

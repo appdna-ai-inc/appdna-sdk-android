@@ -494,6 +494,7 @@ object BlockKeyTypes {
         "TimelineItemConfig" to mapOf(
             "icon" to "string",
             "id" to "string",
+            "image_url" to "string",
             "status" to "string",
             "subtitle" to "string",
             "title" to "string",

@@ -614,6 +614,39 @@ internal object TimelineLook {
 }
 
 /**
+ * what a card-layout timeline item draws in its disc, in order: a completed item's check; else its `image_url` (any
+ * non-blank value, trimmed) filling the disc, clipped to the circle; else its `icon` text; else the current item's
+ * white dot; else nothing. iOS `TimelineItemMarker`, console `resolveTimelineItemMarker`; shared fixture
+ * `dto_parsing/block_look_timeline_marker`.
+ */
+internal sealed class TimelineItemMarker {
+    object Check : TimelineItemMarker()
+    data class Image(val url: String) : TimelineItemMarker()
+    data class Icon(val text: String) : TimelineItemMarker()
+    object Dot : TimelineItemMarker()
+    object None : TimelineItemMarker()
+
+    /** The fixture's spelling: `check`, `image:<url>`, `icon:<text>`, `dot`, `none`. */
+    val summary: String get() = when (this) {
+        Check -> "check"
+        is Image -> "image:$url"
+        is Icon -> "icon:$text"
+        Dot -> "dot"
+        None -> "none"
+    }
+
+    companion object {
+        fun resolve(status: String?, imageUrl: String?, icon: String?): TimelineItemMarker {
+            if (status == "completed") return Check
+            imageUrl?.trim()?.takeIf { it.isNotEmpty() }?.let { return Image(it) }
+            if (icon != null && icon.isNotBlank()) return Icon(icon)
+            if (status == "current") return Dot
+            return None
+        }
+    }
+}
+
+/**
  * where one child of a `stack` sits: `field_config.stack_align` on the CHILD, one of nine places in the
  * spellings the stack's own `alignment` takes. It wins over the stack's alignment for that child only (a badge
  * top-left, a caption bottom-left and a lock glyph in the centre of one card). Unset or unknown: null, and the child
