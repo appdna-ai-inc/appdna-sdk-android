@@ -134,6 +134,7 @@ import androidx.test.core.app.ApplicationProvider
 import kotlinx.collections.immutable.toImmutableList
 import org.json.JSONArray
 import org.json.JSONObject
+import androidx.compose.ui.graphics.toArgb
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -344,6 +345,7 @@ class SharedFixtureTest(
             "resolve_survey_dismiss_lock" -> runResolveSurveyDismissLock(action, spy)
             "resolve_paywall_segmented_price_ink" -> runPaywallSegmentedPriceInk(action, spy)
             "resolve_paywall_single_hero_border" -> runPaywallSingleHeroBorder(action, spy)
+            "resolve_paywall_single_hero_price_ink" -> runPaywallSingleHeroPriceInk(action, spy)
             "resolve_paywall_image_alt" -> runPaywallImageAlt(action, spy)
             "resolve_paywall_trial_badge_color" -> runPaywallTrialBadgeColor(action, spy)
             "resolve_paywall_badge_fill" -> runPaywallBadgeFill(action, spy)
@@ -7175,6 +7177,21 @@ class SharedFixtureTest(
             val hero = ai.appdna.sdk.paywalls.PaywallSingleHero.heroIndex(plans.map { it.second })
             val accent = plans.filter { selected == it.first }.map { it.first }
             "hero=${plans.getOrNull(hero)?.first ?: "-"} accent=${accent.joinToString(",")}"
+        }
+    }
+
+    /**
+     * The hero card's price colour: the hero is drawn by `PlanCard`, whose price order is the REAL `PlanTextInk.resolve`
+     * (selected colour, then the section's price colour, then the tile ink; here the flat page's readable ink).
+     */
+    private fun runPaywallSingleHeroPriceInk(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_single_hero_price_ink without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val style = c.optString("style_color").takeIf { it.isNotBlank() }?.let { ai.appdna.sdk.core.StyleEngine.parseColor(it) }
+            val tile = ai.appdna.sdk.paywalls.PaywallTextDefaults.readable(c.optString("page").takeIf { it.isNotEmpty() })
+            val ink = ai.appdna.sdk.paywalls.PlanTextInk.resolve(c.optBoolean("selected"), null, style, tile)
+            String.format("#%06X", ink.toArgb() and 0xFFFFFF)
         }
     }
 
