@@ -179,8 +179,8 @@ android {
                 // green, and a failing `verifyRoborazziDebug` overwrote the golden it had just failed. Removing those
                 // lines fixed today's tree; this guard is what keeps a new one (or any other route: a helper, a
                 // default-options capture, a hand-set property) from doing it again. It copies src/test/snapshots
-                // before the tests run and, after they finish — PASSED OR FAILED, hence a finalizer and not a doLast —
-                // compares. Unless Gradle itself asked for record mode (recordRoborazzi*, -Proborazzi.test.record=true;
+                // before the tests run and compares when the root suite ends, PASSED OR FAILED. Unless Gradle
+                // itself asked for record mode (recordRoborazzi*, -Proborazzi.test.record=true;
                 // the Roborazzi plugin sets the property on this task in its own doFirst), any changed or new golden is
                 // put back and the build fails naming it. scripts/__tests__/roborazzi-record-leak.test.ts keeps the
                 // source clean and asserts this guard is still wired.
@@ -193,17 +193,14 @@ android {
                     goldenDir.walkTopDown().filter { f -> f.isFile }.forEach { f ->
                         f.copyTo(File(before, f.relativeTo(goldenDir).path), overwrite = true)
                     }
-                    File(guardDir, "armed").writeText(guardedTest.path)
                 }
-                val goldenGuard = project.tasks.register("${it.name}GoldenGuard") {
-                    group = "verification"
-                    description = "Fails (and restores the goldens) when a non-record ${guardedTest.name} changed src/test/snapshots (#3016)."
-                    doLast {
-                        val armed = File(guardDir, "armed")
-                        if (!armed.exists()) return@doLast // the test task did not run (up to date, skipped)
-                        armed.delete()
-                        if (guardedTest.systemProperties["roborazzi.test.record"]?.toString() == "true") return@doLast
-                        val before = File(guardDir, "before")
+                // Runs when the root suite ends, whether tests passed or failed — a doLast alone would be skipped on
+                // the failing verify, which is exactly the run that used to overwrite its golden.
+                it.afterSuite(KotlinClosure2<TestDescriptor, TestResult, Unit>({ suite, _ ->
+                    val before = File(guardDir, "before")
+                    if (suite.parent == null && before.isDirectory &&
+                        guardedTest.systemProperties["roborazzi.test.record"]?.toString() != "true"
+                    ) {
                         val changed = mutableListOf<String>()
                         goldenDir.walkTopDown().filter { f -> f.isFile }.forEach { f ->
                             val rel = f.relativeTo(goldenDir).path
@@ -218,26 +215,28 @@ android {
                         }
                         before.walkTopDown().filter { f -> f.isFile }.forEach { old ->
                             val rel = old.relativeTo(before).path
-                            val f = File(goldenDir, rel)
-                            if (!f.exists()) {
+                            if (!File(goldenDir, rel).exists()) {
                                 changed += "$rel (deleted)"
-                                old.copyTo(f, overwrite = true)
+                                old.copyTo(File(goldenDir, rel), overwrite = true)
                             }
                         }
                         if (changed.isNotEmpty()) {
-                            throw GradleException(
-                                "#3016 golden guard: ${guardedTest.path} is not a record run but changed " +
-                                    "${changed.size} golden(s) under src/test/snapshots — restored: " +
-                                    changed.joinToString() + ". Something put Roborazzi in record mode (a test that " +
-                                    "sets the process-wide roborazzi.test.record property, or a capture into " +
-                                    "src/test/snapshots with record options). Record goldens only with " +
-                                    "recordRoborazziDebug; a test that needs its own frame captures under build/ " +
-                                    "with RoborazziOptions(taskType = RoborazziTaskType.Record).",
-                            )
+                            val msg = "#3016 golden guard: ${guardedTest.path} is not a record run but changed " +
+                                "${changed.size} golden(s) under src/test/snapshots; restored: " +
+                                changed.joinToString() + ". Something put Roborazzi in record mode (a test that " +
+                                "sets the process-wide roborazzi.test.record property, or a capture into " +
+                                "src/test/snapshots with record options). Record goldens only with " +
+                                "recordRoborazziDebug; a test that needs its own frame captures under build/ " +
+                                "with RoborazziOptions(taskType = RoborazziTaskType.Record)."
+                            File(guardDir, "violation.txt").writeText(msg)
+                            guardedTest.logger.error(msg)
                         }
                     }
+                }))
+                it.doLast {
+                    val violation = File(guardDir, "violation.txt")
+                    if (violation.exists()) throw GradleException(violation.readText())
                 }
-                it.finalizedBy(goldenGuard)
             }
         }
     }
