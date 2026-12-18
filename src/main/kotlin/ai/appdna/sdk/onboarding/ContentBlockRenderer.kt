@@ -2777,11 +2777,7 @@ private fun RenderBlockContent(
         // Form input block renderers (22 types)
         "input_text" -> FormInputTextBlock(block, inputValues, keyboardType = android.text.InputType.TYPE_CLASS_TEXT, loc = loc, onAction = onAction)
         "input_textarea" -> FormInputTextAreaBlock(block, inputValues)
-        "input_number" -> {
-            val bound = remember(block) { UnitBinding.of(block) }
-            if (bound != null) BoundNumberInput(block, bound, inputValues, loc)
-            else FormInputTextBlock(block, inputValues, keyboardType = android.text.InputType.TYPE_CLASS_NUMBER, loc = loc)
-        }
+        "input_number" -> FormInputNumberBlock(block, inputValues, loc)
         "input_email" -> FormInputTextBlock(block, inputValues, keyboardType = android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, loc = loc)
         "input_phone" -> FormInputTextBlock(block, inputValues, keyboardType = android.text.InputType.TYPE_CLASS_PHONE, loc = loc)
         "input_url" -> FormInputTextBlock(block, inputValues, keyboardType = android.text.InputType.TYPE_TEXT_VARIATION_URI, loc = loc)
@@ -11334,6 +11330,14 @@ fun EntranceAnimationWrapper(
 // MARK: - Form Input Block Composables
 
 /** Label composable for form field blocks. */
+/** A number input: linked to a unit choice (`field_config.unit_binding`) it converts with the unit, else a plain number field. */
+@Composable
+private fun FormInputNumberBlock(block: ContentBlock, inputValues: MutableMap<String, Any>, loc: ((String, String) -> String)?) {
+    val bound = remember(block) { UnitBinding.of(block) }
+    if (bound != null) BoundNumberInput(block, bound, inputValues, loc)
+    else FormInputTextBlock(block, inputValues, keyboardType = android.text.InputType.TYPE_CLASS_NUMBER, loc = loc)
+}
+
 @Composable
 private fun FormFieldLabel(block: ContentBlock) {
     // Match iOS canonical fallback chain
