@@ -341,6 +341,7 @@ class SharedFixtureTest(
                 spy.events += p.envelopes().map { it.toEventPair() }
             }
             "resolve_message_dismiss" -> runResolveMessageDismiss(action, spy)
+            "resolve_survey_dismiss_lock" -> runResolveSurveyDismissLock(action, spy)
             "resolve_paywall_image_alt" -> runPaywallImageAlt(action, spy)
             "resolve_paywall_trial_badge_color" -> runPaywallTrialBadgeColor(action, spy)
             "resolve_paywall_badge_fill" -> runPaywallBadgeFill(action, spy)
@@ -7134,6 +7135,29 @@ class SharedFixtureTest(
                 "dismissable" to (0 until at.length()).map { policy.userMayDismiss(at.getDouble(it)) },
                 "unlock_after" to policy.unlockAfterSeconds,
             )
+        }
+    }
+
+
+
+    /**
+     * Whether the OS may take a survey off the screen: the REAL `SurveyConfig.fromMap`, then the REAL
+     * `SurveyDismissLock`, the rule the activity's Back callback follows on the survey's first screen.
+     */
+    private fun runResolveSurveyDismissLock(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_survey_dismiss_lock without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            val name = c.optString("name", "?")
+            @Suppress("UNCHECKED_CAST")
+            val appearance = (c.optJSONObject("appearance")?.asMap()?.filterValues { it != null } as Map<String, Any>?) ?: emptyMap()
+            val survey = ai.appdna.sdk.feedback.SurveyConfig.fromMap(mapOf(
+                "name" to name, "survey_type" to "custom",
+                "questions" to listOf(mapOf("id" to "q1", "type" to "nps", "text" to "?")),
+                "trigger_rules" to mapOf("event" to "e", "frequency" to "every_time"),
+                "appearance" to appearance,
+            )) ?: throw AssertionError("[resolve_survey_dismiss_lock] case $name: the survey did not parse")
+            ai.appdna.sdk.feedback.SurveyDismissLock.locked(survey.appearance.dismissAllowed, c.optBoolean("submitted", false))
         }
     }
 
