@@ -35,9 +35,11 @@ internal data class PendingDelivery(
 )
 
 /**
- * The paywall (and experiment) a purchase was made from, kept for a purchase whose verification could not
- * finish during the purchase (a timeout, a network error, a 5xx). The background retry
- * that completes it later reports it with this attribution, as the live purchase would have.
+ * The paywall (and experiment) a purchase was made from, kept for a purchase that completes after its
+ * `purchase()` call has returned: one whose verification could not finish during the purchase (a timeout, a
+ * network error, a 5xx — [KIND_VERIFY_PENDING], #3435), or one Google Play left PENDING (a slow payment
+ * method — [KIND_PLAY_PENDING], #3455; Play keeps the purchase token when it later approves it). The run that
+ * completes it later reports it with this attribution, as the live purchase would have.
  * [paywallId] "" = the purchase had no paywall.
  */
 internal data class PurchaseAttribution(
@@ -47,7 +49,14 @@ internal data class PurchaseAttribution(
     /** `content_version` / `content_source_id` of the paywall that sold it (scalars only). */
     val contentStamp: Map<String, Any> = emptyMap(),
     val queuedAt: Long,
-)
+    /** Why the purchase completes later: [KIND_VERIFY_PENDING] (our verify) or [KIND_PLAY_PENDING] (Play's payment). */
+    val kind: String = KIND_VERIFY_PENDING,
+) {
+    companion object {
+        const val KIND_VERIFY_PENDING = "verify_pending"
+        const val KIND_PLAY_PENDING = "play_pending"
+    }
+}
 
 /**
  * The persisted billing ledger: the reported set, the verify-attempted set, the
@@ -101,18 +110,23 @@ internal class PurchaseLedger(
         )
     }
 
-    /** Purchases whose verify is still pending, by purchase token. Entries past [ATTRIBUTION_TTL_MS] are skipped. */
+    /**
+     * Purchases that complete after their `purchase()` returned, by purchase token. Entries past their TTL
+     * ([ATTRIBUTION_TTL_MS]; [PLAY_PENDING_ATTRIBUTION_TTL_MS] for a Play-pending one) are skipped.
+     */
     fun attributions(): LinkedHashMap<String, PurchaseAttribution> {
         val out = LinkedHashMap<String, PurchaseAttribution>()
         val raw = read(KEY_ATTRIBUTION)
         if (raw.isNullOrBlank()) return out
-        val cutoff = clock() - ATTRIBUTION_TTL_MS
+        val now = clock()
         try {
             val o = JSONObject(raw)
             for (token in o.keys()) {
                 val a = o.optJSONObject(token) ?: continue
                 val queuedAt = a.optLong("queued_at", 0L)
-                if (queuedAt < cutoff) continue
+                val kind = a.optString("kind", "").ifEmpty { PurchaseAttribution.KIND_VERIFY_PENDING }
+                val ttl = if (kind == PurchaseAttribution.KIND_PLAY_PENDING) PLAY_PENDING_ATTRIBUTION_TTL_MS else ATTRIBUTION_TTL_MS
+                if (queuedAt < now - ttl) continue
                 val stamp = LinkedHashMap<String, Any>()
                 a.optJSONObject("content_stamp")?.let { st -> for (k in st.keys()) st.opt(k)?.takeIf { it != JSONObject.NULL }?.let { stamp[k] = it } }
                 out[token] = PurchaseAttribution(
@@ -121,6 +135,7 @@ internal class PurchaseLedger(
                     experimentId = if (a.isNull("experiment_id")) null else a.optString("experiment_id", "").ifEmpty { null },
                     contentStamp = stamp,
                     queuedAt = queuedAt,
+                    kind = kind,
                 )
             }
         } catch (e: Exception) {
@@ -188,6 +203,7 @@ internal class PurchaseLedger(
                         put("experiment_id", a.experimentId ?: JSONObject.NULL)
                         put("content_stamp", JSONObject().apply { a.contentStamp.forEach { (k, v) -> put(k, v) } })
                         put("queued_at", a.queuedAt)
+                        put("kind", a.kind)
                     })
                 }
             }.toString()
@@ -317,6 +333,13 @@ internal class PurchaseLedger(
         const val CAP_ATTRIBUTION = 20
         /** Play refunds a purchase left unacknowledged for 3 days, so an attribution older than that has nothing left to complete. */
         const val ATTRIBUTION_TTL_MS = 3L * 24 * 60 * 60 * 1000
+        /**
+         * #3455 — a Play-PENDING purchase waits for the buyer to pay (cash at a store, a bank transfer, a slow card),
+         * which Play leaves open for days before it cancels it; and once approved, its unacknowledged purchase has
+         * Play's 3 days on top. 14 days covers both; a purchase Play cancels never comes back, and its entry ages out
+         * (the 20-entry cap bounds it meanwhile).
+         */
+        const val PLAY_PENDING_ATTRIBUTION_TTL_MS = 14L * 24 * 60 * 60 * 1000
         const val DELIVERY_TTL_MS = 30L * 24 * 60 * 60 * 1000
 
         const val CLASS_CONSUMABLE = "consumable"
