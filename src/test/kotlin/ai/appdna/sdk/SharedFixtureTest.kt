@@ -5630,7 +5630,8 @@ class SharedFixtureTest(
     private fun runPaywallPageInk(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_page_ink without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->
-            val bg = jsonToMap(cases.getJSONObject(i).getJSONObject("background"))
+            // asMap, not jsonToMap: the stops and colours are arrays, which jsonToMap leaves as JSONArray (the parser reads Lists).
+            val bg: Map<String, Any> = cases.getJSONObject(i).getJSONObject("background").asMap().mapValues { it.value!! }
             val doc = mapOf<String, Any>("id" to "fx", "layout" to mapOf("type" to "stack", "background" to bg, "sections" to emptyList<Any>()))
             val config = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("fx", doc) ?: error("did not parse")
             val page = config.pageBackgroundHex()
