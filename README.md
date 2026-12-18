@@ -27,9 +27,9 @@ AppDNA gives you a single drop-in SDK for the growth surfaces every subscription
 
 ## Installation
 
-The SDK ships to **Maven Central** (preferred) and is also still available via JitPack for legacy hosts.
+The SDK ships to **Maven Central**.
 
-### Maven Central (recommended)
+### Maven Central
 
 ```kotlin
 // settings.gradle.kts
@@ -45,26 +45,6 @@ dependencyResolutionManagement {
 // app/build.gradle.kts
 dependencies {
     implementation("ai.appdna:sdk-android:1.0.68")
-}
-```
-
-### JitPack (legacy)
-
-```kotlin
-// settings.gradle.kts
-dependencyResolutionManagement {
-    repositories {
-        google()
-        mavenCentral()
-        maven { url = uri("https://jitpack.io") }
-    }
-}
-```
-
-```kotlin
-// app/build.gradle.kts
-dependencies {
-    implementation("com.github.appdna-ai:appdna-sdk-android:v1.0.68")
 }
 ```
 

@@ -155,22 +155,27 @@ android {
                     rootProject.file("packages/sdk-shared-fixtures"), // bridge: synced copy inside the repo
                     File(System.getenv("APPDNA_SDK_FIXTURES_DIR") ?: "/nonexistent"),
                 )
+                // A checkout WITHOUT the fixtures (the public repository is this module alone) must still configure and
+                // build: assemble and publish need no fixtures. So the missing tree fails the TEST task when it runs,
+                // never the whole configuration, and never by skipping the input in silence.
                 val fixtures = fixtureCandidates.firstOrNull { c -> c.isDirectory }
-                    ?: throw GradleException(
-                        "Shared fixtures not found in any known layout " +
-                            fixtureCandidates.joinToString { c -> c.path } +
-                            ". They must be declared as a task input or a fixture edit leaves this " +
-                            "test task UP-TO-DATE and it reports the PREVIOUS run's result.",
-                    )
-                it.inputs.dir(fixtures)
-                    .withPropertyName("sharedFixtures")
-                    .withPathSensitivity(PathSensitivity.RELATIVE)
-                // The RUNTIME must read the tree declared above. Without this, SharedFixtureTest (and the other
-                // fixture runners) walked up from the working directory and fell back to the main checkout's fixtures, so
-                // a module tested from a copy ran another tree's fixtures: a mutated fixture still went green. An explicit
-                // APPDNA_SDK_FIXTURES_DIR from the caller still wins.
-                if (System.getenv("APPDNA_SDK_FIXTURES_DIR").isNullOrBlank()) {
-                    it.environment("APPDNA_SDK_FIXTURES_DIR", fixtures.absolutePath)
+                if (fixtures == null) {
+                    val missing = "Shared fixtures not found in any known layout " +
+                        fixtureCandidates.joinToString { c -> c.path } +
+                        ". They must be declared as a task input or a fixture edit leaves this " +
+                        "test task UP-TO-DATE and it reports the PREVIOUS run's result."
+                    it.doFirst { throw GradleException(missing) }
+                } else {
+                    it.inputs.dir(fixtures)
+                        .withPropertyName("sharedFixtures")
+                        .withPathSensitivity(PathSensitivity.RELATIVE)
+                    // The RUNTIME must read the tree declared above. Without this, SharedFixtureTest (and the other
+                    // fixture runners) walked up from the working directory and fell back to the main checkout's fixtures,
+                    // so a module tested from a copy ran another tree's fixtures: a mutated fixture still went green. An
+                    // explicit APPDNA_SDK_FIXTURES_DIR from the caller still wins.
+                    if (System.getenv("APPDNA_SDK_FIXTURES_DIR").isNullOrBlank()) {
+                        it.environment("APPDNA_SDK_FIXTURES_DIR", fixtures.absolutePath)
+                    }
                 }
                 // Tells WalkEmojiFontRenderTest that the walk font set is on the classpath (see walkEmojiFont below).
                 walkEmojiFont?.let { f -> it.systemProperty("appdna.walkEmojiFont", f.path) }
