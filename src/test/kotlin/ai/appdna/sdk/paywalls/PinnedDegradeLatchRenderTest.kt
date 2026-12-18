@@ -13,7 +13,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #3470: the pinned group degrades ONE step per measurement of the group it measured. A synthetic paywall whose level-0
+ * The pinned group degrades ONE step per measurement of the group it measured. A synthetic paywall whose level-0
  * group (three tall plans + CTA + an after-CTA trust line + legal) is over the cap and whose level-1 group (trust line +
  * CTA + legal) is well under it must settle at level 1: the trust line stays OUTSIDE the scroll body (pinned) while the
  * plans are inside it. Before the fix the next composition judged the level-0 group's stale height against level 1 and

@@ -37,8 +37,8 @@ internal data class PendingDelivery(
 /**
  * The paywall (and experiment) a purchase was made from, kept for a purchase that completes after its
  * `purchase()` call has returned: one whose verification could not finish during the purchase (a timeout, a
- * network error, a 5xx — [KIND_VERIFY_PENDING], #3435), or one Google Play left PENDING (a slow payment
- * method — [KIND_PLAY_PENDING], #3455; Play keeps the purchase token when it later approves it). The run that
+ * network error, a 5xx — [KIND_VERIFY_PENDING]), or one Google Play left PENDING (a slow payment
+ * method — [KIND_PLAY_PENDING]; Play keeps the purchase token when it later approves it). The run that
  * completes it later reports it with this attribution, as the live purchase would have.
  * [paywallId] "" = the purchase had no paywall.
  */
@@ -334,7 +334,7 @@ internal class PurchaseLedger(
         /** Play refunds a purchase left unacknowledged for 3 days, so an attribution older than that has nothing left to complete. */
         const val ATTRIBUTION_TTL_MS = 3L * 24 * 60 * 60 * 1000
         /**
-         * #3455 — a Play-PENDING purchase waits for the buyer to pay (cash at a store, a bank transfer, a slow card),
+         * A Play-PENDING purchase waits for the buyer to pay (cash at a store, a bank transfer, a slow card),
          * which Play leaves open for days before it cancels it; and once approved, its unacknowledged purchase has
          * Play's 3 days on top. 14 days covers both; a purchase Play cancels never comes back, and its entry ages out
          * (the 20-entry cap bounds it meanwhile).

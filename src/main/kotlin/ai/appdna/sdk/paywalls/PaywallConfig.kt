@@ -261,9 +261,9 @@ data class PaywallSectionLooks(
     val strikethrough_position: String? = null,
     /** a features row's weight: normal, medium, semibold, bold ([PaywallFeatureRow]). */
     val item_font_weight: String? = null,
-    /** #2795: a features list's check stroke, `thin` / `regular` / `bold` ([PaywallCheckWeight]); unset = today's glyph. */
+    /** A features list's check stroke, `thin` / `regular` / `bold` ([PaywallCheckWeight]); unset = today's glyph. */
     val icon_weight: String? = null,
-    /** #2795: an award's laurel height, clamped 24-96, default 44 ([ai.appdna.sdk.core.SocialProofVariants.laurelSize]). */
+    /** An award's laurel height, clamped 24-96, default 44 ([ai.appdna.sdk.core.SocialProofVariants.laurelSize]). */
     val laurel_size: Double? = null,
     /** the circle behind a features icon ([PaywallFeatureRow]). */
     val icon_bg_color: String? = null,

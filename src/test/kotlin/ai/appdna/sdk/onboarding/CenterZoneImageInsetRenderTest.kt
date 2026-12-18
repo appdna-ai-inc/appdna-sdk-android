@@ -21,7 +21,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * #3474, the Android half: an `image` (cover, `corner_radius` 16, no bleed) on a step whose blocks are ALL in the
+ * An `image` (cover, `corner_radius` 16, no bleed) on a step whose blocks are ALL in the
  * CENTER zone, drawn by the REAL onboarding host. The picture is a wide landscape (800 x 100 at a 100 dp height), so a
  * box that filled both dimensions would be 800 wide. Android draws it in the step column with rounded corners (the
  * reported device run showed this); iOS drew it edge to edge and square, and this pins the shape both now share.
@@ -123,12 +123,12 @@ class CenterZoneImageInsetRenderTest {
         return d
     }
 
-    /** Un-bled cover: inside the step's side inset (a real inset, the same on both sides), column / 8 tall (#3477), corners rounded. */
+    /** Un-bled cover: inside the step's side inset (a real inset, the same on both sides), column / 8 tall, corners rounded. */
     private fun assertInsetAndRounded(d: Drawn, label: String) {
         val right = d.width - 1 - d.maxX
         assertTrue("$label: the picture starts at x=${d.minX}, not inside a side inset", d.minX >= 12)
         assertEquals("$label: the side insets differ (left ${d.minX}, right $right)", d.minX.toFloat(), right.toFloat(), 2f)
-        // #3477: `height` is a maximum over the picture's ratio, so this 8:1 picture is column / 8 tall, not 100.
+        // `height` is a maximum over the picture's ratio, so this 8:1 picture is column / 8 tall, not 100.
         assertEquals("$label: height", d.w / 8f, d.h.toFloat(), 2f)
         assertTrue("$label CONTROL: the picture's own left edge reads as the picture", d.leftMidIsPicture)
         assertFalse("$label: the top-left corner is square (corner_radius 16 not applied)", d.cornerIsPicture)

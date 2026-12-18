@@ -61,7 +61,7 @@ object SocialProofVariants {
 
     /**
      * award: a laurel branch's height, `laurel_size` (a block's `field_config`, a paywall section's config) clamped 24..96,
-     * default 44; its width keeps the branch's 18 x 44 box (#2795, console `laurelSize`).
+     * default 44; its width keeps the branch's 18 x 44 box (console `laurelSize`).
      */
     fun laurelSize(v: Any?): Float {
         val n = (v as? Number)?.toDouble()?.takeIf { it.isFinite() } ?: 44.0

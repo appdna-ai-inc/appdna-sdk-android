@@ -30,7 +30,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34]) // #3510: one sandbox key for every NATIVE class (see build.gradle.kts)
+@Config(sdk = [34]) // one sandbox key for every NATIVE class (see build.gradle.kts)
 class PromoCodeFallbackTest {
 
     @get:Rule

@@ -2857,7 +2857,7 @@ internal fun PaywallSectionView(
                                  * tables — falling back to an emoji and then a visible placeholder,
                                  * so an unmapped name is seen rather than printed as prose.
                                  */
-                                // #2795: a check at the authored weight, drawn as a stroked path (iOS + console same shape).
+                                // A check at the authored weight, drawn as a stroked path (iOS + console same shape).
                                 PaywallCheckWeight.resolve(item.icon, section.looks?.icon_weight) != null ->
                                     PaywallCheckGlyph(
                                         weight = PaywallCheckWeight.resolve(item.icon, section.looks?.icon_weight)!!,

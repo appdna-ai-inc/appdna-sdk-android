@@ -175,7 +175,7 @@ android {
                 // Tells WalkEmojiFontRenderTest that the walk font set is on the classpath (see walkEmojiFont below).
                 walkEmojiFont?.let { f -> it.systemProperty("appdna.walkEmojiFont", f.path) }
 
-                // #3016 — NO RUN BUT A RECORD RUN MAY CHANGE A GOLDEN. `roborazzi.test.record` is a JVM-wide system
+                // NO RUN BUT A RECORD RUN MAY CHANGE A GOLDEN. `roborazzi.test.record` is a JVM-wide system
                 // property: a test that set it (106 classes did, none cleared it) put every later golden test in the
                 // same fork into record mode, so a plain `testDebugUnitTest` silently rewrote stale goldens and went
                 // green, and a failing `verifyRoborazziDebug` overwrote the golden it had just failed. Removing those
@@ -223,7 +223,7 @@ android {
                             }
                         }
                         if (changed.isNotEmpty()) {
-                            val msg = "#3016 golden guard: ${guardedTest.path} is not a record run but changed " +
+                            val msg = "Golden guard: ${guardedTest.path} is not a record run but changed " +
                                 "${changed.size} golden(s) under src/test/snapshots; restored: " +
                                 changed.joinToString() + ". Something put Roborazzi in record mode (a test that " +
                                 "sets the process-wide roborazzi.test.record property, or a capture into " +
@@ -280,7 +280,7 @@ walkEmojiFont?.let { emoji ->
     tasks.matching { it.name.endsWith("UnitTestJavaRes") }.configureEach { dependsOn(prepareWalkFonts) }
 }
 
-// #3510 — the NATIVE-graphics test classes and the rest never share a test JVM.
+// The NATIVE-graphics test classes and the rest never share a test JVM.
 //
 // Robolectric loads librobolectric-nativeruntime once per SANDBOX (a JNI library belongs to one class loader), and the
 // sandbox key includes the graphics mode and the SDK level. A LEGACY-graphics sandbox loads it too, for native SQLite
@@ -309,7 +309,7 @@ val nativeGraphicsTestClasses: List<String> by lazy {
         val pkg = packageDeclaration.find(text)?.groupValues?.get(1)?.replace('.', '/') ?: ""
         nativeGraphicsAnnotation.findAll(text).map { m ->
             val name = classDeclaration.find(text, m.range.last)?.groupValues?.get(1)
-                ?: throw GradleException("#3510: ${f.name} has a NATIVE @GraphicsMode with no class after it")
+                ?: throw GradleException("${f.name} has a NATIVE @GraphicsMode with no class after it")
             listOf("$pkg/$name.class", "$pkg/$name\$*.class")
         }.flatten().toList()
     }
@@ -318,7 +318,7 @@ afterEvaluate {
     listOf("Debug", "Release").forEach { variant ->
         val main = tasks.findByName("test${variant}UnitTest") as? Test ?: return@forEach
         val rest = tasks.register<Test>("test${variant}UnitTestNonNativeGraphics") {
-            description = "The ${variant.lowercase()} unit tests that do not use NATIVE graphics, in JVMs of their own (#3510)."
+            description = "The ${variant.lowercase()} unit tests that do not use NATIVE graphics, in JVMs of their own."
             group = "verification"
             testClassesDirs = main.testClassesDirs
             classpath = main.classpath

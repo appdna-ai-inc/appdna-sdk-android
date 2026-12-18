@@ -18,7 +18,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * #2795 (owner, 17 Dec: "draw the check ourselves"): a paywall features item whose icon is `check` is drawn at the
+ * A paywall features item whose icon is `check` is drawn at the
  * section's `icon_weight` (thin / regular / bold) as a stroked path, so its ink grows with the weight; Material icons
  * have no weight, so before this every weight drew the same filled glyph. Through the real PaywallScreen on a white page,
  * the check painted green by `icon_color`, the green pixels counted. NEGATIVE CONTROL: unset draws today's glyph (no

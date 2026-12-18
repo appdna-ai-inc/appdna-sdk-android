@@ -2589,7 +2589,7 @@ internal object ImageBlockBox {
 }
 
 /**
- * #3477 (owner, 17 Dec: "height is a MAXIMUM that keeps the picture's proportions"): an image block with no aspect ratio,
+ * An image block with no aspect ratio,
  * no fixed box and no icon size is as wide as its column and as tall as its PICTURE at that width, up to `height` (else
  * 200); past it the box stops at `height` and the picture is drawn in it by `image_fit` (cover crops). It filled the
  * whole `height` and cropped, so an 8:1 banner at height 100 was a 100-high box here and a 41-high strip on iOS and in the
@@ -3444,7 +3444,7 @@ private fun ImageBlock(block: ContentBlock) {
     // (`width` + `height`, object-fit `image_fit ?? cover`): it was drawn Fit with the height as a maximum, so a landscape
     // photo in a 120 x 120 circle tile shrank to a 39-high strip and the tile to a pill.
     val fixedBox = ImageBlockBox.fixed(explicitW, iconSize, block.height)
-    // #3477: with no ratio, no fixed box and no icon size the height is a maximum OVER THE PICTURE'S OWN RATIO
+    // With no ratio, no fixed box and no icon size the height is a maximum OVER THE PICTURE'S OWN RATIO
     // ([ImageMaxHeightBox]); until the picture's size is known (loading) the box is the maximum, as before.
     var pictureSize by remember(block.image_url) { mutableStateOf<Size?>(null) }
     val pictureBox = ImageMaxHeightBox.applies(block.image_fit, aspectRatio != null, fixedBox, iconSize != null)

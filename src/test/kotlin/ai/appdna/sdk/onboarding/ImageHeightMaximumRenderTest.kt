@@ -20,7 +20,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * #3477 (owner, 17 Dec: an image block's `height` is a MAXIMUM that keeps the picture's proportions), drawn by the REAL
+ * An image block's `height` is a maximum that keeps the picture's proportions, drawn by the REAL
  * onboarding host in the default TOP zone and in a step whose blocks are all in the CENTER zone. Each picture is one
  * solid colour, so its drawn box is read off the pixels.
  *

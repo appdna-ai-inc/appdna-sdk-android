@@ -30,12 +30,12 @@ import org.robolectric.annotation.Config
 import java.util.concurrent.TimeUnit
 
 /**
- * #3455 — Google Play left a paywall purchase PENDING (a slow payment method) and approved it minutes later.
+ * Google Play left a paywall purchase PENDING (a slow payment method) and approved it minutes later.
  *
  * Before: the approval arrived through the purchases-updated listener with no `purchase()` caller live and the
  * paywall scope already cleared, so `purchase_completed` and the `/billing/verify` body carried `paywall_id: ""`
  * and no experiment — 3 of 3 real slow-card purchases on the Play emulator. Now the PENDING update keeps the
- * paywall, experiment and content stamp by purchase token (as #3435 does for a pending verify), and the
+ * paywall, experiment and content stamp by purchase token (as a pending verification does), and the
  * completion reports them.
  */
 @RunWith(RobolectricTestRunner::class)
