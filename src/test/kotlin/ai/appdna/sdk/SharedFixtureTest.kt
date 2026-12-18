@@ -589,6 +589,7 @@ class SharedFixtureTest(
             "resolve_plan_card_tile" -> runPlanCardTile(action, spy)
             "resolve_unstyled_secondary_ink" -> runUnstyledSecondaryInk(action, spy)
             "resolve_icon_grid_icon" -> runIconGridIcon(action, spy)
+            "resolve_paywall_restore_link" -> runPaywallRestoreLink(action, spy)
             "resolve_testimonial_card" -> runTestimonialCard(action, spy)
             "resolve_list_marker_ink" -> runListMarkerInk(action, spy)
             "resolve_element_container" -> runElementContainer(action, spy)
@@ -5581,6 +5582,15 @@ class SharedFixtureTest(
     }
 
     /** What an icon-grid item's icon is, through the REAL `IconGridIcon.kind`. */
+    /** Whether a legal markdown link is the restore action, through the REAL `PaywallRestoreLink.isRestore`. */
+    private fun runPaywallRestoreLink(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_restore_link without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i)
+            ai.appdna.sdk.paywalls.PaywallRestoreLink.isRestore(if (c.isNull("value")) null else c.getString("value"))
+        }
+    }
+
     private fun runIconGridIcon(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_icon_grid_icon without cases")
         spy.state["results"] = (0 until cases.length()).map { i ->

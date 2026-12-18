@@ -81,6 +81,13 @@ the project uses [Semantic Versioning](https://semver.org/).
   centred row, an auto-width text button ("Skip") sat ~20dp after the text beside it (12dp padding inside the minimum);
   it now sits the row's `spacing` after it. No API change.
 
+## [Unreleased]
+
+### Fixed
+- A paywall legal line's `[label](appdna://restore)` link runs Restore Purchases when tapped, as a legal link with
+  `"action": "restore"` does (any case, and `appdna://restore/` too). It opened as an address, which restored nothing.
+  Every other link opens as before. No API change.
+
 ## [1.0.68] — 2026-12-15
 
 ### Fixed
