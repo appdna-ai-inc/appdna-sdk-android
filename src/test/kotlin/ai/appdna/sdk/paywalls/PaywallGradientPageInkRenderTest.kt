@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * #3501: a paywall painted with a GRADIENT, by the REAL [PaywallScreen] (which paints the gradient itself). A painted
+ * A paywall painted with a GRADIENT, by the REAL [PaywallScreen] (which paints the gradient itself). A painted
  * page was read as unknown and unknown takes light ink, so on a pale gradient the unauthored header title and the
  * segmented price line were white on near-white. A gradient whose every stop is light is now read as its darkest stop
  * (`PaywallPageInk`), so both are dark; a gradient with a dark stop keeps light ink.

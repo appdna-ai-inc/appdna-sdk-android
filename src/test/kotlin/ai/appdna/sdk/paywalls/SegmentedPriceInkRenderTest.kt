@@ -30,7 +30,7 @@ class SegmentedPriceInkRenderTest {
     private data class Ink(val dark: Int, val light: Int, val red: Int, val blue: Int, val controlInk: Int)
 
     /**
-     * [plansInSection] puts the plans where the console publishes them, in the section's own `config.plans` (#923's lesson:
+     * [plansInSection] puts the plans where the console publishes them, in the section's own `config.plans` (the lesson of an earlier price fix:
      * a fix that reads only the root `plans` reaches no real paywall); otherwise they are the legacy root `plans`.
      */
     private fun ink(page: String, planColor: String? = null, styleColor: String? = null, plansInSection: Boolean = false): Ink {

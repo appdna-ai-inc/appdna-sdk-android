@@ -171,7 +171,7 @@ data class PaywallCloseGeometry(val top: Double, val side: Double, val box: Doub
  */
 internal fun PaywallConfig.pageBackgroundHex(): String? {
     val bg = layout.background ?: return null
-    // A gradient whose every stop is light is read as its darkest stop, so unauthored text is dark (#3501).
+    // A gradient whose every stop is light is read as its darkest stop, so unauthored text is dark.
     if (bg.type == "gradient") return PaywallPageInk.paleGradientHex(bg)
     if (bg.type != "color") return null
     // `{"type":"color"}` with no value paints white, so the ink reads white too.
@@ -210,9 +210,9 @@ object PaywallSectionSpacing {
 internal const val PAYWALL_PAGE_PADDING = 24f
 
 /**
- * The flat colour a GRADIENT page is read as, for every default derived from the page (#3501). A painted page was read
+ * The flat colour a GRADIENT page is read as, for every default derived from the page. A painted page was read
  * as unknown, and unknown takes light ink, so on a pale gradient every unauthored price, title and label was white on
- * near-white. Onboarding settled the same case in #1402 (`unstyled_ink_on_gradient`): every stop light means dark ink,
+ * near-white. Onboarding settles the same case the same way (`unstyled_ink_on_gradient`): every stop light means dark ink,
  * any dark stop keeps light ink. A stop is light when [PaywallTextDefaults.readableHex] alone would pick dark ink on it,
  * and the page is read as the darkest such stop. Any other gradient, an image and a video stay unknown, as before.
  * The stops are the ones the page is painted with: `gradient.stops` (two or more), else `colors`.
