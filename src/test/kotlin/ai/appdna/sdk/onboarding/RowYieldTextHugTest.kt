@@ -64,4 +64,21 @@ class RowYieldTextHugTest {
         println("[g10a2] start: left of text $left dp, right of button $right dp")
         assertTrue("control: a start row moved its text off the start (left $left)", left < 30f)
     }
+    /** The space between the text's box and the button's LABEL, in dp: the row's 6 dp gap, as iOS and the console draw it. */
+    private fun labelGap(): Float {
+        rule.setContent { Box(Modifier.width(360.dp)) { ContentBlockRendererView(blocks = listOf(row("center")), onAction = {}, toggleValues = mutableMapOf()) } }
+        val text = rule.onNodeWithText("Would you rather wait?", useUnmergedTree = true).getBoundsInRoot()
+        val label = rule.onNodeWithText("Later", useUnmergedTree = true).getBoundsInRoot()
+        val button = rule.onNode(hasText("Later") and hasClickAction()).getBoundsInRoot()
+        println("[g10a2] text ${text.left.value}..${text.right.value} button ${button.left.value}..${button.right.value} label ${label.left.value}..${label.right.value}")
+        return label.left.value - text.right.value
+    }
+
+    @Test
+    fun `a text button's label sits right after the text, with no pill padding`() {
+        val gap = labelGap()
+        println("[g10a2] text -> label gap $gap dp")
+        assertEquals("the label sits the row's 6 dp after the text (gap $gap)", 6f, gap, 2f)
+    }
 }
+
