@@ -102,6 +102,11 @@ the project uses [Semantic Versioning](https://semver.org/).
   the tick scaling with it, on the single consent and every row of `consents`. `checkbox_corner_radius` is now clamped to
   half the side (0-11 on the default box, as before). The console's **Checkbox size** slider sets it.
 
+## [Unreleased]
+
+### Fixed
+- A measurement ruler with its numbers on draws a tall major tick at its full `major_tick_height`. The numbers took the theme's 24-point line, so the band cut the top off a tall major (an authored 48 was drawn 46 under a 70-point needle and 38 under the default one). The numbers now sit in the 14-point row the band makes room for, as on iOS.
+
 ## [1.0.68] — 2026-12-15
 
 ### Fixed

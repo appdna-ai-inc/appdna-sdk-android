@@ -73,6 +73,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -752,6 +753,8 @@ internal fun MeasurementWheelBlock(
 // a FIXED WINDOW of ticks centered on the current value with a fixed center caret over
 // the middle tick. The current-value tick (off==0) sits directly under the caret.
 private const val MEASUREMENT_RULER_RADIUS = 10 // ~21 ticks
+/** The line the ruler's 10sp numbers are set in. */
+private val RULER_LABEL_LINE = 12.sp
 
 @Composable
 private fun MeasurementRuler(
@@ -776,6 +779,10 @@ private fun MeasurementRuler(
     val tickWidth = look.spacing?.dp ?: 16.dp
     val radius = look.spacing?.let { maxOf(MEASUREMENT_RULER_RADIUS, kotlin.math.ceil(220.0 / it).toInt()) } ?: MEASUREMENT_RULER_RADIUS
     val major = maxOf(1, majorInterval)
+    // The numbers' row over the ticks: 14dp, or the 12sp line the 10sp numbers are set in plus 2 when the user's font
+    // scale makes that taller. The label is set in that line (not the theme's: under OnboardingActivity's MaterialTheme
+    // an unstyled Text takes a 24sp line, the column overflowed the band and the band cut the top off a tall major).
+    val labelRow = maxOf(14.0, with(LocalDensity.current) { RULER_LABEL_LINE.toDp().value } + 2.0)
 
     Box(
         modifier = Modifier
@@ -783,7 +790,7 @@ private fun MeasurementRuler(
             // The band is as tall as its tallest part, as the console draws it (`MRuler`): the ticks (and the
             // numbers over the majors) or the needle, at least 56. It was a fixed 84 with the tape CENTRED in it, so the
             // ticks floated ~10dp above the band's foot and a 70dp needle started 7dp below its top.
-            .height(maxOf(56.0, look.majorHeight + (if (showLabels) 14.0 else 0.0), needle.height ?: 0.0).dp)
+            .height(maxOf(56.0, look.majorHeight + (if (showLabels) labelRow else 0.0), needle.height ?: 0.0).dp)
             .clipToBounds()
             .pointerInput(values) {
                 var acc = 0f
@@ -837,15 +844,16 @@ private fun MeasurementRuler(
                                 Text(
                                     text = formatMeasurement(values[idx], unit),
                                     fontSize = 10.sp,
+                                    lineHeight = RULER_LABEL_LINE,
                                     color = tickColor,
                                     maxLines = 1,
                                     softWrap = false,
-                                    modifier = Modifier.wrapContentWidth(unbounded = true).testTag("measurement.ruler_label"),
+                                    modifier = Modifier.height(labelRow.dp).wrapContentWidth(unbounded = true).testTag("measurement.ruler_label"),
                                 )
                             } else if (showLabels) {
                                 // the numbers' row over a minor tick; with `ruler_labels: false` there is no such row, so
                                 // the band is the ticks' own height and a tall major is not cut at the top.
-                                Spacer(Modifier.height(14.dp))
+                                Spacer(Modifier.height(labelRow.dp))
                             }
                             Box(
                                 modifier = Modifier
@@ -857,7 +865,7 @@ private fun MeasurementRuler(
                             )
                         } else {
                             // Out-of-range placeholder keeps the current tick centered.
-                            if (showLabels) Spacer(Modifier.height(14.dp))
+                            if (showLabels) Spacer(Modifier.height(labelRow.dp))
                             Spacer(Modifier.width(look.width.dp).height(look.height.dp))
                         }
                     }
