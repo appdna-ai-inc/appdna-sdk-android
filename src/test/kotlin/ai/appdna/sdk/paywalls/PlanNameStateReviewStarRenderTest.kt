@@ -14,7 +14,6 @@ import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,7 +37,6 @@ class PlanNameStateReviewStarRenderTest {
     private var shown: MutableState<PaywallConfig>? = null
     private var frame = 0
 
-    @Before fun enableCapture() { System.setProperty("roborazzi.test.record", "true") }
 
     private fun show(sections: List<Map<String, Any>>) {
         val doc = mapOf<String, Any>("id" to "pw_2792", "name" to "Synthetic",
