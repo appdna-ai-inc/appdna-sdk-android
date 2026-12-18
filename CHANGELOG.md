@@ -59,6 +59,7 @@ the project uses [Semantic Versioning](https://semver.org/).
   runs `post_purchase.on_failure` even when one is authored (`show_error` or `retry` showed "Payment failed", and
   `dismiss` closed the paywall). The paywall stays open with its button enabled. Unchanged: `purchase_pending` and
   `onPaywallPurchaseFailed(errorType = "pending")`. A real failure still runs `on_failure` as before.
+- **Visible change on published surveys:** a survey with `appearance.dismiss_allowed: false` ignores system Back on its first screen: it stays on screen until Submit. Back still steps back a question, and after Submit it closes the thank-you as before. Unset or `true` is unchanged. See [Surveys](https://docs.appdna.ai/sdks/android/surveys).
 
 ### Fixed
 

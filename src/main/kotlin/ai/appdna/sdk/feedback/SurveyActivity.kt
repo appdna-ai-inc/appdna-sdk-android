@@ -134,19 +134,21 @@ class SurveyActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val cb = surveyBackHandler
-                if (cb == null || !cb.invoke()) {
-                    // No question to step back to → dismiss.
-                    isEnabled = false
-                    @Suppress("DEPRECATION")
-                    onBackPressedDispatcher.onBackPressed()
-                    // Read live answered count
-                    // from provider so dismiss event reports real progress
-                    // (parity with iOS SurveyRenderer.swift:253-255 which
-                    // reads `answers.count` at the dismiss callsite).
-                    val answered = surveyAnsweredCountProvider?.invoke() ?: 0
-                    cleanup()
-                    lifecycle.dismiss(answered)
-                }
+                if (cb != null && cb.invoke()) return
+                // `dismiss_allowed: false`: Back on the first screen does nothing until Submit (iOS: the sheet refuses a
+                // swipe). The ✕, "Not now" and a tap outside are already hidden or ignored for such a survey.
+                if (SurveyDismissLock.locked(config.appearance.dismissAllowed, lifecycle.submitted)) return
+                // No question to step back to → dismiss.
+                isEnabled = false
+                @Suppress("DEPRECATION")
+                onBackPressedDispatcher.onBackPressed()
+                // Read live answered count
+                // from provider so dismiss event reports real progress
+                // (parity with iOS SurveyRenderer.swift:253-255 which
+                // reads `answers.count` at the dismiss callsite).
+                val answered = surveyAnsweredCountProvider?.invoke() ?: 0
+                cleanup()
+                lifecycle.dismiss(answered)
             }
         })
 

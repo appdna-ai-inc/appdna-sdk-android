@@ -4089,9 +4089,11 @@ internal fun PaywallSectionView(
                                 text = loc("plan.$selectedIdx.price", sp.displayPrice) +
                                     (sp.displayPeriod?.let { " / ${loc("plan.$selectedIdx.period", it)}" } ?: ""),
                                 style = priceStyle,
-                                // The section's price colour, else the ink readable on the page: `priceStyle`'s base is white,
-                                // which other arms override where they draw, so this line was white on every page.
-                                color = priceStyleColor ?: PaywallTextDefaults.readable(config.pageBackgroundHex()),
+                                // The section's price colour, else the ink readable on the page (`PaywallSegmentedPriceInk`, as iOS and
+                                // the console): `priceStyle`'s base is white, which other arms override where they draw.
+                                color = parseHexColor(PaywallSegmentedPriceInk.hex(
+                                    section.style?.elements?.get("price")?.text_style?.color, config.pageBackgroundHex(),
+                                )),
                                 modifier = Modifier.fillMaxWidth().testTag(SEGMENTED_PRICE_LINE_TAG),
                                 textAlign = TextAlign.Center,
                             )
