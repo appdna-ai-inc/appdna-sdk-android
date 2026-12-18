@@ -441,6 +441,23 @@ class SharedFixtureTest(
                         (if (c.has("height")) c.getDouble("height") else 200.0).toFloat())).toInt()
                 }
             }
+            "resolve_paywall_check_weight" -> {
+                val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_check_weight without cases")
+                spy.state["results"] = (0 until cases.length()).map { i ->
+                    val c = cases.getJSONObject(i)
+                    val w = ai.appdna.sdk.paywalls.PaywallCheckWeight.resolve(c.optString("icon").takeIf { c.has("icon") },
+                        c.optString("icon_weight").takeIf { c.has("icon_weight") })
+                    kotlin.math.round((w ?: 0f) * 100f).toInt()
+                }
+            }
+            "resolve_laurel_size" -> {
+                val cases = action.optJSONArray("cases") ?: unsupported("resolve_laurel_size without cases")
+                spy.state["results"] = (0 until cases.length()).map { i ->
+                    val c = cases.getJSONObject(i)
+                    val h = ai.appdna.sdk.core.SocialProofVariants.laurelSize(if (c.has("laurel_size")) c.get("laurel_size") else null)
+                    listOf(kotlin.math.round(h).toInt(), kotlin.math.round(ai.appdna.sdk.core.SocialProofVariants.laurelWidth(h) * 10f).toInt())
+                }
+            }
             "resolve_line_height_pitch" -> {
                 // The pitch Compose LAYS OUT for the real resolved style: two lines measured through a TextMeasurer at density
                 // 10 (Compose rounds a line to whole px, so 10 px per dp keeps the 0.1), baseline to baseline. Not lh x size recomputed here.

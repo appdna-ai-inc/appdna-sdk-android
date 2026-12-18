@@ -2731,6 +2731,7 @@ private fun RenderBlockContent(
                 textHex = block.field_config?.get("text_color") as? String,
                 avatarSizeValue = block.field_config?.get("avatar_size"),
                 ringHex = block.field_config?.get("ring_color") as? String,
+                laurelSizeValue = block.field_config?.get("laurel_size"),
             )
         }
         // a line or bar graph; nothing to draw (fewer than 2 readable points) draws nothing.
