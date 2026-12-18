@@ -7,6 +7,7 @@ the project uses [Semantic Versioning](https://semver.org/).
 ## [1.0.69] — unreleased
 
 ### Added
+
 - An onboarding flow or step takes `bottom_zone_edge`: a full-width line along the top of the pinned button's area, a soft glow on it (`shade_color`, `shade_height`), the area's own fill down to the screen's bottom edge, and the space from the edge to the first button. A step's own replaces the flow's and `{ "hidden": true }` removes it there. Unset draws nothing and moves nothing. See [Onboarding](https://docs.appdna.ai/sdks/android/onboarding).
 - `settings.progress_highlight_color` draws a lighter strip inside the fill of an onboarding flow's continuous progress bar, along its top, with `progress_highlight_height` and `progress_highlight_top` to size and place it. Unset draws the bar as before. See [Onboarding](https://docs.appdna.ai/sdks/android/onboarding).
 - A paywall's close control takes `dismiss.inset_top` (its distance below the status bar), `dismiss.inset_side` (from the screen's side) and `dismiss.tile_size` (the size its background is drawn at; a background below 48 dp was drawn at 48 when it was a rounded square), and the separate Back button takes the same three under `dismiss.back`. The tap area stays at least 48 dp around a smaller background. A header's reserved space and a first section's top margin follow the control. Unset keeps today's placement. See [Paywalls](https://docs.appdna.ai/sdks/android/paywall).
@@ -22,8 +23,28 @@ the project uses [Semantic Versioning](https://semver.org/).
 - **Paywall top-row title, price-first rows, rating colour, leading-avatar testimonial** (`dismiss.nav_title`; `grouped_list` `row_style: price_first` + `selection_indicator: check`; `app_rating` `star_color` + `caption_position: below`; testimonial `layout: avatar_leading`). See [Paywalls](https://docs.appdna.ai/sdks/android/paywall#top-row-title-price-first-rows-rating-colour-and-leading-avatar-testimonial).
 - **Survey question avatar** (`questions[].image_style: avatar`): the image above the question as a 40pt circle. See [Surveys](https://docs.appdna.ai/sdks/android/surveys).
 - **Paywall plans: one plan first, with a "show other plans" link** (`plans` section `more_plans_label`): the section starts collapsed to the selected / default plan as plain text under a centred link that reveals every plan (a `single_hero` section reveals as a list, so one tap shows every plan). See [Paywalls](https://docs.appdna.ai/sdks/android/paywall#one-plan-first-with-a-show-other-plans-link).
+- `PurchasePendingException.reason` (`null` for a payment Play holds, `"verification_pending"` for the case above).
+- A card-layout `timeline` item can draw an image in its disc: `timeline_items[].image_url` fills the 28dp circle,
+  clipped to it, in place of the item's `icon` until the item is completed (a blank value counts as unset). The console's
+  per-item **Marker image** field sets it.
+- An `agreement` block's checkbox size is authorable: `field_config.checkbox_size` (points, 16-40; unset 22, as before),
+  the tick scaling with it, on the single consent and every row of `consents`. `checkbox_corner_radius` is now clamped to
+  half the side (0-11 on the default box, as before). The console's **Checkbox size** slider sets it.
+- A paywall `features` section's `icon_weight` (`thin`, `regular` or `bold`): an item whose `icon` is `check` (or
+  `checkmark`) is drawn as a stroked check of that weight, the console's own check shape, on both platforms (#2795).
+  Unset keeps today's glyph.
+- An award's `laurel_size` (a `social_proof` block's `field_config`, a paywall `social_proof` section's config): the
+  laurel branches' height in points, 24–96, default 44 (#2795).
+- Paywall plans: the plan name can take its own colour and size on the selected card and on the others
+  (`selected_name_color`, `selected_name_font_size`, `unselected_name_color`, `unselected_name_font_size` on the plans
+  section, `vertical_stack`). The name follows the selection. A plan's own `label_color` / `label_font_size` still wins.
+  Unset draws today's name.
+- Paywall review stars: `star_size` (8-40) and `star_style` (`filled` / `outline`) on a `social_proof` app rating and a
+  `reviews_carousel`. `outline` draws earned stars as outlines in `star_color` and fades the unearned ones. Unset draws
+  today's stars.
 
 ### Changed
+
 - **Visible change on published paywalls with a pale gradient page:** a paywall page painted with a gradient whose every stop is light is read as its darkest stop, so the text nobody coloured (the header title, plan names and prices, the segmented price line, feature rows) is dark on it, and the unauthored tiles, trial and savings colours follow that light page, as onboarding steps already do. It was read as an unknown page, which takes white text, so on a pale gradient that text was white on near-white. A gradient with any darker stop, an image and a video page are unchanged. See [Paywalls](https://docs.appdna.ai/sdks/android/paywall).
 - **Visible change on published onboarding flows:** a headline slider (`slider_style: "headline"`) takes only its track's 4 points of height, 12 below the stop icons, as the console previews it; the row was 24 points (31 dp on Android) tall or more, so the blocks under it move up by about 20 to 25. The thumb is centred on its value at both ends of the track. The touch area stays at least 44 points (48 dp). Other slider styles are unchanged. See [Onboarding](https://docs.appdna.ai/sdks/android/onboarding).
 - **Visible change on published line charts:** a `chart` line with `smooth` on (the default) is one smooth curve through its points. It was drawn flat at every point, so a rising series looked like a staircase. The new curve never passes the values it runs between, and two points draw a straight line. Charts with `smooth: false` and bar charts are unchanged. See [Onboarding](https://docs.appdna.ai/sdks/android/onboarding).
@@ -33,13 +54,15 @@ the project uses [Semantic Versioning](https://semver.org/).
 - An onboarding step's content starts 16 dp under the top bar on a flow published under the newest placement rules (`settings.placement_rules: 3`, set by the console on every publish), as iOS and the console preview draw it. A flow published before keeps the 20 dp this SDK adds above it until it is published again. The pinned bottom zone and the `image_top`, `image_bottom` and `image_split` layouts do not move.
 - On an onboarding flow **published from now on** (`settings.placement_rules: 3`, set by the console on every publish), the row with the back control, the progress bar and the nav accessory ends where the console previews it. A flow published before keeps its row exactly as it is until it is published again. A bar placed in the row (`progress_placement: "nav_row"`) starts 60 points from the left edge and ends 16 from the right. Before, it runs from 75 to 24 on iOS and from 84 to 84 on Android, where a skip link, a pill or a step counter also sits 48 further in because room is kept for a close button that is not shown. The row's inset (`dismiss_button_style.inset`, 8 unset) still moves both ends. See [Onboarding](https://docs.appdna.ai/sdks/android/onboarding#the-top-bar).
 - On an onboarding flow **published from now on** (`settings.placement_rules: 3`), a back sign written as a character (`back_button_style.icon`, such as `‹`) sits in the middle of its place, also in a disc. The font put it lower. Its size and weight stay, and a flow published before does not change until it is published again.
+- **A pending purchase never shows the paywall's failure banner.** A paywall purchase that ends pending (a Google Play
+  `PENDING` purchase, such as a slow payment method) has not failed: it completes later through `onPurchaseCompleted`. It no longer
+  runs `post_purchase.on_failure` even when one is authored (`show_error` or `retry` showed "Payment failed", and
+  `dismiss` closed the paywall). The paywall stays open with its button enabled. Unchanged: `purchase_pending` and
+  `onPaywallPurchaseFailed(errorType = "pending")`. A real failure still runs `on_failure` as before.
 
 ### Fixed
+
 - An onboarding step with no pinned button scrolls its content to the foot of the screen, behind the gesture bar or the navigation buttons, and its last block still scrolls clear of them. Long content was cut off about 44 dp above the foot. **Visible on published flows** with such steps; steps with a pinned button and steps whose content fits do not change.
-
-## [Unreleased]
-
-### Fixed
 - **A purchase Google Play approved is no longer shown as failed when AppDNA's verification is slow.** With AppDNA's own
   billing, a `/billing/verify` that did not answer within 30 s (a slow or lost network reply), or answered with a 5xx,
   401 or 429, ended the purchase `Failed(networkError)` with a `purchase_failed`: the paywall showed the failure and
@@ -50,29 +73,12 @@ the project uses [Semantic Versioning](https://semver.org/).
   delivered through `onPurchaseCompleted`. A paywall keeps its button in progress for up to 90 s and finishes as a
   normal success when the verification answers; past that, the button comes back and `onPaywallPurchaseFailed` reports
   `errorType == "pending"` with no error banner. A verification the server REFUSES (another 4xx) still fails as before.
-
 - **A purchase Google Play leaves pending keeps the paywall that sold it.** A paywall purchase Play answers `PENDING`
   (a slow payment method the buyer completes later) resolves `Pending`; Play approves it later, when no purchase call
   is live and the paywall is gone, and it was reported with `paywall_id: ""` and no experiment (and verified without
   them), so its revenue was missing from the paywall's and the experiment's results. The SDK now keeps the paywall,
   experiment and content version by purchase token (for up to 14 days, across restarts) and reports the approval with
   them, in `purchase_completed` and in the `/billing/verify` body.
-
-### Added
-- `PurchasePendingException.reason` (`null` for a payment Play holds, `"verification_pending"` for the case above).
-
-## [Unreleased]
-
-### Changed
-- **A pending purchase never shows the paywall's failure banner.** A paywall purchase that ends pending (a Google Play
-  `PENDING` purchase, such as a slow payment method) has not failed: it completes later through `onPurchaseCompleted`. It no longer
-  runs `post_purchase.on_failure` even when one is authored (`show_error` or `retry` showed "Payment failed", and
-  `dismiss` closed the paywall). The paywall stays open with its button enabled. Unchanged: `purchase_pending` and
-  `onPaywallPurchaseFailed(errorType = "pending")`. A real failure still runs `on_failure` as before.
-
-## [Unreleased]
-
-### Fixed
 - A purchase controller's provider UI that is drawn on your app's own Activity is visible over an AppDNA paywall. A
   controller that buys from an Activity other than the paywall's (React Native and Flutter provider plugins always do)
   had its provider's dialog, such as RevenueCat's Test Store purchase dialog, drawn under the paywall: the button stayed
@@ -84,75 +90,19 @@ the project uses [Semantic Versioning](https://semver.org/).
   its own when your Activity has its own `taskAffinity` (Flutter's app template sets `taskAffinity=""`), and Android
   then kept touches from reaching a dialog on your Activity. Presented from a non-Activity context, it still starts a
   new task.
-
-## [Unreleased]
-
-### Fixed
 - A `text` button is a bare label, as iOS and the console draw it: no side padding and no 58dp minimum width. In a
   centred row, an auto-width text button ("Skip") sat ~20dp after the text beside it (12dp padding inside the minimum);
   it now sits the row's `spacing` after it. No API change.
-
-## [Unreleased]
-
-### Fixed
 - A paywall legal line's `[label](appdna://restore)` link runs Restore Purchases when tapped, as a legal link with
   `"action": "restore"` does (any case, and `appdna://restore/` too). It opened as an address, which restored nothing.
   Every other link opens as before. No API change.
-
-## [Unreleased]
-
-### Added
-- A card-layout `timeline` item can draw an image in its disc: `timeline_items[].image_url` fills the 28dp circle,
-  clipped to it, in place of the item's `icon` until the item is completed (a blank value counts as unset). The console's
-  per-item **Marker image** field sets it.
-
-## [Unreleased]
-
-### Added
-- An `agreement` block's checkbox size is authorable: `field_config.checkbox_size` (points, 16-40; unset 22, as before),
-  the tick scaling with it, on the single consent and every row of `consents`. `checkbox_corner_radius` is now clamped to
-  half the side (0-11 on the default box, as before). The console's **Checkbox size** slider sets it.
-
-## [Unreleased]
-
-### Fixed
 - A measurement ruler with its numbers on draws a tall major tick at its full `major_tick_height`. The numbers took the theme's 24-point line, so the band cut the top off a tall major (an authored 48 was drawn 46 under a 70-point needle and 38 under the default one). The numbers now sit in the 14-point row the band makes room for, as on iOS.
-
-## [Unreleased]
-
-### Fixed
 - An onboarding `image` with no `aspect_ratio` and no fixed size is as wide as the column and as tall as its picture at
   that width, up to its `height` (#3477, owner decision: `height` is a maximum that keeps the picture's proportions).
   Android filled the whole `height` and cropped: an 8:1 banner at `height` 100 was 100 tall here and 41 on iOS and in
   the console. A picture whose own height at the column's width reaches `height` is drawn as before. `image_fit: none` is unchanged.
-
-## [Unreleased]
-
-### Added
-- A paywall `features` section's `icon_weight` (`thin`, `regular` or `bold`): an item whose `icon` is `check` (or
-  `checkmark`) is drawn as a stroked check of that weight, the console's own check shape, on both platforms (#2795).
-  Unset keeps today's glyph.
-- An award's `laurel_size` (a `social_proof` block's `field_config`, a paywall `social_proof` section's config): the
-  laurel branches' height in points, 24–96, default 44 (#2795).
-
-## [Unreleased]
-
-### Added
-- Paywall plans: the plan name can take its own colour and size on the selected card and on the others
-  (`selected_name_color`, `selected_name_font_size`, `unselected_name_color`, `unselected_name_font_size` on the plans
-  section, `vertical_stack`). The name follows the selection. A plan's own `label_color` / `label_font_size` still wins.
-  Unset draws today's name.
-- Paywall review stars: `star_size` (8-40) and `star_style` (`filled` / `outline`) on a `social_proof` app rating and a
-  `reviews_carousel`. `outline` draws earned stars as outlines in `star_color` and fades the unearned ones. Unset draws
-  today's stars.
-
-### Fixed
 - A `social_proof` app rating now draws its stars in the section's `star_color`, which the console has always set; the
   stars were a fixed amber.
-
-## [Unreleased]
-
-### Fixed
 - An icon name no table knows (on a paywall icon grid, a features row, anywhere a lucide or material name is drawn)
   draws a question mark in a circle in the icon's own tint, as iOS and the console do. It was a plain "?" in the
   default ink, so a typo in an icon name looked different on the two platforms.
