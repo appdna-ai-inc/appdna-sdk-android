@@ -345,10 +345,12 @@ internal class PaywallManager(
             onAction = { action ->
                 listener?.onPaywallAction(paywallId = id, action = action)
             },
-            onPlanSelected = { plan, metadata ->
+            // The paywall's OWN Activity, not the presenting `activity` underneath it: a purchase controller's
+            // provider UI attaches to the Activity it is given, and Play's flow starts from the foreground one.
+            onPlanSelectedFrom = { paywallActivity, plan, metadata ->
                 // Invoke BillingModule + dispatch post-purchase.
                 handlePurchase(
-                    activity = activity,
+                    activity = paywallActivity,
                     paywallId = id,
                     plan = plan,
                     config = config,

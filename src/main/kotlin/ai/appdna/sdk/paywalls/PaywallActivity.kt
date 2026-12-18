@@ -3,6 +3,7 @@ package ai.appdna.sdk.paywalls
 import ai.appdna.sdk.core.authoredImageSemantics
 import ai.appdna.sdk.AppDNA
 import ai.appdna.sdk.Log
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -289,6 +290,7 @@ class PaywallActivity : ComponentActivity() {
         val onAppear = slots.onAppear
         val onDismiss = slots.onDismiss
         val onPlanSelected = slots.onPlanSelected
+        val onPlanSelectedFrom = slots.onPlanSelectedFrom
         val onPromoCodeSubmit = slots.onPromoCodeSubmit
         // Restore lifecycle hook (delegate-fired by PaywallManager)
         val onRestoreCb = slots.onRestore
@@ -332,7 +334,9 @@ class PaywallActivity : ComponentActivity() {
                 PaywallScreen(
                     config = config,
                     onPlanSelected = { plan, metadata ->
-                        onPlanSelected?.invoke(plan, metadata)
+                        // The purchase starts from THIS Activity, the paywall on screen (see LaunchSlots).
+                        if (onPlanSelectedFrom != null) onPlanSelectedFrom(this@PaywallActivity, plan, metadata)
+                        else onPlanSelected?.invoke(plan, metadata)
                     },
                     onRestore = {
                         // Forward restore taps to the
@@ -448,6 +452,16 @@ class PaywallActivity : ComponentActivity() {
             val onPromoCodeSubmit: ((String, (Boolean) -> Unit) -> Unit)? = null,
             val onRestore: (() -> Unit)? = null,
             /**
+             * A plan tap, with THIS paywall's own Activity. Wins over [onPlanSelected] when set.
+             *
+             * The purchase must start from the surface the user is looking at. It used to start from the
+             * Activity that PRESENTED the paywall, which sits underneath it: Play's own sheet is a separate
+             * activity and still came to the front, but a provider that attaches its UI to the Activity it is
+             * given (RevenueCat's Test Store dialog, through a host purchase controller) drew it UNDER the
+             * paywall, and the CTA stayed on "Processing..." until the user backed out of the paywall.
+             */
+            val onPlanSelectedFrom: ((Activity, PaywallPlan, Map<String, Any>) -> Unit)? = null,
+            /**
              * What the USER DID, reported separately from what it achieved.
              *
              * `CTA_TAPPED` used to be emitted by `PaywallManager.onPlanSelected`, which is reached
@@ -550,6 +564,7 @@ class PaywallActivity : ComponentActivity() {
             onPromoCodeSubmit: ((String, (Boolean) -> Unit) -> Unit)? = null,
             onRestore: (() -> Unit)? = null,
             onAction: ((PaywallAction) -> Unit)? = null,
+            onPlanSelectedFrom: ((Activity, PaywallPlan, Map<String, Any>) -> Unit)? = null,
         ) {
             val token = java.util.UUID.randomUUID().toString()
             activeLaunches[token] = LaunchSlots(
@@ -564,6 +579,7 @@ class PaywallActivity : ComponentActivity() {
                 onPromoCodeSubmit = onPromoCodeSubmit,
                 onRestore = onRestore,
                 onAction = onAction,
+                onPlanSelectedFrom = onPlanSelectedFrom,
             )
             val intent = Intent(context, PaywallActivity::class.java).apply {
                 putExtra(EXTRA_PAYWALL_ID, paywallId)

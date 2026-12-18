@@ -180,8 +180,12 @@ internal class FakeBillingClient(private val listener: PurchasesUpdatedListener)
     /** The params of the last `launchBillingFlow` — read with [stringsOf] (Play's getters are obfuscated). */
     @Volatile var lastFlowParams: BillingFlowParams? = null
 
+    /** The Activity the last `launchBillingFlow` was started from. */
+    @Volatile var lastFlowActivity: Activity? = null
+
     override fun launchBillingFlow(activity: Activity, params: BillingFlowParams): BillingResult {
         launchCount++
+        lastFlowActivity = activity
         lastFlowParams = params
         val code = launchScript.removeFirstOrNull() ?: BillingResponseCode.OK
         if (code == BillingResponseCode.OK) {

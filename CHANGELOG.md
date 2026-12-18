@@ -35,6 +35,16 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.68] — 2026-12-15
+
+### Fixed
+- A paywall purchase (and an onboarding flow's paywall) now starts from the paywall's own Activity, as the docs say. With
+  a purchase controller (RevenueCat, Adapty), the controller was given the Activity that presented the paywall, which
+  sits under it, so provider UI attached to that Activity (RevenueCat's Test Store purchase dialog) was hidden and the
+  button stayed on "Processing...". AppDNA's own Play billing flow starts from the paywall too.
+- The R8 / ProGuard rules the SDK ships to your app keep Room's generated database constructor and the SDK's own
+  classes again, as in the 1.0.67 patch: a release build that shrinks code no longer stops at launch.
+
 ### Changed (source-breaking)
 - **The paywall's Back button (`dismiss.back`) is its own action, not the close.** A Back tap emits `paywall_back`
   (no `paywall_close`), calls the new `AppDNAPaywallDelegate.onPaywallBack(paywallId)` before `onPaywallDismissed`, and
@@ -483,6 +493,21 @@ the project uses [Semantic Versioning](https://semver.org/).
   hero, title, body and content blocks, and keeps its buttons pinned and tappable at the foot. It used to grow past
   the edge and push the CTA off screen with nothing to scroll. A message that fits is laid out as before. See
   [In-app messages](https://docs.appdna.ai/sdks/android/in-app-messages#long-content).
+
+## [1.0.67] — 2026-12-15
+
+A patch on 1.0.66: the same code, with the R8 / ProGuard rules the SDK ships to your app fixed. Nothing else changed.
+
+### Fixed
+- A release build that shrinks code (`isMinifyEnabled = true`, R8) stopped at launch with
+  `Failed to create an instance of class androidx.work.impl.WorkDatabase.canonicalName`. The SDK's WorkManager brings
+  Room 2.5, whose own rule keeps Room's generated database class but not its constructor, so R8 removed it. The SDK
+  now keeps it. Debug builds were not affected. If you added
+  `-keep class * extends androidx.room.RoomDatabase { <init>(); }` to your app as a workaround, you can keep it or
+  remove it.
+- The SDK's consumer rules again keep its public API, its configuration and message classes, its background workers
+  and its messaging service. 1.0.66 and a few earlier versions shipped a file that kept only the names of its
+  exception classes.
 
 ## [1.0.66] — 2026-11-29
 
