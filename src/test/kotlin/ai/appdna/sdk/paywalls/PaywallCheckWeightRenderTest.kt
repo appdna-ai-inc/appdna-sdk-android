@@ -64,12 +64,17 @@ class PaywallCheckWeightRenderTest {
     /**
      * The check's INK as coverage: a colour C drawn over the white page is white x (1 - a) + C x a, so on a channel C
      * leaves at 0 the coverage is 1 - value / 255. Summed over the pixels tinted towards C (anti-aliased edges included,
-     * the row's grey #111111 text excluded), it is the stroke's area, which a pure-colour pixel count misses for a thin
+     * the row's grey #111111 text and the indigo CTA excluded), it is the stroke's area, which a pure-colour pixel count misses for a thin
      * stroke whose pixels are mostly partly covered.
      */
     private fun coverage(b: Bitmap, tint: (Int, Int, Int) -> Boolean, zero: (Int, Int, Int) -> Int): Int {
+        // Only above the CTA: the button (drawn faded blue here, no plan selected) is the first row that is mostly not
+        // white, and its tint and anti-aliased edge read as a light blue.
+        val ctaTop = (0 until b.height).firstOrNull { y ->
+            (0 until b.width).count { x -> val p = b.getPixel(x, y); ((p shr 16) and 255) + ((p shr 8) and 255) + (p and 255) < 740 } > b.width * 3 / 10
+        } ?: b.height
         var a = 0.0
-        for (y in 0 until b.height) for (x in 0 until b.width) {
+        for (y in 0 until ctaTop) for (x in 0 until b.width) {
             val p = b.getPixel(x, y); val r = (p shr 16) and 255; val g = (p shr 8) and 255; val bl = p and 255
             if (tint(r, g, bl)) a += 1.0 - zero(r, g, bl) / 255.0
         }
@@ -80,7 +85,7 @@ class PaywallCheckWeightRenderTest {
     @Test fun theCheckIsDrawnAtTheAuthoredWeight() {
         val b = render("weights", feature("f1", "#00C000", "thin"), feature("f2", "#0000FF", "regular"), feature("f3", "#FF0000", "bold"), feature("f4", "#FF8C00", null), cta)
         val thin = coverage(b, { r, g, _ -> g > r + 20 }) { r, _, _ -> r }
-        val regular = coverage(b, { r, _, bl -> bl > r + 20 }) { r, _, _ -> r }
+        val regular = coverage(b, { r, g, bl -> bl >= 250 && bl > r + 20 && kotlin.math.abs(r - g) < 12 }) { r, _, _ -> r }
         val bold = coverage(b, { r, g, bl -> r > g + 20 && kotlin.math.abs(g - bl) < 12 }) { _, g, _ -> g }
         val unset = coverage(b, { r, g, bl -> r > g && g > bl + 12 }) { _, _, bl -> bl }
         val glyphs = compose.onAllNodesWithTag("paywall.features.check_glyph", useUnmergedTree = true).fetchSemanticsNodes().size
@@ -94,7 +99,7 @@ class PaywallCheckWeightRenderTest {
     /** NEGATIVE CONTROL: two unset checks paint the same ink, so the weights' difference is not the harness. */
     @Test fun control_twoUnsetChecksPaintTheSameInk() {
         val b = render("unset", feature("f1", "#00C000", null), feature("f2", "#0000FF", null), cta)
-        val a = coverage(b, { r, g, _ -> g > r + 20 }) { r, _, _ -> r }; val c = coverage(b, { r, _, bl -> bl > r + 20 }) { r, _, _ -> r }
+        val a = coverage(b, { r, g, _ -> g > r + 20 }) { r, _, _ -> r }; val c = coverage(b, { r, g, bl -> bl >= 250 && bl > r + 20 && kotlin.math.abs(r - g) < 12 }) { r, _, _ -> r }
         println("[check-glyph] unsetGreen=$a unsetBlue=$c")
         assertTrue("CONTROL: seen ($a, $c)", a > 10 && c > 10)
         assertEquals("CONTROL: the same glyph paints the same ink", a.toFloat(), c.toFloat(), a * 0.1f)
