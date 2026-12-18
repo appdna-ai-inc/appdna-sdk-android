@@ -1,4 +1,6 @@
 import java.io.File
+import java.util.concurrent.atomic.AtomicLong
+import org.gradle.api.internal.tasks.testing.filter.DefaultTestFilter
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
@@ -276,6 +278,86 @@ walkEmojiFont?.let { emoji ->
     }
     android.sourceSets.getByName("test").resources.srcDir(walkFontsDir)
     tasks.matching { it.name.endsWith("UnitTestJavaRes") }.configureEach { dependsOn(prepareWalkFonts) }
+}
+
+// #3510 — the NATIVE-graphics test classes and the rest never share a test JVM.
+//
+// Robolectric loads librobolectric-nativeruntime once per SANDBOX (a JNI library belongs to one class loader), and the
+// sandbox key includes the graphics mode and the SDK level. A LEGACY-graphics sandbox loads it too, for native SQLite
+// (Robolectric's default off Windows). Every copy carries its own static libc++ and exports its weak template code, and
+// macOS dyld COALESCES weak definitions across images: in the second copy, the `num_get` code Skia's shader compiler
+// reaches through `SkSL::stod` is bound to the FIRST copy's, which reads the second copy's locale with the first copy's
+// facet ids. The JVM then dies with SIGSEGV in `codecvt<char16_t>::do_out` the first time the second copy compiles a
+// RuntimeShader, which is the RippleShader behind any tap on a Compose clickable (first seen in
+// SurveyChoiceDisplayRenderTest.gridIsTwoEqualColumns). hs_err shows exactly that: the first copy's
+// `__stage2_float_prep` running against the second copy's codecvt facet. Linux loads JNI libraries locally, so the
+// Ubuntu CI job never met it; on the Mac it depended on whether a LEGACY class happened to run first in a fork.
+//
+// So the NATIVE classes (all one sandbox key: NATIVE, sdk 34) run in the AGP task, where Roborazzi is wired, and every
+// other class runs in a companion task finalising it, in JVMs of its own. In a NATIVE JVM the first copy is the only
+// copy that compiles shaders; in the other JVMs no copy compiles one. `--tests` given to either task is passed to the
+// other, and the pair fails if the filter matched nothing in both.
+val nativeGraphicsAnnotation = Regex(
+    """@(?:org\.robolectric\.annotation\.)?GraphicsMode\(\s*(?:org\.robolectric\.annotation\.)?GraphicsMode\.Mode\.NATIVE\s*\)""",
+)
+val classDeclaration = Regex("""(?m)^(?:(?:internal|public|open|abstract|data)\s+)*class\s+(\w+)""")
+val packageDeclaration = Regex("""(?m)^package\s+([\w.]+)""")
+/** Class-file patterns of every test class annotated NATIVE (all of them are annotated at class level). */
+val nativeGraphicsTestClasses: List<String> by lazy {
+    fileTree("src/test/kotlin") { include("**/*.kt") }.files.sorted().flatMap { f ->
+        val text = f.readText()
+        val pkg = packageDeclaration.find(text)?.groupValues?.get(1)?.replace('.', '/') ?: ""
+        nativeGraphicsAnnotation.findAll(text).map { m ->
+            val name = classDeclaration.find(text, m.range.last)?.groupValues?.get(1)
+                ?: throw GradleException("#3510: ${f.name} has a NATIVE @GraphicsMode with no class after it")
+            listOf("$pkg/$name.class", "$pkg/$name\$*.class")
+        }.flatten().toList()
+    }
+}
+afterEvaluate {
+    listOf("Debug", "Release").forEach { variant ->
+        val main = tasks.findByName("test${variant}UnitTest") as? Test ?: return@forEach
+        val rest = tasks.register<Test>("test${variant}UnitTestNonNativeGraphics") {
+            description = "The ${variant.lowercase()} unit tests that do not use NATIVE graphics, in JVMs of their own (#3510)."
+            group = "verification"
+            testClassesDirs = main.testClassesDirs
+            classpath = main.classpath
+            javaLauncher.set(main.javaLauncher)
+            jvmArgs(main.jvmArgs ?: emptyList<String>())
+            systemProperties(main.systemProperties)
+            environment(main.environment)
+            maxHeapSize = main.maxHeapSize
+            minHeapSize = main.minHeapSize
+            setForkEvery(main.forkEvery)
+            maxParallelForks = main.maxParallelForks
+            workingDir = main.workingDir
+            inputs.files(main.inputs.files).withPropertyName("mainTaskInputs").withPathSensitivity(PathSensitivity.RELATIVE)
+            exclude(nativeGraphicsTestClasses)
+        }
+        main.include(nativeGraphicsTestClasses)
+        main.finalizedBy(rest)
+        gradle.taskGraph.whenReady {
+            if (!hasTask(main) && !hasTask(rest.get())) return@whenReady
+            val r = rest.get()
+            val fromCli = (main.filter as DefaultTestFilter).commandLineIncludePatterns +
+                (r.filter as DefaultTestFilter).commandLineIncludePatterns
+            if (fromCli.isEmpty()) return@whenReady
+            val ran = AtomicLong()
+            listOf(main, r).forEach { t ->
+                (t.filter as DefaultTestFilter).setCommandLineIncludePatterns(fromCli)
+                t.filter.isFailOnNoMatchingTests = false
+                t.addTestListener(object : TestListener {
+                    override fun beforeSuite(suite: TestDescriptor) {}
+                    override fun afterSuite(suite: TestDescriptor, result: TestResult) {}
+                    override fun beforeTest(testDescriptor: TestDescriptor) {}
+                    override fun afterTest(testDescriptor: TestDescriptor, result: TestResult) { ran.incrementAndGet() }
+                })
+            }
+            r.doLast {
+                if (ran.get() == 0L) throw GradleException("No tests found for given includes: $fromCli (in ${main.name} or ${r.name})")
+            }
+        }
+    }
 }
 
 // Read version from gradle.properties
