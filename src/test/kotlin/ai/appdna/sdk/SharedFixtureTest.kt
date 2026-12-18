@@ -122,6 +122,7 @@ import ai.appdna.sdk.paywalls.PaywallConfig
 import ai.appdna.sdk.paywalls.PaywallConfigParser
 import ai.appdna.sdk.paywalls.PaywallManager
 import ai.appdna.sdk.paywalls.restoreOutcome
+import ai.appdna.sdk.paywalls.pageBackgroundHex
 import ai.appdna.sdk.paywalls.selectPaywallForPlacement
 import ai.appdna.sdk.screens.AppDNAScreenDelegate
 import ai.appdna.sdk.screens.ScreenManager
@@ -581,6 +582,7 @@ class SharedFixtureTest(
             "resolve_paywall_rebuild_looks" -> runPaywallRebuildLooks(action, spy)
             "resolve_page_gradient" -> runPageGradient(action, spy)
             "resolve_default_text_colour" -> runDefaultTextColour(action, spy)
+            "resolve_paywall_page_ink" -> runPaywallPageInk(action, spy)
             "bottom_zone_overflows" -> runBottomZoneOverflows(action, spy)
             "bottom_zone_degrade" -> runBottomZoneDegrade(action, spy)
             "scroll_cue_visible" -> runPaywallScrollCue(action, spy)
@@ -5618,6 +5620,21 @@ class SharedFixtureTest(
             val o = levels.getJSONObject(i)
             val v = o.getJSONArray("value")
             ai.appdna.sdk.paywalls.PaywallBottomZone.nextLevel(o.getInt("level"), v.getDouble(0), v.getDouble(1))
+        }
+    }
+
+    /**
+     * The flat colour a painted paywall page is read as and the default ink on it, through the REAL parser and
+     * `PaywallConfig.pageBackgroundHex()` (which reads a gradient through `PaywallPageInk`) and `readableHex`.
+     */
+    private fun runPaywallPageInk(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_page_ink without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val bg = jsonToMap(cases.getJSONObject(i).getJSONObject("background"))
+            val doc = mapOf<String, Any>("id" to "fx", "layout" to mapOf("type" to "stack", "background" to bg, "sections" to emptyList<Any>()))
+            val config = ai.appdna.sdk.paywalls.PaywallConfigParser.parseSinglePaywall("fx", doc) ?: error("did not parse")
+            val page = config.pageBackgroundHex()
+            "${page ?: "-"}|${ai.appdna.sdk.paywalls.PaywallTextDefaults.readableHex(page)}"
         }
     }
 
