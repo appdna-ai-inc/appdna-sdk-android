@@ -4947,6 +4947,7 @@ class SharedFixtureTest(
                     mapOf("present" to true, "field" to f, "value" to v)
                 } ?: mapOf("present" to false)
                 "row_child_fill" -> mapOf("child_fill" to ai.appdna.sdk.onboarding.RowChildFill.resolve(block))
+                "row_children" -> mapOf("children" to (block.children ?: emptyList()).map { it.id })
                 "row_child_sizing" -> {
                     val mode = ai.appdna.sdk.onboarding.RowChildSizing.mode(
                         if (c.has("element_width")) c.getString("element_width") else null, c.optBoolean("child_fill", true),
