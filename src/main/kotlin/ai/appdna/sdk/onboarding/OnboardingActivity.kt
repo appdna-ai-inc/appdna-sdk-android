@@ -3905,11 +3905,15 @@ internal fun ThreeZoneBlockLayout(
     // took the wrong layout branch when a top block was hidden.
     // A block the raw pass hid (`hide_when_empty` at 0 options) takes no zone slot.
     val rawIds = hostDataRawResolvedIds()
+    // Rules 4: a row / stack / carousel / multi-buttons group left with no child takes no zone slot.
+    val nestedVisibility = NestedVisibility(responses = responses, hookData = hookData, stepId = stepId, stepInputs = inputValues)
+    val placementRules = LocalPlacementRules.current
     val visibleBlocks = blocks.filter { block ->
         evaluateVisibilityCondition(
             block.visibility_condition, responses = responses, hookData = hookData,
             stepId = stepId, stepInputs = inputValues,
         ) && !block.isHiddenByHostData(rawIds)
+            && !block.isEmptiedContainer(rawIds, placementRules, nestedVisibility)
     }
     // The consent-CTA gate judges the WHOLE layered step (lifted maps included), not
     // just the column this layout draws.

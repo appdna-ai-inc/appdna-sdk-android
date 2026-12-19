@@ -616,7 +616,57 @@ internal fun ContentBlock.isHiddenByHostData(rawResolvedIds: Set<String>): Boole
 @Composable
 @ReadOnlyComposable
 internal fun List<ContentBlock>.visibleUnderHostData(): List<ContentBlock> {
-    return visibleUnderHostData(hostDataRawResolvedIds())
+    // under placement rules 4 the children's own `visibility_condition` applies too ([visibleInContainer]).
+    return visibleInContainer(hostDataRawResolvedIds(), LocalPlacementRules.current, LocalNestedVisibility.current)
+}
+
+/**
+ * what a nested `visibility_condition` is judged against: exactly what [ContentBlockRendererView] judges its own block
+ * list against (completed answers, hook data, the open step's id and live inputs), so a block means the same thing on the step
+ * and inside a row. iOS `NestedVisibility` is the same.
+ */
+data class NestedVisibility(
+    val responses: Map<String, Any> = emptyMap(),
+    val hookData: Map<String, Any>? = null,
+    val stepId: String? = null,
+    val stepInputs: Map<String, Any>? = null,
+) {
+    fun shows(block: ContentBlock): Boolean = evaluateVisibilityCondition(
+        block.visibility_condition, responses = responses, hookData = hookData, stepId = stepId, stepInputs = stepInputs,
+    )
+}
+
+/** The answers the nearest [ContentBlockRendererView] judges its blocks by. Null outside one: no nested condition is judged. */
+val LocalNestedVisibility = compositionLocalOf<NestedVisibility?> { null }
+
+/** The containers that take no space once every child is hidden (rules 4). A section background is not one: it paints its zones. */
+internal val COLLAPSING_CONTAINERS = setOf("row", "stack", "carousel", "multi_buttons")
+
+/**
+ * A container's children as every container draws them: minus those the raw pass hid ([visibleUnderHostData]) and, under
+ * placement rules 4 ([PlacementRules.nestedVisibility]), minus those whose `visibility_condition` is false and those that are
+ * containers left with no child ([isEmptiedContainer]). Below 4, or with no [visibility], every child is drawn, as every SDK
+ * before this change drew it. iOS `OnboardingStepPipeline.visibleChildren` is the same rule;
+ * `dto_parsing/container_children_nested_visibility.fixture.json` pins both.
+ */
+internal fun List<ContentBlock>.visibleInContainer(
+    rawResolvedIds: Set<String>,
+    rules: Int = PlacementRules.LEGACY,
+    visibility: NestedVisibility? = null,
+): List<ContentBlock> {
+    val drawn = visibleUnderHostData(rawResolvedIds)
+    if (!PlacementRules.nestedVisibility(rules) || visibility == null) return drawn
+    return drawn.filter { visibility.shows(it) && !it.isEmptiedContainer(rawResolvedIds, rules, visibility) }
+}
+
+/**
+ * Rules 4 — a row, stack, carousel or multi-buttons group that has children and draws none of them. It takes no space and
+ * no gap, on the step and inside another container. Always false below rules 4.
+ */
+internal fun ContentBlock.isEmptiedContainer(rawResolvedIds: Set<String>, rules: Int, visibility: NestedVisibility?): Boolean {
+    if (!PlacementRules.nestedVisibility(rules) || visibility == null || type !in COLLAPSING_CONTAINERS) return false
+    val kids = children ?: stack_children ?: return false
+    return kids.isNotEmpty() && kids.visibleInContainer(rawResolvedIds, rules, visibility).isEmpty()
 }
 
 /**

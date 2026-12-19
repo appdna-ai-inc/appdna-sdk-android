@@ -490,6 +490,14 @@ object PlacementRules {
     /** From here on a back glyph drawn as a font character (a chevron) sits in the middle of its tile, not where the font puts it. */
     const val BACK_GLYPH_CENTRED = 3
     fun backGlyphCentred(rules: Int): Boolean = rules >= BACK_GLYPH_CENTRED
+
+    /**
+     * from here on a block inside a container follows its `visibility_condition` (same evaluator, same answers as on the
+     * step), and a row, stack, carousel or multi-buttons group whose every child is hidden takes no space. Below it every child is
+     * drawn, as this SDK always drew it.
+     */
+    const val NESTED_VISIBILITY = 4
+    fun nestedVisibility(rules: Int): Boolean = rules >= NESTED_VISIBILITY
     fun navRowEnds(rules: Int): Boolean = rules >= NAV_ROW_ENDS
 
     /** From here on a step's content starts at its zone's own 16 under the chrome, as iOS and the console draw it. */
@@ -2224,6 +2232,9 @@ fun ContentBlockRendererView(
     // each field drawn with its colours for the device appearance (`field_style.dark`), resolved once here.
     val darkAppearance = androidx.compose.foundation.isSystemInDarkTheme()
     val appearanceBlocks = androidx.compose.runtime.remember(blocks, darkAppearance) { resolveFieldStylesForAppearance(blocks, darkAppearance) }
+    // the answers this list is judged by, handed to every container below so a nested condition is judged the same way.
+    val nestedVisibility = NestedVisibility(responses = responses, hookData = hookData, stepId = stepId, stepInputs = inputValues)
+    val placementRules = LocalPlacementRules.current
     val visibleBlocks = appearanceBlocks.filter { block ->
         evaluateVisibilityCondition(
             block.visibility_condition,
@@ -2232,6 +2243,8 @@ fun ContentBlockRendererView(
             stepId = stepId,
             stepInputs = inputValues,
         ) && !block.isHiddenByHostData(rawIds)
+            // Rules 4: a row / stack / carousel / multi-buttons group left with no child takes no space or gap.
+            && !block.isEmptiedContainer(rawIds, placementRules, nestedVisibility)
     }
     val gateBlocks = stepBlocks ?: blocks
     // Placement rules: under rules 2 a child narrower than the column (a constrained width, a list, a badge, an `auto` button)
@@ -2241,6 +2254,7 @@ fun ContentBlockRendererView(
     // The blocks stack StepBlockGap.GAP apart, except that a spacer or a divider takes no gap above itself (its own height
     // or margin is the space), as the console draws them (owner). An authored `block_spacing` is every gap instead. The gap is each block's own top padding, not the
     // column's arrangement, so it can differ per block.
+    androidx.compose.runtime.CompositionLocalProvider(LocalNestedVisibility provides nestedVisibility) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.Top,
@@ -2325,6 +2339,7 @@ fun ContentBlockRendererView(
             }
           }
         }
+    }
     }
 }
 

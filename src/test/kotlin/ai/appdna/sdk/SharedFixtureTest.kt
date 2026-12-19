@@ -50,7 +50,7 @@ import ai.appdna.sdk.onboarding.mapPlacement
 import ai.appdna.sdk.onboarding.RequiredFieldGate
 import ai.appdna.sdk.onboarding.summaryStatFieldId
 import ai.appdna.sdk.onboarding.imageAccessibilityLabel
-import ai.appdna.sdk.onboarding.visibleUnderHostData
+import ai.appdna.sdk.onboarding.visibleInContainer
 import ai.appdna.sdk.onboarding.resolveTemplateString
 import ai.appdna.sdk.core.AudienceRuleEvaluator
 import ai.appdna.sdk.core.AudienceRuleSet
@@ -6819,7 +6819,7 @@ class SharedFixtureTest(
 
     /**
      * A container's children minus those the host-data raw pass hid, through the REAL step parser and the REAL
-     * `visibleUnderHostData(ids)` — the filter every container (multi-buttons included) applies.
+     * `visibleInContainer(ids, rules, visibility)` — the filter every container (multi-buttons included) applies (nested conditions under rules 4).
      */
     private fun runContainerChildren(action: JSONObject, spy: Spy) {
         val cases = action.optJSONArray("cases") ?: unsupported("resolve_container_children without cases")
@@ -6841,7 +6841,15 @@ class SharedFixtureTest(
                 val es = markers?.optJSONObject(child.id)?.asMap() ?: return@map child
                 child.copy(field_config = (child.field_config ?: emptyMap()) + ("empty_state" to es.filterValues { it != null }))
             }
-            children.visibleUnderHostData(ids).map { it.id }
+            // the flow's stamp and the answers a nested condition is judged by (none given = legacy, every child drawn).
+            val rules = ai.appdna.sdk.onboarding.PlacementRules.of(if (c.has("placement_rules")) c.getInt("placement_rules") else null)
+            val visibility = ai.appdna.sdk.onboarding.NestedVisibility(
+                responses = c.optJSONObject("responses")?.let { jsonToMap(it) } ?: emptyMap(),
+                hookData = c.optJSONObject("hook_data")?.let { jsonToMap(it) },
+                stepId = c.optString("step_id", ""),
+                stepInputs = c.optJSONObject("step_inputs")?.let { jsonToMap(it) } ?: emptyMap(),
+            )
+            children.visibleInContainer(ids, rules, visibility).map { it.id }
         }
     }
 
