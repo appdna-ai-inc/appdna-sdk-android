@@ -649,6 +649,8 @@ class SharedFixtureTest(
             "resolve_measurement_ruler_labels" -> runMeasurementRulerLabels(action, spy)
             "resolve_measurement_ruler_ticks" -> runMeasurementRulerTicks(action, spy)
             "resolve_measurement_ruler_needle" -> runMeasurementRulerNeedle(action, spy)
+            "resolve_measurement_compound" -> runMeasurementCompound(action, spy)
+            "resolve_toggle_side_labels" -> runToggleSideLabels(action, spy)
             "resolve_measurement_ruler_major_tick_color" -> runMeasurementRulerMajorTickColor(action, spy)
             "resolve_chart" -> runChart(action, spy)
             "resolve_chart_extras" -> runChartExtras(action, spy)
@@ -5189,6 +5191,74 @@ class SharedFixtureTest(
             val b = step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
             val nd = (ai.appdna.sdk.onboarding.parseMeasurementConfig(b) ?: error("measurement mode must resolve")).rulerNeedle
             "${nd.width?.let { n(it) } ?: "none"}|${nd.height?.let { n(it) } ?: "none"}"
+        }
+    }
+
+    /** Decode one block through the REAL step parser. */
+    private fun parseFixtureBlock(block: Map<String, Any>): ai.appdna.sdk.onboarding.ContentBlock {
+        val step = ai.appdna.sdk.onboarding.OnboardingConfigParser.parseStepForTest(
+            mapOf("id" to "fixture_step", "type" to "custom", "config" to mapOf("content_blocks" to listOf(block))),
+        ) ?: error("a step did not parse")
+        return step.config?.content_blocks?.firstOrNull() ?: error("the block did not parse")
+    }
+
+    /**
+     * A compound unit and a unit that follows another answer, through the REAL block parse and
+     * parseMeasurementConfig, replayed with the production arithmetic the wheel calls (measurementSourcedUnitIndex,
+     * measurementCompoundSplit / Compose, measurementToBase / FromBase / Snap).
+     */
+    private fun runMeasurementCompound(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_measurement_compound without cases")
+        fun fmt(v: Double, decimals: Int): String = "%.${decimals}f".format(java.util.Locale.US, v)
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val c = cases.getJSONObject(i).asMap()
+            @Suppress("UNCHECKED_CAST")
+            val fc = (c["field_config"] as Map<String, Any?>).filterValues { it != null }.mapValues { it.value!! }
+            val block = parseFixtureBlock(mapOf("id" to "wp", "type" to "wheel_picker", "field_id" to "w", "field_config" to fc))
+            val cfg = ai.appdna.sdk.onboarding.parseMeasurementConfig(block) ?: return@map "unusable"
+            val units = cfg.units
+            var idx = cfg.initialUnitIndex
+            var base = cfg.defaultBase
+            fun follow(answer: Any?) {
+                val s = cfg.unitSource ?: return
+                ai.appdna.sdk.onboarding.measurementSourcedUnitIndex(s, answer, units)?.let { idx = it }
+            }
+            fun display(): Double = units[idx].let { u -> ai.appdna.sdk.onboarding.measurementSnap(ai.appdna.sdk.onboarding.measurementFromBase(base, u), u) }
+            fun line(): String {
+                val u = units[idx]
+                val d = display()
+                val parts = u.compound?.let { ai.appdna.sdk.onboarding.measurementCompoundSplit(d, it) }
+                val stored = ai.appdna.sdk.onboarding.measurementSnap(base, units[0])
+                return "${u.id}:${fmt(d, u.decimals)}${parts?.let { "=${it.first}+${it.second}" } ?: ""}|${fmt(stored, units[0].decimals)}"
+            }
+            follow(c["answer"])
+            val out = mutableListOf(line())
+            @Suppress("UNCHECKED_CAST")
+            for (st in c["steps"] as List<Map<String, Any?>>) {
+                val u = units[idx]
+                val d = display()
+                val comp = u.compound
+                when {
+                    st.containsKey("answer") -> follow(st["answer"])
+                    st.containsKey("pick") -> base = ai.appdna.sdk.onboarding.measurementToBase((st["pick"] as Number).toDouble(), u)
+                    comp != null && st.containsKey("major") -> base = ai.appdna.sdk.onboarding.measurementToBase(
+                        ai.appdna.sdk.onboarding.measurementCompoundCompose((st["major"] as Number).toInt(), ai.appdna.sdk.onboarding.measurementCompoundSplit(d, comp).second, comp, u), u)
+                    comp != null && st.containsKey("minor") -> base = ai.appdna.sdk.onboarding.measurementToBase(
+                        ai.appdna.sdk.onboarding.measurementCompoundCompose(ai.appdna.sdk.onboarding.measurementCompoundSplit(d, comp).first, (st["minor"] as Number).toInt(), comp, u), u)
+                }
+                out.add(line())
+            }
+            (if (cfg.showValue) "" else "hidden ") + out.joinToString(" ")
+        }
+    }
+
+    /** The input_toggle's two-sided labels through the REAL block parse. */
+    private fun runToggleSideLabels(action: JSONObject, spy: Spy) {
+        val cases = action.optJSONArray("cases") ?: unsupported("resolve_toggle_side_labels without cases")
+        spy.state["results"] = (0 until cases.length()).map { i ->
+            val extra = cases.getJSONObject(i).getJSONObject("extra").asMap().filterValues { it != null }.mapValues { it.value!! }
+            val block = parseFixtureBlock(mapOf("id" to "t", "type" to "input_toggle", "field_id" to "metric", "field_label" to "Metric", "field_config" to extra))
+            ai.appdna.sdk.onboarding.ToggleSideLabels.of(block.field_config)?.let { "${it.offLabel}|${it.inactiveColor}" } ?: "none"
         }
     }
 
