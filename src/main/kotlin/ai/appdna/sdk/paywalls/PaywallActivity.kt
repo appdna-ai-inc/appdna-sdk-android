@@ -2255,7 +2255,12 @@ private fun PaywallBackground(background: PaywallBackground?) {
             }
         }
         "image" -> {
-            Box(modifier = Modifier.fillMaxSize()) {
+            // An OPAQUE base under the picture. This activity's window is translucent, so while the picture loads (or
+            // if its fetch fails) anything not painted here is the screen that opened the paywall, drawn under the
+            // paywall's own text. The base is black, iOS's placeholder for every phase but success, and the page the
+            // default text colours of an image page are chosen for (light ink). It also fills the `contain` bars.
+            // The picture shows nothing until it arrives: no grey veil, no spinner.
+            Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
                 // Prefer canonical `image_url`, fall back to legacy `value`.
                 val imageUrl = background.image_url ?: background.value
                 if (imageUrl != null) {
@@ -2268,6 +2273,8 @@ private fun PaywallBackground(background: PaywallBackground?) {
                         url = imageUrl,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = scale,
+                        placeholderColor = Color.Transparent,
+                        showLoadingIndicator = false,
                     )
                     // Optional overlay color tint (iOS PaywallRenderer:593).
                     background.overlay?.let { overlayHex ->
@@ -2283,6 +2290,9 @@ private fun PaywallBackground(background: PaywallBackground?) {
             }
         }
         "video" -> {
+            // The same opaque base as an image page (iOS draws `Color.black` under its video): a poster that is still
+            // loading, or a video that has not produced a frame, must not leave the window see-through.
+            Box(modifier = Modifier.fillMaxSize().background(Color.Black))
             // PW-8 — Media3/ExoPlayer-backed video background. Mirrors iOS'
             // `VideoBackgroundView` (PaywallRenderer.swift:416). Auto-mutes
             // unless `video_muted == false`, loops by default.

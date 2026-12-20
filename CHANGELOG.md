@@ -6,6 +6,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A paywall whose page background is an image is never see-through. While the picture was loading, or if it could not be loaded, the page drew only a faint grey veil and a spinner over the screen that opened the paywall, so that screen's text showed under the paywall's own. The page is now black underneath (as on iOS, and the colour an image page's default light text is chosen for) and the picture is drawn over it when it arrives. A video page whose poster is still loading is black underneath too.
+
 ## [1.0.69] — 2026-12-18
 
 ### Added
