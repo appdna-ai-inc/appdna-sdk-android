@@ -38,9 +38,12 @@ class NestedVisibilityRenderTest {
     private val row get() = parse(mapOf("id" to "col", "type" to "row", "row_direction" to "vertical", "children" to listOf(
         text("a", eq("a")), text("b", eq("b")), text("c", eq("c")), text("none", empty),
     )))
-    private val carousel get() = parse(mapOf("id" to "car", "type" to "carousel", "height" to 120, "children" to listOf(
-        text("a", eq("a")), text("b", eq("b")), text("none", empty),
-    )))
+    private val carousel get() = carousel(0)
+    /** The same carousel with its pages rotated by [first], so each page in turn is the one on screen. */
+    private fun carousel(first: Int): List<ContentBlock> {
+        val pages = listOf(text("a", eq("a")), text("b", eq("b")), text("none", empty))
+        return parse(mapOf("id" to "car", "type" to "carousel", "height" to 120, "children" to (pages.drop(first) + pages.take(first))))
+    }
 
     /** The variants composed, in the order of [ids]. */
     private fun drawn(blocks: List<ContentBlock>, rules: Int, sign: String?, ids: List<String>): List<String> {
@@ -70,6 +73,15 @@ class NestedVisibilityRenderTest {
     @Test fun rules3CarouselKeepsItsFirstPage() {
         assertEquals("rules 3: the pages are not filtered, the first child is the first page", listOf("a"), drawn(carousel, 3, "b", listOf("a", "b", "none")))
     }
+
+    // Below rules 4 every page is drawn whatever its condition: with each page rotated to the front, that page composes, with an
+    // answer that does not match it and with no answer at all (the iOS twin asserts the same pixels).
+    private val pageIds = listOf("a", "b", "none")
+    @Test fun rules3CarouselDrawsAnUnmatchedFirstPage() = assertEquals(listOf("a"), drawn(carousel(0), 3, "b", pageIds))
+    @Test fun rules3CarouselDrawsTheSecondPageWhenFirst() = assertEquals(listOf("b"), drawn(carousel(1), 3, "a", pageIds))
+    @Test fun rules3CarouselDrawsTheWhenEmptyPageDespiteAnAnswer() = assertEquals(listOf("none"), drawn(carousel(2), 3, "b", pageIds))
+    @Test fun rules3CarouselDrawsAWhenEqualsPageWithNoAnswer() = assertEquals(listOf("a"), drawn(carousel(0), 3, null, pageIds))
+    @Test fun noStampCarouselDrawsAnUnmatchedFirstPage() = assertEquals(listOf("b"), drawn(carousel(1), 1, "a", pageIds))
 
     @Test fun rules4CarouselFirstPageIsTheAnswersPage() {
         assertEquals(listOf("b"), drawn(carousel, 4, "b", listOf("a", "b", "none")))
