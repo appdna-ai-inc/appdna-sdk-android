@@ -99,6 +99,8 @@ data class MeasurementUnit(
     val decimals: Int,
     val factor: Double,
     val offset: Double,
+    /** `units[].parts`: the unit drawn as two columns (feet + inches); null = one column. [measurementCompound]. */
+    val compound: MeasurementCompound? = null,
 )
 
 /**
@@ -231,6 +233,16 @@ data class MeasurementConfig(
      * [measurementRulerMajorTickColor], fixture `dto_parsing/measurement_ruler_major_tick_color`.
      */
     val rulerMajorTickColor: String? = null,
+    /**
+     * `field_config.show_value`: false hides the value echoed above the picker, and the drum rows carry the unit
+     * label instead. [measurementShowValue], fixture `dto_parsing/measurement_compound`.
+     */
+    val showValue: Boolean = true,
+    /**
+     * `field_config.unit_source`: the unit follows another answer on the step (and the wheel draws no toggle of its
+     * own). [measurementUnitSource], fixture `dto_parsing/measurement_compound`.
+     */
+    val unitSource: MeasurementUnitSource? = null,
 )
 
 /** a measurement ruler's centre needle. Console / iOS `measurementRulerNeedle`. */
@@ -382,6 +394,7 @@ fun parseMeasurementConfig(block: ContentBlock): MeasurementConfig? {
             MeasurementUnit(
                 id = id, label = label, min = mn, max = mx, step = st,
                 decimals = maxOf(0, decimals), factor = fc, offset = offset,
+                compound = measurementCompound(d["parts"], st, maxOf(0, decimals)),
             ),
         )
     }
@@ -423,6 +436,8 @@ fun parseMeasurementConfig(block: ContentBlock): MeasurementConfig? {
         rulerTicks = ticks,
         rulerNeedle = measurementRulerNeedle(cfg),
         rulerMajorTickColor = measurementRulerMajorTickColor(cfg),
+        showValue = measurementShowValue(cfg),
+        unitSource = measurementUnitSource(cfg),
     )
 }
 
@@ -597,6 +612,22 @@ internal fun MeasurementWheelBlock(
         onInteract(block.id, "value_changed", snap.payload["value"]?.toString())
     }
 
+    // `unit_source`: the unit the step's switch selects right now (null = no source, or it names no unit). Read from
+    // the step's observable answer map, so flipping the switch recomposes every wheel that follows it.
+    val sourcedIndex = config.unitSource?.let { measurementSourcedUnitIndex(it, inputValues[it.fieldId], config.units) }
+    var didInit by remember { mutableStateOf(false) }
+
+    // The source moved: show the unit it selects with the base held, so the stored base does not change. The switch's
+    // own answer is the user's commit, so no second value_changed fires; a required wheel the user has not touched
+    // still persists nothing (the required-field gate).
+    fun followSource(idx: Int?) {
+        if (idx == null || idx == unitIndex || idx !in config.units.indices) return
+        unitIndex = idx
+        if (hasUserInteracted || block.field_required != true) writeSnapshot()
+    }
+
+    LaunchedEffect(sourcedIndex, didInit) { if (didInit) followSource(sourcedIndex) }
+
     LaunchedEffect(Unit) {
         unitIndex = config.initialUnitIndex
         // Restore a previously-persisted base scalar on re-entry.
@@ -615,6 +646,7 @@ internal fun MeasurementWheelBlock(
             // with the legacy wheel). Required fields persist after first interaction.
             if (block.field_required != true) writeSnapshot()
         }
+        didInit = true
     }
 
     Column(
@@ -633,7 +665,17 @@ internal fun MeasurementWheelBlock(
         // Big centered value + unit — the numeric scale is LTR-locked; only the toggle
         // row follows layout direction. The `linear` style puts it to the right of its slider.
         val valueDisplay: @Composable () -> Unit = {
-            Row(verticalAlignment = Alignment.Bottom) {
+            val compound = currentUnit.compound
+            if (compound != null) Row(verticalAlignment = Alignment.Bottom) {
+                // A compound unit reads as one value: "5 ft 11 in".
+                Text(
+                    text = measurementCompoundText(currentDisplay, compound),
+                    fontSize = config.valueFontSize.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = accentColor,
+                    modifier = Modifier.testTag("measurement.value"),
+                )
+            } else Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     text = formatMeasurement(currentDisplay, currentUnit),
                     fontSize = config.valueFontSize.sp,
@@ -666,7 +708,7 @@ internal fun MeasurementWheelBlock(
                     )
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { valueDisplay() }
                 }
-            } else {
+            } else if (config.showValue) {
                 valueDisplay()
             }
         }
@@ -674,7 +716,9 @@ internal fun MeasurementWheelBlock(
         // Unit toggle — only when there's more than one unit. `unit_toggle_style: "pill"` draws a small pill that hugs
         // its labels, the active one a filled capsule inside it (the console's look); otherwise
         // today's segmented bar.
-        if (config.units.size > 1 && config.unitTogglePill) {
+        // A wheel whose unit follows another answer (`unit_source`) draws no toggle of its own.
+        val drawToggle = config.units.size > 1 && config.unitSource == null
+        if (drawToggle && config.unitTogglePill) {
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
@@ -701,7 +745,7 @@ internal fun MeasurementWheelBlock(
                     }
                 }
             }
-        } else if (config.units.size > 1) {
+        } else if (drawToggle) {
             Row(
                 modifier = Modifier
                     .widthIn(max = 220.dp)
@@ -736,8 +780,29 @@ internal fun MeasurementWheelBlock(
             val vals = generateMeasurementValues(currentUnit)
             when (config.style) {
                 "gauge" -> MeasurementGauge(currentDisplay, currentUnit, trackColor, accentColor) { pick(it) }
-                "dial" -> MeasurementDrum(vals, currentDisplay, currentUnit, drumColors, perspective = true) { pick(it) }
-                "wheel" -> MeasurementDrum(vals, currentDisplay, currentUnit, drumColors, perspective = false) { pick(it) }
+                "dial", "wheel" -> {
+                    val perspective = config.style == "dial"
+                    val compound = currentUnit.compound
+                    if (compound != null) {
+                        // A compound unit: a major and a minor column side by side, each with its own chip. A pick in
+                        // either column keeps the other's part and lands on the composed value, clamped to the range.
+                        val (major, minor) = measurementCompoundSplit(currentDisplay, compound)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.weight(1f).testTag("measurement.compound.major")) {
+                                MeasurementDrumColumn(measurementCompoundMajors(currentUnit, compound), major, compound.majorLabel, drumColors, perspective) { m ->
+                                    pick(measurementCompoundCompose(m, measurementCompoundSplit(currentDisplayOf(), compound).second, compound, unitAt(unitIndex)))
+                                }
+                            }
+                            Box(Modifier.weight(1f).testTag("measurement.compound.minor")) {
+                                MeasurementDrumColumn(measurementCompoundMinors(compound), minor, compound.minorLabel, drumColors, perspective) { n ->
+                                    pick(measurementCompoundCompose(measurementCompoundSplit(currentDisplayOf(), compound).first, n, compound, unitAt(unitIndex)))
+                                }
+                            }
+                        }
+                    } else {
+                        MeasurementDrum(vals, currentDisplay, currentUnit, drumColors, perspective, if (config.showValue) null else currentUnit.label) { pick(it) }
+                    }
+                }
                 else -> MeasurementRuler(vals, currentDisplay, currentUnit, tickColor, accentColor, config.majorTickInterval, config.rulerLabels,
                     config.rulerFill?.let { StyleEngine.parseColor(it) }, config.rulerTicks, config.rulerNeedle,
                     config.rulerMajorTickColor?.let { StyleEngine.parseColor(it) }) { pick(it) }
@@ -904,6 +969,8 @@ private fun MeasurementDrum(
     unit: MeasurementUnit,
     colors: MeasurementDrumColors,
     perspective: Boolean,
+    /** `show_value: false`: each row carries the unit ("120 lb"); null = the bare number (today's look). */
+    rowUnit: String? = null,
     onPick: (Double) -> Unit,
 ) {
     val sel = nearestMeasurementIndex(currentDisplay, values)
@@ -957,13 +1024,91 @@ private fun MeasurementDrum(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = formatMeasurement(values[idx], unit),
+                            text = formatMeasurement(values[idx], unit) + (rowUnit?.let { " $it" } ?: ""),
                             fontSize = if (isCenter) 22.sp else 16.sp,
                             fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Normal,
                             color = if (isCenter) colors.bandText
                             else colors.rowText.copy(alpha = colors.rowText.alpha * measurementDrumRowAlpha(off)),
                             textAlign = TextAlign.Center,
                             modifier = Modifier.clickable { onPick(values[idx]) },
+                        )
+                    }
+                } else {
+                    Spacer(Modifier.height(rowHeight))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * One column of the compound drum: five 30dp rows centred on `selected`, a chip behind the centre row, rows written
+ * "N label" in the regular weight; tap a row or drag to pick. Twin of iOS `drumColumn`.
+ */
+@Composable
+private fun MeasurementDrumColumn(
+    values: List<Int>,
+    selected: Int,
+    label: String,
+    colors: MeasurementDrumColors,
+    perspective: Boolean,
+    onPick: (Int) -> Unit,
+) {
+    val sel = values.indexOf(selected).takeIf { it >= 0 }
+        ?: if (selected < (values.firstOrNull() ?: 0)) 0 else values.lastIndex.coerceAtLeast(0)
+    val selState = rememberUpdatedState(sel)
+    val pickState = rememberUpdatedState(onPick)
+    val rowHeight = 30.dp
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(150.dp)
+            .clipToBounds()
+            .pointerInput(values) {
+                var acc = 0f
+                detectVerticalDragGestures(onDragEnd = { acc = 0f }) { _, dragAmount ->
+                    acc += dragAmount
+                    val stepPx = 30f
+                    while (acc >= stepPx) {   // drag down -> lower value
+                        val n = (selState.value - 1).coerceIn(0, values.lastIndex)
+                        pickState.value(values[n]); acc -= stepPx
+                    }
+                    while (acc <= -stepPx) {  // drag up -> higher value
+                        val n = (selState.value + 1).coerceIn(0, values.lastIndex)
+                        pickState.value(values[n]); acc += stepPx
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .background(colors.band, RoundedCornerShape(8.dp)),
+        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            for (off in -MEASUREMENT_DRUM_RADIUS..MEASUREMENT_DRUM_RADIUS) {
+                val idx = sel + off
+                val a = abs(off)
+                if (idx in values.indices) {
+                    val isCenter = off == 0
+                    val scale = if (perspective) (1f - 0.16f * a).coerceAtLeast(0.62f) else 1f
+                    Box(
+                        modifier = Modifier
+                            .height(rowHeight)
+                            .then(if (perspective) Modifier.graphicsLayer { scaleX = scale; scaleY = scale } else Modifier),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "${values[idx]} $label",
+                            fontSize = if (isCenter) 18.sp else 16.sp,
+                            fontWeight = FontWeight.Normal,
+                            maxLines = 1,
+                            color = if (isCenter) colors.bandText
+                            else colors.rowText.copy(alpha = colors.rowText.alpha * measurementDrumRowAlpha(off)),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.clickable { if (!isCenter) onPick(values[idx]) },
                         )
                     }
                 } else {

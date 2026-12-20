@@ -14730,7 +14730,47 @@ private fun FormInputToggleBlock(
     // presentational (onCheckedChange = null); the Row owns the click +
     // a11y semantics. Without this users had to swipe twice through label
     // then "Switch, On".
-    Row(
+    val sides = remember(block.field_config) { ToggleSideLabels.of(block.field_config) }
+    if (sides != null) {
+        // `field_config.label_off`: a two-sided switch, "Imperial (o) Metric", centred. The side the switch selects is
+        // drawn in the label's colour and weight (semibold unset); the other side regular in `inactive_label_color`.
+        val labelStyle = remember(block.field_style) { ToggleLabelStyle.from(block.field_style) }
+        val activeWeight = labelStyle.weight?.let { formFontWeight(it) } ?: FontWeight.SemiBold
+        val activeColor = labelStyle.color?.let { StyleEngine.parseColor(it) } ?: Color.Unspecified
+        val inactiveColor = StyleEngine.parseColor(sides.inactiveColor)
+        fun set(v: Boolean) { checked = v; inputValues[fieldId] = v }
+        Row(
+            modifier = Modifier.fillMaxWidth().testTag("input_toggle.sides"),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = sides.offLabel,
+                fontSize = labelStyle.size.sp,
+                fontWeight = if (!checked) activeWeight else FontWeight.Normal,
+                color = if (!checked) activeColor else inactiveColor,
+                modifier = Modifier.clickable { set(false) },
+            )
+            Spacer(Modifier.width(12.dp))
+            Box(
+                Modifier.toggleable(
+                    value = checked,
+                    role = androidx.compose.ui.semantics.Role.Switch,
+                    onValueChange = { set(it) },
+                ),
+            ) {
+                ai.appdna.sdk.core.PillSwitch(checked = checked, onColor = onColor, offColor = offColor, thumbColor = thumbColor)
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = label,
+                fontSize = labelStyle.size.sp,
+                fontWeight = if (checked) activeWeight else FontWeight.Normal,
+                color = if (checked) activeColor else inactiveColor,
+                modifier = Modifier.clickable { set(true) },
+            )
+        }
+    } else Row(
         modifier = Modifier
             .fillMaxWidth()
             .toggleable(
