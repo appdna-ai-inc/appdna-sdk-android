@@ -378,6 +378,20 @@ class SharedFixtureTest(
                     listOf(Math.round(r.pageWidth).toInt(), r.snap, r.dots)
                 }
             }
+            "resolve_paywall_carousel_rest" -> {
+                val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_carousel_rest without cases")
+                spy.state["results"] = (0 until cases.length()).map { i ->
+                    val c = cases.getJSONObject(i)
+                    val col = c.getDouble("column_width").toFloat()
+                    val look = ai.appdna.sdk.paywalls.PaywallCarouselLook.resolve(col,
+                        ai.appdna.sdk.paywalls.PaywallPurchaseElements.carouselCardLayout(
+                            ai.appdna.sdk.paywalls.PaywallSectionData(carousel_card_layout = c.optString("carousel_card_layout").takeIf { it.isNotEmpty() })))
+                    // the gap the pager is drawn with: the authored card_gap, 12 when unset
+                    val gap = if (c.has("card_gap")) c.getDouble("card_gap").toFloat() else 12f
+                    val count = c.getInt("plan_count")
+                    (0 until count).map { p -> Math.round(ai.appdna.sdk.paywalls.PaywallCarouselLook.restLeading(col, look, gap, count, p)) }
+                }
+            }
             "resolve_paywall_image_fit" -> {
                 val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_image_fit without cases")
                 spy.state["results"] = (0 until cases.length()).map { i ->

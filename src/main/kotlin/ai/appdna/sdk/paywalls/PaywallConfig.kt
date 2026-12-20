@@ -2880,6 +2880,11 @@ object PaywallImageFit {
  * A `carousel_cards` plan carousel, as the console previews it: each card is 80% of the column wide (at least 200, never
  * wider than the column), so the next card peeks at the edge; a `name_row` card snaps to the leading edge, a stacked card
  * to the middle. Android drew one full-width card per page, which showed nothing of the next plan.
+ *
+ * EVERY page rests at its snap position, the last one too, as iOS draws it: the pager's [contentPadding] leaves room
+ * after the last card (the column less one card), so a `name_row` row's last card rests at the leading edge with the
+ * trailing part of the row empty. With no room there, the pager could not bring the last page to its snap position and a
+ * drag on a phone stopped with that card hanging off the trailing edge, its price cut mid-word.
  */
 object PaywallCarouselLook {
     const val TAG = "appdna_paywall_carousel_pager"
@@ -2889,5 +2894,30 @@ object PaywallCarouselLook {
     fun resolve(columnWidth: Float, layout: String?, showPageDots: Boolean? = null): Resolved {
         val w = maxOf(200f, columnWidth * 0.8f).coerceAtMost(columnWidth)
         return Resolved(w, if (layout?.trim()?.lowercase()?.replace("-", "_") == "name_row") "start" else "center", showPageDots == true)
+    }
+
+    /**
+     * The pager's (leading, trailing) content padding: a stacked row centres every card (half the spare width on each
+     * side); a `name_row` row starts at the leading edge and keeps the column less one card after the last card, so the
+     * last page can reach the leading edge like every other page.
+     */
+    fun contentPadding(columnWidth: Float, look: Resolved): Pair<Float, Float> {
+        val spare = (columnWidth - look.pageWidth).coerceAtLeast(0f)
+        return if (look.snap == "center") (spare / 2f) to (spare / 2f) else 0f to spare
+    }
+
+    /**
+     * Where page [page]'s card rests, from the column's leading edge, once a row of [count] cards [gap] apart is paged to
+     * it: the pager scrolls to put the page at its snap position, never past the end of its content (the leading padding,
+     * the cards and gaps, the trailing padding). The same [contentPadding] the pager draws with, so this is where the
+     * real pager settles.
+     */
+    fun restLeading(columnWidth: Float, look: Resolved, gap: Float, count: Int, page: Int): Float {
+        val (lead, trail) = contentPadding(columnWidth, look)
+        val pitch = look.pageWidth + gap
+        val content = lead + count * look.pageWidth + (count - 1).coerceAtLeast(0) * gap + trail
+        val maxScroll = (content - columnWidth).coerceAtLeast(0f)
+        val scroll = (page * pitch).coerceIn(0f, maxScroll)
+        return lead + page * pitch - scroll
     }
 }
