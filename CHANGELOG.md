@@ -19,6 +19,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 - A paywall whose page background is an image is never see-through. While the picture was loading, or if it could not be loaded, the page drew only a faint grey veil and a spinner over the screen that opened the paywall, so that screen's text showed under the paywall's own. The page is now black underneath (as on iOS, and the colour an image page's default light text is chosen for) and the picture is drawn over it when it arrives. A video page whose poster is still loading is black underneath too.
 
+### Fixed
+
+- A paywall `plans` section drawn as `carousel_cards` rests its LAST card where every other card rests, as iOS draws it: a `name_row` card at the leading edge, with the rest of the row empty after it. The last card could not reach that position, so it stopped at the trailing edge, and a drag on a phone could leave it cut off with its price unreadable. See [Paywalls](https://docs.appdna.ai/sdks/android/paywall).
+
 ## [1.0.69] — 2026-12-18
 
 ### Added

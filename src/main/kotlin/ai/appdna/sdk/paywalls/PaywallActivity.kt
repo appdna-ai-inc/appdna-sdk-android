@@ -3922,12 +3922,15 @@ internal fun PaywallSectionView(
                         // console previews it: a `name_row` card sits at the leading edge, a stacked card in the middle.
                         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
                         val carousel = PaywallCarouselLook.resolve(maxWidth.value, PaywallPurchaseElements.carouselCardLayout(section.data))
-                        val sidePad = if (carousel.snap == "center") ((maxWidth.value - carousel.pageWidth) / 2f).coerceAtLeast(0f).dp else 0.dp
+                        // Room after the last card too, so EVERY page, the last one included, rests at its snap position
+                        // (a name_row row's last card at the leading edge, as iOS draws it); without it the last card
+                        // stopped hanging off the trailing edge.
+                        val (padLead, padTrail) = PaywallCarouselLook.contentPadding(maxWidth.value, carousel)
                         HorizontalPager(
                             state = pagerState,
                             pageSpacing = cardGap,
                             pageSize = androidx.compose.foundation.pager.PageSize.Fixed(carousel.pageWidth.dp),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = sidePad),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = padLead.dp, end = padTrail.dp),
                             modifier = Modifier.testTag(PaywallCarouselLook.TAG),
                         ) { planIdx ->
                             if (PaywallPurchaseElements.carouselCardLayout(section.data) == "name_row") {
