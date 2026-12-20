@@ -11,7 +11,9 @@ import ai.appdna.sdk.messages.MessageDarkDefault
  * fails against the system page it is drawn on (the in-app message rule):
  *
  *     text    below 4.5:1   → lifted, its hue kept ([MessageDarkBlocks.darkText])
- *     button  within 1.5:1  → the dark ink, and its label re-derived (3:1 on the new fill)
+ *     button  within 1.5:1  → the dark ink, and its label re-derived (3:1 on the new fill); an UNSET label is
+ *                             written too (`text_color` = the readable ink), as every renderer's default label is
+ *                             white. An `outline` / `text` button's label sits on the page and is judged as text.
  *     stroke  within 1.5:1  → the dark stroke
  *
  * A colour drawn on its OWN fill (a card, a tile, a field, a painted section, a badge) is kept. An existing `dark` value
@@ -70,6 +72,17 @@ internal object SystemPageDark {
         return listOf("${prefix}_bg_color", "${prefix}_background_color", "${prefix}_color").firstOrNull { it != key && hexOf(o[it]) != null }
     }
 
+    /** The prefix a button fill key shares with its label (`cta_bg_color` → `cta`; `bg_color` → none). */
+    private fun buttonPrefix(fill: String): String =
+        fill.lowercase().replace(Regex("(_bg|_background)?_colou?r$"), "").replace(Regex("^(bg|background)$"), "")
+
+    /** The label key the renderers read beside a button fill: `text_color` beside `bg_color`, `cta_text_color` beside `cta_bg_color`. */
+    fun buttonLabelKey(fill: String): String = buttonPrefix(fill).let { if (it.isEmpty()) "text_color" else "${it}_text_color" }
+
+    /** Any authored label key for that fill (`text_color` / `label_color`, with the fill's prefix). */
+    private fun labelPattern(fill: String): Regex =
+        buttonPrefix(fill).let { Regex(if (it.isEmpty()) "^(text|label)_colou?r$" else "^${it}_(text|label)_colou?r$") }
+
     fun walk(v: Any?, inButton0: Boolean): Any? {
         if (v is List<*>) return v.map { walk(it, inButton0) }
         val o = v as? Map<*, *> ?: return v
@@ -83,24 +96,38 @@ internal object SystemPageDark {
         fun current(k: String): String? = hexOf(own[k]) ?: add[k]?.let { hexOf(it) } ?: hexOf(o[k])
         val buttonFillKey = sortedKeys.firstOrNull { kind(it, inButton) == "button" && current(it) != null }
         val buttonFill = buttonFillKey?.let { current(it) }
+        // An `outline` or `text` button draws no fill: its "fill" colour is its outline and default label, both on the
+        // page, so its label is judged on the page like any text, never on the fill.
+        val labelsOnPage = inButton && (o["variant"] == "outline" || o["variant"] == "text")
         for (k in keys) {
             val hex = hexOf(o[k])!!
             when (kind(k, inButton)) {
                 "text" -> {
-                    val pair = pairedFill(o, k)
+                    val pair = if (labelsOnPage) null else pairedFill(o, k)
                     if (pair != null) {
                         // Re-derived only when THIS walk moved that fill; an author's own fill keeps the author's label.
                         if (kind(pair, inButton) == "button" && add.containsKey(pair)) {
                             val fill = current(pair)
                             if (fill != null && MessageDarkDefault.contrast(hex, fill) < 3) add[k] = MessageDarkDefault.readableInk(fill)
                         }
-                    } else if (buttonFill != null && m(k.lowercase(), "^(cta_|button_)?(text|label)_colou?r$")) {
+                    } else if (!labelsOnPage && buttonFill != null && m(k.lowercase(), "^(cta_|button_)?(text|label)_colou?r$")) {
                         if (buttonFillKey != null && add.containsKey(buttonFillKey) && MessageDarkDefault.contrast(hex, buttonFill) < 3) add[k] = MessageDarkDefault.readableInk(buttonFill)
                     } else if (MessageDarkDefault.contrast(hex, REF) < 4.5) {
                         add[k] = MessageDarkBlocks.darkText(hex, REF)
                     }
                 }
                 "stroke" -> if (MessageDarkDefault.contrast(hex, PAGE) < 1.5) add[k] = MessageDarkBlocks.STROKE
+            }
+        }
+        // A fill this walk moved whose label is NOT authored: the renderer would draw its default label (white) on the
+        // new light ink, where it cannot be read. Write the label it will draw: the readable ink on the new fill.
+        if (!labelsOnPage) {
+            for (f in add.keys.filter { kind(it, inButton) == "button" }.sorted()) {
+                val label = buttonLabelKey(f)
+                val re = labelPattern(f)
+                val authored = o.keys.any { it is String && re.containsMatchIn(it.lowercase()) && hexOf(o[it]) != null } ||
+                    own.keys.any { it is String && re.containsMatchIn(it.lowercase()) && own[it] != null }
+                if (!authored && !add.containsKey(label)) add[label] = MessageDarkDefault.readableInk(hexOf(add[f])!!)
             }
         }
         val out = linkedMapOf<String, Any?>()

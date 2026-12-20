@@ -31,6 +31,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 - An onboarding measurement picker (`wheel_picker` with a measurement type) can draw a unit as two columns, feet and inches: `parts` on the unit, on the `wheel` and `dial` styles. Its unit can follow another answer on the step (`field_config.unit_source`), so one switch drives several pickers; switching converts and the stored base value does not change. `field_config.show_value: false` hides the value above the picker. An `input_toggle` with `field_config.label_off` draws a centred two-sided switch, the side not selected in `inactive_label_color`. Unset keeps today's look. See [Onboarding](https://docs.appdna.ai/sdks/android/onboarding).
 
+### Fixed
+
+- In dark appearance, a paywall CTA or an onboarding button on the system page whose dark fill is turned into a light button now gets a readable label when no label colour is set. The label was drawn in the default white on the new light fill and could not be read. An `outline` or `text` button keeps its own colour for its label, judged against the page. Light appearance is unchanged. See [Paywalls](https://docs.appdna.ai/sdks/android/paywall) and [Onboarding](https://docs.appdna.ai/sdks/android/onboarding).
+
 ## [1.0.69] — 2026-12-18
 
 ### Added

@@ -101,6 +101,10 @@ internal object DarkPageFixtureDriver {
             "button_corner_radius" -> block.button_corner_radius?.toInt()
             else -> if (parts.size == 4 && parts[1] == "field_options" && parts[3] == "bg_color") {
                 block.field_options?.getOrNull(parts[2].toInt())?.bg_color
+            } else if (parts.size == 4 && parts[1] == "children" && parts[3] in setOf("bg_color", "text_color")) {
+                // a multi-buttons child button's own fill and label
+                val child = (block.children ?: block.stack_children)?.getOrNull(parts[2].toInt())
+                if (parts[3] == "bg_color") child?.bg_color else child?.text_color
             } else {
                 throw AssertionError("[resolve_dark_page] case $name: the driver cannot read $path")
             }
