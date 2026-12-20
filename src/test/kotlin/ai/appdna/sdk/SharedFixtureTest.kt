@@ -422,6 +422,23 @@ class SharedFixtureTest(
                     listOf(r(size), r(size * (line - 1.2)))
                 }
             }
+            // A sheet / card paywall's sheet fill: each case decoded as a whole paywall through the REAL parser, then
+            // resolved through PaywallSheetFill.hex(config), the call PaywallActivity presents with.
+            "resolve_paywall_sheet_fill" -> {
+                val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_sheet_fill without cases")
+                spy.state["results"] = (0 until cases.length()).map { i ->
+                    val c = cases.getJSONObject(i)
+                    val layout = JSONObject().put("type", "stack").put("sections", org.json.JSONArray())
+                        .put("presentation", JSONObject().put("style", "bottom_sheet"))
+                    c.optJSONObject("layout_background")?.let { layout.put("background", it) }
+                    val doc = JSONObject().put("id", "pw_sheet_fill").put("layout", layout)
+                    c.optJSONObject("background")?.let { doc.put("background", it) }
+                    @Suppress("UNCHECKED_CAST") val map = jsonValueToKotlin(doc) as Map<String, Any>
+                    val cfg = PaywallConfigParser.parseSinglePaywall("pw_sheet_fill", map)
+                        ?: error("[paywall_sheet_fill] case ${c.optString("name")}: the paywall did not parse")
+                    ai.appdna.sdk.paywalls.PaywallSheetFill.hex(cfg)
+                }
+            }
             "resolve_paywall_grab_handle" -> {
                 val cases = action.optJSONArray("cases") ?: unsupported("resolve_paywall_grab_handle without cases")
                 spy.state["results"] = (0 until cases.length()).map { i ->
