@@ -322,7 +322,7 @@ class PaywallActivity : ComponentActivity() {
                 ai.appdna.sdk.core.PresentedSurface(
                     presentation = presentation,
                     greedy = true,
-                    fill = config.layout.background?.color?.let { StyleEngine.parseColor(it) } ?: Color.White,
+                    fill = StyleEngine.parseColor(PaywallSheetFill.hex(config)),
                     onDismiss = {
                         if (!dispatchedDismiss) {
                             dispatchedDismiss = true

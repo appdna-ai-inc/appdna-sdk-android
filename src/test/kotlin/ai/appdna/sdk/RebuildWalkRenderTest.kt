@@ -99,7 +99,7 @@ class RebuildWalkRenderTest {
                         val cfg = PaywallConfigParser.parseSinglePaywall(key, device) ?: error("$key: paywall did not parse")
                         val p = ai.appdna.sdk.core.ResolvedSurfacePresentation.resolve(cfg.layout.presentation, dismissible = cfg.dismiss?.allowed ?: true)
                         ai.appdna.sdk.core.PresentedSurface(presentation = p, greedy = true,
-                            fill = cfg.layout.background?.color?.let { ai.appdna.sdk.core.StyleEngine.parseColor(it) } ?: Color.White, onDismiss = {}) {
+                            fill = ai.appdna.sdk.core.StyleEngine.parseColor(ai.appdna.sdk.paywalls.PaywallSheetFill.hex(cfg)), onDismiss = {}) {
                             PaywallScreen(config = cfg, onPlanSelected = { _, _ -> }, onRestore = {}, onDismiss = {})
                         }
                     }
